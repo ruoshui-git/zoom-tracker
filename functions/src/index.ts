@@ -82,7 +82,7 @@ const checkQuery = (name: string, val: string | string[] | ParsedQs | ParsedQs[]
     return isValid;
 };
 
-export const install = functions.https.onCall(async (data, context) => {
+export const install = functions.https.onCall(async (_data, context) => {
 
     if (!context.auth) {
         console.log("context.auth not defined. Setting to `test`.")
