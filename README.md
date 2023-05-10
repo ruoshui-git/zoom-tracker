@@ -1,6 +1,6 @@
 # Zoom Info Tracker
 
-Zoom App to track meeting participant info.
+Zoom App to track Meeting participant info.
 
 Svelte + TypeScript + Firebase
 

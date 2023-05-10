@@ -12,6 +12,8 @@ const firebaseApp = initializeApp(firebaseConfig);
 
 const fbAuth = getAuth(firebaseApp);
 
+console.debug(`fbAuth: ${JSON.stringify(fbAuth, null, 4)}`);
+
 signInAnonymously(fbAuth).then(() => {
   store.set({
     firebaseUID: fbAuth.currentUser.uid,
@@ -20,60 +22,10 @@ signInAnonymously(fbAuth).then(() => {
   });
 }).catch((e) => console.error(e));
 
-firestore.set(
-  getFirestore(firebaseApp)
-);
-
-import zoomSdk from '@zoom/appssdk';
-
-import { getApp } from 'firebase/app';
-import {
-  getFunctions,
-  httpsCallable,
-  connectFunctionsEmulator,
-  type HttpsCallable,
-} from 'firebase/functions';
-
-const functions = getFunctions(getApp());
-const install: HttpsCallable<void, string> = httpsCallable(functions, 'install');
-
-if (process.env.NODE_ENV !== 'production')
-  connectFunctionsEmulator(functions, 'localhost', 5001);
-
-const onClick = async () => {
-  try {
-    const { data } = await install();
-    const installURL = new URL(data);
-
-    window.location.assign(installURL.href);
-  } catch (e) {
-    console.error(e);
-  }
-};
-
-let context: string;
-let isZoom = false;
-
-try {
-  const configResponse = await zoomSdk.config({
-    size: { width: 480, height: 360 },
-    capabilities: ['getMeetingUUID'],
-  });
-
-  isZoom = true;
-
-  context = configResponse.runningContext;
-  console.debug('Zoom JS SDK Configuration', configResponse);
-} catch (e) {
-  console.error(e);
-}
+// TODO: Implement db
 
 const app = new App({
-  target: document.getElementById('app'),
-  props: {
-    isZoom,
-    zoomContext: context,
-  }
+  target: document.getElementById('app')
 })
 
 export default app

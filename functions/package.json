@@ -9,7 +9,7 @@
     "start": "npm run shell",
     "deploy": "firebase deploy --only hosting,functions",
     "logs": "firebase functions:log",
-    "postinstall": "node bin/postinstall.js"
+    "postinstall": "node bin/postinstall.mjs"
   },
   "engines": {
     "node": "16"
@@ -21,6 +21,7 @@
     "firebase-functions": "^4.2.0"
   },
   "devDependencies": {
+    "@types/luxon": "^3.3.0",
     "@typescript-eslint/eslint-plugin": "^5.12.0",
     "@typescript-eslint/parser": "^5.12.0",
     "eslint": "^8.9.0",

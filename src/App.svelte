@@ -1,12 +1,60 @@
 <script lang="ts">
+    import zoomSdk from '@zoom/appssdk';
     import svelteLogo from './assets/svelte.svg';
-    import viteLogo from '/vite.svg';
     import Counter from './lib/Counter.svelte';
+    import viteLogo from '/vite.svg';
 
-    export let isZoom: boolean;
-    export let zoomContext: string;
+    import { getApp } from 'firebase/app';
+    import {
+        connectFunctionsEmulator,
+        getFunctions,
+        httpsCallable,
+        type HttpsCallable,
+    } from 'firebase/functions';
+    import { onMount } from 'svelte';
+    import ParticipantList from './components/ParticipantList.svelte';
 
-    const isMainClient = () => zoomContext === 'inMainClient';
+    let context: string;
+    let isZoom = false;
+
+    onMount(async () => {
+        try {
+            const configResponse = await zoomSdk.config({
+                size: { width: 480, height: 360 },
+                capabilities: ['getMeetingUUID'],
+            });
+
+            isZoom = true;
+
+            context = configResponse.runningContext;
+            console.debug('Zoom JS SDK Configuration', configResponse);
+        } catch (e) {
+            console.error(e);
+        }
+    });
+
+    $: isMainClient = context === 'inMainClient';
+    $: console.log(`Context: ${context}`);
+
+    const functions = getFunctions(getApp());
+    const install: HttpsCallable<void, string> = httpsCallable(
+        functions,
+        'install'
+    );
+
+    if (process.env.NODE_ENV !== 'production')
+        connectFunctionsEmulator(functions, 'localhost', 5001);
+
+    const onClick = async () => {
+        try {
+            const { data } = await install();
+            const installURL = new URL(data);
+
+            window.location.assign(installURL.href);
+        } catch (e) {
+            console.error(e);
+        }
+    };
 
     // import TodoList from '../components/Todo/List.vue';
     // import { computed } from 'vue';
@@ -21,23 +69,22 @@
             <img src={svelteLogo} class="logo svelte" alt="Svelte Logo" />
         </a>
     </div>
-    <h1>Vite + Svelte</h1>
+    <h1>Zoom 房间考勤软件</h1>
 
     <div class="card">
-        <Counter />
+        测试用：<Counter />
     </div>
 
-    <p>
-        Check out <a
-            href="https://github.com/sveltejs/kit#readme"
-            target="_blank"
-            rel="noreferrer">SvelteKit</a
-        >, the official Svelte app framework powered by Vite!
-    </p>
-
-    <p class="read-the-docs">
-        Click on the Vite and Svelte logos to learn more
-    </p>
+    {#if isMainClient}
+        <p>You are in the main client.</p>
+        <p>bla bla bla........</p>
+        <p>Start a meeting to use this app.</p>
+    {:else if isZoom}
+        <p><strong>You are in a Zoom meeting!</strong></p>
+        <ParticipantList />
+    {:else}
+        <button class="install" on:click={onClick}>Install Tracker</button>
+    {/if}
 </main>
 
 <style>
@@ -53,7 +100,5 @@
     .logo.svelte:hover {
         filter: drop-shadow(0 0 2em #ff3e00aa);
     }
-    .read-the-docs {
-        color: #888;
-    }
+
 </style>
