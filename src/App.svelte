@@ -13,6 +13,7 @@
     } from 'firebase/functions';
     import { onMount } from 'svelte';
     import ParticipantList from './components/ParticipantList.svelte';
+    import { entranceHistory } from './stores/zoom';
 
     let context: string;
     let isZoom = false;
@@ -21,13 +22,20 @@
         try {
             const configResponse = await zoomSdk.config({
                 size: { width: 480, height: 360 },
-                capabilities: ['getMeetingUUID'],
+                capabilities: [
+                    'getMeetingUUID',
+                    'getMeetingParticipants',
+                    'onParticipantChange',
+                ],
             });
 
             isZoom = true;
 
             context = configResponse.runningContext;
             console.debug('Zoom JS SDK Configuration', configResponse);
+
+            zoomSdk.onParticipantChange(e => $entranceHistory = [...$entranceHistory, e]);
+
         } catch (e) {
             console.error(e);
         }
@@ -61,29 +69,15 @@
 </script>
 
 <main>
-    <div>
-        <a href="https://vitejs.dev" target="_blank" rel="noreferrer">
-            <img src={viteLogo} class="logo" alt="Vite Logo" />
-        </a>
-        <a href="https://svelte.dev" target="_blank" rel="noreferrer">
-            <img src={svelteLogo} class="logo svelte" alt="Svelte Logo" />
-        </a>
-    </div>
     <h1>Zoom 房间考勤软件</h1>
 
-    <div class="card">
-        测试用：<Counter />
-    </div>
-
     {#if isMainClient}
-        <p>You are in the main client.</p>
-        <p>bla bla bla........</p>
-        <p>Start a meeting to use this app.</p>
+        <p>目前只能在Zoom房间中使用此软件。</p>
     {:else if isZoom}
         <p><strong>You are in a Zoom meeting!</strong></p>
         <ParticipantList />
     {:else}
-        <button class="install" on:click={onClick}>Install Tracker</button>
+        <button class="install" on:click={onClick}>安装 Tracker 考勤软件</button>
     {/if}
 </main>
 
@@ -100,5 +94,4 @@
     .logo.svelte:hover {
         filter: drop-shadow(0 0 2em #ff3e00aa);
     }
-
 </style>
