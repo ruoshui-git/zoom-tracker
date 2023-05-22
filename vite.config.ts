@@ -16,7 +16,9 @@ export default defineConfig({
   server: {
     proxy: {
       [emulatorPath]: {
-        target: 'http://localhost:5001',
+        target: 'https://localhost:5001',
+        // changeOrigin: true,
+        // secure: false,
       },
     },
   },

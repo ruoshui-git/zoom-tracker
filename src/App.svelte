@@ -1,22 +1,19 @@
 <script lang="ts">
     import zoomSdk from '@zoom/appssdk';
-    import svelteLogo from './assets/svelte.svg';
-    import Counter from './lib/Counter.svelte';
-    import viteLogo from '/vite.svg';
 
-    import { getApp } from 'firebase/app';
-    import {
-        connectFunctionsEmulator,
-        getFunctions,
-        httpsCallable,
-        type HttpsCallable,
-    } from 'firebase/functions';
+    import Router, { push, replace } from 'svelte-spa-router';
+
     import { onMount } from 'svelte';
-    import ParticipantList from './components/ParticipantList.svelte';
-    import { entranceHistory } from './stores/zoom';
+    import ParticipantList from './components/tracker/ParticipantList.svelte';
+    import { entranceEvents, userRole } from './stores/zoom';
+    import TrackerRouter from './components/tracker/TrackerRouter.svelte';
+    import Home from './components/Home.svelte';
+    import Client from './components/Client.svelte';
+    import { get } from 'svelte/store';
 
     let context: string;
     let isZoom = false;
+    let isMainClient: boolean;
 
     onMount(async () => {
         try {
@@ -26,6 +23,7 @@
                     'getMeetingUUID',
                     'getMeetingParticipants',
                     'onParticipantChange',
+                    'getUserContext',
                 ],
             });
 
@@ -34,51 +32,43 @@
             context = configResponse.runningContext;
             console.debug('Zoom JS SDK Configuration', configResponse);
 
-            zoomSdk.onParticipantChange(e => $entranceHistory = [...$entranceHistory, e]);
+            isMainClient = context === 'inMainClient';
 
+            zoomSdk.onParticipantChange(
+                (e) => ($entranceEvents = [...$entranceEvents, e])
+            );
+
+
+            if (isMainClient) {
+                push('/client');
+            } else if (isZoom) {
+                push('/tracker');
+            }
+
+            const userContextRes = await zoomSdk.getUserContext();
+            userRole.set(userContextRes.role);
+            console.log(get(userRole));
         } catch (e) {
             console.error(e);
         }
     });
 
-    $: isMainClient = context === 'inMainClient';
     $: console.log(`Context: ${context}`);
 
-    const functions = getFunctions(getApp());
-    const install: HttpsCallable<void, string> = httpsCallable(
-        functions,
-        'install'
-    );
-
-    if (process.env.NODE_ENV !== 'production')
-        connectFunctionsEmulator(functions, 'localhost', 5001);
-
-    const onClick = async () => {
-        try {
-            const { data } = await install();
-            const installURL = new URL(data);
-
-            window.location.assign(installURL.href);
-        } catch (e) {
-            console.error(e);
-        }
+    const routes = {
+        '/tracker/': TrackerRouter,
+        '/tracker/*': TrackerRouter, 
+        '/client/': Client,
+        '/*': Home,
     };
-
     // import TodoList from '../components/Todo/List.vue';
     // import { computed } from 'vue';
 </script>
 
 <main>
-    <h1>Zoom 房间考勤软件</h1>
+    <h1>Zoom考勤</h1>
 
-    {#if isMainClient}
-        <p>目前只能在Zoom房间中使用此软件。</p>
-    {:else if isZoom}
-        <p><strong>You are in a Zoom meeting!</strong></p>
-        <ParticipantList />
-    {:else}
-        <button class="install" on:click={onClick}>安装 Tracker 考勤软件</button>
-    {/if}
+    <Router {routes} />
 </main>
 
 <style>

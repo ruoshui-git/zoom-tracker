@@ -1,28 +1,20 @@
 <script lang="ts">
     import zoomSdk from '@zoom/appssdk';
     import { DateTime } from 'luxon';
-    import pinyin from 'tiny-pinyin';
 
     import DataTable, {
-        Head,
         Body,
-        Row,
         Cell,
+        Head,
         Label,
+        Row,
         SortValue,
     } from '@smui/data-table';
     import IconButton from '@smui/icon-button';
-    import Textfield from '@smui/textfield';
-    import Icon from '@smui/textfield/icon';
-    import EntranceHistory from './EntranceHistory.svelte';
+    import ZoomUser, { filterUsersByName } from '../../lib/zoomUser';
+    import FilterInput from '../FilterInput.svelte';
 
-    interface User {
-        participantUUID: string;
-        screenName: string;
-        screenNamePinyin: string;
-    }
-
-    let participants: User[] = [];
+    let participants: ZoomUser[] = [];
     let time: DateTime;
     let error: string;
 
@@ -31,18 +23,15 @@
             participants = (
                 await zoomSdk.getMeetingParticipants()
             ).participants.map((res) => {
-                return {
-                    participantUUID: res.participantUUID,
-                    screenName: res.screenName,
-                    screenNamePinyin: pinyin.convertToPinyin(
-                        res.screenName,
-                        '',
-                        true
-                    ),
-                };
+                return new ZoomUser(
+                    res.participantUUID,
+                    res.screenName,
+                    res.role
+                );
             });
             time = DateTime.now();
             error = '';
+            handleSort();
         } catch (e) {
             error = JSON.stringify(e);
             if (e.code === '10047') {
@@ -65,23 +54,13 @@
         participants = participants;
     }
 
-    let sort: keyof User = 'participantUUID';
+    let sort: keyof ZoomUser = 'screenName';
     let sortDirection: Lowercase<keyof typeof SortValue> = 'ascending';
     let filterName: string = '';
 
-    let filteredParticipants: User[] = [];
-    $: if (filterName.trim()) {
-        let name = filterName.trim();
-        filteredParticipants = participants.filter((p) => {
-            return (
-                p.screenName.includes(filterName) ||
-                p.screenNamePinyin.includes(filterName.toLowerCase())
-            );
-        });
-    } else {
-        filteredParticipants = participants;
-    }
+    $: filteredParticipants = filterUsersByName(participants, filterName);
 </script>
+
 
 <button on:click={getParticipants}> 获取名单 </button>
 
@@ -90,16 +69,9 @@
 {:else if time}
     <br />
     <br />
-    <div>
-        <Textfield
-            variant="outlined"
-            bind:value={filterName}
-            label="输入姓名或拼音以筛选名单"
-        >
-            <Icon class="material-icons" slot="leadingIcon">person</Icon>
-            <!-- <HelperText slot="helper">输入姓名或拼音以筛选名单</HelperText> -->
-        </Textfield>
-    </div>
+
+    <FilterInput bind:filterName />
+
     <p>最后更新: {time.toLocal().toString()}</p>
     <p>注：名单中不包括等候室 (Waiting Room) 人员</p>
 
@@ -135,10 +107,6 @@
         </Body>
     </DataTable>
 {/if}
-
-<hr />
-
-<EntranceHistory />
 
 <style>
     .error {

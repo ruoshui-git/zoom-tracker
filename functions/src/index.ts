@@ -201,7 +201,7 @@ export const redirectURL = onRequest(
             // open our app in Zoom
             res.redirect(deeplink);
         } catch (e: any) {
-            res.status(500).send(e.message);
+            res.status(500).send(JSON.stringify(e, null, 2));
             return;
         }
     });

@@ -8,12 +8,14 @@
     "build": "vite build",
     "dev": "concurrently -c inverse.yellow,inverse.green 'npm:firebase' 'npm:svelte'",
     "firebase": "firebase emulators:start --only hosting,functions,firestore",
-    "svelte": "vite",
+    "svelte": "vite --debug",
     "check": "svelte-check --tsconfig ./tsconfig.json",
     "deploy": "npm run build && firebase deploy",
     "preview": "vite preview"
   },
   "devDependencies": {
+    "@smui-extra/accordion": "^7.0.0-beta.8",
+    "@smui/circular-progress": "^7.0.0-beta.8",
     "@smui/data-table": "^7.0.0-beta.8",
     "@smui/icon-button": "^7.0.0-beta.8",
     "@smui/tab": "^7.0.0-beta.8",
