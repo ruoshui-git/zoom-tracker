@@ -218,3 +218,7 @@ export const addmessage = onRequest(async (req, res) => {
     // Send back a message that we've successfully written the message
     res.json({ result: `Message with ID: ${writeResult.id} added.` });
 });
+
+export const webhook = onRequest(async (req, res) => {
+    
+})
