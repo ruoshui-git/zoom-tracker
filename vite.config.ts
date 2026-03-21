@@ -1,7 +1,14 @@
+import path from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { defineConfig } from 'vite'
-import { svelte } from '@sveltejs/vite-plugin-svelte'
 
 import firebaseConfig from './firebase.config.js';
+
+const vitePluginSvelteUrl = pathToFileURL(
+  path.resolve(process.cwd(), 'node_modules/@sveltejs/vite-plugin-svelte/src/index.js')
+).href;
+
+const { svelte } = await import(vitePluginSvelteUrl);
 
 const csp = 'default-src \'self\' unsafe-inline https://us-central1-zoom-tracker-backend.cloudfunctions.net/; ' +
     'img-src https://*; child-src \'none\'; ' +
@@ -20,6 +27,7 @@ export default defineConfig({
         changeOrigin: true,
       },
     },
+    allowedHosts: ['example.ngrok-free.app']
   },
   plugins: [svelte()],
 })

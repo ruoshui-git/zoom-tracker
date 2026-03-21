@@ -19,6 +19,7 @@ pnpm-debug.log*
 lerna-debug.log*
 
 node_modules
+.tsbuild/
 dist
 dist-ssr
 *.local
@@ -34,3 +35,4 @@ dist-ssr
 *.sln
 *.sw?
 .firebase/hosting.ZGlzdA.cache
+tsconfig.tsbuildinfo

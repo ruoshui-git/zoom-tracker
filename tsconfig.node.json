@@ -2,8 +2,13 @@
   "compilerOptions": {
     "composite": true,
     "skipLibCheck": true,
+    "allowJs": true,
+    "checkJs": true,
+    "target": "ESNext",
     "module": "ESNext",
-    "moduleResolution": "bundler"
+    "moduleResolution": "bundler",
+    "outDir": "./.tsbuild/node",
+    "tsBuildInfoFile": "./.tsbuild/node/tsconfig.node.tsbuildinfo"
   },
-  "include": ["vite.config.ts", "firebase.config.js"]
+  "include": ["vite.config.ts", "svelte.config.js", "firebase.config.js"]
 }
