@@ -10,12 +10,12 @@
 
   $: console.debug(trackerData);
 
-  onMount(() => {
-    console.log(
-      'mounting TrackerDataDisplay',
-      'displaying: ' + JSON.stringify(trackerData)
-    );
-  });
+  // onMount(() => {
+  //   console.log(
+  //     'mounting TrackerDataDisplay',
+  //     'displaying: ' + JSON.stringify(trackerData)
+  //   );
+  // });
 
   let startTime: DateTime | undefined, endTime: DateTime | undefined;
 

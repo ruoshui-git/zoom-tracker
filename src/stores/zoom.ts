@@ -193,6 +193,7 @@ export async function initializeTrackerData() {
   });
 
   zoomSdk.onWaitingRoomParticipantJoin((pChangeEvent) => {
+    console.debug('Waiting Room P Join: ', pChangeEvent);
     trackerData.update((d) => {
       if (d) {
         const newEntranceHistory = [
@@ -220,6 +221,7 @@ export async function initializeTrackerData() {
   });
 
   zoomSdk.onWaitingRoomParticipantLeave((pChangeEvent) => {
+    console.debug('Waiting Room P Leave: ', pChangeEvent);
     trackerData.update((d) => {
       if (d) {
         const newEntranceHistory = [
