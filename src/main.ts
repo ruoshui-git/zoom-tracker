@@ -4,10 +4,9 @@ import App from './App.svelte'
 import { get } from 'svelte/store';
 
 import { initializeApp } from "firebase/app";
-import { getFirestore } from "firebase/firestore";
 import { getAuth, signInAnonymously } from "firebase/auth";
 
-import { firestore, auth as authStore } from './stores/firebase.js';
+import { auth as authStore } from './stores/firebase.js';
 import firebaseConfig from '../firebase.config.js';
 
 const firebaseApp = initializeApp(firebaseConfig);
@@ -16,10 +15,10 @@ const fbAuth = getAuth(firebaseApp);
 
 console.debug(`fbAuth: ${JSON.stringify(fbAuth, null, 4)}`);
 
-signInAnonymously(fbAuth).then(() => {
+signInAnonymously(fbAuth).then((credential) => {
   let currentStore = get(authStore);
   authStore.set({
-    firebaseUID: fbAuth.currentUser.uid,
+    firebaseUID: credential.user.uid,
     state: currentStore.state,
     verifier: currentStore.verifier,
   });
@@ -27,8 +26,14 @@ signInAnonymously(fbAuth).then(() => {
 
 // TODO: Implement db
 
+const target = document.getElementById('app');
+
+if (!target) {
+  throw new Error('App target element not found');
+}
+
 const app = new App({
-  target: document.getElementById('app')
+  target
 })
 
 export default app

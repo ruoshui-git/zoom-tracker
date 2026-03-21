@@ -13,16 +13,22 @@
 
   import RecordsRouter from './RecordsRouter.svelte';
 
+  type TrackerIndexRow = [number, string, string | undefined];
+
   let hasMeetingConnected = false;
   let startDateFilterText = DateTime.now().toLocal().toFormat('yyyy-LL');
 
   $: dbIndexes = liveQuery(async () => {
-    // return await db.trackerDataTb.toCollection().keys();
-    return await db.trackerDataTb
+    const keys = await db.trackerDataTb
       .orderBy('[id+startTime+endTime]')
       .reverse()
       .filter((d) => d.startTime.startsWith(startDateFilterText))
       .keys();
+
+    return keys.map((key) => {
+      const [id, startTime, endTime] = key as unknown as TrackerIndexRow;
+      return [id, startTime, endTime];
+    });
   });
 
   $: console.log(`dbindexes from Client.svelte: ${$dbIndexes}`);
