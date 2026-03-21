@@ -18,22 +18,24 @@
 
 <main>
   <table>
-    <tr>
-      <th scope="col">序号</th>
-      <th scope="col">时间</th>
-      <th scope="col">姓名</th>
-      <th scope="col">状态</th>
-    </tr>
-    {#each filteredHistory as e, i}
+    <thead>
       <tr>
-        <th scope="row">{i + 1}</th>
-        <td>{e.timestamp}</td>
-        <td>{e.user.screenName}</td>
-        <td
-          >{e.status}</td
-        >
+        <th scope="col">序号</th>
+        <th scope="col">时间</th>
+        <th scope="col">姓名</th>
+        <th scope="col">状态</th>
       </tr>
-    {/each}
+    </thead>
+    <tbody>
+      {#each filteredHistory as e, i}
+        <tr>
+          <th scope="row">{i + 1}</th>
+          <td>{e.timestamp}</td>
+          <td>{e.user.screenName}</td>
+          <td>{e.status}</td>
+        </tr>
+      {/each}
+    </tbody>
   </table>
 </main>
 

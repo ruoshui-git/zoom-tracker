@@ -12,18 +12,22 @@
 
 <main>
   <table>
-    <tr>
-      <th scope="col"> 时间 </th>
-      <th scope="col">开麦人员</th>
-    </tr>
-    {#each timeline.timeline as event}
+    <thead>
       <tr>
-        <td>{DateTime.fromSeconds(event.timestamp).toLocal().toISO()}</td>
-        <td>
-          {event.users.map((u) => u.screenName).join(', ')}
-        </td>
+        <th scope="col"> 时间 </th>
+        <th scope="col">开麦人员</th>
       </tr>
-    {/each}
+    </thead>
+    <tbody>
+      {#each timeline.timeline as event}
+        <tr>
+          <td>{DateTime.fromSeconds(event.timestamp).toLocal().toISO()}</td>
+          <td>
+            {event.users.map((u) => u.screenName).join(', ')}
+          </td>
+        </tr>
+      {/each}
+    </tbody>
   </table>
 </main>
 

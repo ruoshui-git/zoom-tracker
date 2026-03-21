@@ -1,0 +1,3 @@
+allowBuilds:
+  protobufjs: false
+  svelte-preprocess: false

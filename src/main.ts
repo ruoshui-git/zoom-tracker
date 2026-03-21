@@ -1,5 +1,6 @@
-import './app.css'
-import App from './App.svelte'
+import './app.css';
+import { mount } from 'svelte';
+import App from './App.svelte';
 
 import { get } from 'svelte/store';
 
@@ -32,8 +33,8 @@ if (!target) {
   throw new Error('App target element not found');
 }
 
-const app = new App({
-  target
-})
+const app = mount(App, {
+  target,
+});
 
-export default app
+export default app;

@@ -8,7 +8,7 @@
   import { handleEndRecord } from '../common/utils';
   import { liveQuery } from 'dexie';
   import { onMount } from 'svelte';
-  import Router, { link, params } from 'svelte-spa-router';
+  import Router, { link } from 'svelte-spa-router';
   import active from 'svelte-spa-router/active';
 
   import RecordsRouter from './RecordsRouter.svelte';
