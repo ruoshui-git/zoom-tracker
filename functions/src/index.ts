@@ -5,7 +5,6 @@ import { getFirestore } from "firebase-admin/firestore";
 import axios from 'axios';
 import * as crypto from 'crypto';
 import { URL } from 'url';
-import { ParsedQs } from "qs";
 // import { defineSecret } from "firebase-functions/params";
 import { onCall, onRequest } from "firebase-functions/v2/https";
 
@@ -90,7 +89,7 @@ const getToken = async (code: string, verifier: string) => {
     return data.access_token;
 };
 
-const checkQuery = (name: string, val: string | string[] | ParsedQs | ParsedQs[] | undefined, res: functions.Response<any>, type = 'string') => {
+const checkQuery = (name: string, val: any, res: functions.Response<any>, type = 'string') => {
     const isValid = (val && typeof val === type);
     if (!isValid) res.status(400).send(`required query parameter "${name}" was not found`);
     return isValid;
