@@ -19,7 +19,6 @@
     "@types/luxon": "^3.3.4",
     "@typescript-eslint/eslint-plugin": "^6.10.0",
     "@typescript-eslint/parser": "^6.10.0",
-    "carbon-components-svelte": "^0.82.0",
     "concurrently": "^8.2.2",
     "dotenv": "^16.3.1",
     "eslint": "^8.53.0",

@@ -11,12 +11,6 @@
 
   import zoomSdk from '@zoom/appssdk';
 
-  // import Accordion, { Panel, Header } from '@smui-extra/accordion';
-
-  // import Tab, { Label } from '@smui/tab';
-  // import TabBar from '@smui/tab-bar';
-  // import Button from '@smui/button';
-  // import Paper, { Content } from '@smui/paper';
   import TrackerDataDisplay from '../common/TrackerDataDisplay.svelte';
   import GetRoster from './GetRoster.svelte';
   import { handleEndRecord } from '../common/utils';
