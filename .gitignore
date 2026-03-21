@@ -6,6 +6,8 @@
 
 firebase.config.js
 
+.firebase/
+
 
 # Logs
 logs
@@ -31,3 +33,4 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+.firebase/hosting.ZGlzdA.cache
