@@ -4,7 +4,7 @@
   import { DateTime } from 'luxon';
   import { trackerData, type RosterItem } from '../../stores/zoom';
 
-  let error: string = '';
+  let error = $state('');
 
   const getParticipants = async () => {
     try {
@@ -91,7 +91,7 @@
   };
 </script>
 
-<button type="button" on:click={getParticipants}>获取名单</button>
+<button type="button" onclick={getParticipants}>获取名单</button>
 
 {#if error}
   <p class="red">错误：{error}</p>

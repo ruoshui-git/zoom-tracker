@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { RosterRecord } from '../../stores/zoom';
-  export let roster: RosterRecord;
+
+  let { roster }: { roster: RosterRecord } = $props();
 </script>
 
 <p>时间：{roster.timestamp}</p>

@@ -1,5 +1,5 @@
 <script lang="ts">
-  export let filterName: string;
+  let { filterName = $bindable() }: { filterName: string } = $props();
 </script>
 
 <div>

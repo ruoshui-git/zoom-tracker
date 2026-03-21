@@ -29,4 +29,4 @@
 </script>
 
 <p>目前只能在Zoom房间中使用此软件。</p>
-<button class="install" on:click={onClick}>点此安装</button>
+<button class="install" onclick={onClick}>点此安装</button>

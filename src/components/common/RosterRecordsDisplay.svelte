@@ -4,18 +4,21 @@
   import { filterUsersByName } from '../../lib/zoomUser';
   import FilterInput from '../FilterInput.svelte';
 
-  export let rosters: RosterRecord[];
-  let currentIndex: number | undefined;
-  let isFollowingLatestRoster = true;
-  $: if (isFollowingLatestRoster) {
-    if (rosters.length) {
-      currentIndex = rosters.length - 1;
+  let { rosters }: { rosters: RosterRecord[] } = $props();
+
+  let currentIndex = $state<number | undefined>(undefined);
+  let isFollowingLatestRoster = $state(true);
+  let filterName = $state('');
+
+  $effect(() => {
+    if (isFollowingLatestRoster) {
+      if (rosters.length) {
+        currentIndex = rosters.length - 1;
+      }
     }
-  }
+  });
 
-  let filterName = '';
-
-  $: filteredRoster =
+  let filteredRoster = $derived.by(() =>
     currentIndex === undefined || rosters.length === 0
       ? undefined
       : ({
@@ -24,7 +27,8 @@
             rosters[currentIndex].participants,
             filterName
           ),
-        } as RosterRecord);
+        } as RosterRecord)
+  );
 </script>
 
 <h3>人员记录列表</h3>
@@ -48,7 +52,7 @@
           <button
             class="roster-button"
             class:active={currentIndex === i}
-            on:click={() => {
+            onclick={() => {
               currentIndex = i;
             }}
           >

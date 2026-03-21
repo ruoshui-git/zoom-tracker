@@ -3,15 +3,15 @@
   import { db } from '../../database/db';
   import TrackerDataDisplay from '../common/TrackerDataDisplay.svelte';
 
-  export let params: {
+  let { params }: { params: {
     id: number;
-  };
+  } } = $props();
 
-  $: dbRecord = liveQuery(async () => {
+  let dbRecord = $derived.by(() => liveQuery(async () => {
     // Here primary key is a number. If not converted to Number, it will always return undefined.
     const d = await db.trackerDataTb.get(Number(params.id));
     return d;
-  });
+  }));
 </script>
 
 <h3>前期记录详情 `ID = {params.id}`</h3>

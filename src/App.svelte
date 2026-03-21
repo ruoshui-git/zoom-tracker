@@ -1,7 +1,7 @@
 <script lang="ts">
   import zoomSdk from '@zoom/appssdk';
 
-  import Router, { push, replace } from 'svelte-spa-router';
+  import Router, { replace } from 'svelte-spa-router';
 
   import { onMount } from 'svelte';
   import { userRole } from './stores/zoom';
@@ -9,10 +9,10 @@
   import Install from './components/Install.svelte';
   import Client from './components/mainClient/Client.svelte';
 
-  let context: string;
+  let context = $state<string | undefined>(undefined);
   // When isZoom === undefined, zoomSdk hasn't loaded yet! Don't set this value to `false` by default.
-  let isZoom: boolean | undefined = undefined;
-  let isMainClient: boolean;
+  let isZoom = $state<boolean | undefined>(undefined);
+  let isMainClient = $state(false);
   onMount(async () => {
     try {
       const configResponse = await zoomSdk.config({
@@ -66,7 +66,9 @@
     }
   });
 
-  $: console.log(`Context: ${context}`);
+  $effect(() => {
+    console.log(`Context: ${context}`);
+  });
 
   const routes = {
     '/tracker/': Meeting,

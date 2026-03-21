@@ -15,10 +15,10 @@
 
   type TrackerIndexRow = [number, string, string | undefined];
 
-  let hasMeetingConnected = false;
-  let startDateFilterText = DateTime.now().toLocal().toFormat('yyyy-LL');
+  let hasMeetingConnected = $state(false);
+  let startDateFilterText = $state(DateTime.now().toLocal().toFormat('yyyy-LL'));
 
-  $: dbIndexes = liveQuery(async () => {
+  let dbIndexes = $derived.by(() => liveQuery(async () => {
     const keys = await db.trackerDataTb
       .orderBy('[id+startTime+endTime]')
       .reverse()
@@ -29,11 +29,13 @@
       const [id, startTime, endTime] = key as unknown as TrackerIndexRow;
       return [id, startTime, endTime];
     });
+  }));
+
+  $effect(() => {
+    console.log(`dbindexes from Client.svelte: ${$dbIndexes}`);
   });
 
-  $: console.log(`dbindexes from Client.svelte: ${$dbIndexes}`);
-
-  let connectionStatus = '';
+  let connectionStatus = $state('');
 
   onMount(async () => {
     console.log('App in client');
@@ -63,7 +65,7 @@
     <TrackerDataDisplay trackerData={$trackerData} />
   {:else}
     <p>会议结束后未结束记录</p>
-    <button on:click={handleEndRecord}>点此结束记录</button>
+    <button onclick={handleEndRecord}>点此结束记录</button>
   {/if}
 {:else}
   <p>暂无正在进展的记录</p>

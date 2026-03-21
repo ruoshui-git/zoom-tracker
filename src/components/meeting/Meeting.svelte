@@ -4,7 +4,6 @@
   import Loading from './Loading.svelte';
   import {
     initializeTrackerData,
-    isInitializingAppData,
     trackerData,
     userRole,
   } from '../../stores/zoom';
@@ -15,14 +14,14 @@
   import GetRoster from './GetRoster.svelte';
   import { handleEndRecord } from '../common/utils';
 
-  let initDone = false;
+  let initDone = $state(false);
 
   type mainClientConnectStatus =
     | '未连接'
     | '正在尝试连接'
     | '连接成功'
     | '连接失败';
-  let connectStatus: mainClientConnectStatus = '未连接';
+  let connectStatus = $state<mainClientConnectStatus>('未连接');
 
   async function connectMainClient() {
     connectStatus = '正在尝试连接';
@@ -52,7 +51,7 @@
   Zoom客户端连接：{connectStatus}
 </p>
 {#if connectStatus === '连接失败' || connectStatus === '未连接'}
-  <button on:click={connectMainClient}
+  <button onclick={connectMainClient}
     >再次尝试连接 Main Client（Zoom客户端）</button>
 {/if}
 

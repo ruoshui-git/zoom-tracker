@@ -2,14 +2,16 @@
   import { filterEntranceHistoryByName } from '../../lib/zoomUser';
   import type { EntranceHistoryItem } from '../../stores/zoom';
   import FilterInput from '../FilterInput.svelte';
-  export let entranceHistory: EntranceHistoryItem[];
 
-  let filterName = '';
+  let { entranceHistory }: { entranceHistory: EntranceHistoryItem[] } = $props();
 
-  $: filteredHistory =
+  let filterName = $state('');
+
+  let filteredHistory = $derived.by(() =>
     entranceHistory === undefined || entranceHistory.length === 0
       ? []
-      : filterEntranceHistoryByName(entranceHistory, filterName);
+      : filterEntranceHistoryByName(entranceHistory, filterName)
+  );
 </script>
 
 <h3>进出记录</h3>

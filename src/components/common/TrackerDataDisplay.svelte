@@ -1,14 +1,15 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
   import type { ITrackerAppData } from '../../stores/zoom';
   import EntranceHistoryDisplay from './EntranceHistoryDisplay.svelte';
   import RosterRecordsDisplay from './RosterRecordsDisplay.svelte';
   import SpeakerTimelineDisplay from './SpeakerTimelineDisplay.svelte';
   import { DateTime } from 'luxon';
 
-  export let trackerData: ITrackerAppData | undefined | null;
+  let { trackerData }: { trackerData: ITrackerAppData | undefined | null } = $props();
 
-  $: console.debug(trackerData);
+  $effect(() => {
+    console.debug(trackerData);
+  });
 
   // onMount(() => {
   //   console.log(
@@ -17,12 +18,12 @@
   //   );
   // });
 
-  let startTime: DateTime | undefined, endTime: DateTime | undefined;
-
-  $: if (trackerData) {
-    startTime = DateTime.fromISO(trackerData.startTime);
-    if (trackerData.endTime) endTime = DateTime.fromISO(trackerData.endTime);
-  }
+  let startTime = $derived.by(() =>
+    trackerData ? DateTime.fromISO(trackerData.startTime) : undefined
+  );
+  let endTime = $derived.by(() =>
+    trackerData?.endTime ? DateTime.fromISO(trackerData.endTime) : undefined
+  );
 </script>
 
 <main>

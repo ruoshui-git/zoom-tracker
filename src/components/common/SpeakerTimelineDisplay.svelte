@@ -5,7 +5,7 @@
   import { DateTime } from 'luxon';
   import type { ActiveSpeakerTimeline } from '../../stores/zoom';
 
-  export let timeline: ActiveSpeakerTimeline;
+  let { timeline }: { timeline: ActiveSpeakerTimeline } = $props();
 </script>
 
 <h3>开麦记录</h3>
