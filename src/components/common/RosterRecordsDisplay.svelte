@@ -1,7 +1,4 @@
 <script lang="ts">
-  import Drawer, { AppContent, Content } from '@smui/drawer';
-  import List, { Item, Text } from '@smui/list';
-  import { classMap } from '@smui/common/internal';
   import type { RosterRecord } from '../../stores/zoom';
   import RosterDisplay from './RosterDisplay.svelte';
   import { filterUsersByName } from '../../lib/zoomUser';
@@ -44,27 +41,27 @@
 </label>
 
 <div class="drawer-container">
-  <Drawer class={classMap({ 'my-resizable-bar': true })}>
-    <Content>
-      <List>
-        {#each rosters as roster, i}
-          <Item
-            on:click={(e) => {
-              e.preventDefault();
+  <div class="sidebar">
+    <ul class="roster-list">
+      {#each rosters as roster, i}
+        <li class="roster-item">
+          <button
+            class="roster-button"
+            class:active={currentIndex === i}
+            on:click={() => {
               currentIndex = i;
             }}
-            activated={currentIndex === i}
           >
-            <Text>{roster.timestamp}</Text>
-          </Item>
-        {:else}
-          <p>暂无人名记录。</p>
-        {/each}
-      </List>
-    </Content>
-  </Drawer>
+            {roster.timestamp}
+          </button>
+        </li>
+      {:else}
+        <p>暂无人名记录。</p>
+      {/each}
+    </ul>
+  </div>
 
-  <AppContent class="app-content">
+  <div class="app-content">
     <main class="main-content">
       {#if currentIndex !== undefined && filteredRoster !== undefined}
         <RosterDisplay roster={filteredRoster} />
@@ -72,38 +69,70 @@
         <p>暂未选择名单。</p>
       {/if}
     </main>
-  </AppContent>
+  </div>
 </div>
 
 <style>
-  /* These classes are only needed because the
-      drawer is in a container on the page. */
   .drawer-container {
     position: relative;
     display: flex;
-    /* height: 350px; */
-    /* width: 550px; */
     border: 1px solid
       var(--mdc-theme-text-hint-on-background, rgba(0, 0, 0, 0.1));
     overflow: hidden;
     z-index: 0;
     resize: both;
-
-    /* border: 1px solid; */
-    /* padding: 5px; */
-    /* resize: both; */
     min-height: 50vh;
     max-height: 90vh;
-    /* display: flex; */
-    /* justify-content: center; */
-    /* overflow: auto; */
     min-width: fit-content;
     max-width: 80vw;
     width: 75vw;
     height: 80vh;
   }
 
-  * :global(.app-content) {
+  .sidebar {
+    resize: horizontal;
+    overflow: auto;
+    min-width: 200px;
+    max-width: 400px;
+    width: 250px;
+    border-right: 1px solid var(--mdc-theme-text-hint-on-background, rgba(0, 0, 0, 0.1));
+    background-color: var(--surface, #1c1c1c);
+    color: var(--on-surface, #eeeeee);
+  }
+
+  .roster-list {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+  }
+
+  .roster-item {
+    border-bottom: 1px solid var(--mdc-theme-text-hint-on-background, rgba(0, 0, 0, 0.1));
+  }
+
+  .roster-button {
+    width: 100%;
+    padding: 12px 16px;
+    background: var(--surface, #1c1c1c);
+    border: none;
+    color: var(--on-surface, #eeeeee);
+    text-align: left;
+    cursor: pointer;
+    transition: background-color 0.2s;
+    font-size: inherit;
+    font-family: inherit;
+  }
+
+  .roster-button:hover {
+    background-color: var(--hover, rgba(255, 255, 255, 0.08));
+  }
+
+  .roster-button.active {
+    background-color: var(--mdc-theme-primary, #6200ee);
+    color: var(--mdc-theme-on-primary, #ffffff);
+  }
+
+  .app-content {
     flex: auto;
     overflow: auto;
     position: relative;
@@ -115,9 +144,5 @@
     padding: 16px;
     height: 100%;
     box-sizing: border-box;
-  }
-
-  :global(.my-resizable-bar) {
-    resize: horizontal;
   }
 </style>
