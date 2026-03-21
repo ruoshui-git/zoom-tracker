@@ -299,7 +299,23 @@ export async function ensureActiveSession(args: {
   const sessions = await db.sessions.toArray();
   const currentActive = sessions.find((session) => session.isActive);
   if (currentActive) {
-    return saveSession(currentActive);
+    const sameMeeting =
+      (args.meetingUUID &&
+        currentActive.meetingUUID &&
+        args.meetingUUID === currentActive.meetingUUID) ||
+      (args.meetingId &&
+        currentActive.meetingId &&
+        args.meetingId === currentActive.meetingId) ||
+      (!args.meetingUUID && !args.meetingId);
+
+    if (!sameMeeting) {
+      currentActive.isActive = false;
+      currentActive.endedAt = new Date().toISOString();
+      currentActive.needsExport = true;
+      await saveSession(currentActive);
+    } else {
+      return saveSession(currentActive);
+    }
   }
 
   const rosterPeople = await db.rosterPeople.toArray();

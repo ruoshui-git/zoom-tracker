@@ -1,7 +1,26 @@
 <script lang="ts">
   import { DateTime } from 'luxon';
-  import type { SessionRecord } from '../../lib/models';
+  import type { MatchStatus, SessionRecord } from '../../lib/models';
   import { exportSessionArtifacts } from '../../lib/repository';
+
+  const liveStatusLabels: Record<string, string> = {
+    present: '在会中',
+    missing: '缺席',
+    late: '迟到',
+    leftEarly: '早退/离开',
+    returnedAfterLongAbsence: '久离后返回',
+    guest: '来宾',
+    unmatched: '未匹配',
+  };
+
+  const matchStatusLabels: Record<MatchStatus, string> = {
+    'not-applicable': '不适用',
+    matched: '已匹配',
+    unmatched: '未匹配',
+    ambiguous: '候选过多',
+    guest: '来宾',
+    split: '多人共用',
+  };
 
   let { session }: { session: SessionRecord } = $props();
   let exportMessage = $state('');
@@ -17,6 +36,14 @@
     }
   }
 
+  function getLiveStatusLabel(value: string) {
+    return liveStatusLabels[value] ?? value;
+  }
+
+  function getMatchStatusLabel(value: MatchStatus) {
+    return matchStatusLabels[value] ?? value;
+  }
+
   let startTime = $derived(DateTime.fromISO(session.startedAt));
   let endTime = $derived(
     session.endedAt ? DateTime.fromISO(session.endedAt) : undefined
@@ -26,7 +53,7 @@
 <section class="session-detail">
   <div class="header-row">
     <div>
-      <h2>新档案会话</h2>
+      <h2>当前会话详情</h2>
       <p>会话编号：{session.sessionId}</p>
     </div>
     <button type="button" onclick={handleExport}>导出 JSON / CSV</button>
@@ -38,8 +65,8 @@
 
   <div class="summary-grid">
     <div><strong>模式：</strong>{session.mode === 'roster' ? '花名册模式' : '通用模式'}</div>
-    <div><strong>开始时间：</strong>{startTime.toISO()}</div>
-    <div><strong>结束时间：</strong>{endTime?.toISO() ?? '尚未结束'}</div>
+    <div><strong>开始时间：</strong>{startTime.toFormat('yyyy-LL-dd HH:mm:ss')}</div>
+    <div><strong>结束时间：</strong>{endTime?.toFormat('yyyy-LL-dd HH:mm:ss') ?? '尚未结束'}</div>
     <div><strong>需要导出：</strong>{session.needsExport ? '是' : '否'}</div>
     <div><strong>会议号：</strong>{session.meetingId ?? '未知'}</div>
     <div><strong>会议标题：</strong>{session.meetingTopic ?? '未知'}</div>
@@ -62,8 +89,8 @@
         <tr>
           <td>{row.canonicalName ?? '未匹配'}</td>
           <td>{row.zoomNames.join(' / ') || row.zoomName}</td>
-          <td>{row.currentStatus}</td>
-          <td>{row.matchStatus}</td>
+          <td>{getLiveStatusLabel(row.currentStatus)}</td>
+          <td>{getMatchStatusLabel(row.matchStatus)}</td>
           <td>{row.subgroup ?? ''}</td>
           <td>{row.totalPresenceMinutes}</td>
         </tr>
@@ -76,7 +103,8 @@
     <ul class="snapshot-list">
       {#each session.manualSnapshots as snapshot}
         <li>
-          <strong>{snapshot.timestamp}</strong>，共 {snapshot.participants.length} 人
+          <strong>{DateTime.fromISO(snapshot.timestamp).toFormat('yyyy-LL-dd HH:mm:ss')}</strong>
+          ，共 {snapshot.participants.length} 人
         </li>
       {/each}
     </ul>
