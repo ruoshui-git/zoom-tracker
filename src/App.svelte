@@ -8,6 +8,7 @@
   import Meeting from './components/meeting/Meeting.svelte';
   import Install from './components/Install.svelte';
   import Client from './components/mainClient/Client.svelte';
+  import ExportTray from './components/common/ExportTray.svelte';
 
   let context = $state<string | undefined>(undefined);
   // When isZoom === undefined, zoomSdk hasn't loaded yet! Don't set this value to `false` by default.
@@ -81,6 +82,8 @@
 
 <main>
   <h1>Zoom考勤</h1>
+
+  <ExportTray />
 
   {#if isZoom !== undefined}
     <Router {routes} />

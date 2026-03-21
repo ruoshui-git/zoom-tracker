@@ -1,3 +1,5 @@
+import { registerPendingExportFile } from './export-queue';
+
 export async function readTextFile(file: File): Promise<string> {
   const buffer = await file.arrayBuffer();
   const encodings = ['utf-8', 'gb18030'] as const;
@@ -20,11 +22,11 @@ export function downloadTextFile(
 ) {
   const blob = new Blob([content], { type: mimeType });
   const url = URL.createObjectURL(blob);
+  registerPendingExportFile({ filename, content, mimeType, url });
   const anchor = document.createElement('a');
   anchor.href = url;
   anchor.download = filename;
   document.body.appendChild(anchor);
   anchor.click();
   document.body.removeChild(anchor);
-  URL.revokeObjectURL(url);
 }

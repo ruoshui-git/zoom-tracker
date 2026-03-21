@@ -49,7 +49,7 @@
     isBusy = true;
     try {
       await action();
-      statusMessage = `${label}导出成功。`;
+      statusMessage = `${label}导出已生成。如果 Zoom 没有直接下载，请在页面上方的导出托盘中手动下载。`;
     } catch (error) {
       console.error(error);
       statusMessage = `${label}导出失败：${error instanceof Error ? error.message : String(error)}`;
@@ -135,10 +135,7 @@
       <h4>会议配置 JSON</h4>
       <div class="button-row">
         <button type="button" onclick={() => profilesInput?.click()}>导入</button>
-        <button
-          type="button"
-          onclick={() => handleExport(exportProfilesJson, '会议配置')}
-        >
+        <button type="button" onclick={() => handleExport(exportProfilesJson, '会议配置')}>
           导出
         </button>
       </div>

@@ -9,7 +9,8 @@
   async function handleExport() {
     try {
       await exportSessionArtifacts(Number(session.id));
-      exportMessage = '导出成功。';
+      exportMessage =
+        '导出文件已生成。如果 Zoom 没有直接下载，请在页面上方的导出托盘中手动下载。';
     } catch (error) {
       console.error(error);
       exportMessage = `导出失败：${error instanceof Error ? error.message : String(error)}`;
