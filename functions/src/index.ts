@@ -1,223 +1,429 @@
 import * as functions from "firebase-functions";
-// import * as admin from 'firebase-admin';
-import { initializeApp } from 'firebase-admin/app'
+import { initializeApp } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
-import axios from 'axios';
-import * as crypto from 'crypto';
-import { URL } from 'url';
-// import { defineSecret } from "firebase-functions/params";
-import { onCall, onRequest } from "firebase-functions/v2/https";
+import axios, { type AxiosError } from "axios";
+import * as crypto from "crypto";
+import { URL } from "url";
+import {
+  HttpsError,
+  onCall,
+  onRequest,
+  type CallableRequest,
+} from "firebase-functions/v2/https";
 
-// // Start writing functions
-// // https://firebase.google.com/docs/functions/typescript
-//
-// export const helloWorld = functions.https.onRequest((request, response) => {
-//   functions.logger.info("Hello logs!", {structuredData: true});
-//   response.send("Hello from Firebase!");
-// });
-
-const zoomHost = process.env.ZM_HOST || 'https://zoom.us';
-
+const DEFAULT_ZOOM_OAUTH_BASE_URL = "https://zoom.us";
+const DEFAULT_ZOOM_API_BASE_URL = "https://api.zoom.us";
+const STATE_TTL_MS = 15 * 60 * 1000;
 
 initializeApp();
 
 const firestore = getFirestore();
 
+type BrowserResponse = {
+  redirectUrl?: string;
+  statusCode?: number;
+  html?: string;
+};
 
-// admin.initializeApp();
-// if (!process.env.ZM_CLIENT_ID || !process.env.ZM_REDIRECT_URL) {
-//     throw Error("ZM_CLIENT_ID and ZM_REDIRECT_URL need to be set");
-// }
+type StoredInstallState = {
+  state: string;
+  verifier: string;
+  createdAt: number;
+};
 
-// const ZM_CLIENT_ID = defineSecret('ZM_CLIENT_ID');
-// const ZM_CLIENT_SECRET = defineSecret('ZM_CLIENT_SECRET');
+type FirestoreDocSnapshotLike = {
+  exists: boolean;
+  data(): Record<string, unknown> | undefined;
+};
 
-// returns a random string of format fmt
-const rand = (fmt: BufferEncoding | undefined, depth = 32) => crypto.randomBytes(depth).toString(fmt);
+type FirestoreDocRefLike = {
+  get(): Promise<FirestoreDocSnapshotLike>;
+  set(data: StoredInstallState): Promise<unknown>;
+  delete(): Promise<unknown>;
+};
 
-// returns a base64 encoded url
-const base64URL = (s: Buffer) =>
-    s.toString('base64')
-        .replace(/\+/g, '-')
-        .replace(/\//g, '_')
-        .replace(/=/g, '');
+type FirestoreLike = {
+  collection(name: string): {
+    doc(id: string): FirestoreDocRefLike;
+  };
+};
 
-const getDeeplink = async (token: String) => {
-    const { data } = await axios({
-        method: 'POST',
-        baseURL: zoomHost,
-        url: '/v2/zoomapp/deeplink',
-        data: {
-            action: JSON.stringify({
-                url: '/',
-                role_name: 'Owner',
-                verified: 1,
-                role_id: 0,
-            }),
-        },
-        headers: {
-            Authorization: `Bearer ${token}`,
-        },
-    });
+type LoggerLike = {
+  error(message: string, data?: Record<string, unknown>): void;
+};
 
-    return data.deeplink;
+type RedirectDeps = {
+  firestoreDb: FirestoreLike;
+  exchangeCodeForToken: (code: string, verifier: string) => Promise<string>;
+  fetchDeeplink: (token: string) => Promise<string>;
+  logger: LoggerLike;
+  now: () => number;
+};
+
+const rand = (fmt: BufferEncoding | undefined, depth = 32) =>
+  crypto.randomBytes(depth).toString(fmt);
+
+export const base64URL = (buffer: Buffer) =>
+  buffer
+    .toString("base64")
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_")
+    .replace(/=/g, "");
+
+export const createCodeChallenge = (verifier: string) =>
+  base64URL(crypto.createHash("sha256").update(verifier).digest());
+
+const getZoomBaseUrls = () => ({
+  oauthBaseUrl:
+    process.env.ZM_OAUTH_BASE_URL || DEFAULT_ZOOM_OAUTH_BASE_URL,
+  apiBaseUrl: process.env.ZM_API_BASE_URL || DEFAULT_ZOOM_API_BASE_URL,
+});
+
+const requireEnv = (name: string) => {
+  const value = process.env[name];
+  if (!value) {
+    throw new Error(`Missing required environment variable "${name}"`);
+  }
+  return value;
+};
+
+const getConfig = () => {
+  const { oauthBaseUrl, apiBaseUrl } = getZoomBaseUrls();
+  return {
+    oauthBaseUrl,
+    apiBaseUrl,
+    clientId: requireEnv("ZM_CLIENT_ID"),
+    clientSecret: requireEnv("ZM_CLIENT_SECRET"),
+    redirectUrl: requireEnv("ZM_REDIRECT_URL"),
+  };
+};
+
+const getDeeplink = async (token: string) => {
+  const { apiBaseUrl } = getConfig();
+  const { data } = await axios({
+    method: "POST",
+    baseURL: apiBaseUrl,
+    url: "/v2/zoomapp/deeplink",
+    data: {
+      action: JSON.stringify({
+        url: "/",
+        role_name: "Owner",
+        verified: 1,
+        role_id: 0,
+      }),
+    },
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  });
+
+  if (!data?.deeplink || typeof data.deeplink !== "string") {
+    throw new Error("Zoom deeplink response did not include a deeplink URL.");
+  }
+
+  return data.deeplink;
 };
 
 const getToken = async (code: string, verifier: string) => {
+  const { oauthBaseUrl, redirectUrl, clientId, clientSecret } = getConfig();
+  const { data } = await axios({
+    method: "POST",
+    baseURL: oauthBaseUrl,
+    url: "/oauth/token",
+    data: new URLSearchParams({
+      code,
+      redirect_uri: redirectUrl,
+      code_verifier: verifier,
+      grant_type: "authorization_code",
+    }).toString(),
+    headers: {
+      "Content-Type": "application/x-www-form-urlencoded",
+    },
+    auth: {
+      username: clientId,
+      password: clientSecret,
+    },
+  });
 
-    const { data } = await axios({
-        method: 'POST',
-        baseURL: zoomHost,
-        url: '/oauth/token',
-        data: new URLSearchParams({
-            code,
-            redirect_uri: process.env.ZM_REDIRECT_URL!,
-            code_verifier: verifier,
-            grant_type: 'authorization_code',
-        }).toString(),
-        headers: {
-            'Content-Type': 'application/x-www-form-urlencoded',
-        },
-        auth: {
-            // username: ZM_CLIENT_ID.value(),
-            // password: ZM_CLIENT_SECRET.value(),
-            username: process.env.ZM_CLIENT_ID!,
-            password: process.env.ZM_CLIENT_SECRET!,
-        },
-    });
+  if (!data?.access_token || typeof data.access_token !== "string") {
+    throw new Error("Zoom token response did not include an access token.");
+  }
 
-    return data.access_token;
+  return data.access_token;
 };
 
-const checkQuery = (name: string, val: any, res: functions.Response<any>, type = 'string') => {
-    const isValid = (val && typeof val === type);
-    if (!isValid) res.status(400).send(`required query parameter "${name}" was not found`);
-    return isValid;
-};
+const getQueryString = (value: unknown) =>
+  typeof value === "string" ? value : null;
 
-export const install = onCall(async (req) => {
+const escapeHtml = (value: string) =>
+  value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
 
-    // if (!context.auth) {
-    //     console.log("context.auth not defined. Setting to `test`.")
-    //     // @ts-ignore
-    //     context.auth = { uid: 'test' };
-    // } else {
-    //     console.log(`auth: ${JSON.stringify(context.auth)}`);
-    // }
-    console.log(`auth: ${JSON.stringify(req.auth)}`);
+const renderHtmlPage = (title: string, body: string) => `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>${escapeHtml(title)}</title>
+    <style>
+      body { font-family: Arial, sans-serif; margin: 0; background: #f7f9fc; color: #1f2937; }
+      main { max-width: 560px; margin: 8vh auto; background: white; padding: 32px; border-radius: 16px; box-shadow: 0 10px 30px rgba(15, 23, 42, 0.08); }
+      h1 { margin-top: 0; }
+      p { line-height: 1.5; }
+      a { color: #0f6cbd; }
+    </style>
+  </head>
+  <body>
+    <main>
+      ${body}
+    </main>
+  </body>
+</html>`;
 
-    // generate a random state and verifier
-    const state = `${rand('base64')}:${req.auth!.uid}`;
-    const verifier = rand('ascii');
-
-    // create a code challenge using the S256 method
-    const digest = crypto
-        .createHash('sha256')
-        .update(verifier)
-        .digest('base64')
-        .toString();
-
-    const challenge = base64URL(Buffer.from(digest));
-
-    // get the Firebase UID for later
-    const uid = req.auth!.uid;
-
-    // build our request to the Zoom OAuth authorization API
-    const url = new URL('/oauth/authorize', zoomHost);
-
-
-    url.searchParams.set('response_type', 'code');
-    url.searchParams.set('client_id', process.env.ZM_CLIENT_ID!);
-    url.searchParams.set('redirect_uri', process.env.ZM_REDIRECT_URL!);
-    url.searchParams.set('code_challenge', challenge);
-    url.searchParams.set('code_challenge_method', 'S256');
-    url.searchParams.set('state', state);
-
-    // Store our unique state and verifier at this UID
-    await firestore
-        .collection('users')
-        .doc(uid)
-        .set({
-            state,
-            verifier,
-        });
-
-    console.log('url.href=', url.href);
-
-    return url.href;
+const htmlError = (
+  statusCode: number,
+  title: string,
+  message: string,
+): BrowserResponse => ({
+  statusCode,
+  html: renderHtmlPage(
+    title,
+    `<h1>${escapeHtml(title)}</h1><p>${escapeHtml(message)}</p>`,
+  ),
 });
 
-export const redirectURL = onRequest(
-    { cors: true },
-    async (req, res) => {
-        // res.set('Access-Control-Allow-Origin', '*');
-        const code = req.query.code;
-        const stateQuery = req.query.state;
+const htmlZoomLaunchFallback = (deeplink: string): BrowserResponse => ({
+  html: renderHtmlPage(
+    "Opening Zoom",
+    `<h1>Opening Zoom</h1><p>If Zoom did not open automatically, use this link:</p><p><a href="${escapeHtml(deeplink)}">Open in Zoom</a></p>`,
+  ),
+});
 
-        // make sure we were passed valid code and state values
-        if (!checkQuery('code', code, res)) return;
-        if (!checkQuery('state', stateQuery, res)) return;
+const parseStateUid = (stateQuery: string) => {
+  const separatorIndex = stateQuery.lastIndexOf(":");
+  if (separatorIndex <= 0 || separatorIndex === stateQuery.length - 1) {
+    return null;
+  }
 
-        // state query follows the format [state]:[firebase uid]
-        // we need to split it to get both
+  return {
+    state: stateQuery,
+    uid: stateQuery.slice(separatorIndex + 1),
+  };
+};
 
-        const splitQuery = (<string>stateQuery).split(':');
-        if (splitQuery.length !== 2) {
-            res.status(500).send('Firebase UID not found in state');
-            return;
-        }
+const validateStoredState = (
+  data: Record<string, unknown> | undefined,
+  stateQuery: string,
+  now: number,
+): BrowserResponse | { verifier: string } => {
+  if (!data) {
+    return htmlError(400, "Authentication Error", "Install state was not found.");
+  }
 
-        const uid = splitQuery[1];
+  const state = typeof data.state === "string" ? data.state : null;
+  const verifier = typeof data.verifier === "string" ? data.verifier : null;
+  const createdAt = typeof data.createdAt === "number" ? data.createdAt : null;
 
+  if (!state || state !== stateQuery) {
+    return htmlError(401, "Authentication Error", "State validation failed.");
+  }
 
-        try {
-            // get our state and verifier stored in firestore
-            const doc = await firestore
-                .collection('users')
-                .doc(uid)
-                .get();
+  if (!verifier) {
+    return htmlError(
+      400,
+      "Authentication Error",
+      "Code verifier was missing for this install attempt.",
+    );
+  }
 
-            const state = doc.get('state');
-            const verifier = doc.get('verifier');
+  if (createdAt !== null && now - createdAt > STATE_TTL_MS) {
+    return htmlError(
+      401,
+      "Authentication Error",
+      "This install attempt expired. Please start the Zoom app install again.",
+    );
+  }
 
-            // check that we were passed valid state and verifier queries
-            if (!state || stateQuery !== state) {
-                res.status(400).send('invalid state parameter')
-                return;
-            }
+  return { verifier };
+};
 
-            if (!verifier) {
-                res.status(500).send('invalid code verifier');
-                return;
-            }
+const isBrowserResponse = (
+  value: BrowserResponse | { verifier: string },
+): value is BrowserResponse => "redirectUrl" in value || "statusCode" in value || "html" in value;
 
-            // use our code and verifier to get a token
-            const accessToken = await getToken(<string>code, verifier);
+const serializeAxiosError = (error: unknown) => {
+  if (!axios.isAxiosError(error)) {
+    return {
+      message: error instanceof Error ? error.message : String(error),
+    };
+  }
 
-            // use our access token to get a deeplink
-            const deeplink = await getDeeplink(accessToken);
+  const axiosError = error as AxiosError;
+  return {
+    message: axiosError.message,
+    code: axiosError.code,
+    status: axiosError.response?.status,
+    statusText: axiosError.response?.statusText,
+    data: axiosError.response?.data,
+    url: axiosError.config?.url,
+    method: axiosError.config?.method,
+    baseURL: axiosError.config?.baseURL,
+  };
+};
 
-            // open our app in Zoom
-            res.redirect(deeplink);
-        } catch (e: any) {
-            res.status(500).send(JSON.stringify(e, null, 2));
-            return;
-        }
-    });
+export const buildInstallUrl = (args: {
+  uid: string;
+  clientId: string;
+  redirectUrl: string;
+  oauthBaseUrl: string;
+  stateToken: string;
+  verifier: string;
+}) => {
+  const state = `${args.stateToken}:${args.uid}`;
+  const url = new URL("/oauth/authorize", args.oauthBaseUrl);
+  url.searchParams.set("response_type", "code");
+  url.searchParams.set("client_id", args.clientId);
+  url.searchParams.set("redirect_uri", args.redirectUrl);
+  url.searchParams.set("code_challenge", createCodeChallenge(args.verifier));
+  url.searchParams.set("code_challenge_method", "S256");
+  url.searchParams.set("state", state);
 
-// Take the text parameter passed to this HTTP endpoint and insert it into
-// Firestore under the path /messages/:documentId/original
+  return {
+    url: url.href,
+    state,
+    verifier: args.verifier,
+  };
+};
+
+export const createRedirectHandler = (deps: RedirectDeps) => {
+  return async (req: functions.Request): Promise<BrowserResponse> => {
+    const code = getQueryString(req.query.code);
+    const stateQuery = getQueryString(req.query.state);
+
+    if (!code) {
+      return htmlError(400, "Authentication Error", 'Missing query parameter "code".');
+    }
+
+    if (!stateQuery) {
+      return htmlError(400, "Authentication Error", 'Missing query parameter "state".');
+    }
+
+    const parsedState = parseStateUid(stateQuery);
+    if (!parsedState) {
+      return htmlError(
+        400,
+        "Authentication Error",
+        "Firebase UID was not found in the state parameter.",
+      );
+    }
+
+    const userDoc = await deps.firestoreDb.collection("users").doc(parsedState.uid).get();
+    if (!userDoc.exists) {
+      return htmlError(400, "Authentication Error", "Install state was not found.");
+    }
+
+    const stateCheck = validateStoredState(userDoc.data(), stateQuery, deps.now());
+    if (isBrowserResponse(stateCheck)) {
+      return stateCheck;
+    }
+
+    try {
+      const accessToken = await deps.exchangeCodeForToken(code, stateCheck.verifier);
+      const deeplink = await deps.fetchDeeplink(accessToken);
+
+      await deps.firestoreDb.collection("users").doc(parsedState.uid).delete();
+
+      return {
+        redirectUrl: deeplink,
+      };
+    } catch (error) {
+      deps.logger.error("Zoom OAuth redirect failed", serializeAxiosError(error));
+
+      const fallbackMessage =
+        "Zoom completed the install, but the app launch handoff failed. Please try again or review the function logs for the upstream Zoom error.";
+      return htmlError(502, "Unable To Open Zoom", fallbackMessage);
+    }
+  };
+};
+
+const sendBrowserResponse = (
+  browserResponse: BrowserResponse,
+  res: functions.Response<unknown>,
+) => {
+  if (browserResponse.redirectUrl) {
+    res
+      .status(303)
+      .set("Location", browserResponse.redirectUrl)
+      .send(
+        htmlZoomLaunchFallback(browserResponse.redirectUrl).html,
+      );
+    return;
+  }
+
+  res
+    .status(browserResponse.statusCode || 200)
+    .contentType("text/html; charset=utf-8")
+    .send(browserResponse.html || "");
+};
+
+export const install = onCall(async (req: CallableRequest) => {
+  if (!req.auth?.uid) {
+    throw new HttpsError("unauthenticated", "A signed-in Firebase user is required.");
+  }
+
+  const { clientId, redirectUrl, oauthBaseUrl } = getConfig();
+  const verifier = rand("ascii");
+  const installRequest = buildInstallUrl({
+    uid: req.auth.uid,
+    clientId,
+    redirectUrl,
+    oauthBaseUrl,
+    stateToken: rand("base64"),
+    verifier,
+  });
+
+  const payload: StoredInstallState = {
+    state: installRequest.state,
+    verifier: installRequest.verifier,
+    createdAt: Date.now(),
+  };
+
+  await firestore.collection("users").doc(req.auth.uid).set(payload);
+
+  functions.logger.info("Generated Zoom install URL", {
+    uid: req.auth.uid,
+    redirectUrl,
+    oauthBaseUrl,
+  });
+
+  return installRequest.url;
+});
+
+const redirectHandler = createRedirectHandler({
+  firestoreDb: firestore as FirestoreLike,
+  exchangeCodeForToken: getToken,
+  fetchDeeplink: getDeeplink,
+  logger: functions.logger,
+  now: () => Date.now(),
+});
+
+export const redirectURL = onRequest({ cors: true }, async (req, res) => {
+  const browserResponse = await redirectHandler(req);
+  sendBrowserResponse(browserResponse, res);
+});
+
 export const addmessage = onRequest(async (req, res) => {
-    // Grab the text parameter.
-    const original = req.query.text;
-    // Push the new message into Firestore using the Firebase Admin SDK.
-    const writeResult = await getFirestore()
-        .collection("messages")
-        .add({ original: original });
-    // Send back a message that we've successfully written the message
-    res.json({ result: `Message with ID: ${writeResult.id} added.` });
+  const original = req.query.text;
+  const writeResult = await getFirestore()
+    .collection("messages")
+    .add({ original });
+  res.json({ result: `Message with ID: ${writeResult.id} added.` });
 });
 
-export const webhook = onRequest(async (req, res) => {
-    
-})
+export const webhook = onRequest(async (_req, res) => {
+  res.status(501).send("Not implemented");
+});
