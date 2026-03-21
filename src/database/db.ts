@@ -1,5 +1,11 @@
 import Dexie, { type Table } from 'dexie';
 
+import type {
+  AliasMapping,
+  MeetingProfile,
+  RosterPerson,
+  SessionRecord,
+} from '../lib/models';
 import { type ITrackerAppData } from '../stores/zoom';
 
 if (process.env.NODE_ENV !== 'production') {
@@ -7,9 +13,12 @@ if (process.env.NODE_ENV !== 'production') {
 }
 
 export class MySubClassedDexie extends Dexie {
-  // 'rosterRecords' is added by dexie when declaring the stores()
-  // We just tell the typing system this is the case
   trackerDataTb!: Table<ITrackerAppData>;
+  sessions!: Table<SessionRecord>;
+  rosterPeople!: Table<RosterPerson>;
+  aliasMappings!: Table<AliasMapping>;
+  meetingProfiles!: Table<MeetingProfile>;
+  appMeta!: Table<{ key: string; value: unknown; updatedAt: string }>;
 
   constructor() {
     super('trackerDatabase');
@@ -17,7 +26,16 @@ export class MySubClassedDexie extends Dexie {
       trackerDataTb: '++id, startTime, endTime, [id+startTime+endTime]', // Primary key and indexed props
       rosterRecords: null,
     });
-    // this.trackerDataTb.mapToClass(TrackerAppData);
+    this.version(4).stores({
+      trackerDataTb: '++id, startTime, endTime, [id+startTime+endTime]',
+      rosterRecords: null,
+      sessions:
+        '++id, sessionId, isActive, needsExport, startedAt, endedAt, meetingUUID, meetingId, selectedProfileId',
+      rosterPeople: '&personId, canonicalName, canonicalPinyin, subgroup, attendanceTier, active',
+      aliasMappings: '++id, zoomName, personId, [zoomName+personId], source',
+      meetingProfiles: '&id, name, active',
+      appMeta: '&key',
+    });
   }
 }
 

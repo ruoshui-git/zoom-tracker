@@ -10,6 +10,7 @@
 
   import zoomSdk from '@zoom/appssdk';
 
+  import ConfigManager from '../common/ConfigManager.svelte';
   import TrackerDataDisplay from '../common/TrackerDataDisplay.svelte';
   import GetRoster from './GetRoster.svelte';
   import { handleEndRecord } from '../common/utils';
@@ -75,6 +76,7 @@
     </Paper>
   {/if} -->
   {#if initDone}
+    <ConfigManager />
     <GetRoster />
     <TrackerDataDisplay trackerData={$trackerData} />
   {:else}

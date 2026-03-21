@@ -1,0 +1,32 @@
+import Papa, { type ParseError } from 'papaparse';
+
+export function parseCsvToObjects<T extends Record<string, string>>(text: string) {
+  const result = Papa.parse<T>(text.replace(/^\uFEFF/, ''), {
+    header: true,
+    skipEmptyLines: 'greedy',
+  });
+
+  if (result.errors.length > 0) {
+    throw new Error(
+      result.errors.map((error: ParseError) => error.message).join('; ')
+    );
+  }
+
+  return result.data;
+}
+
+export function serializeCsv<T extends object>(
+  rows: T[],
+  columns: Array<{ key: keyof T; label: string }>
+) {
+  const normalizedRows = rows.map((row) => {
+    const output: Record<string, string> = {};
+    for (const column of columns) {
+      const value = row[column.key];
+      output[column.label] = value === undefined || value === null ? '' : String(value);
+    }
+    return output;
+  });
+
+  return `\uFEFF${Papa.unparse(normalizedRows)}`;
+}

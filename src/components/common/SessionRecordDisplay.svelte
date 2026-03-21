@@ -1,0 +1,136 @@
+<script lang="ts">
+  import { DateTime } from 'luxon';
+  import type { SessionRecord } from '../../lib/models';
+  import { exportSessionArtifacts } from '../../lib/repository';
+
+  let { session }: { session: SessionRecord } = $props();
+  let exportMessage = $state('');
+
+  async function handleExport() {
+    try {
+      await exportSessionArtifacts(Number(session.id));
+      exportMessage = '导出成功。';
+    } catch (error) {
+      console.error(error);
+      exportMessage = `导出失败：${error instanceof Error ? error.message : String(error)}`;
+    }
+  }
+
+  let startTime = $derived(DateTime.fromISO(session.startedAt));
+  let endTime = $derived(
+    session.endedAt ? DateTime.fromISO(session.endedAt) : undefined
+  );
+</script>
+
+<section class="session-detail">
+  <div class="header-row">
+    <div>
+      <h2>新档案会话</h2>
+      <p>会话编号：{session.sessionId}</p>
+    </div>
+    <button type="button" onclick={handleExport}>导出 JSON / CSV</button>
+  </div>
+
+  {#if exportMessage}
+    <p class="status">{exportMessage}</p>
+  {/if}
+
+  <div class="summary-grid">
+    <div><strong>模式：</strong>{session.mode === 'roster' ? '花名册模式' : '通用模式'}</div>
+    <div><strong>开始时间：</strong>{startTime.toISO()}</div>
+    <div><strong>结束时间：</strong>{endTime?.toISO() ?? '尚未结束'}</div>
+    <div><strong>需要导出：</strong>{session.needsExport ? '是' : '否'}</div>
+    <div><strong>会议号：</strong>{session.meetingId ?? '未知'}</div>
+    <div><strong>会议标题：</strong>{session.meetingTopic ?? '未知'}</div>
+  </div>
+
+  <h3>出席状态</h3>
+  <table>
+    <thead>
+      <tr>
+        <th scope="col">姓名</th>
+        <th scope="col">Zoom 名称</th>
+        <th scope="col">状态</th>
+        <th scope="col">匹配</th>
+        <th scope="col">组别</th>
+        <th scope="col">在线分钟</th>
+      </tr>
+    </thead>
+    <tbody>
+      {#each session.derivedRows as row}
+        <tr>
+          <td>{row.canonicalName ?? '未匹配'}</td>
+          <td>{row.zoomNames.join(' / ') || row.zoomName}</td>
+          <td>{row.currentStatus}</td>
+          <td>{row.matchStatus}</td>
+          <td>{row.subgroup ?? ''}</td>
+          <td>{row.totalPresenceMinutes}</td>
+        </tr>
+      {/each}
+    </tbody>
+  </table>
+
+  <h3>手动快照</h3>
+  {#if session.manualSnapshots.length > 0}
+    <ul class="snapshot-list">
+      {#each session.manualSnapshots as snapshot}
+        <li>
+          <strong>{snapshot.timestamp}</strong>，共 {snapshot.participants.length} 人
+        </li>
+      {/each}
+    </ul>
+  {:else}
+    <p>暂无手动快照。</p>
+  {/if}
+</section>
+
+<style>
+  .session-detail {
+    margin-top: 1rem;
+    padding: 1rem;
+    border: 1px solid #d1d9e6;
+    border-radius: 14px;
+    text-align: left;
+  }
+
+  .header-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 1rem;
+  }
+
+  .header-row h2,
+  .header-row p,
+  .session-detail h3 {
+    margin: 0 0 0.5rem;
+  }
+
+  .summary-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 0.6rem;
+    margin: 1rem 0;
+  }
+
+  table,
+  th,
+  td {
+    border: 1px solid;
+    padding: 5px;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  .snapshot-list {
+    margin: 0;
+    padding-left: 1.25rem;
+  }
+
+  .status {
+    color: #0b5cab;
+  }
+</style>

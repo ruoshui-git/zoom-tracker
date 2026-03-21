@@ -1,0 +1,532 @@
+import { DateTime } from 'luxon';
+import type {
+  AliasMapping,
+  AttendanceRow,
+  MatchStatus,
+  MeetingProfile,
+  ReconciliationDecision,
+  RosterPerson,
+  SessionEvent,
+  SessionMode,
+  SessionRecord,
+  SnapshotParticipant,
+  ZoomParticipantRecord,
+} from './models';
+import {
+  DEFAULT_PROFILE,
+  DEFAULT_RETURN_WINDOW_MINUTES,
+  type LiveStatus,
+} from './models';
+import { isLikelySharedName, normalizeName } from './name-utils';
+
+export interface NameMatchResult {
+  matchStatus: MatchStatus;
+  person?: RosterPerson;
+  people?: RosterPerson[];
+}
+
+interface ObservedState {
+  zoomName: string;
+  participantUUID: string;
+  currentLocation?: ZoomParticipantRecord['location'];
+  isPresent: boolean;
+  firstJoinAt?: string;
+  lastSeenAt?: string;
+  lastLeaveAt?: string;
+  currentPresenceStartedAt?: string;
+  totalPresenceMs: number;
+  absenceCount: number;
+  returnedAfterLongAbsence: boolean;
+}
+
+function getDecisionForName(
+  zoomName: string,
+  decisions: ReconciliationDecision[]
+): ReconciliationDecision | undefined {
+  const key = normalizeName(zoomName);
+  return [...decisions]
+    .reverse()
+    .find((decision) => normalizeName(decision.zoomName) === key);
+}
+
+function uniquePeopleById(people: RosterPerson[]): RosterPerson[] {
+  const seen = new Set<string>();
+  return people.filter((person) => {
+    if (seen.has(person.personId)) {
+      return false;
+    }
+    seen.add(person.personId);
+    return true;
+  });
+}
+
+function candidatePeople(
+  zoomName: string,
+  rosterPeople: RosterPerson[],
+  aliasMappings: AliasMapping[]
+): RosterPerson[] {
+  const normalizedZoomName = normalizeName(zoomName);
+  const aliasPersonIds = aliasMappings
+    .filter((alias) => normalizeName(alias.zoomName) === normalizedZoomName)
+    .map((alias) => alias.personId);
+
+  const exactMatches = rosterPeople.filter((person) => {
+    const canonicalName = normalizeName(person.canonicalName);
+    const canonicalPinyin = normalizeName(person.canonicalPinyin);
+    return (
+      canonicalName === normalizedZoomName || canonicalPinyin === normalizedZoomName
+    );
+  });
+
+  return uniquePeopleById(
+    rosterPeople
+      .filter((person) => aliasPersonIds.includes(person.personId))
+      .concat(exactMatches)
+  );
+}
+
+export function matchZoomNameToRoster(
+  zoomName: string,
+  rosterPeople: RosterPerson[],
+  aliasMappings: AliasMapping[],
+  decisions: ReconciliationDecision[]
+): NameMatchResult {
+  const decision = getDecisionForName(zoomName, decisions);
+  if (decision?.action === 'guest') {
+    return { matchStatus: 'guest' };
+  }
+
+  if (
+    (decision?.action === 'match' || decision?.action === 'provisional') &&
+    decision.personId
+  ) {
+    const person = rosterPeople.find((row) => row.personId === decision.personId);
+    if (person) {
+      return { matchStatus: 'matched', person };
+    }
+  }
+
+  if (decision?.action === 'split' && decision.splitPersonIds?.length) {
+    const people = uniquePeopleById(
+      decision.splitPersonIds
+        .map((personId) => rosterPeople.find((row) => row.personId === personId))
+        .filter((person): person is RosterPerson => Boolean(person))
+    );
+    if (people.length > 0) {
+      return { matchStatus: 'split', people };
+    }
+  }
+
+  const candidates = candidatePeople(zoomName, rosterPeople, aliasMappings);
+  if (candidates.length === 1) {
+    return { matchStatus: 'matched', person: candidates[0] };
+  }
+  if (candidates.length > 1) {
+    return { matchStatus: 'ambiguous', people: candidates };
+  }
+
+  return { matchStatus: 'unmatched' };
+}
+
+export function annotateSnapshotParticipants(
+  participants: ZoomParticipantRecord[],
+  rosterPeople: RosterPerson[],
+  aliasMappings: AliasMapping[],
+  decisions: ReconciliationDecision[]
+): SnapshotParticipant[] {
+  return participants.map((participant) => {
+    const match = matchZoomNameToRoster(
+      participant.screenName,
+      rosterPeople,
+      aliasMappings,
+      decisions
+    );
+
+    return {
+      ...participant,
+      matchedPersonId: match.person?.personId,
+      matchedCanonicalName: match.person?.canonicalName,
+      matchStatus: match.matchStatus,
+    };
+  });
+}
+
+export function getProfileById(
+  profiles: MeetingProfile[],
+  profileId?: string
+): MeetingProfile {
+  return profiles.find((profile) => profile.id === profileId) ?? DEFAULT_PROFILE;
+}
+
+export function guessMeetingProfile(
+  meetingId: string | undefined,
+  meetingTopic: string | undefined,
+  profiles: MeetingProfile[]
+) {
+  if (!profiles.length) {
+    return {};
+  }
+
+  if (meetingId) {
+    const exact = profiles.find(
+      (profile) => profile.active && profile.meetingIds.includes(meetingId)
+    );
+    if (exact) {
+      return { profileId: exact.id, reason: `根据会议号 ${meetingId} 自动匹配` };
+    }
+  }
+
+  const normalizedTopic = (meetingTopic ?? '').toLowerCase();
+  const topicMatch = profiles.find(
+    (profile) =>
+      profile.active &&
+      profile.topicKeywords.some((keyword) =>
+        normalizedTopic.includes(keyword.toLowerCase())
+      )
+  );
+
+  if (topicMatch) {
+    return {
+      profileId: topicMatch.id,
+      reason: `根据会议标题“${meetingTopic}”自动匹配`,
+    };
+  }
+
+  return {};
+}
+
+function profileAppliesToPerson(profile: MeetingProfile, person: RosterPerson): boolean {
+  const subgroupMatch =
+    profile.includedSubgroups.length === 0 ||
+    profile.includedSubgroups.includes(person.subgroup);
+  const tierMatch =
+    profile.includedAttendanceTiers.length === 0 ||
+    profile.includedAttendanceTiers.includes(person.attendanceTier);
+  return subgroupMatch && tierMatch;
+}
+
+function ensureObservedState(
+  states: Map<string, ObservedState>,
+  event: SessionEvent
+): ObservedState {
+  const key = normalizeName(event.participant.screenName);
+  const existing = states.get(key);
+  if (existing) {
+    return existing;
+  }
+
+  const state: ObservedState = {
+    zoomName: event.participant.screenName,
+    participantUUID: event.participant.participantUUID,
+    isPresent: false,
+    totalPresenceMs: 0,
+    absenceCount: 0,
+    returnedAfterLongAbsence: false,
+  };
+  states.set(key, state);
+  return state;
+}
+
+function applyJoinLikeEvent(
+  state: ObservedState,
+  event: SessionEvent,
+  returnWindowMinutes: number
+) {
+  state.zoomName = event.participant.screenName;
+  state.participantUUID = event.participant.participantUUID;
+  state.currentLocation = event.participant.location;
+
+  if (!state.firstJoinAt) {
+    state.firstJoinAt = event.timestamp;
+  }
+
+  if (!state.isPresent && state.lastLeaveAt) {
+    const absenceMs =
+      DateTime.fromISO(event.timestamp).toMillis() -
+      DateTime.fromISO(state.lastLeaveAt).toMillis();
+    if (absenceMs > returnWindowMinutes * 60 * 1000) {
+      state.returnedAfterLongAbsence = true;
+    }
+  }
+
+  if (!state.isPresent) {
+    state.currentPresenceStartedAt = event.timestamp;
+  }
+
+  state.isPresent = true;
+  state.lastSeenAt = event.timestamp;
+}
+
+function applyLeaveLikeEvent(state: ObservedState, event: SessionEvent) {
+  state.zoomName = event.participant.screenName;
+  state.participantUUID = event.participant.participantUUID;
+  state.lastSeenAt = event.timestamp;
+
+  if (state.isPresent && state.currentPresenceStartedAt) {
+    state.totalPresenceMs +=
+      DateTime.fromISO(event.timestamp).toMillis() -
+      DateTime.fromISO(state.currentPresenceStartedAt).toMillis();
+    state.absenceCount += 1;
+  }
+
+  state.isPresent = false;
+  state.currentLocation = undefined;
+  state.currentPresenceStartedAt = undefined;
+  state.lastLeaveAt = event.timestamp;
+}
+
+function buildObservedStates(
+  events: SessionEvent[],
+  returnWindowMinutes: number,
+  referenceTime: string
+) {
+  const states = new Map<string, ObservedState>();
+
+  for (const event of [...events].sort((left, right) =>
+    left.timestamp.localeCompare(right.timestamp)
+  )) {
+    const state = ensureObservedState(states, event);
+    switch (event.type) {
+      case 'joinedBefore':
+      case 'join':
+      case 'waitingRoomJoinFromOutside':
+      case 'waitingRoomJoinFromMeeting':
+      case 'waitingRoomJoinedBefore':
+        applyJoinLikeEvent(state, event, returnWindowMinutes);
+        break;
+      case 'leave':
+      case 'waitingRoomLeave':
+        applyLeaveLikeEvent(state, event);
+        break;
+    }
+  }
+
+  const referenceMillis = DateTime.fromISO(referenceTime).toMillis();
+  for (const state of states.values()) {
+    if (state.isPresent && state.currentPresenceStartedAt) {
+      state.totalPresenceMs +=
+        referenceMillis - DateTime.fromISO(state.currentPresenceStartedAt).toMillis();
+    }
+  }
+
+  return states;
+}
+
+function resolveCurrentStatus(
+  baseStatus: LiveStatus,
+  isExpected: boolean,
+  wasLate: boolean,
+  isPresent: boolean,
+  hasBeenSeen: boolean
+): LiveStatus {
+  if (isExpected && !hasBeenSeen) {
+    return 'missing';
+  }
+
+  if (!isPresent && hasBeenSeen && baseStatus !== 'guest') {
+    return 'leftEarly';
+  }
+
+  if (baseStatus === 'present' && wasLate) {
+    return 'late';
+  }
+
+  return baseStatus;
+}
+
+function buildRowsForObservedState(args: {
+  state: ObservedState;
+  profile: MeetingProfile;
+  mode: SessionMode;
+  rosterPeople: RosterPerson[];
+  aliasMappings: AliasMapping[];
+  decisions: ReconciliationDecision[];
+  sessionStartedAt: string;
+}): AttendanceRow[] {
+  const { state, profile, mode, rosterPeople, aliasMappings, decisions, sessionStartedAt } =
+    args;
+  const match =
+    mode === 'roster'
+      ? matchZoomNameToRoster(state.zoomName, rosterPeople, aliasMappings, decisions)
+      : { matchStatus: 'not-applicable' as MatchStatus };
+
+  const wasLate =
+    Boolean(state.firstJoinAt) &&
+    DateTime.fromISO(state.firstJoinAt as string) >
+      DateTime.fromISO(sessionStartedAt).plus({ minutes: profile.lateAfterMinutes });
+
+  const baseStatus: LiveStatus = state.isPresent
+    ? state.returnedAfterLongAbsence
+      ? 'returnedAfterLongAbsence'
+      : 'present'
+    : 'leftEarly';
+
+  const common = {
+    zoomName: state.zoomName,
+    zoomNames: [state.zoomName],
+    firstJoinAt: state.firstJoinAt,
+    lastSeenAt: state.lastSeenAt,
+    totalPresenceMinutes: Math.round(state.totalPresenceMs / 60000),
+    absenceCount: state.absenceCount,
+    isCurrentlyPresent: state.isPresent,
+    currentLocation: state.currentLocation,
+    sharedName: isLikelySharedName(state.zoomName),
+  };
+
+  if (match.matchStatus === 'split' && match.people?.length) {
+    const splitIds = match.people.map((person) => person.personId);
+    const splitNames = match.people.map((person) => person.canonicalName);
+    return match.people.map((person) => {
+      const isExpected = profileAppliesToPerson(profile, person);
+      return {
+        entityId: person.personId,
+        personId: person.personId,
+        canonicalName: person.canonicalName,
+        canonicalPinyin: person.canonicalPinyin,
+        subgroup: person.subgroup,
+        attendanceTier: person.attendanceTier,
+        matchStatus: 'split',
+        isExpected,
+        hasBeenSeen: true,
+        currentStatus: resolveCurrentStatus(
+          baseStatus,
+          isExpected,
+          wasLate,
+          state.isPresent,
+          true
+        ),
+        wasLate,
+        splitPersonIds: splitIds,
+        splitCanonicalNames: splitNames,
+        ...common,
+      };
+    });
+  }
+
+  if (match.matchStatus === 'matched' && match.person) {
+    const isExpected = profileAppliesToPerson(profile, match.person);
+    return [
+      {
+        entityId: match.person.personId,
+        personId: match.person.personId,
+        canonicalName: match.person.canonicalName,
+        canonicalPinyin: match.person.canonicalPinyin,
+        subgroup: match.person.subgroup,
+        attendanceTier: match.person.attendanceTier,
+        matchStatus: 'matched',
+        isExpected,
+        hasBeenSeen: true,
+        currentStatus: resolveCurrentStatus(
+          baseStatus,
+          isExpected,
+          wasLate,
+          state.isPresent,
+          true
+        ),
+        wasLate,
+        ...common,
+      },
+    ];
+  }
+
+  if (match.matchStatus === 'guest') {
+    return [
+      {
+        entityId: `guest:${normalizeName(state.zoomName)}`,
+        matchStatus: 'guest',
+        isExpected: false,
+        hasBeenSeen: true,
+        currentStatus: 'guest',
+        wasLate: false,
+        ...common,
+      },
+    ];
+  }
+
+  return [
+    {
+      entityId: `zoom:${normalizeName(state.zoomName)}`,
+      matchStatus: match.matchStatus,
+      isExpected: false,
+      hasBeenSeen: true,
+      currentStatus:
+        mode === 'generic'
+          ? baseStatus
+          : match.matchStatus === 'ambiguous'
+            ? 'unmatched'
+            : baseStatus,
+      wasLate: false,
+      notes:
+        match.matchStatus === 'ambiguous'
+          ? '匹配到多个候选人，请手动确认'
+          : undefined,
+      ...common,
+    },
+  ];
+}
+
+export function deriveAttendanceRows(
+  session: SessionRecord,
+  rosterPeople: RosterPerson[],
+  aliasMappings: AliasMapping[],
+  profiles: MeetingProfile[]
+): AttendanceRow[] {
+  const profile = getProfileById(profiles, session.selectedProfileId);
+  const referenceTime = session.endedAt ?? new Date().toISOString();
+  const states = buildObservedStates(
+    session.rawEvents,
+    profile.returnWindowMinutes || DEFAULT_RETURN_WINDOW_MINUTES,
+    referenceTime
+  );
+
+  const rows = new Map<string, AttendanceRow>();
+  for (const state of states.values()) {
+    const derived = buildRowsForObservedState({
+      state,
+      profile,
+      mode: session.mode,
+      rosterPeople,
+      aliasMappings,
+      decisions: session.reconciliationDecisions,
+      sessionStartedAt: session.startedAt,
+    });
+
+    for (const row of derived) {
+      rows.set(row.entityId, row);
+    }
+  }
+
+  if (session.mode === 'roster') {
+    for (const person of rosterPeople.filter((row) => row.active)) {
+      if (!profileAppliesToPerson(profile, person) || rows.has(person.personId)) {
+        continue;
+      }
+
+      rows.set(person.personId, {
+        entityId: person.personId,
+        zoomName: person.canonicalName,
+        zoomNames: [],
+        personId: person.personId,
+        canonicalName: person.canonicalName,
+        canonicalPinyin: person.canonicalPinyin,
+        subgroup: person.subgroup,
+        attendanceTier: person.attendanceTier,
+        matchStatus: 'matched',
+        isExpected: true,
+        hasBeenSeen: false,
+        isCurrentlyPresent: false,
+        currentStatus: 'missing',
+        wasLate: false,
+        totalPresenceMinutes: 0,
+        absenceCount: 0,
+        sharedName: false,
+      });
+    }
+  }
+
+  return [...rows.values()].sort((left, right) => {
+    const leftLabel = left.canonicalName ?? left.zoomName;
+    const rightLabel = right.canonicalName ?? right.zoomName;
+    return leftLabel.localeCompare(rightLabel, 'zh-CN');
+  });
+}

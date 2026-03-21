@@ -1,0 +1,548 @@
+import { liveQuery } from 'dexie';
+import { DateTime } from 'luxon';
+import { db } from '../database/db';
+import { parseCsvToObjects, serializeCsv } from './csv';
+import { downloadTextFile, readTextFile } from './file-transfer';
+import {
+  type AttendanceRow,
+  DEFAULT_PROFILE,
+  DIRTY_STATE_DEFAULT,
+  type AliasMapping,
+  type ConfigDirtyState,
+  type ManualSnapshot,
+  type MeetingProfile,
+  type RosterPerson,
+  type SessionEvent,
+  type SessionExportBundle,
+  type SessionMode,
+  type SessionRecord,
+  type ZoomParticipantRecord,
+} from './models';
+import { buildPinyin } from './name-utils';
+import {
+  annotateSnapshotParticipants,
+  deriveAttendanceRows,
+  getProfileById,
+  guessMeetingProfile,
+} from './session-engine';
+
+const META_DIRTY_KEY = 'config-dirty-state';
+
+const ROSTER_HEADER_ALIASES: Record<string, keyof RosterPerson> = {
+  personid: 'personId',
+  固定编号: 'personId',
+  canonicalname: 'canonicalName',
+  姓名: 'canonicalName',
+  canonicalpinyin: 'canonicalPinyin',
+  拼音: 'canonicalPinyin',
+  subgroup: 'subgroup',
+  组别: 'subgroup',
+  attendancetier: 'attendanceTier',
+  出席层级: 'attendanceTier',
+  active: 'active',
+  启用: 'active',
+};
+
+const ALIAS_HEADER_ALIASES: Record<string, keyof AliasMapping> = {
+  zoomname: 'zoomName',
+  zoom名称: 'zoomName',
+  固定编号: 'personId',
+  personid: 'personId',
+  source: 'source',
+  来源: 'source',
+  notes: 'notes',
+  备注: 'notes',
+  createdat: 'createdAt',
+  创建时间: 'createdAt',
+  lastusedat: 'lastUsedAt',
+  最近使用时间: 'lastUsedAt',
+};
+
+function normalizeHeader(value: string): string {
+  return value.trim().toLowerCase().replace(/\s+/g, '');
+}
+
+function boolFromCell(value: string): boolean {
+  return ['1', 'true', 'yes', 'y', '是', '启用'].includes(
+    value.trim().toLowerCase()
+  );
+}
+
+type PartialRosterPersonRow = Partial<
+  Pick<
+    RosterPerson,
+    | 'personId'
+    | 'canonicalName'
+    | 'canonicalPinyin'
+    | 'subgroup'
+    | 'attendanceTier'
+    | 'active'
+  >
+>;
+
+type PartialAliasMappingRow = Partial<
+  Pick<
+    AliasMapping,
+    'zoomName' | 'personId' | 'source' | 'notes' | 'createdAt' | 'lastUsedAt'
+  >
+>;
+
+function remapRow<T extends object>(
+  row: Record<string, string>,
+  aliases: Record<string, keyof T>
+): Partial<T> {
+  const output: Partial<T> = {};
+  for (const [key, value] of Object.entries(row)) {
+    const mappedKey = aliases[normalizeHeader(key)];
+    if (!mappedKey) {
+      continue;
+    }
+    (output as Record<string, unknown>)[mappedKey as string] = value;
+  }
+  return output;
+}
+
+async function getDirtyState(): Promise<ConfigDirtyState> {
+  const row = await db.appMeta.get(META_DIRTY_KEY);
+  return (row?.value as ConfigDirtyState | undefined) ?? DIRTY_STATE_DEFAULT;
+}
+
+async function setDirtyState(nextState: Partial<ConfigDirtyState>) {
+  const current = await getDirtyState();
+  await db.appMeta.put({
+    key: META_DIRTY_KEY,
+    value: { ...current, ...nextState },
+    updatedAt: new Date().toISOString(),
+  });
+}
+
+export const rosterPeopleQuery = liveQuery(() =>
+  db.rosterPeople.orderBy('canonicalName').toArray()
+);
+
+export const aliasMappingsQuery = liveQuery(() => db.aliasMappings.toArray());
+
+export const meetingProfilesQuery = liveQuery(() =>
+  db.meetingProfiles.orderBy('name').toArray()
+);
+
+export const configDirtyStateQuery = liveQuery(() => getDirtyState());
+
+export const activeSessionQuery = liveQuery(async () => {
+  const sessions = await db.sessions.toArray();
+  return sessions
+    .filter((session) => session.isActive)
+    .sort((left, right) => right.startedAt.localeCompare(left.startedAt))[0];
+});
+
+export const sessionListQuery = liveQuery(async () => {
+  const sessions = await db.sessions.toArray();
+  return sessions.sort((left, right) => right.startedAt.localeCompare(left.startedAt));
+});
+
+export async function importRosterFile(file: File) {
+  const text = await readTextFile(file);
+  const parsedRows = parseCsvToObjects<Record<string, string>>(text);
+  const now = new Date().toISOString();
+  const rosterPeople: RosterPerson[] = parsedRows
+    .map((row: Record<string, string>) =>
+      remapRow<RosterPerson>(row, ROSTER_HEADER_ALIASES)
+    )
+    .filter(
+      (row: PartialRosterPersonRow): row is PartialRosterPersonRow =>
+        Boolean(row.personId && row.canonicalName)
+    )
+    .map((row: PartialRosterPersonRow) => ({
+      personId: String(row.personId),
+      canonicalName: String(row.canonicalName),
+      canonicalPinyin:
+        String(row.canonicalPinyin ?? '').trim() ||
+        buildPinyin(String(row.canonicalName)),
+      subgroup: String(row.subgroup ?? ''),
+      attendanceTier: String(row.attendanceTier ?? ''),
+      active: row.active === undefined ? true : boolFromCell(String(row.active)),
+      provisional: false,
+      createdAt: now,
+      updatedAt: now,
+    }));
+
+  await db.rosterPeople.clear();
+  await db.rosterPeople.bulkPut(rosterPeople);
+  await setDirtyState({ roster: false });
+  return rosterPeople.length;
+}
+
+export async function importAliasFile(file: File) {
+  const text = await readTextFile(file);
+  const parsedRows = parseCsvToObjects<Record<string, string>>(text);
+  const aliasMappings: AliasMapping[] = parsedRows
+    .map((row: Record<string, string>) =>
+      remapRow<AliasMapping>(row, ALIAS_HEADER_ALIASES)
+    )
+    .filter(
+      (row: PartialAliasMappingRow): row is PartialAliasMappingRow =>
+        Boolean(row.zoomName && row.personId)
+    )
+    .map((row: PartialAliasMappingRow) => ({
+      zoomName: String(row.zoomName),
+      personId: String(row.personId),
+      source: (row.source as AliasMapping['source']) ?? 'import',
+      notes: String(row.notes ?? ''),
+      createdAt: String(row.createdAt ?? new Date().toISOString()),
+      lastUsedAt: row.lastUsedAt ? String(row.lastUsedAt) : undefined,
+    }));
+
+  await db.aliasMappings.clear();
+  await db.aliasMappings.bulkAdd(aliasMappings);
+  await setDirtyState({ aliases: false });
+  return aliasMappings.length;
+}
+
+export async function importMeetingProfilesFile(file: File) {
+  const text = await readTextFile(file);
+  const parsedProfiles = JSON.parse(text) as MeetingProfile[];
+  const profiles = parsedProfiles.length
+    ? parsedProfiles.map((profile) => ({
+        ...DEFAULT_PROFILE,
+        ...profile,
+      }))
+    : [DEFAULT_PROFILE];
+
+  await db.meetingProfiles.clear();
+  await db.meetingProfiles.bulkPut(profiles);
+  await setDirtyState({ profiles: false });
+  return profiles.length;
+}
+
+export async function exportRosterCsv() {
+  const rosterPeople = await db.rosterPeople.orderBy('canonicalName').toArray();
+  const csv = serializeCsv(rosterPeople, [
+    { key: 'personId', label: '固定编号' },
+    { key: 'canonicalName', label: '姓名' },
+    { key: 'canonicalPinyin', label: '拼音' },
+    { key: 'subgroup', label: '组别' },
+    { key: 'attendanceTier', label: '出席层级' },
+    { key: 'active', label: '启用' },
+  ]);
+
+  downloadTextFile(
+    `roster-${DateTime.now().toFormat('yyyyLLdd-HHmmss')}.csv`,
+    csv,
+    'text/csv;charset=utf-8'
+  );
+  await setDirtyState({ roster: false });
+}
+
+export async function exportAliasCsv() {
+  const aliasMappings = await db.aliasMappings.toArray();
+  const csv = serializeCsv(aliasMappings, [
+    { key: 'zoomName', label: 'Zoom名称' },
+    { key: 'personId', label: '固定编号' },
+    { key: 'source', label: '来源' },
+    { key: 'notes', label: '备注' },
+    { key: 'createdAt', label: '创建时间' },
+    { key: 'lastUsedAt', label: '最近使用时间' },
+  ]);
+
+  downloadTextFile(
+    `alias-map-${DateTime.now().toFormat('yyyyLLdd-HHmmss')}.csv`,
+    csv,
+    'text/csv;charset=utf-8'
+  );
+  await setDirtyState({ aliases: false });
+}
+
+export async function exportProfilesJson() {
+  const profiles = await db.meetingProfiles.orderBy('name').toArray();
+  downloadTextFile(
+    `meeting-profiles-${DateTime.now().toFormat('yyyyLLdd-HHmmss')}.json`,
+    JSON.stringify(profiles, null, 2),
+    'application/json;charset=utf-8'
+  );
+  await setDirtyState({ profiles: false });
+}
+
+export async function markConfigDirty(key: keyof ConfigDirtyState) {
+  await setDirtyState({ [key]: true });
+}
+
+async function buildDerivedRows(session: SessionRecord): Promise<AttendanceRow[]> {
+  const [rosterPeople, aliasMappings, profiles] = await Promise.all([
+    db.rosterPeople.toArray(),
+    db.aliasMappings.toArray(),
+    db.meetingProfiles.toArray(),
+  ]);
+
+  return deriveAttendanceRows(
+    session,
+    rosterPeople,
+    aliasMappings,
+    profiles.length > 0 ? profiles : [DEFAULT_PROFILE]
+  );
+}
+
+async function saveSession(session: SessionRecord) {
+  session.derivedRows = await buildDerivedRows(session);
+  await db.sessions.put(session);
+  return session;
+}
+
+export async function getSessionById(id: number) {
+  return db.sessions.get(id);
+}
+
+export async function ensureActiveSession(args: {
+  meetingUUID?: string;
+  meetingId?: string;
+  meetingTopic?: string;
+}) {
+  const sessions = await db.sessions.toArray();
+  const currentActive = sessions.find((session) => session.isActive);
+  if (currentActive) {
+    return saveSession(currentActive);
+  }
+
+  const rosterPeople = await db.rosterPeople.toArray();
+  const profiles = await db.meetingProfiles.toArray();
+  const guessedProfile = guessMeetingProfile(
+    args.meetingId,
+    args.meetingTopic,
+    profiles
+  );
+  const now = new Date().toISOString();
+
+  const session: SessionRecord = {
+    sessionId: `session-${Date.now()}`,
+    startedAt: now,
+    isActive: true,
+    needsExport: false,
+    mode: rosterPeople.length > 0 ? 'roster' : 'generic',
+    meetingUUID: args.meetingUUID,
+    meetingId: args.meetingId,
+    meetingTopic: args.meetingTopic,
+    privilegeAcquiredAt: now,
+    guessedProfileId: guessedProfile.profileId,
+    selectedProfileId: guessedProfile.profileId,
+    rawEvents: [],
+    latestRoster: [],
+    manualSnapshots: [],
+    reconciliationDecisions: [],
+    derivedRows: [],
+  };
+
+  const sessionId = await db.sessions.add(session);
+  const created = await db.sessions.get(sessionId);
+  if (!created) {
+    throw new Error('Unable to create session.');
+  }
+  return saveSession(created);
+}
+
+export async function appendSessionEvents(args: {
+  sessionId: number;
+  events: SessionEvent[];
+  latestRoster?: ZoomParticipantRecord[];
+}) {
+  const session = await db.sessions.get(args.sessionId);
+  if (!session) {
+    throw new Error('Session not found.');
+  }
+
+  session.rawEvents = [...session.rawEvents, ...args.events];
+  if (args.latestRoster) {
+    session.latestRoster = args.latestRoster;
+  }
+
+  return saveSession(session);
+}
+
+export async function replaceLatestRoster(
+  sessionId: number,
+  participants: ZoomParticipantRecord[]
+) {
+  const session = await db.sessions.get(sessionId);
+  if (!session) {
+    throw new Error('Session not found.');
+  }
+
+  session.latestRoster = participants;
+  await db.sessions.put(session);
+  return session;
+}
+
+export async function captureManualSnapshot(
+  sessionId: number,
+  participants: ZoomParticipantRecord[]
+) {
+  const session = await db.sessions.get(sessionId);
+  if (!session) {
+    throw new Error('Session not found.');
+  }
+
+  const [rosterPeople, aliasMappings] = await Promise.all([
+    db.rosterPeople.toArray(),
+    db.aliasMappings.toArray(),
+  ]);
+
+  const snapshot: ManualSnapshot = {
+    id: `snapshot-${Date.now()}`,
+    timestamp: new Date().toISOString(),
+    participants: annotateSnapshotParticipants(
+      participants,
+      rosterPeople,
+      aliasMappings,
+      session.reconciliationDecisions
+    ),
+  };
+
+  session.latestRoster = participants;
+  session.manualSnapshots = [...session.manualSnapshots, snapshot];
+  await db.sessions.put(session);
+  return snapshot;
+}
+
+export async function finalizeSession(sessionId: number) {
+  const session = await db.sessions.get(sessionId);
+  if (!session) {
+    throw new Error('Session not found.');
+  }
+
+  session.isActive = false;
+  session.endedAt = new Date().toISOString();
+  session.needsExport = true;
+  return saveSession(session);
+}
+
+export async function setSessionMode(sessionId: number, mode: SessionMode) {
+  const session = await db.sessions.get(sessionId);
+  if (!session) {
+    throw new Error('Session not found.');
+  }
+
+  session.mode = mode;
+  return saveSession(session);
+}
+
+export async function setSessionProfile(sessionId: number, profileId?: string) {
+  const session = await db.sessions.get(sessionId);
+  if (!session) {
+    throw new Error('Session not found.');
+  }
+
+  session.selectedProfileId = profileId;
+  return saveSession(session);
+}
+
+function buildSessionSummaryRows(rows: AttendanceRow[]) {
+  return rows.map((row) => ({
+    固定编号: row.personId ?? '',
+    姓名: row.canonicalName ?? '',
+    Zoom名称: row.zoomNames.join(' / ') || row.zoomName,
+    组别: row.subgroup ?? '',
+    出席层级: row.attendanceTier ?? '',
+    当前状态: row.currentStatus,
+    是否应到: row.isExpected ? '是' : '否',
+    匹配状态: row.matchStatus,
+    首次进入时间: row.firstJoinAt ?? '',
+    最后出现时间: row.lastSeenAt ?? '',
+    累计在线分钟: row.totalPresenceMinutes,
+    离开次数: row.absenceCount,
+  }));
+}
+
+function buildSnapshotRows(snapshots: ManualSnapshot[]) {
+  return snapshots.flatMap((snapshot) =>
+    snapshot.participants.map((participant) => ({
+      快照时间: snapshot.timestamp,
+      Zoom名称: participant.screenName,
+      participantUUID: participant.participantUUID,
+      位置: participant.location,
+      匹配固定编号: participant.matchedPersonId ?? '',
+      匹配姓名: participant.matchedCanonicalName ?? '',
+      匹配状态: participant.matchStatus,
+    }))
+  );
+}
+
+export async function exportSessionArtifacts(sessionId: number) {
+  const session = await db.sessions.get(sessionId);
+  if (!session) {
+    throw new Error('Session not found.');
+  }
+
+  const timestamp = DateTime.fromISO(session.startedAt).toFormat('yyyyLLdd-HHmmss');
+  const exportBundle: SessionExportBundle = {
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    session,
+  };
+
+  downloadTextFile(
+    `session-${timestamp}-${session.sessionId}.json`,
+    JSON.stringify(exportBundle, null, 2),
+    'application/json;charset=utf-8'
+  );
+
+  downloadTextFile(
+    `session-${timestamp}-${session.sessionId}.csv`,
+    serializeCsv(buildSessionSummaryRows(session.derivedRows), [
+      { key: '固定编号', label: '固定编号' },
+      { key: '姓名', label: '姓名' },
+      { key: 'Zoom名称', label: 'Zoom名称' },
+      { key: '组别', label: '组别' },
+      { key: '出席层级', label: '出席层级' },
+      { key: '当前状态', label: '当前状态' },
+      { key: '是否应到', label: '是否应到' },
+      { key: '匹配状态', label: '匹配状态' },
+      { key: '首次进入时间', label: '首次进入时间' },
+      { key: '最后出现时间', label: '最后出现时间' },
+      { key: '累计在线分钟', label: '累计在线分钟' },
+      { key: '离开次数', label: '离开次数' },
+    ]),
+    'text/csv;charset=utf-8'
+  );
+
+  downloadTextFile(
+    `session-snapshots-${timestamp}-${session.sessionId}.csv`,
+    serializeCsv(buildSnapshotRows(session.manualSnapshots), [
+      { key: '快照时间', label: '快照时间' },
+      { key: 'Zoom名称', label: 'Zoom名称' },
+      { key: 'participantUUID', label: 'participantUUID' },
+      { key: '位置', label: '位置' },
+      { key: '匹配固定编号', label: '匹配固定编号' },
+      { key: '匹配姓名', label: '匹配姓名' },
+      { key: '匹配状态', label: '匹配状态' },
+    ]),
+    'text/csv;charset=utf-8'
+  );
+
+  session.needsExport = false;
+  session.exportedAt = new Date().toISOString();
+  await db.sessions.put(session);
+  return session;
+}
+
+export async function importSessionBundles(files: File[]) {
+  let imported = 0;
+  for (const file of files) {
+    const text = await readTextFile(file);
+    const parsed = JSON.parse(text) as SessionExportBundle | SessionRecord;
+    const session = 'session' in parsed ? parsed.session : parsed;
+    const existing = await db.sessions
+      .filter((row) => row.sessionId === session.sessionId)
+      .first();
+
+    if (existing) {
+      continue;
+    }
+
+    await db.sessions.put({
+      ...session,
+      isActive: false,
+      needsExport: false,
+    });
+    imported += 1;
+  }
+
+  return imported;
+}
