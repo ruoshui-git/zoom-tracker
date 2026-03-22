@@ -27,6 +27,10 @@
   let aliasDraftZoomName = $state('');
   let aliasDraftPersonId = $state('');
   let aliasDraftNotes = $state('');
+  let aliasSearch = $state('');
+  let aliasSourceFilter = $state<'all' | AliasMapping['source']>('all');
+  let aliasUsageFilter = $state<'all' | 'used' | 'unused'>('all');
+  let aliasSort = $state<'recent' | 'usage' | 'name'>('recent');
 
   let rosterPeople = $derived.by(() => rosterPeopleQuery);
   let aliasMappings = $derived.by(() => aliasMappingsQuery);
@@ -80,6 +84,67 @@
     }
 
     return usage;
+  });
+  let aliasSourceCounts = $derived.by(() => {
+    const counts = {
+      import: 0,
+      manual: 0,
+      provisional: 0,
+    };
+
+    for (const alias of $aliasMappings ?? []) {
+      counts[alias.source] += 1;
+    }
+
+    return counts;
+  });
+  let filteredAliasRows = $derived.by(() => {
+    const search = aliasSearch.trim().toLowerCase();
+
+    return [...aliasRows]
+      .filter((alias) => {
+        if (aliasSourceFilter !== 'all' && alias.source !== aliasSourceFilter) {
+          return false;
+        }
+
+        const usageCount = getAliasUsage(alias).length;
+        if (aliasUsageFilter === 'used' && usageCount === 0) {
+          return false;
+        }
+        if (aliasUsageFilter === 'unused' && usageCount > 0) {
+          return false;
+        }
+
+        if (!search) {
+          return true;
+        }
+
+        const rosterName = getRosterName(alias.personId).toLowerCase();
+        return (
+          alias.zoomName.toLowerCase().includes(search) ||
+          alias.personId.toLowerCase().includes(search) ||
+          rosterName.includes(search) ||
+          alias.notes.toLowerCase().includes(search)
+        );
+      })
+      .sort((left, right) => {
+        if (aliasSort === 'usage') {
+          const usageDiff = getAliasUsage(right).length - getAliasUsage(left).length;
+          if (usageDiff !== 0) {
+            return usageDiff;
+          }
+        }
+
+        if (aliasSort === 'name') {
+          const leftLabel = `${getRosterName(left.personId)} ${left.zoomName}`;
+          const rightLabel = `${getRosterName(right.personId)} ${right.zoomName}`;
+          return leftLabel.localeCompare(rightLabel, 'zh-CN');
+        }
+
+        const leftTime = left.lastUsedAt ?? left.createdAt;
+        const rightTime = right.lastUsedAt ?? right.createdAt;
+        return rightTime.localeCompare(leftTime);
+      });
   });
 
   async function handleImport(
@@ -146,6 +211,19 @@
     return (
       aliasUsageByKey.get(`${normalizeName(alias.zoomName)}::${alias.personId}`) ?? []
     );
+  }
+
+  function getAliasSourceLabel(source: AliasMapping['source']) {
+    switch (source) {
+      case 'import':
+        return '导入';
+      case 'manual':
+        return '人工';
+      case 'provisional':
+        return '临时人员';
+      default:
+        return source;
+    }
   }
 
   async function saveAliasDraft() {
@@ -290,11 +368,34 @@
     <div class="alias-header">
       <div>
         <h4>别名管理</h4>
-        <p>集中查看最近使用的别名，并可手动新增、修正或删除映射。</p>
+        <p>集中查看最近使用的别名，并可按来源、命中情况和关键字批量筛查。</p>
       </div>
       {#if editingAliasId !== null}
         <button type="button" onclick={resetAliasEditor} disabled={isBusy}>取消编辑</button>
       {/if}
+    </div>
+
+    <div class="alias-summary-grid">
+      <div class="alias-summary-card">
+        <strong>全部映射</strong>
+        <span>{$aliasMappings?.length ?? 0}</span>
+      </div>
+      <div class="alias-summary-card">
+        <strong>导入来源</strong>
+        <span>{aliasSourceCounts.import}</span>
+      </div>
+      <div class="alias-summary-card">
+        <strong>人工来源</strong>
+        <span>{aliasSourceCounts.manual}</span>
+      </div>
+      <div class="alias-summary-card">
+        <strong>临时人员</strong>
+        <span>{aliasSourceCounts.provisional}</span>
+      </div>
+      <div class="alias-summary-card">
+        <strong>当前筛选结果</strong>
+        <span>{filteredAliasRows.length}</span>
+      </div>
     </div>
 
     <div class="alias-editor">
@@ -333,6 +434,31 @@
       </button>
     </div>
 
+    <div class="alias-filters">
+      <input
+        type="text"
+        placeholder="搜索 Zoom 名称 / 姓名 / 固定编号 / 备注"
+        bind:value={aliasSearch}
+        disabled={isBusy}
+      />
+      <select bind:value={aliasSourceFilter} disabled={isBusy}>
+        <option value="all">全部来源</option>
+        <option value="import">仅导入</option>
+        <option value="manual">仅人工</option>
+        <option value="provisional">仅临时人员</option>
+      </select>
+      <select bind:value={aliasUsageFilter} disabled={isBusy}>
+        <option value="all">全部命中情况</option>
+        <option value="used">仅有档案命中</option>
+        <option value="unused">仅无档案命中</option>
+      </select>
+      <select bind:value={aliasSort} disabled={isBusy}>
+        <option value="recent">按最近使用排序</option>
+        <option value="usage">按档案命中排序</option>
+        <option value="name">按姓名/Zoom 名称排序</option>
+      </select>
+    </div>
+
     {#if aliasRows.length > 0}
       <div class="alias-table-wrap">
         <table class="alias-table">
@@ -348,12 +474,12 @@
             </tr>
           </thead>
           <tbody>
-            {#each aliasRows as alias}
+            {#each filteredAliasRows as alias}
               {@const usageHistory = getAliasUsage(alias)}
               <tr>
                 <td>{alias.zoomName}</td>
                 <td>{getRosterName(alias.personId)}</td>
-                <td>{alias.source}</td>
+                <td>{getAliasSourceLabel(alias.source)}</td>
                 <td>{alias.notes || ''}</td>
                 <td>{formatTime(alias.lastUsedAt ?? alias.createdAt)}</td>
                 <td>
@@ -390,6 +516,9 @@
           </tbody>
         </table>
       </div>
+      {#if filteredAliasRows.length === 0}
+        <p class="alias-empty">当前筛选条件下没有匹配的别名映射。</p>
+      {/if}
     {:else}
       <p class="alias-empty">当前还没有别名映射。</p>
     {/if}
@@ -475,6 +604,7 @@
 
   .alias-header,
   .alias-editor,
+  .alias-filters,
   .alias-actions {
     display: flex;
     gap: 0.75rem;
@@ -500,8 +630,14 @@
     margin-bottom: 0.75rem;
   }
 
+  .alias-filters {
+    margin-bottom: 0.75rem;
+  }
+
   .alias-editor input,
   .alias-editor select,
+  .alias-filters input,
+  .alias-filters select,
   .alias-header button,
   .alias-actions button {
     color: #1f2937;
@@ -510,8 +646,28 @@
   }
 
   .alias-editor input,
-  .alias-editor select {
+  .alias-editor select,
+  .alias-filters input,
+  .alias-filters select {
     min-width: min(100%, 220px);
+  }
+
+  .alias-summary-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+    gap: 0.75rem;
+    margin-bottom: 0.75rem;
+  }
+
+  .alias-summary-card {
+    padding: 0.75rem;
+    border-radius: 12px;
+    border: 1px solid #e5e7eb;
+    background: #f8fafc;
+    color: #1f2937;
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
   }
 
   .alias-table-wrap {
