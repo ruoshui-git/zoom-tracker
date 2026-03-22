@@ -226,6 +226,36 @@ Completed in the repo so far:
   - [src/stores/zoom.ts](src/stores/zoom.ts) no longer captures or stores active-speaker timeline data
   - [src/components/common/SpeakerTimelineDisplay.svelte](src/components/common/SpeakerTimelineDisplay.svelte) has been removed
 - `pnpm run check` continues to pass with `0 errors and 0 warnings` after each of the above chunks when run with escalated permissions in this environment
+- Participant tracking has been updated to group by name instead of participantUUID:
+  - [src/lib/session-engine.ts](src/lib/session-engine.ts) now uses normalized name as the state key instead of participantUUID
+  - this prevents "stranded" people showing as `leftEarly` when someone exits and rejoins with the same name
+  - the system now tracks all participantUUIDs seen for each name in `participantUUIDs` array
+  - manual snapshots still use participantUUID for differentiation as intended
+  - `AttendanceRow` model now includes optional `participantUUIDs` field
+- Added simultaneous duplicate name detection and warning:
+  - [src/components/meeting/LiveSessionDashboard.svelte](src/components/meeting/LiveSessionDashboard.svelte) now detects when multiple participants with the same name are simultaneously present
+  - a visible warning banner shows affected names and counts when duplicates are detected
+  - this warning only appears when there are actual simultaneous duplicates in the current roster
+- Event log panel added to live dashboard:
+  - [src/components/meeting/LiveSessionDashboard.svelte](src/components/meeting/LiveSessionDashboard.svelte) now has a collapsible "Event Log" section
+  - shows all raw events (join/leave/waiting-room) in a scrollable list with max-height
+  - supports search by name/pinyin
+  - supports filter by event type
+  - shows event time, participant name, event type, and location
+  - clear filters button resets search and type filter
+- `getMeetingParticipants` is now called on every participant change event with debouncing:
+  - [src/components/meeting/Meeting.svelte](src/components/meeting/Meeting.svelte) queues participant change events and flushes them after a 1-second cooldown
+  - this batches rapid events (e.g., moving multiple people to waiting room) into a single roster refresh
+  - manual actions (refresh roster, manual snapshot) flush pending events immediately
+  - reduces excessive API calls while ensuring all events are captured accurately
+- Fixed race condition in event saving:
+  - multiple concurrent event handlers were reading/writing session state simultaneously
+  - now uses Dexie `update()` for atomic partial updates
+  - creates plain JavaScript objects (not Dexie objects) when computing derived rows
+  - JSON serialization applied before IndexedDB storage to prevent DataCloneError
+- Event log panel text visibility fixed:
+  - explicit colors set for search input, filter dropdown, and clear button
+  - placeholder text has proper contrast color
 
 Not done yet:
 

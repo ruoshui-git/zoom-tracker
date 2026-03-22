@@ -8,7 +8,9 @@ firebase.config.js
 
 .firebase/
 
+.debugging/
 notes-ignore
+
 
 # Logs
 logs

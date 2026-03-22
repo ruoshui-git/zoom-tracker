@@ -5,8 +5,9 @@
     AttendanceRow,
     MatchStatus,
     RosterPerson,
-    SnapshotParticipant,
+    SessionEvent,
     SessionRecord,
+    SnapshotParticipant,
   } from '../../lib/models';
   import { pickText, uiLanguage } from '../../lib/i18n';
   import { exportSessionArtifacts } from '../../lib/repository';
@@ -16,6 +17,7 @@
     getParticipantLocationLabel,
     getSessionModeLabel,
   } from '../../lib/session-labels';
+  import { buildPinyin } from '../../lib/name-utils';
   import SessionReconciliationPanel from '../common/SessionReconciliationPanel.svelte';
 
   type LiveSessionDashboardProps = {
@@ -29,6 +31,16 @@
     onCreateProvisional: (zoomName: string, canonicalName: string) => Promise<void>;
     onClearDecision: (zoomName: string) => Promise<void>;
     onSplit: (zoomName: string, personIds: string[]) => Promise<void>;
+  };
+
+  const eventTypeLabels: Record<SessionEvent['type'], { zh: string; en: string }> = {
+    joinedBefore: { zh: '启动时已在会中', en: 'Already In Meeting At Startup' },
+    join: { zh: '进入会议', en: 'Joined Meeting' },
+    leave: { zh: '离开会议', en: 'Left Meeting' },
+    waitingRoomJoinFromOutside: { zh: '进入等候室', en: 'Entered Waiting Room' },
+    waitingRoomJoinFromMeeting: { zh: '被移到等候室', en: 'Moved To Waiting Room' },
+    waitingRoomJoinedBefore: { zh: '启动时已在等候室', en: 'Already In Waiting Room' },
+    waitingRoomLeave: { zh: '离开等候室', en: 'Left Waiting Room' },
   };
 
   const statusPriority: Record<string, number> = {
@@ -58,9 +70,14 @@
   let isReconciliationOpen = $state(true);
   let isLiveStatusOpen = $state(true);
   let isSnapshotsOpen = $state(false);
+  let isEventLogOpen = $state(false);
   let expandedSnapshotId = $state<string | null>(null);
   let previousSnapshotCount = $state(0);
   let previousLatestSnapshotId = $state<string | null>(null);
+  
+  // Event log search/filter state
+  let eventLogSearch = $state('');
+  let eventLogFilter = $state<SessionEvent['type'] | 'all'>('all');
 
   let startTime = $derived(DateTime.fromISO(session.startedAt));
   let endTime = $derived(
@@ -83,6 +100,42 @@
       counts.set(row.zoomName, (counts.get(row.zoomName) ?? 0) + 1);
     }
     return counts;
+  });
+
+  // Detect simultaneous duplicate names in the current live roster
+  let simultaneousDuplicates = $derived.by(() => {
+    const counts = new Map<string, number>();
+    for (const participant of session.latestRoster) {
+      counts.set(participant.screenName, (counts.get(participant.screenName) ?? 0) + 1);
+    }
+    const duplicates: { name: string; count: number }[] = [];
+    for (const [name, count] of counts.entries()) {
+      if (count > 1) {
+        duplicates.push({ name, count });
+      }
+    }
+    return duplicates.sort((left, right) => left.name.localeCompare(right.name, 'zh-CN'));
+  });
+
+  let filteredEvents = $derived.by(() => {
+    const normalizedSearch = eventLogSearch.trim().toLowerCase();
+    return session.rawEvents
+      .filter((event) => {
+        // Filter by type
+        if (eventLogFilter !== 'all' && event.type !== eventLogFilter) {
+          return false;
+        }
+        // Filter by search text (name/pinyin)
+        if (normalizedSearch) {
+          const nameLower = event.participant.screenName.toLowerCase();
+          const pinyin = buildPinyin(event.participant.screenName).toLowerCase();
+          if (!nameLower.includes(normalizedSearch) && !pinyin.includes(normalizedSearch)) {
+            return false;
+          }
+        }
+        return true;
+      })
+      .sort((left, right) => right.timestamp.localeCompare(left.timestamp));
   });
 
   let summary = $derived.by(() => ({
@@ -149,6 +202,26 @@
     return DateTime.fromISO(value).toFormat('yyyy-LL-dd HH:mm:ss');
   }
 
+  function getEventTypeLabel(eventType: SessionEvent['type']) {
+    const label = eventTypeLabels[eventType];
+    return label ? t(label.zh, label.en) : eventType;
+  }
+
+  function formatEventTime(timestamp: string) {
+    return DateTime.fromISO(timestamp).toFormat('HH:mm:ss');
+  }
+
+  function getLocationLabel(location: SessionEvent['participant']['location']) {
+    return location === 'meeting'
+      ? t('会议中', 'In Meeting')
+      : t('等候室', 'Waiting Room');
+  }
+
+  function clearEventLogFilters() {
+    eventLogSearch = '';
+    eventLogFilter = 'all';
+  }
+
   async function handleExport() {
     try {
       await exportSessionArtifacts(Number(session.id));
@@ -210,6 +283,15 @@
 
   {#if exportMessage}
     <p class="status-message">{exportMessage}</p>
+  {/if}
+
+  {#if simultaneousDuplicates.length > 0}
+    <div class="duplicate-warning">
+      <strong>⚠️ {t('检测到重名警告：', 'Duplicate Name Warning: ')}</strong>
+      <span>
+        {simultaneousDuplicates.map(d => `${d.name} (${d.count}人)`).join('、')}
+      </span>
+    </div>
   {/if}
 
   <div class="summary-grid">
@@ -393,6 +475,59 @@
       <p>{t('暂无手动快照。', 'No manual snapshots yet.')}</p>
     {/if}
   </details>
+
+  <details class="subpanel" bind:open={isEventLogOpen}>
+    <summary class="generic-summary">
+      <div>
+        <h3>{t('事件日志', 'Event Log')}</h3>
+        <span>
+          {session.rawEvents.length} {t('条事件', 'events')}
+          {#if filteredEvents.length !== session.rawEvents.length}
+            （{filteredEvents.length} {t('筛选后', 'filtered')}）
+          {/if}
+        </span>
+      </div>
+    </summary>
+
+    <div class="event-log-controls">
+      <input
+        type="text"
+        class="search-input"
+        placeholder={t('搜索姓名/拼音...', 'Search by name/pinyin...')}
+        bind:value={eventLogSearch}
+      />
+      <select bind:value={eventLogFilter} class="filter-select">
+        <option value="all">{t('全部类型', 'All Types')}</option>
+        {#each Object.entries(eventTypeLabels) as [eventType, label]}
+          <option value={eventType}>{t(label.zh, label.en)}</option>
+        {/each}
+      </select>
+      <button type="button" class="clear-filters" onclick={clearEventLogFilters}>
+        {t('清除筛选', 'Clear Filters')}
+      </button>
+    </div>
+
+    <div class="event-log-list">
+      {#if filteredEvents.length > 0}
+        <ul class="event-list-scrollable">
+          {#each filteredEvents as event}
+            <li class="event-item">
+              <span class="event-time">{formatEventTime(event.timestamp)}</span>
+              <span class="event-name">{event.participant.screenName}</span>
+              <span class="event-type">{getEventTypeLabel(event.type)}</span>
+              <span class="event-location">{getLocationLabel(event.participant.location)}</span>
+            </li>
+          {/each}
+        </ul>
+      {:else}
+        <p class="empty-message">
+          {eventLogSearch || eventLogFilter !== 'all'
+            ? t('没有匹配的事件。', 'No matching events.')
+            : t('暂无事件记录。', 'No events recorded yet.')}
+        </p>
+      {/if}
+    </div>
+  </details>
 </section>
 
 <style>
@@ -509,6 +644,19 @@
     color: #0b5cab;
   }
 
+  .duplicate-warning {
+    padding: 0.75rem 1rem;
+    margin: 0.75rem 0;
+    border-radius: 12px;
+    background: #fff4f4;
+    border: 1px solid #f3b2a8;
+    color: #b42318;
+    display: flex;
+    gap: 0.5rem;
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+
   .summary-action {
     flex-shrink: 0;
   }
@@ -599,5 +747,104 @@
     overflow: auto;
     border: 1px solid #e5e7eb;
     border-radius: 10px;
+  }
+
+  .event-log-controls {
+    display: flex;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    margin: 0.75rem 0;
+    padding: 0.75rem;
+    background: #ffffff;
+    border: 1px solid #e5e7eb;
+    border-radius: 10px;
+    color: #1f2937;
+  }
+
+  .search-input {
+    flex: 1;
+    min-width: 140px;
+    padding: 0.4rem 0.6rem;
+    border: 1px solid #d0d7de;
+    border-radius: 6px;
+    font-size: 0.9rem;
+    color: #1f2937;
+    background: #ffffff;
+  }
+
+  .search-input::placeholder {
+    color: #667085;
+  }
+
+  .filter-select {
+    padding: 0.4rem 0.6rem;
+    border: 1px solid #d0d7de;
+    border-radius: 6px;
+    font-size: 0.9rem;
+    background: #ffffff;
+    color: #1f2937;
+  }
+
+  .clear-filters {
+    padding: 0.4rem 0.8rem;
+    border: 1px solid #d0d7de;
+    border-radius: 6px;
+    background: #f6f8fa;
+    color: #1f2937;
+    font-size: 0.9rem;
+    cursor: pointer;
+  }
+
+  .event-log-list {
+    margin-top: 0.75rem;
+  }
+
+  .event-list-scrollable {
+    max-height: 20rem;
+    overflow-y: auto;
+    border: 1px solid #e5e7eb;
+    border-radius: 10px;
+    padding: 0;
+    margin: 0;
+    list-style: none;
+    background: #ffffff;
+  }
+
+  .event-item {
+    display: grid;
+    grid-template-columns: 60px 1fr auto auto;
+    gap: 0.5rem;
+    align-items: center;
+    padding: 0.5rem 0.75rem;
+    border-bottom: 1px solid #f0f0f0;
+    font-size: 0.9rem;
+  }
+
+  .event-item:last-child {
+    border-bottom: none;
+  }
+
+  .event-time {
+    color: #667085;
+    font-family: monospace;
+  }
+
+  .event-name {
+    font-weight: 500;
+  }
+
+  .event-type {
+    color: #475467;
+  }
+
+  .event-location {
+    color: #667085;
+    font-size: 0.85rem;
+  }
+
+  .empty-message {
+    padding: 1.5rem;
+    text-align: center;
+    color: #667085;
   }
 </style>

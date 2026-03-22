@@ -8,11 +8,7 @@
     SessionMode,
     ZoomParticipantRecord,
   } from '../../lib/models';
-  import {
-    getWorkspaceTitle,
-    pickText,
-    uiLanguage,
-  } from '../../lib/i18n';
+  import { getWorkspaceTitle, pickText, uiLanguage } from '../../lib/i18n';
   import { NEW_APP_VIEW_REGISTRY } from '../../lib/new-app/contracts';
   import { buildPinyin } from '../../lib/name-utils';
   import {
@@ -50,6 +46,7 @@
   };
 
   const RECENT_EVENTS_LIMIT = 30;
+  const ROSTER_REFRESH_DEBOUNCE_MS = 1000; // Batch rapid participant changes within 1 second
 
   let initDone = $state(false);
   let isBusy = $state(false);
@@ -58,6 +55,10 @@
   let hasStartedSession = false;
   let hasRegisteredListeners = false;
   let currentSessionId = $state<number | null>(null);
+  
+  // Debounced roster refresh queue
+  let pendingEvents: SessionEvent[] = $state([]);
+  let rosterRefreshTimeoutId: ReturnType<typeof setTimeout> | null = null;
 
   const activeSession = activeSessionQuery;
   const aliasMappings = aliasMappingsQuery;
@@ -66,7 +67,9 @@
   const meetingWorkspaceView = NEW_APP_VIEW_REGISTRY.find(
     (view) => view.id === 'meeting-operations'
   );
-  let isRosterMode = $derived.by(() => $activeSession?.mode === 'roster' && hasRosterLoaded());
+  let isRosterMode = $derived.by(
+    () => $activeSession?.mode === 'roster' && hasRosterLoaded()
+  );
 
   let liveSummary = $derived.by(() => {
     const session = $activeSession;
@@ -87,7 +90,10 @@
   let duplicateNameCounts = $derived.by(() => {
     const counts = new Map<string, number>();
     for (const participant of $activeSession?.latestRoster ?? []) {
-      counts.set(participant.screenName, (counts.get(participant.screenName) ?? 0) + 1);
+      counts.set(
+        participant.screenName,
+        (counts.get(participant.screenName) ?? 0) + 1
+      );
     }
     return counts;
   });
@@ -116,10 +122,15 @@
   }
 
   function mapParticipant(
-    participant: { participantUUID?: string; screenName?: string; role?: string },
+    participant: {
+      participantUUID?: string;
+      screenName?: string;
+      role?: string;
+    },
     location: ZoomParticipantRecord['location']
   ): ZoomParticipantRecord {
-    const screenName = participant.screenName?.trim() || t('未命名用户', 'Unnamed User');
+    const screenName =
+      participant.screenName?.trim() || t('未命名用户', 'Unnamed User');
     return {
       participantUUID:
         participant.participantUUID?.trim() ||
@@ -131,7 +142,10 @@
     };
   }
 
-  function sortParticipants(left: ZoomParticipantRecord, right: ZoomParticipantRecord) {
+  function sortParticipants(
+    left: ZoomParticipantRecord,
+    right: ZoomParticipantRecord
+  ) {
     if (left.location !== right.location) {
       return left.location === 'meeting' ? -1 : 1;
     }
@@ -185,32 +199,54 @@
 
     return {
       meetingUUID: meetingUUID || undefined,
-      meetingId: String(
-        meetingContext.meetingID ?? meetingContext.meetingId ?? meetingContext.meetingNumber ?? ''
-      ) || undefined,
-      meetingTopic: String(
-        meetingContext.meetingTopic ?? meetingContext.meetingName ?? meetingContext.topic ?? ''
-      ) || undefined,
+      meetingId:
+        String(
+          meetingContext.meetingID ??
+            meetingContext.meetingId ??
+            meetingContext.meetingNumber ??
+            ''
+        ) || undefined,
+      meetingTopic:
+        String(
+          meetingContext.meetingTopic ??
+            meetingContext.meetingName ??
+            meetingContext.topic ??
+            ''
+        ) || undefined,
     };
   }
 
-  function makeEventId(prefix: string, participantUUID: string, timestamp: string) {
-    return `${prefix}-${participantUUID}-${timestamp}`;
+  function makeEventId(
+    prefix: string,
+    participantUUID: string,
+    timestamp: string
+  ) {
+    // Add random suffix to ensure uniqueness for rapid events
+    return `${prefix}-${participantUUID}-${timestamp}-${Math.random().toString(36).slice(2, 8)}`;
   }
 
-  function buildInitialEvents(participants: ZoomParticipantRecord[]): SessionEvent[] {
+  function buildInitialEvents(
+    participants: ZoomParticipantRecord[]
+  ): SessionEvent[] {
     const timestamp = new Date().toISOString();
     return participants.map((participant) => ({
       id: makeEventId('initial', participant.participantUUID, timestamp),
       timestamp,
-      type: participant.location === 'meeting' ? 'joinedBefore' : 'waitingRoomJoinedBefore',
+      type:
+        participant.location === 'meeting'
+          ? 'joinedBefore'
+          : 'waitingRoomJoinedBefore',
       participant,
     }));
   }
 
   function buildParticipantChangeEvents(args: {
     timestampSeconds: number;
-    participants: Array<{ participantUUID?: string; screenName?: string; role?: string }>;
+    participants: Array<{
+      participantUUID?: string;
+      screenName?: string;
+      role?: string;
+    }>;
     type: SessionEvent['type'];
     location: ZoomParticipantRecord['location'];
   }): SessionEvent[] {
@@ -248,6 +284,31 @@
     }
   }
 
+  // Flush pending events and refresh roster
+  async function flushPendingEvents() {
+    if (!currentSessionId || pendingEvents.length === 0) {
+      return;
+    }
+
+    const eventsToSave = [...pendingEvents];
+    pendingEvents = [];
+    rosterRefreshTimeoutId = null;
+
+    try {
+      const latestRoster = await getCurrentParticipants();
+      await appendSessionEvents({
+        sessionId: currentSessionId,
+        events: eventsToSave,
+        latestRoster,
+      });
+    } catch (error) {
+      console.error(error);
+      errorMessage = `${t('记录参会人员变动失败：', 'Failed to record participant change: ')}${
+        error instanceof Error ? error.message : String(error)
+      }`;
+    }
+  }
+
   function registerListeners() {
     if (hasRegisteredListeners) {
       return;
@@ -262,20 +323,29 @@
         const timestamp = new Date(event.timestamp * 1000).toISOString();
         const events: SessionEvent[] = event.participants.map((participant) => {
           const mapped = mapParticipant(participant, 'meeting');
+          const eventType = participant.status === 'join' ? 'join' : 'leave';
           return {
-            id: makeEventId(participant.status, mapped.participantUUID, timestamp),
+            id: makeEventId(
+              participant.status,
+              mapped.participantUUID,
+              timestamp
+            ),
             timestamp,
-            type: participant.status === 'join' ? 'join' : 'leave',
+            type: eventType,
             participant: mapped,
           };
         });
 
-        const latestRoster = await getCurrentParticipants();
-        await appendSessionEvents({
-          sessionId: currentSessionId,
-          events,
-          latestRoster,
-        });
+        // Queue events for debounced saving
+        pendingEvents = [...pendingEvents, ...events];
+
+        // Clear existing timeout and start a new one
+        if (rosterRefreshTimeoutId) {
+          clearTimeout(rosterRefreshTimeoutId);
+        }
+        rosterRefreshTimeoutId = setTimeout(() => {
+          void flushPendingEvents();
+        }, ROSTER_REFRESH_DEBOUNCE_MS);
       } catch (error) {
         console.error(error);
         errorMessage = `${t('记录参会人员变动失败：', 'Failed to record participant change: ')}${
@@ -299,12 +369,17 @@
               : 'waitingRoomJoinFromMeeting',
           location: 'waiting-room',
         });
-        const latestRoster = await getCurrentParticipants();
-        await appendSessionEvents({
-          sessionId: currentSessionId,
-          events,
-          latestRoster,
-        });
+
+        // Queue events for debounced saving
+        pendingEvents = [...pendingEvents, ...events];
+
+        // Clear existing timeout and start a new one
+        if (rosterRefreshTimeoutId) {
+          clearTimeout(rosterRefreshTimeoutId);
+        }
+        rosterRefreshTimeoutId = setTimeout(() => {
+          void flushPendingEvents();
+        }, ROSTER_REFRESH_DEBOUNCE_MS);
       } catch (error) {
         console.error(error);
         errorMessage = `${t('记录等候室进入失败：', 'Failed to record waiting room join: ')}${
@@ -325,12 +400,17 @@
           type: 'waitingRoomLeave',
           location: 'waiting-room',
         });
-        const latestRoster = await getCurrentParticipants();
-        await appendSessionEvents({
-          sessionId: currentSessionId,
-          events,
-          latestRoster,
-        });
+
+        // Queue events for debounced saving
+        pendingEvents = [...pendingEvents, ...events];
+
+        // Clear existing timeout and start a new one
+        if (rosterRefreshTimeoutId) {
+          clearTimeout(rosterRefreshTimeoutId);
+        }
+        rosterRefreshTimeoutId = setTimeout(() => {
+          void flushPendingEvents();
+        }, ROSTER_REFRESH_DEBOUNCE_MS);
       } catch (error) {
         console.error(error);
         errorMessage = `${t('记录等候室离开失败：', 'Failed to record waiting room leave: ')}${
@@ -354,7 +434,10 @@
     try {
       await bootstrapNewSession();
       registerListeners();
-      statusMessage = t('已开始新的实时会议追踪。', 'Started a new live meeting tracking session.');
+      statusMessage = t(
+        '已开始新的实时会议追踪。',
+        'Started a new live meeting tracking session.'
+      );
     } catch (error) {
       console.error(error);
       errorMessage = `${t('初始化会话失败：', 'Failed to initialize session: ')}${
@@ -375,6 +458,15 @@
 
     isBusy = true;
     try {
+      // Flush any pending events first
+      if (rosterRefreshTimeoutId) {
+        clearTimeout(rosterRefreshTimeoutId);
+        rosterRefreshTimeoutId = null;
+      }
+      if (pendingEvents.length > 0) {
+        await flushPendingEvents();
+      }
+      
       const participants = await getCurrentParticipants();
       await replaceLatestRoster(currentSessionId, participants);
       statusMessage = t(
@@ -399,8 +491,20 @@
 
     isBusy = true;
     try {
+      // Flush any pending events first
+      if (rosterRefreshTimeoutId) {
+        clearTimeout(rosterRefreshTimeoutId);
+        rosterRefreshTimeoutId = null;
+      }
+      if (pendingEvents.length > 0) {
+        await flushPendingEvents();
+      }
+      
       const participants = await getCurrentParticipants();
-      const snapshot = await captureManualSnapshot(currentSessionId, participants);
+      const snapshot = await captureManualSnapshot(
+        currentSessionId,
+        participants
+      );
       statusMessage = t(
         `已记录手动快照：${snapshot.timestamp}，共 ${snapshot.participants.length} 人。`,
         `Manual snapshot saved at ${snapshot.timestamp} with ${snapshot.participants.length} participant(s).`
@@ -559,7 +663,10 @@
         sessionId: currentSessionId,
         zoomName,
       });
-      statusMessage = t(`已将 ${zoomName} 标记为来宾。`, `Marked ${zoomName} as a guest.`);
+      statusMessage = t(
+        `已将 ${zoomName} 标记为来宾。`,
+        `Marked ${zoomName} as a guest.`
+      );
       errorMessage = '';
     } catch (error) {
       console.error(error);
@@ -571,7 +678,10 @@
     }
   }
 
-  async function createProvisionalPerson(zoomName: string, canonicalName: string) {
+  async function createProvisionalPerson(
+    zoomName: string,
+    canonicalName: string
+  ) {
     if (!currentSessionId) {
       return;
     }
@@ -682,22 +792,39 @@
       />
     {:else}
       <div class="empty-state">
-        <p>{t('当前还没有活动会话。开始追踪后，实时会议面板会显示在这里。', 'There is no active session yet. The live meeting dashboard will appear here after tracking starts.')}</p>
+        <p>
+          {t(
+            '当前还没有活动会话。开始追踪后，实时会议面板会显示在这里。',
+            'There is no active session yet. The live meeting dashboard will appear here after tracking starts.'
+          )}
+        </p>
       </div>
     {/if}
 
     {#if meetingWorkspaceView}
       <details class="secondary-panel" open={isRosterMode}>
-      <summary>
-        <div>
-          <strong>{getWorkspaceTitle(meetingWorkspaceView.id, $uiLanguage)}</strong>
-          <span>{t('快捷操作、提醒、配置切换和最近事件。', 'Quick actions, reminders, profile switching, and recent events.')}</span>
-        </div>
-      </summary>
+        <summary>
+          <div>
+            <strong
+              >{getWorkspaceTitle(meetingWorkspaceView.id, $uiLanguage)}</strong
+            >
+            <span
+              >{t(
+                '快捷操作、提醒、配置切换和最近事件。',
+                'Quick actions, reminders, profile switching, and recent events.'
+              )}</span
+            >
+          </div>
+        </summary>
 
         <div class="secondary-body">
           <div class="secondary-actions">
-            <a href={meetingWorkspaceView.route} class="workspace-link" use:link use:active>
+            <a
+              href={meetingWorkspaceView.route}
+              class="workspace-link"
+              use:link
+              use:active
+            >
               {t('打开独立页面', 'Open Full Page')}
             </a>
           </div>
@@ -723,7 +850,12 @@
       <summary>
         <div>
           <strong>{t('配置与花名册', 'Config And Roster')}</strong>
-          <span>{t('花名册导入、别名管理、会议配置和其他设置工具。', 'Roster import, alias management, meeting profiles, and other settings tools.')}</span>
+          <span
+            >{t(
+              '花名册导入、别名管理、会议配置和其他设置工具。',
+              'Roster import, alias management, meeting profiles, and other settings tools.'
+            )}</span
+          >
         </div>
       </summary>
 

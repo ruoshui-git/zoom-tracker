@@ -28,6 +28,7 @@ export interface NameMatchResult {
 interface ObservedState {
   zoomName: string;
   participantUUID: string;
+  participantUUIDs: string[];
   role: string;
   currentLocation?: ZoomParticipantRecord['location'];
   isPresent: boolean;
@@ -210,7 +211,8 @@ function ensureObservedState(
   states: Map<string, ObservedState>,
   event: SessionEvent
 ): ObservedState {
-  const key = event.participant.participantUUID;
+  // Use normalized name as the key so that the same person rejoining keeps their state
+  const key = normalizeName(event.participant.screenName);
   const existing = states.get(key);
   if (existing) {
     return existing;
@@ -219,6 +221,7 @@ function ensureObservedState(
   const state: ObservedState = {
     zoomName: event.participant.screenName,
     participantUUID: event.participant.participantUUID,
+    participantUUIDs: [event.participant.participantUUID],
     role: event.participant.role,
     isPresent: false,
     totalPresenceMs: 0,
@@ -234,8 +237,13 @@ function applyJoinLikeEvent(
   event: SessionEvent,
   returnWindowMinutes: number
 ) {
+  const previousUUID = state.participantUUID;
   state.zoomName = event.participant.screenName;
   state.participantUUID = event.participant.participantUUID;
+  // Track all UUIDs seen for this name (useful for detecting name changes or shared accounts)
+  if (!state.participantUUIDs.includes(event.participant.participantUUID)) {
+    state.participantUUIDs.push(event.participant.participantUUID);
+  }
   state.role = event.participant.role;
   state.currentLocation = event.participant.location;
 
@@ -367,6 +375,7 @@ function buildRowsForObservedState(args: {
 
   const common = {
     participantUUID: state.participantUUID,
+    participantUUIDs: state.participantUUIDs,
     zoomName: state.zoomName,
     zoomNames: [state.zoomName],
     role: state.role,
@@ -385,7 +394,7 @@ function buildRowsForObservedState(args: {
     return match.people.map((person) => {
       const isExpected = profileAppliesToPerson(profile, person);
       return {
-        entityId: `${state.participantUUID}:${person.personId}`,
+        entityId: `${normalizeName(state.zoomName)}:${person.personId}`,
         personId: person.personId,
         canonicalName: person.canonicalName,
         canonicalPinyin: person.canonicalPinyin,
@@ -413,7 +422,7 @@ function buildRowsForObservedState(args: {
     const isExpected = profileAppliesToPerson(profile, match.person);
     return [
       {
-        entityId: state.participantUUID,
+        entityId: normalizeName(state.zoomName),
         personId: match.person.personId,
         canonicalName: match.person.canonicalName,
         canonicalPinyin: match.person.canonicalPinyin,
@@ -438,7 +447,7 @@ function buildRowsForObservedState(args: {
   if (match.matchStatus === 'guest') {
     return [
       {
-        entityId: `guest:${state.participantUUID}`,
+        entityId: `guest:${normalizeName(state.zoomName)}`,
         matchStatus: 'guest',
         isExpected: false,
         hasBeenSeen: true,
@@ -451,7 +460,7 @@ function buildRowsForObservedState(args: {
 
   return [
     {
-      entityId: `zoom:${state.participantUUID}`,
+      entityId: `zoom:${normalizeName(state.zoomName)}`,
       matchStatus: match.matchStatus,
       isExpected: false,
       hasBeenSeen: true,

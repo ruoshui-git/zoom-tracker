@@ -1073,12 +1073,42 @@ export async function appendSessionEvents(args: {
     throw new Error('Session not found.');
   }
 
-  session.rawEvents = [...session.rawEvents, ...args.events];
-  if (args.latestRoster) {
-    session.latestRoster = args.latestRoster;
-  }
+  const updatedRawEvents = [...session.rawEvents, ...args.events];
+  const updatedRoster = args.latestRoster ?? session.latestRoster;
 
-  return saveSession(session);
+  // Compute derived rows from plain object (avoid Dexie internal properties)
+  const plainSession = {
+    id: session.id,
+    sessionId: session.sessionId,
+    startedAt: session.startedAt,
+    endedAt: session.endedAt,
+    isActive: session.isActive,
+    needsExport: session.needsExport,
+    mode: session.mode,
+    meetingUUID: session.meetingUUID,
+    meetingId: session.meetingId,
+    meetingTopic: session.meetingTopic,
+    privilegeAcquiredAt: session.privilegeAcquiredAt,
+    guessedProfileId: session.guessedProfileId,
+    selectedProfileId: session.selectedProfileId,
+    rawEvents: updatedRawEvents,
+    latestRoster: updatedRoster,
+    manualSnapshots: session.manualSnapshots,
+    reconciliationDecisions: session.reconciliationDecisions,
+    derivedRows: session.derivedRows,
+    exportedAt: session.exportedAt,
+  };
+
+  const derivedRows = await buildDerivedRows(plainSession);
+
+  // Serialize to ensure plain JSON-compatible storage (required for IndexedDB)
+  await db.sessions.update(args.sessionId, {
+    rawEvents: JSON.parse(JSON.stringify(updatedRawEvents)),
+    latestRoster: JSON.parse(JSON.stringify(updatedRoster)),
+    derivedRows: JSON.parse(JSON.stringify(derivedRows)),
+  });
+
+  return db.sessions.get(args.sessionId);
 }
 
 export async function replaceLatestRoster(
@@ -1090,9 +1120,38 @@ export async function replaceLatestRoster(
     throw new Error('Session not found.');
   }
 
-  session.latestRoster = participants;
-  await db.sessions.put(session);
-  return session;
+  // Compute derived rows from plain object
+  const plainSession = {
+    id: session.id,
+    sessionId: session.sessionId,
+    startedAt: session.startedAt,
+    endedAt: session.endedAt,
+    isActive: session.isActive,
+    needsExport: session.needsExport,
+    mode: session.mode,
+    meetingUUID: session.meetingUUID,
+    meetingId: session.meetingId,
+    meetingTopic: session.meetingTopic,
+    privilegeAcquiredAt: session.privilegeAcquiredAt,
+    guessedProfileId: session.guessedProfileId,
+    selectedProfileId: session.selectedProfileId,
+    rawEvents: session.rawEvents,
+    latestRoster: participants,
+    manualSnapshots: session.manualSnapshots,
+    reconciliationDecisions: session.reconciliationDecisions,
+    derivedRows: session.derivedRows,
+    exportedAt: session.exportedAt,
+  };
+
+  const derivedRows = await buildDerivedRows(plainSession);
+
+  // Serialize to ensure plain JSON-compatible storage
+  await db.sessions.update(sessionId, {
+    latestRoster: JSON.parse(JSON.stringify(participants)),
+    derivedRows: JSON.parse(JSON.stringify(derivedRows)),
+  });
+
+  return db.sessions.get(sessionId);
 }
 
 export async function captureManualSnapshot(
@@ -1120,9 +1179,38 @@ export async function captureManualSnapshot(
     ),
   };
 
-  session.latestRoster = participants;
-  session.manualSnapshots = [...session.manualSnapshots, snapshot];
-  await db.sessions.put(session);
+  // Compute derived rows from plain object
+  const plainSession = {
+    id: session.id,
+    sessionId: session.sessionId,
+    startedAt: session.startedAt,
+    endedAt: session.endedAt,
+    isActive: session.isActive,
+    needsExport: session.needsExport,
+    mode: session.mode,
+    meetingUUID: session.meetingUUID,
+    meetingId: session.meetingId,
+    meetingTopic: session.meetingTopic,
+    privilegeAcquiredAt: session.privilegeAcquiredAt,
+    guessedProfileId: session.guessedProfileId,
+    selectedProfileId: session.selectedProfileId,
+    rawEvents: session.rawEvents,
+    latestRoster: participants,
+    manualSnapshots: [...session.manualSnapshots, snapshot],
+    reconciliationDecisions: session.reconciliationDecisions,
+    derivedRows: session.derivedRows,
+    exportedAt: session.exportedAt,
+  };
+
+  const derivedRows = await buildDerivedRows(plainSession);
+
+  // Serialize to ensure plain JSON-compatible storage
+  await db.sessions.update(sessionId, {
+    latestRoster: JSON.parse(JSON.stringify(participants)),
+    manualSnapshots: JSON.parse(JSON.stringify(plainSession.manualSnapshots)),
+    derivedRows: JSON.parse(JSON.stringify(derivedRows)),
+  });
+
   return snapshot;
 }
 
