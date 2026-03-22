@@ -4,8 +4,10 @@
   import { onMount } from 'svelte';
   import { link } from 'svelte-spa-router';
   import active from 'svelte-spa-router/active';
+  import { NEW_APP_VIEW_REGISTRY } from '../../lib/new-app/contracts';
   import { importSessionBundles, sessionListQuery } from '../../lib/repository';
   import ConfigManager from '../common/ConfigManager.svelte';
+  import ClientWorkspacesRouter from './ClientWorkspacesRouter.svelte';
   import RecordsRouter from './RecordsRouter.svelte';
 
   let hasMeetingConnected = $state(false);
@@ -25,6 +27,7 @@
     ($sessionRecords ?? []).filter((session) => !session.isActive)
   );
   let recentSessions = $derived.by(() => ($sessionRecords ?? []).slice(0, 8));
+  const workspaceViews = NEW_APP_VIEW_REGISTRY.filter((view) => view.surface === 'client');
 
   onMount(async () => {
     zoomSdk.onConnect(() => {
@@ -117,6 +120,23 @@
         </span>
       </div>
     {/if}
+  </section>
+
+  <section class="workspace-panel">
+    <div class="archive-header">
+      <div>
+        <h2>新工作台</h2>
+        <p>把正在沉淀的新架构入口接到可用页面，便于继续扩展配置预览、批处理、分析和导出流程。</p>
+      </div>
+    </div>
+
+    <nav class="workspace-nav" aria-label="新工作台导航">
+      {#each workspaceViews as view}
+        <a href={view.route} class="workspace-link" use:link use:active>{view.title}</a>
+      {/each}
+    </nav>
+
+    <ClientWorkspacesRouter />
   </section>
 
   <section class="archive-panel">
@@ -236,7 +256,8 @@
   }
 
   .overview-panel,
-  .archive-panel {
+  .archive-panel,
+  .workspace-panel {
     margin: 1rem 0;
     padding: 1rem;
     border: 1px solid #d1d9e6;
@@ -250,6 +271,25 @@
   .archive-header h2,
   .archive-header p {
     margin: 0;
+  }
+
+  .workspace-nav {
+    display: flex;
+    gap: 0.6rem;
+    flex-wrap: wrap;
+    margin-top: 0.9rem;
+  }
+
+  .workspace-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.25rem;
+    padding: 0.35rem 0.8rem;
+    border-radius: 999px;
+    border: 1px solid #d6dfeb;
+    background: #ffffff;
+    color: #0b5cab;
+    text-decoration: none;
   }
 
   .summary-grid {
@@ -347,5 +387,11 @@
   .action-link,
   :global(a.active) {
     color: #0b5cab;
+  }
+
+  :global(.workspace-link.active) {
+    background: #0b5cab;
+    border-color: #0b5cab;
+    color: #ffffff;
   }
 </style>

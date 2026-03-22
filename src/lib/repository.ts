@@ -94,6 +94,32 @@ type PartialAliasMappingRow = Partial<
   >
 >;
 
+export interface ConfigImportPreviewSummary {
+  acceptedRows: number;
+  rejectedRows: number;
+  warnings: string[];
+}
+
+export interface AliasBatchMutationSummary {
+  affectedCount: number;
+  warnings: string[];
+}
+
+export interface SessionAnalyticsSummary {
+  sessionId: number;
+  lateCount: number;
+  missingCount: number;
+  guestCount: number;
+  unmatchedCount: number;
+  returnAfterAbsenceCount: number;
+}
+
+export interface SessionExportOptions {
+  includeJson?: boolean;
+  includeSummaryCsv?: boolean;
+  includeSnapshotCsv?: boolean;
+}
+
 function remapRow<T extends object>(
   row: Record<string, string>,
   aliases: Record<string, keyof T>
@@ -107,6 +133,12 @@ function remapRow<T extends object>(
     (output as Record<string, unknown>)[mappedKey as string] = value;
   }
   return output;
+}
+
+function appendWarning(warnings: string[], message: string) {
+  if (!warnings.includes(message)) {
+    warnings.push(message);
+  }
 }
 
 async function getDirtyState(): Promise<ConfigDirtyState> {
@@ -146,6 +178,112 @@ export const sessionListQuery = liveQuery(async () => {
   const sessions = await db.sessions.toArray();
   return sessions.sort((left, right) => right.startedAt.localeCompare(left.startedAt));
 });
+
+export async function previewConfigImportText(args: {
+  kind: 'roster' | 'aliases' | 'profiles';
+  rawText: string;
+}): Promise<ConfigImportPreviewSummary> {
+  const warnings: string[] = [];
+
+  if (args.kind === 'profiles') {
+    const parsed = JSON.parse(args.rawText) as unknown;
+    if (!Array.isArray(parsed)) {
+      throw new Error('会议配置预览需要 JSON 数组。');
+    }
+
+    const acceptedRows = parsed.filter((entry) => {
+      if (!entry || typeof entry !== 'object') {
+        return false;
+      }
+      const candidate = entry as Partial<MeetingProfile>;
+      return Boolean(String(candidate.id ?? '').trim() && String(candidate.name ?? '').trim());
+    }).length;
+
+    const rejectedRows = parsed.length - acceptedRows;
+    if (parsed.length === 0) {
+      appendWarning(warnings, '当前 JSON 为空数组，正式导入时会回退到默认会议配置。');
+    }
+
+    return {
+      acceptedRows,
+      rejectedRows,
+      warnings,
+    };
+  }
+
+  const parsedRows = parseCsvToObjects<Record<string, string>>(args.rawText);
+  const rosterPeopleById =
+    args.kind === 'aliases'
+      ? new Set((await db.rosterPeople.toArray()).map((person) => person.personId))
+      : undefined;
+
+  let acceptedRows = 0;
+  let rejectedRows = 0;
+  const duplicateKeys = new Set<string>();
+  const seenKeys = new Set<string>();
+
+  for (const row of parsedRows) {
+    if (args.kind === 'roster') {
+      const mapped = remapRow<RosterPerson>(row, ROSTER_HEADER_ALIASES);
+      const personId = String(mapped.personId ?? '').trim();
+      const canonicalName = String(mapped.canonicalName ?? '').trim();
+
+      if (!personId || !canonicalName) {
+        rejectedRows += 1;
+        continue;
+      }
+
+      acceptedRows += 1;
+      if (seenKeys.has(personId)) {
+        duplicateKeys.add(personId);
+      }
+      seenKeys.add(personId);
+      continue;
+    }
+
+    const mapped = remapRow<AliasMapping>(row, ALIAS_HEADER_ALIASES);
+    const zoomName = String(mapped.zoomName ?? '').trim();
+    const personId = String(mapped.personId ?? '').trim();
+
+    if (!zoomName || !personId) {
+      rejectedRows += 1;
+      continue;
+    }
+
+    acceptedRows += 1;
+    const compositeKey = `${normalizeName(zoomName)}::${personId}`;
+    if (seenKeys.has(compositeKey)) {
+      duplicateKeys.add(`${zoomName} -> ${personId}`);
+    }
+    seenKeys.add(compositeKey);
+
+    if (rosterPeopleById && !rosterPeopleById.has(personId)) {
+      appendWarning(
+        warnings,
+        `检测到别名指向当前花名册中不存在的固定编号：${personId}。`
+      );
+    }
+  }
+
+  if (duplicateKeys.size > 0) {
+    appendWarning(
+      warnings,
+      args.kind === 'roster'
+        ? `检测到重复固定编号：${Array.from(duplicateKeys).slice(0, 5).join('、')}${
+            duplicateKeys.size > 5 ? ' 等' : ''
+          }。`
+        : `检测到重复别名映射：${Array.from(duplicateKeys).slice(0, 5).join('、')}${
+            duplicateKeys.size > 5 ? ' 等' : ''
+          }。`
+    );
+  }
+
+  return {
+    acceptedRows,
+    rejectedRows,
+    warnings,
+  };
+}
 
 export async function importRosterFile(file: File) {
   const text = await readTextFile(file);
@@ -324,6 +462,82 @@ export async function deleteAliasMappingEntries(ids: number[]) {
   return uniqueIds.length;
 }
 
+export async function applyAliasBatchMutation(args: {
+  aliasIds: number[];
+  action: 'delete' | 'retarget' | 'append-note';
+  personId?: string;
+  noteText?: string;
+}): Promise<AliasBatchMutationSummary> {
+  const aliasIds = [...new Set(args.aliasIds)].filter((id) => Number.isInteger(id));
+  if (aliasIds.length === 0) {
+    return {
+      affectedCount: 0,
+      warnings: ['请先选择至少一条别名记录。'],
+    };
+  }
+
+  if (args.action === 'delete') {
+    const affectedCount = await deleteAliasMappingEntries(aliasIds);
+    return { affectedCount, warnings: [] };
+  }
+
+  const aliases = await db.aliasMappings.bulkGet(aliasIds);
+  const existingAliases = aliases.filter((alias): alias is AliasMapping => Boolean(alias));
+  const warnings: string[] = [];
+
+  if (existingAliases.length !== aliasIds.length) {
+    appendWarning(warnings, '部分选中的别名记录已不存在，已跳过。');
+  }
+
+  if (args.action === 'retarget') {
+    const personId = String(args.personId ?? '').trim();
+    if (!personId) {
+      throw new Error('批量改绑时必须提供固定编号。');
+    }
+
+    const person = await db.rosterPeople.get(personId);
+    if (!person) {
+      throw new Error('未找到要改绑到的花名册人员。');
+    }
+
+    for (const alias of existingAliases) {
+      await saveAliasMappingEntry({
+        id: alias.id,
+        zoomName: alias.zoomName,
+        personId,
+        notes: alias.notes,
+        source: alias.source,
+      });
+    }
+
+    return {
+      affectedCount: existingAliases.length,
+      warnings,
+    };
+  }
+
+  const noteText = String(args.noteText ?? '').trim();
+  if (!noteText) {
+    throw new Error('批量追加备注时必须填写备注内容。');
+  }
+
+  for (const alias of existingAliases) {
+    const nextNotes = alias.notes.trim() ? `${alias.notes.trim()}；${noteText}` : noteText;
+    await saveAliasMappingEntry({
+      id: alias.id,
+      zoomName: alias.zoomName,
+      personId: alias.personId,
+      notes: nextNotes,
+      source: alias.source,
+    });
+  }
+
+  return {
+    affectedCount: existingAliases.length,
+    warnings,
+  };
+}
+
 async function buildDerivedRows(session: SessionRecord): Promise<AttendanceRow[]> {
   const [rosterPeople, aliasMappings, profiles] = await Promise.all([
     db.rosterPeople.toArray(),
@@ -427,6 +641,26 @@ async function removeSessionManagedAliasesForZoomName(zoomName: string) {
 
 export async function getSessionById(id: number) {
   return db.sessions.get(id);
+}
+
+export async function computeSessionAnalyticsSummary(
+  sessionId: number
+): Promise<SessionAnalyticsSummary> {
+  const session = await db.sessions.get(sessionId);
+  if (!session) {
+    throw new Error('Session not found.');
+  }
+
+  return {
+    sessionId,
+    lateCount: session.derivedRows.filter((row) => row.currentStatus === 'late').length,
+    missingCount: session.derivedRows.filter((row) => row.currentStatus === 'missing').length,
+    guestCount: session.derivedRows.filter((row) => row.matchStatus === 'guest').length,
+    unmatchedCount: session.derivedRows.filter((row) => row.matchStatus === 'unmatched').length,
+    returnAfterAbsenceCount: session.derivedRows.filter(
+      (row) => row.currentStatus === 'returnedAfterLongAbsence'
+    ).length,
+  };
 }
 
 export async function ensureActiveSession(args: {
@@ -858,67 +1092,114 @@ function buildSnapshotRows(snapshots: ManualSnapshot[]) {
   );
 }
 
-export async function exportSessionArtifacts(sessionId: number) {
-  const session = await db.sessions.get(sessionId);
-  if (!session) {
-    throw new Error('Session not found.');
-  }
-
+function buildSessionExportArtifacts(
+  session: SessionRecord,
+  options: Required<SessionExportOptions>
+) {
   const timestamp = DateTime.fromISO(session.startedAt).toFormat('yyyyLLdd-HHmmss');
   const exportBundle: SessionExportBundle = {
     version: 1,
     exportedAt: new Date().toISOString(),
     session,
   };
+  const artifacts: Array<{ filename: string; content: string; mimeType: string }> = [];
 
-  downloadTextFile(
-    `session-${timestamp}-${session.sessionId}.json`,
-    JSON.stringify(exportBundle, null, 2),
-    'application/json;charset=utf-8'
-  );
+  if (options.includeJson) {
+    artifacts.push({
+      filename: `session-${timestamp}-${session.sessionId}.json`,
+      content: JSON.stringify(exportBundle, null, 2),
+      mimeType: 'application/json;charset=utf-8',
+    });
+  }
 
-  downloadTextFile(
-    `session-${timestamp}-${session.sessionId}.csv`,
-    serializeCsv(buildSessionSummaryRows(session.derivedRows), [
-      { key: '固定编号', label: '固定编号' },
-      { key: '姓名', label: '姓名' },
-      { key: 'Zoom名称', label: 'Zoom名称' },
-      { key: '组别', label: '组别' },
-      { key: '出席层级', label: '出席层级' },
-      { key: '角色', label: '角色' },
-      { key: '当前状态', label: '当前状态' },
-      { key: '当前所在位置', label: '当前所在位置' },
-      { key: '是否应到', label: '是否应到' },
-      { key: '是否当前在会', label: '是否当前在会' },
-      { key: '匹配状态', label: '匹配状态' },
-      { key: '首次进入时间', label: '首次进入时间' },
-      { key: '最后出现时间', label: '最后出现时间' },
-      { key: '累计在线分钟', label: '累计在线分钟' },
-      { key: '离开次数', label: '离开次数' },
-      { key: '是否疑似共用名称', label: '是否疑似共用名称' },
-      { key: '备注', label: '备注' },
-    ]),
-    'text/csv;charset=utf-8'
-  );
+  if (options.includeSummaryCsv) {
+    artifacts.push({
+      filename: `session-${timestamp}-${session.sessionId}.csv`,
+      content: serializeCsv(buildSessionSummaryRows(session.derivedRows), [
+        { key: '固定编号', label: '固定编号' },
+        { key: '姓名', label: '姓名' },
+        { key: 'Zoom名称', label: 'Zoom名称' },
+        { key: '组别', label: '组别' },
+        { key: '出席层级', label: '出席层级' },
+        { key: '角色', label: '角色' },
+        { key: '当前状态', label: '当前状态' },
+        { key: '当前所在位置', label: '当前所在位置' },
+        { key: '是否应到', label: '是否应到' },
+        { key: '是否当前在会', label: '是否当前在会' },
+        { key: '匹配状态', label: '匹配状态' },
+        { key: '首次进入时间', label: '首次进入时间' },
+        { key: '最后出现时间', label: '最后出现时间' },
+        { key: '累计在线分钟', label: '累计在线分钟' },
+        { key: '离开次数', label: '离开次数' },
+        { key: '是否疑似共用名称', label: '是否疑似共用名称' },
+        { key: '备注', label: '备注' },
+      ]),
+      mimeType: 'text/csv;charset=utf-8',
+    });
+  }
 
-  downloadTextFile(
-    `session-snapshots-${timestamp}-${session.sessionId}.csv`,
-    serializeCsv(buildSnapshotRows(session.manualSnapshots), [
-      { key: '快照时间', label: '快照时间' },
-      { key: 'Zoom名称', label: 'Zoom名称' },
-      { key: '参与者标识', label: '参与者标识' },
-      { key: '位置', label: '位置' },
-      { key: '匹配固定编号', label: '匹配固定编号' },
-      { key: '匹配姓名', label: '匹配姓名' },
-      { key: '匹配状态', label: '匹配状态' },
-    ]),
-    'text/csv;charset=utf-8'
-  );
+  if (options.includeSnapshotCsv) {
+    artifacts.push({
+      filename: `session-snapshots-${timestamp}-${session.sessionId}.csv`,
+      content: serializeCsv(buildSnapshotRows(session.manualSnapshots), [
+        { key: '快照时间', label: '快照时间' },
+        { key: 'Zoom名称', label: 'Zoom名称' },
+        { key: '参与者标识', label: '参与者标识' },
+        { key: '位置', label: '位置' },
+        { key: '匹配固定编号', label: '匹配固定编号' },
+        { key: '匹配姓名', label: '匹配姓名' },
+        { key: '匹配状态', label: '匹配状态' },
+      ]),
+      mimeType: 'text/csv;charset=utf-8',
+    });
+  }
+
+  return artifacts;
+}
+
+export async function exportSessionArtifacts(
+  sessionId: number,
+  options: SessionExportOptions = {}
+) {
+  const session = await db.sessions.get(sessionId);
+  if (!session) {
+    throw new Error('Session not found.');
+  }
+
+  const normalizedOptions: Required<SessionExportOptions> = {
+    includeJson: options.includeJson ?? true,
+    includeSummaryCsv: options.includeSummaryCsv ?? true,
+    includeSnapshotCsv: options.includeSnapshotCsv ?? true,
+  };
+  const artifacts = buildSessionExportArtifacts(session, normalizedOptions);
+  if (artifacts.length === 0) {
+    throw new Error('请至少选择一种导出文件。');
+  }
+
+  for (const artifact of artifacts) {
+    downloadTextFile(artifact.filename, artifact.content, artifact.mimeType);
+  }
 
   session.needsExport = false;
   session.exportedAt = new Date().toISOString();
   await db.sessions.put(session);
-  return session;
+  return {
+    session,
+    filenames: artifacts.map((artifact) => artifact.filename),
+  };
+}
+
+export async function prepareSessionExportArtifacts(args: {
+  sessionId: number;
+  includeJson: boolean;
+  includeSummaryCsv: boolean;
+  includeSnapshotCsv: boolean;
+}) {
+  const result = await exportSessionArtifacts(args.sessionId, args);
+  return {
+    sessionId: args.sessionId,
+    filenames: result.filenames,
+  };
 }
 
 export async function importSessionBundles(files: File[]) {
