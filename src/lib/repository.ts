@@ -354,6 +354,58 @@ export async function ensureActiveSession(args: {
   return saveSession(created);
 }
 
+export async function startNewSession(args: {
+  meetingUUID?: string;
+  meetingId?: string;
+  meetingTopic?: string;
+}) {
+  const sessions = await db.sessions.toArray();
+  const activeSessions = sessions.filter((session) => session.isActive);
+
+  for (const session of activeSessions) {
+    session.isActive = false;
+    session.endedAt = new Date().toISOString();
+    session.needsExport = true;
+    await saveSession(session);
+  }
+
+  const rosterPeople = await db.rosterPeople.toArray();
+  const profiles = await db.meetingProfiles.toArray();
+  const guessedProfile = guessMeetingProfile(
+    args.meetingId,
+    args.meetingTopic,
+    profiles
+  );
+  const now = new Date().toISOString();
+
+  const session: SessionRecord = {
+    sessionId: `session-${Date.now()}`,
+    startedAt: now,
+    isActive: true,
+    needsExport: false,
+    mode: rosterPeople.length > 0 ? 'roster' : 'generic',
+    meetingUUID: args.meetingUUID,
+    meetingId: args.meetingId,
+    meetingTopic: args.meetingTopic,
+    privilegeAcquiredAt: now,
+    guessedProfileId: guessedProfile.profileId,
+    selectedProfileId: guessedProfile.profileId,
+    rawEvents: [],
+    latestRoster: [],
+    manualSnapshots: [],
+    reconciliationDecisions: [],
+    derivedRows: [],
+  };
+
+  const sessionId = await db.sessions.add(session);
+  const created = await db.sessions.get(sessionId);
+  if (!created) {
+    throw new Error('Unable to create session.');
+  }
+
+  return saveSession(created);
+}
+
 export async function appendSessionEvents(args: {
   sessionId: number;
   events: SessionEvent[];

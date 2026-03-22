@@ -1,19 +1,24 @@
 <script lang="ts">
   import zoomSdk from '@zoom/appssdk';
   import { onMount } from 'svelte';
-  import type { SessionEvent, SessionMode, ZoomParticipantRecord } from '../../lib/models';
+  import type {
+    MeetingEventType,
+    SessionEvent,
+    SessionMode,
+    ZoomParticipantRecord,
+  } from '../../lib/models';
   import { buildPinyin } from '../../lib/name-utils';
   import {
     activeSessionQuery,
     appendSessionEvents,
     captureManualSnapshot,
-    ensureActiveSession,
     finalizeSession,
     meetingProfilesQuery,
     replaceLatestRoster,
     rosterPeopleQuery,
     setSessionMode,
     setSessionProfile,
+    startNewSession,
   } from '../../lib/repository';
   import { userRole } from '../../stores/zoom';
   import ConfigManager from '../common/ConfigManager.svelte';
@@ -31,6 +36,21 @@
     topic?: string;
   };
 
+  const RECENT_EVENTS_LIMIT = 30;
+  const eventTypeLabels: Record<MeetingEventType, string> = {
+    joinedBefore: '启动时已在会中',
+    join: '进入会议',
+    leave: '离开会议',
+    waitingRoomJoinFromOutside: '进入等候室',
+    waitingRoomJoinFromMeeting: '被移到等候室',
+    waitingRoomJoinedBefore: '启动时已在等候室',
+    waitingRoomLeave: '离开等候室',
+  };
+  const locationLabels: Record<ZoomParticipantRecord['location'], string> = {
+    meeting: '会议中',
+    'waiting-room': '等候室',
+  };
+
   let initDone = $state(false);
   let isBusy = $state(false);
   let statusMessage = $state('');
@@ -38,6 +58,7 @@
   let connectStatus = $state<MainClientConnectStatus>('未连接');
   let hasStartedSession = false;
   let hasRegisteredListeners = false;
+  let currentSessionId = $state<number | null>(null);
 
   const activeSession = activeSessionQuery;
   const meetingProfiles = meetingProfilesQuery;
@@ -58,6 +79,18 @@
       unmatched: rows.filter((row) => row.matchStatus === 'unmatched').length,
     };
   });
+
+  let duplicateNameCounts = $derived.by(() => {
+    const counts = new Map<string, number>();
+    for (const participant of $activeSession?.latestRoster ?? []) {
+      counts.set(participant.screenName, (counts.get(participant.screenName) ?? 0) + 1);
+    }
+    return counts;
+  });
+
+  let recentEvents = $derived.by(() =>
+    [...($activeSession?.rawEvents ?? []).slice(-RECENT_EVENTS_LIMIT)].reverse()
+  );
 
   function hasRosterLoaded() {
     return ($rosterPeople?.length ?? 0) > 0;
@@ -85,6 +118,19 @@
     }
 
     return left.screenNamePinyin.localeCompare(right.screenNamePinyin, 'zh-CN');
+  }
+
+  function getShortParticipantSuffix(participantUUID: string) {
+    const compact = participantUUID.replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
+    return compact.slice(-4) || participantUUID.slice(-4).toLowerCase();
+  }
+
+  function formatParticipantName(participant: ZoomParticipantRecord) {
+    const duplicateCount = duplicateNameCounts.get(participant.screenName) ?? 0;
+    if (duplicateCount > 1) {
+      return `${participant.screenName} · ${getShortParticipantSuffix(participant.participantUUID)}`;
+    }
+    return participant.screenName;
   }
 
   async function getCurrentParticipants(): Promise<ZoomParticipantRecord[]> {
@@ -172,47 +218,25 @@
     }
   }
 
-  async function startSession() {
-    if (hasStartedSession) {
-      return;
+  async function bootstrapNewSession() {
+    const metadata = await getMeetingMetadata();
+    const participants = await getCurrentParticipants();
+    const session = await startNewSession(metadata);
+    currentSessionId = Number(session.id);
+
+    const initialEvents = buildInitialEvents(participants);
+    if (initialEvents.length > 0) {
+      await appendSessionEvents({
+        sessionId: Number(session.id),
+        events: initialEvents,
+        latestRoster: participants,
+      });
+    } else {
+      await replaceLatestRoster(Number(session.id), participants);
     }
 
-    hasStartedSession = true;
-    isBusy = true;
-    errorMessage = '';
-
-    try {
-      const metadata = await getMeetingMetadata();
-      const session = await ensureActiveSession(metadata);
-      const participants = await getCurrentParticipants();
-
-      if ((session.rawEvents?.length ?? 0) === 0) {
-        const initialEvents = buildInitialEvents(participants);
-        if (initialEvents.length > 0) {
-          await appendSessionEvents({
-            sessionId: Number(session.id),
-            events: initialEvents,
-            latestRoster: participants,
-          });
-        } else {
-          await replaceLatestRoster(Number(session.id), participants);
-        }
-      } else {
-        await replaceLatestRoster(Number(session.id), participants);
-      }
-
-      if (!hasRosterLoaded() && session.mode !== 'generic') {
-        await setSessionMode(Number(session.id), 'generic');
-      }
-
-      statusMessage = '已开始新的实时会话追踪。';
-    } catch (error) {
-      console.error(error);
-      errorMessage = `初始化会话失败：${error instanceof Error ? error.message : String(error)}`;
-      hasStartedSession = false;
-    } finally {
-      isBusy = false;
-      initDone = true;
+    if (!hasRosterLoaded() && session.mode !== 'generic') {
+      await setSessionMode(Number(session.id), 'generic');
     }
   }
 
@@ -222,7 +246,7 @@
     }
 
     zoomSdk.onParticipantChange(async (event) => {
-      if (!$activeSession?.id) {
+      if (!currentSessionId) {
         return;
       }
 
@@ -240,7 +264,7 @@
 
         const latestRoster = await getCurrentParticipants();
         await appendSessionEvents({
-          sessionId: Number($activeSession.id),
+          sessionId: currentSessionId,
           events,
           latestRoster,
         });
@@ -251,7 +275,7 @@
     });
 
     zoomSdk.onWaitingRoomParticipantJoin(async (event) => {
-      if (!$activeSession?.id) {
+      if (!currentSessionId) {
         return;
       }
 
@@ -267,7 +291,7 @@
         });
         const latestRoster = await getCurrentParticipants();
         await appendSessionEvents({
-          sessionId: Number($activeSession.id),
+          sessionId: currentSessionId,
           events,
           latestRoster,
         });
@@ -278,7 +302,7 @@
     });
 
     zoomSdk.onWaitingRoomParticipantLeave(async (event) => {
-      if (!$activeSession?.id) {
+      if (!currentSessionId) {
         return;
       }
 
@@ -291,7 +315,7 @@
         });
         const latestRoster = await getCurrentParticipants();
         await appendSessionEvents({
-          sessionId: Number($activeSession.id),
+          sessionId: currentSessionId,
           events,
           latestRoster,
         });
@@ -304,15 +328,39 @@
     hasRegisteredListeners = true;
   }
 
+  async function startTracking() {
+    if (hasStartedSession) {
+      return;
+    }
+
+    hasStartedSession = true;
+    isBusy = true;
+    errorMessage = '';
+
+    try {
+      await bootstrapNewSession();
+      registerListeners();
+      statusMessage = '已开始新的实时会话追踪。';
+    } catch (error) {
+      console.error(error);
+      errorMessage = `初始化会话失败：${error instanceof Error ? error.message : String(error)}`;
+      hasStartedSession = false;
+      currentSessionId = null;
+    } finally {
+      isBusy = false;
+      initDone = true;
+    }
+  }
+
   async function refreshLatestRoster() {
-    if (!$activeSession?.id) {
+    if (!currentSessionId) {
       return;
     }
 
     isBusy = true;
     try {
       const participants = await getCurrentParticipants();
-      await replaceLatestRoster(Number($activeSession.id), participants);
+      await replaceLatestRoster(currentSessionId, participants);
       statusMessage = `已刷新当前名单，共 ${participants.length} 人。`;
       errorMessage = '';
     } catch (error) {
@@ -324,14 +372,14 @@
   }
 
   async function takeManualSnapshot() {
-    if (!$activeSession?.id) {
+    if (!currentSessionId) {
       return;
     }
 
     isBusy = true;
     try {
       const participants = await getCurrentParticipants();
-      const snapshot = await captureManualSnapshot(Number($activeSession.id), participants);
+      const snapshot = await captureManualSnapshot(currentSessionId, participants);
       statusMessage = `已记录手动快照：${snapshot.timestamp}，共 ${snapshot.participants.length} 人。`;
       errorMessage = '';
     } catch (error) {
@@ -343,7 +391,7 @@
   }
 
   async function changeMode(mode: SessionMode) {
-    if (!$activeSession?.id) {
+    if (!currentSessionId) {
       return;
     }
 
@@ -354,7 +402,7 @@
 
     isBusy = true;
     try {
-      await setSessionMode(Number($activeSession.id), mode);
+      await setSessionMode(currentSessionId, mode);
       statusMessage = mode === 'roster' ? '已切换到花名册模式。' : '已切换到通用模式。';
       errorMessage = '';
     } catch (error) {
@@ -366,13 +414,13 @@
   }
 
   async function changeProfile(profileId: string) {
-    if (!$activeSession?.id) {
+    if (!currentSessionId) {
       return;
     }
 
     isBusy = true;
     try {
-      await setSessionProfile(Number($activeSession.id), profileId || undefined);
+      await setSessionProfile(currentSessionId, profileId || undefined);
       statusMessage = profileId ? '已更新会议配置。' : '已清除会议配置。';
       errorMessage = '';
     } catch (error) {
@@ -384,15 +432,16 @@
   }
 
   async function endCurrentSession() {
-    if (!$activeSession?.id) {
+    if (!currentSessionId) {
       return;
     }
 
     isBusy = true;
     try {
-      await finalizeSession(Number($activeSession.id));
+      await finalizeSession(currentSessionId);
       statusMessage = '已结束当前会话，并标记为待导出。';
       errorMessage = '';
+      currentSessionId = null;
       hasStartedSession = false;
     } catch (error) {
       console.error(error);
@@ -402,14 +451,17 @@
     }
   }
 
+  function formatEventLabel(event: SessionEvent) {
+    return eventTypeLabels[event.type] ?? event.type;
+  }
+
   onMount(() => {
     void connectMainClient();
   });
 
   $effect(() => {
     if ($userRole === 'host' || $userRole === 'coHost') {
-      registerListeners();
-      void startSession();
+      void startTracking();
     }
   });
 </script>
@@ -446,7 +498,7 @@
             <span>{liveSummary.present}</span>
           </div>
           <div class="summary-card alert">
-            <strong>左退 / 离开</strong>
+            <strong>早退 / 离开</strong>
             <span>{liveSummary.leftEarly}</span>
           </div>
           <div class="summary-card">
@@ -504,6 +556,34 @@
         </label>
       </section>
 
+      <section class="events-panel">
+        <div class="events-header">
+          <h3>最近事件</h3>
+          <span>显示最近 {RECENT_EVENTS_LIMIT} 条</span>
+        </div>
+
+        {#if recentEvents.length > 0}
+          <ul class="event-list">
+            {#each recentEvents as event}
+              <li class="event-item">
+                <div>
+                  <strong>{formatParticipantName(event.participant)}</strong>
+                  <span class="event-meta">
+                    {formatEventLabel(event)} · {locationLabels[event.participant.location]}
+                    {#if event.participant.role}
+                      · {event.participant.role}
+                    {/if}
+                  </span>
+                </div>
+                <time>{new Date(event.timestamp).toLocaleString()}</time>
+              </li>
+            {/each}
+          </ul>
+        {:else}
+          <p>当前还没有记录到事件。</p>
+        {/if}
+      </section>
+
       <SessionRecordDisplay session={$activeSession} />
     {:else}
       <p>当前还没有活动会话。</p>
@@ -526,7 +606,8 @@
     color: #b42318;
   }
 
-  .control-panel {
+  .control-panel,
+  .events-panel {
     margin: 1rem 0;
     padding: 1rem;
     border: 1px solid #d1d9e6;
@@ -574,5 +655,49 @@
     gap: 0.5rem;
     align-items: center;
     flex-wrap: wrap;
+  }
+
+  .events-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+    margin-bottom: 0.75rem;
+  }
+
+  .events-header h3,
+  .events-header span {
+    margin: 0;
+  }
+
+  .event-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+  }
+
+  .event-item {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.75rem;
+    border-radius: 12px;
+    background: white;
+    border: 1px solid #e5e7eb;
+  }
+
+  .event-item strong,
+  .event-item time {
+    display: block;
+  }
+
+  .event-meta {
+    display: block;
+    margin-top: 0.2rem;
+    color: #475467;
+    font-size: 0.92rem;
   }
 </style>

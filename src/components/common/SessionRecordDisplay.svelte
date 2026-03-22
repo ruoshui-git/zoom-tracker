@@ -25,6 +25,14 @@
   let { session }: { session: SessionRecord } = $props();
   let exportMessage = $state('');
 
+  let duplicateCounts = $derived.by(() => {
+    const counts = new Map<string, number>();
+    for (const row of session.derivedRows) {
+      counts.set(row.zoomName, (counts.get(row.zoomName) ?? 0) + 1);
+    }
+    return counts;
+  });
+
   async function handleExport() {
     try {
       await exportSessionArtifacts(Number(session.id));
@@ -42,6 +50,23 @@
 
   function getMatchStatusLabel(value: MatchStatus) {
     return matchStatusLabels[value] ?? value;
+  }
+
+  function getShortParticipantSuffix(participantUUID?: string) {
+    if (!participantUUID) {
+      return '';
+    }
+
+    const compact = participantUUID.replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
+    return compact.slice(-4) || participantUUID.slice(-4).toLowerCase();
+  }
+
+  function formatZoomName(row: SessionRecord['derivedRows'][number]) {
+    const duplicateCount = duplicateCounts.get(row.zoomName) ?? 0;
+    if (duplicateCount > 1 && row.participantUUID) {
+      return `${row.zoomName} · ${getShortParticipantSuffix(row.participantUUID)}`;
+    }
+    return row.zoomNames.join(' / ') || row.zoomName;
   }
 
   let startTime = $derived(DateTime.fromISO(session.startedAt));
@@ -78,6 +103,9 @@
       <tr>
         <th scope="col">姓名</th>
         <th scope="col">Zoom 名称</th>
+        <th scope="col">位置</th>
+        <th scope="col">角色</th>
+        <th scope="col">首次进入</th>
         <th scope="col">状态</th>
         <th scope="col">匹配</th>
         <th scope="col">组别</th>
@@ -88,7 +116,10 @@
       {#each session.derivedRows as row}
         <tr>
           <td>{row.canonicalName ?? '未匹配'}</td>
-          <td>{row.zoomNames.join(' / ') || row.zoomName}</td>
+          <td>{formatZoomName(row)}</td>
+          <td>{row.currentLocation === 'waiting-room' ? '等候室' : row.currentLocation === 'meeting' ? '会议中' : ''}</td>
+          <td>{row.role ?? ''}</td>
+          <td>{row.firstJoinAt ? DateTime.fromISO(row.firstJoinAt).toFormat('HH:mm:ss') : ''}</td>
           <td>{getLiveStatusLabel(row.currentStatus)}</td>
           <td>{getMatchStatusLabel(row.matchStatus)}</td>
           <td>{row.subgroup ?? ''}</td>

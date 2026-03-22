@@ -69,8 +69,10 @@ export interface ReconciliationDecision {
 
 export interface AttendanceRow {
   entityId: string;
+  participantUUID?: string;
   zoomName: string;
   zoomNames: string[];
+  role?: string;
   personId?: string;
   canonicalName?: string;
   canonicalPinyin?: string;

@@ -28,6 +28,7 @@ export interface NameMatchResult {
 interface ObservedState {
   zoomName: string;
   participantUUID: string;
+  role: string;
   currentLocation?: ZoomParticipantRecord['location'];
   isPresent: boolean;
   firstJoinAt?: string;
@@ -209,7 +210,7 @@ function ensureObservedState(
   states: Map<string, ObservedState>,
   event: SessionEvent
 ): ObservedState {
-  const key = normalizeName(event.participant.screenName);
+  const key = event.participant.participantUUID;
   const existing = states.get(key);
   if (existing) {
     return existing;
@@ -218,6 +219,7 @@ function ensureObservedState(
   const state: ObservedState = {
     zoomName: event.participant.screenName,
     participantUUID: event.participant.participantUUID,
+    role: event.participant.role,
     isPresent: false,
     totalPresenceMs: 0,
     absenceCount: 0,
@@ -234,6 +236,7 @@ function applyJoinLikeEvent(
 ) {
   state.zoomName = event.participant.screenName;
   state.participantUUID = event.participant.participantUUID;
+  state.role = event.participant.role;
   state.currentLocation = event.participant.location;
 
   if (!state.firstJoinAt) {
@@ -260,6 +263,7 @@ function applyJoinLikeEvent(
 function applyLeaveLikeEvent(state: ObservedState, event: SessionEvent) {
   state.zoomName = event.participant.screenName;
   state.participantUUID = event.participant.participantUUID;
+  state.role = event.participant.role;
   state.lastSeenAt = event.timestamp;
 
   if (state.isPresent && state.currentPresenceStartedAt) {
@@ -362,8 +366,10 @@ function buildRowsForObservedState(args: {
     : 'leftEarly';
 
   const common = {
+    participantUUID: state.participantUUID,
     zoomName: state.zoomName,
     zoomNames: [state.zoomName],
+    role: state.role,
     firstJoinAt: state.firstJoinAt,
     lastSeenAt: state.lastSeenAt,
     totalPresenceMinutes: Math.round(state.totalPresenceMs / 60000),
@@ -379,7 +385,7 @@ function buildRowsForObservedState(args: {
     return match.people.map((person) => {
       const isExpected = profileAppliesToPerson(profile, person);
       return {
-        entityId: person.personId,
+        entityId: `${state.participantUUID}:${person.personId}`,
         personId: person.personId,
         canonicalName: person.canonicalName,
         canonicalPinyin: person.canonicalPinyin,
@@ -407,7 +413,7 @@ function buildRowsForObservedState(args: {
     const isExpected = profileAppliesToPerson(profile, match.person);
     return [
       {
-        entityId: match.person.personId,
+        entityId: state.participantUUID,
         personId: match.person.personId,
         canonicalName: match.person.canonicalName,
         canonicalPinyin: match.person.canonicalPinyin,
@@ -432,7 +438,7 @@ function buildRowsForObservedState(args: {
   if (match.matchStatus === 'guest') {
     return [
       {
-        entityId: `guest:${normalizeName(state.zoomName)}`,
+        entityId: `guest:${state.participantUUID}`,
         matchStatus: 'guest',
         isExpected: false,
         hasBeenSeen: true,
@@ -445,7 +451,7 @@ function buildRowsForObservedState(args: {
 
   return [
     {
-      entityId: `zoom:${normalizeName(state.zoomName)}`,
+      entityId: `zoom:${state.participantUUID}`,
       matchStatus: match.matchStatus,
       isExpected: false,
       hasBeenSeen: true,
@@ -480,6 +486,7 @@ export function deriveAttendanceRows(
   );
 
   const rows = new Map<string, AttendanceRow>();
+  const seenMatchedPersonIds = new Set<string>();
   for (const state of states.values()) {
     const derived = buildRowsForObservedState({
       state,
@@ -493,12 +500,18 @@ export function deriveAttendanceRows(
 
     for (const row of derived) {
       rows.set(row.entityId, row);
+      if (row.personId) {
+        seenMatchedPersonIds.add(row.personId);
+      }
     }
   }
 
   if (session.mode === 'roster') {
     for (const person of rosterPeople.filter((row) => row.active)) {
-      if (!profileAppliesToPerson(profile, person) || rows.has(person.personId)) {
+      if (
+        !profileAppliesToPerson(profile, person) ||
+        seenMatchedPersonIds.has(person.personId)
+      ) {
         continue;
       }
 
