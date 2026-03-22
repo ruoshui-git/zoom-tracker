@@ -7,10 +7,7 @@
   import active from 'svelte-spa-router/active';
   import { db } from '../../database/db';
   import { importSessionBundles, sessionListQuery } from '../../lib/repository';
-  import { trackerData } from '../../stores/zoom';
   import ConfigManager from '../common/ConfigManager.svelte';
-  import TrackerDataDisplay from '../common/TrackerDataDisplay.svelte';
-  import { handleEndRecord } from '../common/utils';
   import RecordsRouter from './RecordsRouter.svelte';
 
   type TrackerIndexRow = [number, string, string | undefined];
@@ -56,9 +53,6 @@
       setTimeout(() => {
         connectionStatus = '';
       }, 5000);
-    });
-    zoomSdk.onMeeting(() => {
-      handleEndRecord();
     });
   });
 
@@ -239,22 +233,6 @@
       下面内容仅用于迁移期查看或收尾，新的主要工作流应使用上面的会话档案列表。
     </p>
 
-    {#if $trackerData}
-      {#if hasMeetingConnected}
-        <div class="legacy-live-panel">
-          <h3>旧格式实时记录</h3>
-          <TrackerDataDisplay trackerData={$trackerData} />
-        </div>
-      {:else}
-        <div class="legacy-live-panel">
-          <p>检测到旧格式记录尚未结束。</p>
-          <button type="button" onclick={handleEndRecord}>结束旧格式记录</button>
-        </div>
-      {/if}
-    {:else}
-      <p class="empty-state">当前没有旧格式进行中记录。</p>
-    {/if}
-
     <div class="date-filter">
       <label>
         旧格式开始月份筛选
@@ -430,7 +408,6 @@
     font-weight: 600;
   }
 
-  .legacy-live-panel,
   .date-filter {
     margin-top: 1rem;
   }
