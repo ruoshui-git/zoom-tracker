@@ -17,6 +17,7 @@
   let modeFilter = $state<'all' | 'generic' | 'roster'>('all');
   let exportFilter = $state<'all' | 'needs-export' | 'archived'>('all');
   let selectedSessionIds = $state<number[]>([]);
+  let participantSearchText = $state('');
   let analytics = $state<ArchiveAnalyticsResult | null>(null);
   let isBusy = $state(false);
   let errorMessage = $state('');
@@ -103,6 +104,24 @@
     }
     return DateTime.fromISO(value).toFormat('yyyy-LL-dd HH:mm:ss');
   }
+
+  let filteredParticipantSummaries = $derived.by(() => {
+    const keyword = participantSearchText.trim().toLowerCase();
+    const participantSummaries = analytics?.participantSummaries ?? [];
+    if (!keyword) {
+      return participantSummaries;
+    }
+
+    return participantSummaries.filter((summary) => {
+      return (
+        summary.displayName.toLowerCase().includes(keyword) ||
+        (summary.personId ?? '').toLowerCase().includes(keyword) ||
+        (summary.canonicalName ?? '').toLowerCase().includes(keyword) ||
+        (summary.subgroup ?? '').toLowerCase().includes(keyword) ||
+        summary.zoomNames.some((zoomName) => zoomName.toLowerCase().includes(keyword))
+      );
+    });
+  });
 </script>
 
 <section class="workspace-card">
@@ -202,6 +221,10 @@
         <span>{analytics.sessionCount}</span>
       </article>
       <article class="summary-card">
+        <strong>参与者摘要数</strong>
+        <span>{analytics.participantCount}</span>
+      </article>
+      <article class="summary-card">
         <strong>累计统计行</strong>
         <span>{analytics.totals.totalRows}</span>
       </article>
@@ -287,6 +310,63 @@
         </tbody>
       </table>
     </div>
+
+    <section class="participant-panel">
+      <div class="participant-header">
+        <div>
+          <h3>参与者视角</h3>
+          <p>按人员/Zoom 名称聚合所选档案，便于看历史缺席、迟到、未匹配和共名情况。</p>
+        </div>
+        <label class="participant-search">
+          搜索参与者
+          <input bind:value={participantSearchText} type="text" placeholder="姓名 / 固定编号 / Zoom 名称 / 组别" />
+        </label>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">参与者</th>
+              <th scope="col">固定编号</th>
+              <th scope="col">组别</th>
+              <th scope="col">出现会次</th>
+              <th scope="col">缺席</th>
+              <th scope="col">迟到</th>
+              <th scope="col">未匹配</th>
+              <th scope="col">来宾</th>
+              <th scope="col">共名提示</th>
+              <th scope="col">累计在线分钟</th>
+            </tr>
+          </thead>
+          <tbody>
+            {#if filteredParticipantSummaries.length > 0}
+              {#each filteredParticipantSummaries as summary}
+                <tr>
+                  <td>
+                    <strong>{summary.displayName}</strong>
+                    <div class="cell-note">{summary.zoomNames.join(' / ')}</div>
+                  </td>
+                  <td>{summary.personId ?? '无'}</td>
+                  <td>{summary.subgroup ?? ''}</td>
+                  <td>{summary.sessionCount}</td>
+                  <td>{summary.missingCount}</td>
+                  <td>{summary.lateCount}</td>
+                  <td>{summary.unmatchedCount}</td>
+                  <td>{summary.guestCount}</td>
+                  <td>{summary.sharedNameCount}</td>
+                  <td>{summary.totalPresenceMinutes}</td>
+                </tr>
+              {/each}
+            {:else}
+              <tr>
+                <td colspan="10" class="empty-cell">当前筛选条件下没有参与者摘要。</td>
+              </tr>
+            {/if}
+          </tbody>
+        </table>
+      </div>
+    </section>
   {/if}
 </section>
 
@@ -302,7 +382,8 @@
 
   .workspace-header,
   .toolbar,
-  .mini-actions {
+  .mini-actions,
+  .participant-header {
     display: flex;
     gap: 0.75rem;
     flex-wrap: wrap;
@@ -313,8 +394,16 @@
     align-items: flex-start;
   }
 
+  .participant-header {
+    justify-content: space-between;
+    align-items: flex-end;
+    margin-top: 1rem;
+  }
+
   .workspace-header h2,
-  .workspace-header p {
+  .workspace-header p,
+  .participant-header h3,
+  .participant-header p {
     margin: 0;
   }
 
@@ -335,6 +424,10 @@
     display: flex;
     flex-direction: column;
     gap: 0.35rem;
+  }
+
+  .participant-search {
+    min-width: min(100%, 260px);
   }
 
   input,
@@ -407,5 +500,10 @@
   .summary-card.warn {
     border-color: #edd39c;
     background: #fff8e8;
+  }
+
+  .participant-panel {
+    margin-top: 1rem;
+    padding-top: 0.25rem;
   }
 </style>

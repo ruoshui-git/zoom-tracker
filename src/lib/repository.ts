@@ -129,9 +129,31 @@ export interface ArchiveAnalyticsSessionSummary extends SessionAnalyticsSummary 
   needsExport: boolean;
 }
 
+export interface ArchiveAnalyticsParticipantSummary {
+  participantKey: string;
+  displayName: string;
+  personId?: string;
+  canonicalName?: string;
+  subgroup?: string;
+  attendanceTier?: string;
+  zoomNames: string[];
+  sessionCount: number;
+  presentCount: number;
+  missingCount: number;
+  lateCount: number;
+  leftEarlyCount: number;
+  returnedAfterAbsenceCount: number;
+  unmatchedCount: number;
+  guestCount: number;
+  sharedNameCount: number;
+  totalPresenceMinutes: number;
+  totalAbsenceCount: number;
+}
+
 export interface ArchiveAnalyticsSummary {
   sessionIds: number[];
   sessionCount: number;
+  participantCount: number;
   totals: {
     totalRows: number;
     lateCount: number;
@@ -150,6 +172,7 @@ export interface ArchiveAnalyticsSummary {
     roster: number;
   };
   summaries: ArchiveAnalyticsSessionSummary[];
+  participantSummaries: ArchiveAnalyticsParticipantSummary[];
 }
 
 export interface SessionExportOptions {
@@ -740,9 +763,74 @@ export async function computeArchiveAnalyticsSummary(
     })
     .sort((left, right) => right.startedAt.localeCompare(left.startedAt));
 
+  const participantSummaryMap = new Map<string, ArchiveAnalyticsParticipantSummary>();
+
+  for (const session of selectedSessions) {
+    for (const row of session.derivedRows) {
+      const participantKey = row.personId || `zoom:${normalizeName(row.zoomName)}`;
+      const displayName = row.canonicalName || row.zoomNames.join(' / ') || row.zoomName;
+      const existing = participantSummaryMap.get(participantKey);
+
+      if (existing) {
+        existing.zoomNames = [...new Set([...existing.zoomNames, ...row.zoomNames, row.zoomName])].sort(
+          (left, right) => left.localeCompare(right, 'zh-CN')
+        );
+        existing.sessionCount += 1;
+        existing.presentCount += row.currentStatus === 'present' ? 1 : 0;
+        existing.missingCount += row.currentStatus === 'missing' ? 1 : 0;
+        existing.lateCount += row.currentStatus === 'late' ? 1 : 0;
+        existing.leftEarlyCount += row.currentStatus === 'leftEarly' ? 1 : 0;
+        existing.returnedAfterAbsenceCount +=
+          row.currentStatus === 'returnedAfterLongAbsence' ? 1 : 0;
+        existing.unmatchedCount += row.matchStatus === 'unmatched' ? 1 : 0;
+        existing.guestCount += row.matchStatus === 'guest' ? 1 : 0;
+        existing.sharedNameCount += row.sharedName ? 1 : 0;
+        existing.totalPresenceMinutes += row.totalPresenceMinutes;
+        existing.totalAbsenceCount += row.absenceCount;
+        continue;
+      }
+
+      participantSummaryMap.set(participantKey, {
+        participantKey,
+        displayName,
+        personId: row.personId,
+        canonicalName: row.canonicalName,
+        subgroup: row.subgroup,
+        attendanceTier: row.attendanceTier,
+        zoomNames: [...new Set([...row.zoomNames, row.zoomName])].sort((left, right) =>
+          left.localeCompare(right, 'zh-CN')
+        ),
+        sessionCount: 1,
+        presentCount: row.currentStatus === 'present' ? 1 : 0,
+        missingCount: row.currentStatus === 'missing' ? 1 : 0,
+        lateCount: row.currentStatus === 'late' ? 1 : 0,
+        leftEarlyCount: row.currentStatus === 'leftEarly' ? 1 : 0,
+        returnedAfterAbsenceCount: row.currentStatus === 'returnedAfterLongAbsence' ? 1 : 0,
+        unmatchedCount: row.matchStatus === 'unmatched' ? 1 : 0,
+        guestCount: row.matchStatus === 'guest' ? 1 : 0,
+        sharedNameCount: row.sharedName ? 1 : 0,
+        totalPresenceMinutes: row.totalPresenceMinutes,
+        totalAbsenceCount: row.absenceCount,
+      });
+    }
+  }
+
+  const participantSummaries = [...participantSummaryMap.values()].sort((left, right) => {
+    if (right.sessionCount !== left.sessionCount) {
+      return right.sessionCount - left.sessionCount;
+    }
+
+    if (right.unmatchedCount !== left.unmatchedCount) {
+      return right.unmatchedCount - left.unmatchedCount;
+    }
+
+    return left.displayName.localeCompare(right.displayName, 'zh-CN');
+  });
+
   return {
     sessionIds: summaries.map((summary) => summary.sessionId),
     sessionCount: summaries.length,
+    participantCount: participantSummaries.length,
     totals: summaries.reduce(
       (totals, summary) => ({
         totalRows: totals.totalRows + summary.totalRows,
@@ -783,6 +871,7 @@ export async function computeArchiveAnalyticsSummary(
       }
     ),
     summaries,
+    participantSummaries,
   };
 }
 

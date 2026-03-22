@@ -74,9 +74,31 @@ export interface ArchiveAnalyticsSessionSummary extends SessionAnalyticsResult {
   needsExport: boolean;
 }
 
+export interface ArchiveAnalyticsParticipantSummary {
+  participantKey: string;
+  displayName: string;
+  personId?: string;
+  canonicalName?: string;
+  subgroup?: string;
+  attendanceTier?: string;
+  zoomNames: string[];
+  sessionCount: number;
+  presentCount: number;
+  missingCount: number;
+  lateCount: number;
+  leftEarlyCount: number;
+  returnedAfterAbsenceCount: number;
+  unmatchedCount: number;
+  guestCount: number;
+  sharedNameCount: number;
+  totalPresenceMinutes: number;
+  totalAbsenceCount: number;
+}
+
 export interface ArchiveAnalyticsResult {
   sessionIds: number[];
   sessionCount: number;
+  participantCount: number;
   totals: {
     totalRows: number;
     lateCount: number;
@@ -95,6 +117,7 @@ export interface ArchiveAnalyticsResult {
     roster: number;
   };
   summaries: ArchiveAnalyticsSessionSummary[];
+  participantSummaries: ArchiveAnalyticsParticipantSummary[];
 }
 
 export interface ExportPackageRequest {
