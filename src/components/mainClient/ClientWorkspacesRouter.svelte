@@ -15,4 +15,13 @@
   };
 </script>
 
-<Router prefix={'/client/workspaces'} {routes} />
+<div class="client-workspaces-router">
+  <Router prefix={'/client/workspaces'} {routes} />
+</div>
+
+<style>
+  .client-workspaces-router {
+    width: 100%;
+    min-width: 0;
+  }
+</style>

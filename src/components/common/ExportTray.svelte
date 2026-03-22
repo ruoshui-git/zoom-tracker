@@ -1,5 +1,6 @@
 <script lang="ts">
   import { DateTime } from 'luxon';
+  import { onDestroy, tick } from 'svelte';
   import { pickText, uiLanguage } from '../../lib/i18n';
   import { openDownloadUrl } from '../../lib/file-transfer';
   import {
@@ -17,6 +18,12 @@
   } from '../../lib/export-queue';
 
   let copyMessage = $state('');
+  let isTrayOpen = $state(false);
+  let highlightedEntryIds = $state<string[]>([]);
+  let trayElement = $state<HTMLDetailsElement | null>(null);
+  let previousItemCount = 0;
+  let previousKnownEntryIds: string[] = [];
+  const highlightTimeouts = new Map<string, ReturnType<typeof setTimeout>>();
 
   let uploadingFiles = $derived(
     ($pendingExportFiles ?? []).filter((file) => file.status === 'uploading')
@@ -29,6 +36,17 @@
   let failedFiles = $derived(
     ($pendingExportFiles ?? []).filter((file) => file.status === 'failed')
   );
+  let totalItemCount = $derived(
+    ($pendingExportFiles?.length ?? 0) +
+      ($completedExportFiles?.length ?? 0) +
+      ($failedExportAttempts?.length ?? 0)
+  );
+  let hasAnyItems = $derived(totalItemCount > 0);
+  let currentEntryIds = $derived([
+    ...($pendingExportFiles ?? []).map((file) => file.id),
+    ...($completedExportFiles ?? []).map((file) => file.id),
+    ...($failedExportAttempts ?? []).map((failed) => failed.id),
+  ]);
 
   function t(zh: string, en: string) {
     return pickText($uiLanguage, zh, en);
@@ -69,7 +87,10 @@
       markExportArtifactOpening(file.id);
       await openDownloadUrl(file.downloadUrl);
       markExportArtifactOpened(file.id);
-      copyMessage = `${file.filename} ${t('已开始下载，请到浏览器查看。', 'download started. Please check your browser.')}`;
+      copyMessage = `${file.filename} ${t(
+        '已开始下载，请到浏览器查看。',
+        'download started. Please check your browser.'
+      )}`;
     } catch (error) {
       console.error(error);
       const message = error instanceof Error ? error.message : String(error);
@@ -102,38 +123,142 @@
         return status;
     }
   }
+
+  function stopSummaryToggle(event: Event) {
+    event.preventDefault();
+    event.stopPropagation();
+  }
+
+  async function openTray() {
+    isTrayOpen = true;
+    await tick();
+    trayElement?.scrollIntoView({
+      behavior: 'smooth',
+      block: 'start',
+    });
+  }
+
+  function highlightEntry(entryId: string) {
+    highlightedEntryIds = Array.from(
+      new Set([...highlightedEntryIds, entryId])
+    );
+
+    const existingTimeout = highlightTimeouts.get(entryId);
+    if (existingTimeout) {
+      clearTimeout(existingTimeout);
+    }
+
+    const timeout = setTimeout(() => {
+      highlightedEntryIds = highlightedEntryIds.filter((id) => id !== entryId);
+      highlightTimeouts.delete(entryId);
+    }, 3200);
+
+    highlightTimeouts.set(entryId, timeout);
+  }
+
+  $effect(() => {
+    if (totalItemCount > previousItemCount) {
+      isTrayOpen = true;
+    }
+
+    previousItemCount = totalItemCount;
+  });
+
+  $effect(() => {
+    const newEntryIds = currentEntryIds.filter(
+      (entryId) => !previousKnownEntryIds.includes(entryId)
+    );
+
+    for (const entryId of newEntryIds) {
+      highlightEntry(entryId);
+    }
+
+    previousKnownEntryIds = [...currentEntryIds];
+  });
+
+  onDestroy(() => {
+    for (const timeout of highlightTimeouts.values()) {
+      clearTimeout(timeout);
+    }
+    highlightTimeouts.clear();
+  });
 </script>
 
-{#if $pendingExportFiles.length > 0 || $completedExportFiles.length > 0 || $failedExportAttempts.length > 0}
-  <section class="export-tray">
-    <div class="header-row">
-      <div>
-        <h2>{t('下载中心', 'Download Center')}</h2>
-        <p>
-          {t(
-            '文件会通过浏览器开始下载。请到浏览器查看下载情况；下载链接大约 5 分钟后会失效。',
-            'Files are downloaded through your browser. Please check there for download progress. Links expire after about 5 minutes.'
-          )}
-        </p>
+{#if !hasAnyItems && !isTrayOpen}
+  <button type="button" class="floating-open-button" onclick={openTray}>
+    {t('下载中心', 'Download Center')}
+  </button>
+{/if}
+
+{#if hasAnyItems || isTrayOpen}
+  <details bind:this={trayElement} class="export-tray" bind:open={isTrayOpen}>
+    <summary class="tray-summary">
+      <div class="header-row">
+        <div class="header-copy">
+          <h2>{t('下载中心', 'Download Center')}</h2>
+
+          <div class="help-callout">
+            <strong>{t('导出提示', 'Export tip')}</strong>
+            <p>
+              {t(
+                '文件会通过系统浏览器开始下载；如果浏览器未自动下载，可以“再次下载”或直接“复制文件内容”。',
+                'Files are downloaded through your system browser; if the download does not start automatically, you can "Download again" or directly "Copy file content".'
+              )}
+            </p>
+          </div>
+        </div>
+        <span class="tray-count">{totalItemCount} {t('项', 'items')}</span>
       </div>
-    </div>
+    </summary>
+
     <div class="header-actions">
       <div class="button-row">
-        <button type="button" onclick={clearPendingExportFiles}
-          >{t('清空未下载记录', 'Clear pending downloads')}</button
+        <button
+          type="button"
+          disabled={$pendingExportFiles.length === 0}
+          onclick={(event) => {
+            stopSummaryToggle(event);
+            clearPendingExportFiles();
+          }}
         >
-        <button type="button" onclick={clearCompletedExportFiles}
-          >{t('清空已下载记录', 'Clear downloaded')}</button
+          {t('清空未下载记录', 'Clear pending downloads')}
+        </button>
+        <button
+          type="button"
+          disabled={$completedExportFiles.length === 0}
+          onclick={(event) => {
+            stopSummaryToggle(event);
+            clearCompletedExportFiles();
+          }}
         >
-        <button type="button" onclick={clearFailedExportAttempts}
-          >{t('清空失败记录', 'Clear failures')}</button
+          {t('清空已下载记录', 'Clear downloaded')}
+        </button>
+        <button
+          type="button"
+          disabled={$failedExportAttempts.length === 0}
+          onclick={(event) => {
+            stopSummaryToggle(event);
+            clearFailedExportAttempts();
+          }}
         >
+          {t('清空失败记录', 'Clear failures')}
+        </button>
       </div>
     </div>
 
     <hr />
+
     {#if copyMessage}
       <p class="copy-message">{copyMessage}</p>
+    {/if}
+
+    {#if !hasAnyItems}
+      <p class="empty-state">
+        {t(
+          '当前还没有导出任务。生成会话或配置导出后，这里会显示下载状态、失败记录和重新打开入口。',
+          'There are no export jobs yet. After generating a session or config export, this tray will show download status, failures, and reopen actions.'
+        )}
+      </p>
     {/if}
 
     {#if uploadingFiles.length > 0}
@@ -143,21 +268,25 @@
       </div>
       <ul class="file-list">
         {#each uploadingFiles as file}
-          <li class="file-item">
+          <li
+            class:just-added={highlightedEntryIds.includes(file.id)}
+            class="file-item"
+          >
             <div class="file-meta">
               <strong>{file.filename}</strong>
               <p>{formatTimestamp(file.createdAt)}</p>
               <p class="status-pill">{getStatusLabel(file.status)}</p>
             </div>
             <div class="button-row">
-              <button type="button" onclick={() => copyContent(file.content)}
-                >{t('复制文件内容', 'Copy file content')}</button
-              >
+              <button type="button" onclick={() => copyContent(file.content)}>
+                {t('复制文件内容', 'Copy file content')}
+              </button>
               <button
                 type="button"
                 onclick={() => removeExportArtifact(file.id)}
-                >{t('移除', 'Remove')}</button
               >
+                {t('移除', 'Remove')}
+              </button>
             </div>
           </li>
         {/each}
@@ -171,7 +300,10 @@
       </div>
       <ul class="file-list">
         {#each readyFiles as file}
-          <li class="file-item">
+          <li
+            class:just-added={highlightedEntryIds.includes(file.id)}
+            class="file-item"
+          >
             <div class="file-meta">
               <strong>{file.filename}</strong>
               <p>{formatTimestamp(file.createdAt)}</p>
@@ -188,18 +320,19 @@
                   : t('开始下载', 'Start download')}
               </button>
               {#if file.downloadUrl}
-                <a href={file.downloadUrl} target="_blank" rel="noreferrer"
-                  >{t('打开备用链接', 'Open backup link')}</a
-                >
+                <a href={file.downloadUrl} target="_blank" rel="noreferrer">
+                  {t('打开备用链接', 'Open backup link')}
+                </a>
               {/if}
-              <button type="button" onclick={() => copyContent(file.content)}
-                >{t('复制文件内容', 'Copy file content')}</button
-              >
+              <button type="button" onclick={() => copyContent(file.content)}>
+                {t('复制文件内容', 'Copy file content')}
+              </button>
               <button
                 type="button"
                 onclick={() => removeExportArtifact(file.id)}
-                >{t('移除', 'Remove')}</button
               >
+                {t('移除', 'Remove')}
+              </button>
             </div>
           </li>
         {/each}
@@ -213,7 +346,10 @@
       </div>
       <ul class="file-list">
         {#each failedFiles as file}
-          <li class="file-item file-item-failed">
+          <li
+            class:just-added={highlightedEntryIds.includes(file.id)}
+            class="file-item file-item-failed"
+          >
             <div class="file-meta">
               <strong>{file.filename}</strong>
               <p>{formatTimestamp(file.createdAt)}</p>
@@ -223,18 +359,19 @@
             </div>
             <div class="button-row">
               {#if file.downloadUrl}
-                <button type="button" onclick={() => openFile(file)}
-                  >{t('重试下载', 'Retry download')}</button
-                >
+                <button type="button" onclick={() => openFile(file)}>
+                  {t('重试下载', 'Retry download')}
+                </button>
               {/if}
-              <button type="button" onclick={() => copyContent(file.content)}
-                >{t('复制文件内容', 'Copy file content')}</button
-              >
+              <button type="button" onclick={() => copyContent(file.content)}>
+                {t('复制文件内容', 'Copy file content')}
+              </button>
               <button
                 type="button"
                 onclick={() => removeExportArtifact(file.id)}
-                >{t('移除', 'Remove')}</button
               >
+                {t('移除', 'Remove')}
+              </button>
             </div>
           </li>
         {/each}
@@ -248,28 +385,30 @@
       </div>
       <ul class="file-list">
         {#each $completedExportFiles as file}
-          <li class="file-item">
+          <li
+            class:just-added={highlightedEntryIds.includes(file.id)}
+            class="file-item"
+          >
             <div class="file-meta">
               <strong>{file.filename}</strong>
               <p>
-                {t(
-                  '最近开始下载：',
-                  'Last download started: '
-                )}{formatTimestamp(file.lastOpenedAt)}
+                {t('最近开始下载：', 'Last download started: ')}
+                {formatTimestamp(file.lastOpenedAt)}
               </p>
             </div>
             <div class="button-row">
-              <button type="button" onclick={() => openFile(file)}
-                >{t('再次下载', 'Download again')}</button
-              >
-              <button type="button" onclick={() => copyContent(file.content)}
-                >{t('复制文件内容', 'Copy file content')}</button
-              >
+              <button type="button" onclick={() => openFile(file)}>
+                {t('再次下载', 'Download again')}
+              </button>
+              <button type="button" onclick={() => copyContent(file.content)}>
+                {t('复制文件内容', 'Copy file content')}
+              </button>
               <button
                 type="button"
                 onclick={() => removeExportArtifact(file.id)}
-                >{t('移除', 'Remove')}</button
               >
+                {t('移除', 'Remove')}
+              </button>
             </div>
           </li>
         {/each}
@@ -283,7 +422,10 @@
       </div>
       <ul class="file-list">
         {#each $failedExportAttempts as failed}
-          <li class="file-item file-item-failed">
+          <li
+            class:just-added={highlightedEntryIds.includes(failed.id)}
+            class="file-item file-item-failed"
+          >
             <div class="file-meta">
               <strong>
                 {failed.kind === 'session-package'
@@ -297,17 +439,42 @@
               <button
                 type="button"
                 onclick={() => removeFailedExportAttempt(failed.id)}
-                >{t('移除', 'Remove')}</button
               >
+                {t('移除', 'Remove')}
+              </button>
             </div>
           </li>
         {/each}
       </ul>
     {/if}
-  </section>
+  </details>
 {/if}
 
 <style>
+  .floating-open-button {
+    position: fixed;
+    right: 1rem;
+    bottom: 1rem;
+    z-index: 40;
+    min-height: 2.75rem;
+    padding: 0.6rem 1rem;
+    border-radius: 999px;
+    border: 1px solid #0b5cab;
+    background: #0b5cab;
+    color: #ffffff;
+    box-shadow: 0 12px 28px rgba(11, 92, 171, 0.24);
+  }
+
+  .floating-open-button:hover {
+    background: #094985;
+    border-color: #094985;
+  }
+
+  .floating-open-button:focus-visible {
+    outline: 2px solid #0b5cab;
+    outline-offset: 3px;
+  }
+
   .export-tray {
     margin: 1rem 0 1.5rem;
     padding: 1rem;
@@ -318,14 +485,52 @@
     color: #1f2937;
   }
 
+  .export-tray summary {
+    cursor: pointer;
+    list-style: none;
+  }
+
+  .export-tray summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .export-tray > summary::after {
+    content: '▸';
+    color: #667085;
+    font-size: 1.5rem;
+    line-height: 1;
+    flex-shrink: 0;
+    transition: transform 0.16s ease;
+  }
+
+  .export-tray[open] > summary::after {
+    transform: rotate(90deg);
+  }
+
+  .tray-summary {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 0.75rem;
+  }
+
   .header-row {
-    display: block;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 0.75rem;
+    flex: 1;
     margin-bottom: 0.75rem;
   }
 
-  .header-row h2,
-  .header-row p {
+  .header-copy h2,
+  .header-copy p {
     margin: 0;
+  }
+
+  .tray-count {
+    color: #4a5f7b;
+    white-space: nowrap;
   }
 
   .header-actions {
@@ -338,6 +543,38 @@
 
   .copy-message {
     color: #0b5cab;
+    margin: 0.75rem 0 0;
+  }
+
+  .empty-state {
+    margin: 0.75rem 0 0;
+    color: #4a5f7b;
+  }
+
+  .help-callout {
+    margin-top: 0.75rem;
+    padding: 0.8rem 0.9rem;
+    border: 1px solid #b8d3f2;
+    border-radius: 12px;
+    background: linear-gradient(180deg, #ffffff 0%, #eef6ff 100%);
+    color: #0f172a;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.45);
+  }
+
+  .help-callout strong,
+  .help-callout p {
+    margin: 0;
+  }
+
+  .help-callout strong {
+    display: block;
+    color: #0b5cab;
+  }
+
+  .help-callout p {
+    margin-top: 0.3rem;
+    color: #36506b;
+    line-height: 1.45;
   }
 
   .section-header {
@@ -369,9 +606,18 @@
     align-items: flex-start;
     padding: 0.85rem;
     border-radius: 12px;
-    background: white;
+    background: #ffffff;
     border: 1px solid #dbe4f0;
     color: #1f2937;
+  }
+
+  .file-item.just-added {
+    border-color: #7cb4ee;
+    background: linear-gradient(180deg, #fffef7 0%, #eef7ff 100%);
+    box-shadow:
+      0 0 0 1px rgba(124, 180, 238, 0.25),
+      0 12px 26px rgba(11, 92, 171, 0.12);
+    animation: export-entry-flash 1.6s ease 2;
   }
 
   .file-item-failed {
@@ -406,7 +652,7 @@
 
   .button-row button,
   .button-row a,
-  .header-row button {
+  .header-actions button {
     color: #1f2937;
     background-color: #e8f0f8;
     border: 1px solid #c7d7ef;
@@ -414,19 +660,52 @@
 
   .button-row button:hover,
   .button-row a:hover,
-  .header-row button:hover {
+  .header-actions button:hover {
     background-color: #d4e4f1;
     border-color: #a8c5e0;
   }
 
   .button-row button:focus-visible,
   .button-row a:focus-visible,
-  .header-row button:focus-visible {
+  .header-actions button:focus-visible {
     outline: 2px solid #0b5cab;
     outline-offset: 2px;
   }
 
+  @keyframes export-entry-flash {
+    0% {
+      transform: translateY(-2px);
+      box-shadow:
+        0 0 0 1px rgba(124, 180, 238, 0.15),
+        0 0 0 0 rgba(11, 92, 171, 0.24);
+    }
+
+    35% {
+      transform: translateY(0);
+      box-shadow:
+        0 0 0 1px rgba(124, 180, 238, 0.3),
+        0 0 0 10px rgba(11, 92, 171, 0.08);
+    }
+
+    100% {
+      transform: translateY(0);
+      box-shadow:
+        0 0 0 1px rgba(124, 180, 238, 0.25),
+        0 12px 26px rgba(11, 92, 171, 0.12);
+    }
+  }
+
   @media (max-width: 720px) {
+    .floating-open-button {
+      right: 0.75rem;
+      bottom: 0.75rem;
+    }
+
+    .header-row,
+    .tray-summary {
+      flex-direction: column;
+    }
+
     .file-item {
       flex-direction: column;
     }

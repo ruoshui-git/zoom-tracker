@@ -60,6 +60,10 @@ Completed in the repo so far:
   - exports now upload UTF-8 content to the Cloudflare worker at `https://zoom-download-worker.ruoshuim.workers.dev`
   - [src/lib/file-transfer.ts](src/lib/file-transfer.ts) supports overriding that base URL with `VITE_ZOOM_DOWNLOAD_WORKER_BASE_URL`
   - export tray now shows upload/open state, reopen actions, file-level failures, and bulk failure history
+  - export tray is now collapsible, auto-expands for newly added exports, highlights newly added rows, and shows a stronger help callout plus a floating launcher when empty
+  - the floating export-tray launcher now opens the tray and scrolls it into view so the control does not appear to disappear when clicked
+  - [src/lib/export-queue.ts](src/lib/export-queue.ts) now deduplicates queued artifacts by filename + mime type so stale entries do not leave files stuck in an old `uploading` / `preparing download` state
+  - implementation note: in Svelte 5/runes mode, avoid storing effect-only bookkeeping such as “previous ids/counts” in `$state(...)` when the same effect also writes those values; plain locals are safer there and prevent `effect_update_depth_exceeded`
 - Mounted that config panel into:
   - [src/components/meeting/Meeting.svelte](src/components/meeting/Meeting.svelte)
   - [src/components/mainClient/Client.svelte](src/components/mainClient/Client.svelte)
@@ -178,6 +182,8 @@ Completed in the repo so far:
   - pending export reminder is visible
   - recent new-format session archives are prioritized
   - legacy tracker UI is pushed into an explicit compatibility section
+  - the major main-client sections are now collapsible, using the same triangle-style disclosure indicator pattern as the live meeting dashboard
+  - the main-client shell/workspace area now uses a steadier width so switching workspaces causes less horizontal jumping
 - Main Client now also exposes real new-architecture workspace routes in [src/components/mainClient/Client.svelte](src/components/mainClient/Client.svelte)
   - [src/components/mainClient/ClientWorkspacesRouter.svelte](src/components/mainClient/ClientWorkspacesRouter.svelte) now mounts `/client/workspaces/*` routes
   - [src/components/mainClient/ConfigWorkspace.svelte](src/components/mainClient/ConfigWorkspace.svelte) now provides a fuller config management surface using the shared frontend architecture service, including:

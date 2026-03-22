@@ -15,6 +15,11 @@
 
   let archiveImportInput: HTMLInputElement | null = null;
   let archiveStatusMessage = $state('');
+  let isConfigOpen = $state(false);
+  let isOverviewOpen = $state(true);
+  let isWorkspaceOpen = $state(true);
+  let isActiveSessionOpen = $state(true);
+  let isRecentArchivesOpen = $state(true);
 
   let sessionRecords = $derived.by(() => sessionListQuery);
 
@@ -77,10 +82,24 @@
     </span>
   </div>
 
-  <ConfigManager />
+  <details class="panel config-panel" bind:open={isConfigOpen}>
+    <summary class="panel-summary">
+      <div>
+        <h2>{t('配置管理', 'Configuration Management')}</h2>
+        <p>
+          {t(
+            '在这里处理花名册、别名和会议配置，便于会前准备与会后维护。',
+            'Manage roster, aliases, and meeting profiles here for both pre-meeting setup and post-meeting maintenance.'
+          )}
+        </p>
+      </div>
+    </summary>
 
-  <section class="overview-panel">
-    <div class="overview-header">
+    <ConfigManager />
+  </details>
+
+  <details class="panel overview-panel" bind:open={isOverviewOpen}>
+    <summary class="panel-summary">
       <div>
         <h1>{t('档案与会务总览', 'Archive And Operations Overview')}</h1>
         <p>
@@ -90,7 +109,14 @@
           )}
         </p>
       </div>
-      <button type="button" onclick={() => archiveImportInput?.click()}>
+      <button
+        type="button"
+        onclick={(event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          archiveImportInput?.click();
+        }}
+      >
         {t('导入会话 JSON', 'Import Session JSON')}
       </button>
       <input
@@ -102,7 +128,7 @@
         onchange={(event) =>
           handleArchiveImport((event.currentTarget as HTMLInputElement).files)}
       />
-    </div>
+    </summary>
 
     {#if archiveStatusMessage}
       <p class="archive-status">{archiveStatusMessage}</p>
@@ -134,10 +160,10 @@
         </span>
       </div>
     {/if}
-  </section>
+  </details>
 
-  <section class="workspace-panel">
-    <div class="archive-header">
+  <details class="panel workspace-panel" bind:open={isWorkspaceOpen}>
+    <summary class="panel-summary">
       <div>
         <h2>{t('新工作台', 'New Workspaces')}</h2>
         <p>
@@ -147,7 +173,7 @@
           )}
         </p>
       </div>
-    </div>
+    </summary>
 
     <nav class="workspace-nav" aria-label={t('新工作台导航', 'Workspace Navigation')}>
       {#each workspaceViews as view}
@@ -157,16 +183,18 @@
       {/each}
     </nav>
 
-    <ClientWorkspacesRouter />
-  </section>
+    <div class="workspace-router-shell">
+      <ClientWorkspacesRouter />
+    </div>
+  </details>
 
-  <section class="archive-panel">
-    <div class="archive-header">
+  <details class="panel archive-panel" bind:open={isActiveSessionOpen}>
+    <summary class="panel-summary">
       <div>
         <h2>{t('当前活动会话', 'Current Active Session')}</h2>
         <p>{t('会中时这里会显示最新会话的核心信息和快捷入口。', 'During a meeting this section shows the latest session summary and quick entry points.')}</p>
       </div>
-    </div>
+    </summary>
 
     {#if activeSession}
       <article class="active-session-card">
@@ -188,15 +216,15 @@
     {:else}
       <p class="empty-state">{t('当前没有活动中的新格式会话。', 'There is no active new-format session right now.')}</p>
     {/if}
-  </section>
+  </details>
 
-  <section class="archive-panel">
-    <div class="archive-header">
+  <details class="panel archive-panel" bind:open={isRecentArchivesOpen}>
+    <summary class="panel-summary">
       <div>
         <h2>{t('最近会话档案', 'Recent Session Archives')}</h2>
         <p>{t('优先显示新的会话归档格式，可直接进入详情页查看与导出。', 'The latest new-format session archives are listed here for direct inspection and export.')}</p>
       </div>
-    </div>
+    </summary>
 
     {#if recentSessions.length > 0}
       <div class="table-wrap">
@@ -241,20 +269,22 @@
     {:else}
       <p class="empty-state">{t('暂无新格式会话。', 'No new-format sessions yet.')}</p>
     {/if}
-  </section>
+  </details>
 </section>
 
 <RecordsRouter />
 
 <style>
   .client-shell {
+    width: min(100%, 72rem);
+    max-width: 72rem;
+    box-sizing: border-box;
     text-align: left;
     color: #1f2937;
   }
 
   .status-strip,
-  .overview-header,
-  .archive-header,
+  .panel-summary,
   .active-session-card,
   .session-meta {
     display: flex;
@@ -267,16 +297,13 @@
     color: #475467;
   }
 
-  .overview-header,
-  .archive-header,
+  .panel-summary,
   .active-session-card {
     justify-content: space-between;
     align-items: flex-start;
   }
 
-  .overview-panel,
-  .archive-panel,
-  .workspace-panel {
+  .panel {
     margin: 1rem 0;
     padding: 1rem;
     border: 1px solid #d1d9e6;
@@ -285,10 +312,31 @@
     color: #1f2937;
   }
 
-  .overview-header h1,
-  .overview-header p,
-  .archive-header h2,
-  .archive-header p {
+  .panel summary {
+    cursor: pointer;
+    list-style: none;
+  }
+
+  .panel summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .panel > summary::after {
+    content: '▸';
+    color: #667085;
+    font-size: 1.5rem;
+    line-height: 1;
+    flex-shrink: 0;
+    transition: transform 0.16s ease;
+  }
+
+  .panel[open] > summary::after {
+    transform: rotate(90deg);
+  }
+
+  .panel-summary h1,
+  .panel-summary p,
+  .panel-summary h2 {
     margin: 0;
   }
 
@@ -297,6 +345,11 @@
     gap: 0.6rem;
     flex-wrap: wrap;
     margin-top: 0.9rem;
+  }
+
+  .workspace-router-shell {
+    width: 100%;
+    margin-top: 1rem;
   }
 
   .workspace-link {
