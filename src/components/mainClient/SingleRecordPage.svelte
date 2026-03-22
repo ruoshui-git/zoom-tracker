@@ -14,12 +14,13 @@
   );
 </script>
 
-<h3>前期记录详情 `ID = {params.id}`</h3>
-
 {#if $newSessionRecord}
+  <h3>会话档案详情 `ID = {params.id}`</h3>
   <SessionRecordDisplay session={$newSessionRecord} />
 {:else if $legacyRecord}
+  <h3>旧格式记录详情 `ID = {params.id}`</h3>
   <TrackerDataDisplay trackerData={$legacyRecord} />
 {:else}
+  <h3>记录详情 `ID = {params.id}`</h3>
   <p>正在获取记录</p>
 {/if}
