@@ -13,8 +13,10 @@
     meetingProfilesQuery,
     rosterPeopleQuery,
     saveAliasMappingEntry,
+    sessionListQuery,
   } from '../../lib/repository';
   import type { AliasMapping } from '../../lib/models';
+  import { normalizeName } from '../../lib/name-utils';
 
   let rosterInput: HTMLInputElement | null = null;
   let aliasInput: HTMLInputElement | null = null;
@@ -29,6 +31,7 @@
   let rosterPeople = $derived.by(() => rosterPeopleQuery);
   let aliasMappings = $derived.by(() => aliasMappingsQuery);
   let meetingProfiles = $derived.by(() => meetingProfilesQuery);
+  let sessionList = $derived.by(() => sessionListQuery);
   let dirtyState = $derived.by(() => configDirtyStateQuery);
   let aliasRows = $derived.by(() =>
     [...($aliasMappings ?? [])].sort((left, right) => {
@@ -37,6 +40,47 @@
       return rightTime.localeCompare(leftTime);
     })
   );
+  let aliasUsageByKey = $derived.by(() => {
+    const usage = new Map<
+      string,
+      Array<{
+        sessionId: string;
+        archiveId?: number;
+        startedAt: string;
+        meetingTopic?: string;
+      }>
+    >();
+
+    for (const session of $sessionList ?? []) {
+      const seenKeys = new Set<string>();
+      for (const row of session.derivedRows) {
+        if (!row.personId) {
+          continue;
+        }
+
+        const usageKey = `${normalizeName(row.zoomName)}::${row.personId}`;
+        if (seenKeys.has(usageKey)) {
+          continue;
+        }
+
+        seenKeys.add(usageKey);
+        const current = usage.get(usageKey) ?? [];
+        current.push({
+          sessionId: session.sessionId,
+          archiveId: session.id,
+          startedAt: session.startedAt,
+          meetingTopic: session.meetingTopic,
+        });
+        usage.set(usageKey, current);
+      }
+    }
+
+    for (const entries of usage.values()) {
+      entries.sort((left, right) => right.startedAt.localeCompare(left.startedAt));
+    }
+
+    return usage;
+  });
 
   async function handleImport(
     files: FileList | null,
@@ -96,6 +140,12 @@
 
   function getRosterName(personId: string) {
     return ($rosterPeople ?? []).find((person) => person.personId === personId)?.canonicalName ?? personId;
+  }
+
+  function getAliasUsage(alias: AliasMapping) {
+    return (
+      aliasUsageByKey.get(`${normalizeName(alias.zoomName)}::${alias.personId}`) ?? []
+    );
   }
 
   async function saveAliasDraft() {
@@ -293,17 +343,40 @@
               <th scope="col">来源</th>
               <th scope="col">备注</th>
               <th scope="col">最近使用</th>
+              <th scope="col">历史档案</th>
               <th scope="col">操作</th>
             </tr>
           </thead>
           <tbody>
             {#each aliasRows as alias}
+              {@const usageHistory = getAliasUsage(alias)}
               <tr>
                 <td>{alias.zoomName}</td>
                 <td>{getRosterName(alias.personId)}</td>
                 <td>{alias.source}</td>
                 <td>{alias.notes || ''}</td>
                 <td>{formatTime(alias.lastUsedAt ?? alias.createdAt)}</td>
+                <td>
+                  <div class="usage-summary">
+                    <strong>{usageHistory.length}</strong>
+                    <span>个档案</span>
+                  </div>
+                  {#if usageHistory.length > 0}
+                    <details class="usage-details">
+                      <summary>查看最近记录</summary>
+                      <ul>
+                        {#each usageHistory.slice(0, 5) as usage}
+                          <li>
+                            <span>{formatTime(usage.startedAt)}</span>
+                            <span>{usage.meetingTopic || usage.sessionId}</span>
+                          </li>
+                        {/each}
+                      </ul>
+                    </details>
+                  {:else}
+                    <span class="usage-empty">尚无档案命中</span>
+                  {/if}
+                </td>
                 <td class="alias-actions">
                   <button type="button" onclick={() => startEditingAlias(alias)} disabled={isBusy}>
                     编辑
@@ -465,6 +538,36 @@
   .alias-empty {
     margin: 0;
     color: #475467;
+  }
+
+  .usage-summary {
+    display: flex;
+    align-items: baseline;
+    gap: 0.35rem;
+    margin-bottom: 0.35rem;
+  }
+
+  .usage-summary strong {
+    font-size: 1rem;
+  }
+
+  .usage-details summary {
+    cursor: pointer;
+    color: #0b5cab;
+  }
+
+  .usage-details ul {
+    margin: 0.5rem 0 0;
+    padding-left: 1rem;
+  }
+
+  .usage-details li {
+    margin: 0.25rem 0;
+  }
+
+  .usage-empty {
+    color: #667085;
+    font-size: 0.92rem;
   }
 
   .button-row {
