@@ -1,37 +1,17 @@
 <script lang="ts">
-  import { liveQuery } from 'dexie';
   import zoomSdk from '@zoom/appssdk';
   import { DateTime } from 'luxon';
   import { onMount } from 'svelte';
   import { link } from 'svelte-spa-router';
   import active from 'svelte-spa-router/active';
-  import { db } from '../../database/db';
   import { importSessionBundles, sessionListQuery } from '../../lib/repository';
   import ConfigManager from '../common/ConfigManager.svelte';
   import RecordsRouter from './RecordsRouter.svelte';
 
-  type TrackerIndexRow = [number, string, string | undefined];
-
   let hasMeetingConnected = $state(false);
   let connectionStatus = $state('');
-  let startDateFilterText = $state(DateTime.now().toLocal().toFormat('yyyy-LL'));
   let archiveImportInput: HTMLInputElement | null = null;
   let archiveStatusMessage = $state('');
-
-  let dbIndexes = $derived.by(() =>
-    liveQuery(async () => {
-      const keys = await db.trackerDataTb
-        .orderBy('[id+startTime+endTime]')
-        .reverse()
-        .filter((d) => d.startTime.startsWith(startDateFilterText))
-        .keys();
-
-      return keys.map((key) => {
-        const [id, startTime, endTime] = key as unknown as TrackerIndexRow;
-        return [id, startTime, endTime];
-      });
-    })
-  );
 
   let sessionRecords = $derived.by(() => sessionListQuery);
 
@@ -125,10 +105,6 @@
       <article class="summary-card">
         <strong>已完成会话</strong>
         <span>{completedSessions.length}</span>
-      </article>
-      <article class="summary-card muted">
-        <strong>旧格式记录</strong>
-        <span>{$dbIndexes?.length ?? 0}</span>
       </article>
     </div>
 
@@ -227,44 +203,6 @@
     {/if}
   </section>
 
-  <details class="legacy-panel">
-    <summary>旧格式兼容区</summary>
-    <p class="legacy-copy">
-      下面内容仅用于迁移期查看或收尾，新的主要工作流应使用上面的会话档案列表。
-    </p>
-
-    <div class="date-filter">
-      <label>
-        旧格式开始月份筛选
-        <input type="text" bind:value={startDateFilterText} />
-      </label>
-    </div>
-
-    {#if $dbIndexes && $dbIndexes.length > 0}
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th scope="col">ID</th>
-              <th scope="col">开始时间</th>
-              <th scope="col">结束时间</th>
-            </tr>
-          </thead>
-          <tbody>
-            {#each $dbIndexes as [id, startTime, endTime]}
-              <tr>
-                <td><a href={`/client/records/${id}`} use:link use:active>{id}</a></td>
-                <td>{startTime}</td>
-                <td>{endTime ?? '未结束'}</td>
-              </tr>
-            {/each}
-          </tbody>
-        </table>
-      </div>
-    {:else}
-      <p class="empty-state">没有符合筛选条件的旧格式记录。</p>
-    {/if}
-  </details>
 </section>
 
 <RecordsRouter />
@@ -298,8 +236,7 @@
   }
 
   .overview-panel,
-  .archive-panel,
-  .legacy-panel {
+  .archive-panel {
     margin: 1rem 0;
     padding: 1rem;
     border: 1px solid #d1d9e6;
@@ -311,8 +248,7 @@
   .overview-header h1,
   .overview-header p,
   .archive-header h2,
-  .archive-header p,
-  .legacy-panel summary {
+  .archive-header p {
     margin: 0;
   }
 
@@ -337,11 +273,6 @@
   .summary-card.warn {
     background: #fff8e8;
     border-color: #edd39c;
-  }
-
-  .summary-card.muted {
-    background: #f8fafc;
-    border-color: #d0d5dd;
   }
 
   .export-banner,
@@ -399,20 +330,10 @@
   }
 
   .empty-state,
-  .legacy-copy {
+  .cell-note {
     color: #475467;
   }
 
-  .legacy-panel summary {
-    cursor: pointer;
-    font-weight: 600;
-  }
-
-  .date-filter {
-    margin-top: 1rem;
-  }
-
-  .date-filter input,
   button {
     color: #1f2937;
     background: #ffffff;

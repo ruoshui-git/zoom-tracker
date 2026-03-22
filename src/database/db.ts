@@ -6,14 +6,12 @@ import type {
   RosterPerson,
   SessionRecord,
 } from '../lib/models';
-import { type ITrackerAppData } from '../stores/zoom';
 
 if (process.env.NODE_ENV !== 'production') {
   Dexie.debug = true;
 }
 
 export class MySubClassedDexie extends Dexie {
-  trackerDataTb!: Table<ITrackerAppData>;
   sessions!: Table<SessionRecord>;
   rosterPeople!: Table<RosterPerson>;
   aliasMappings!: Table<AliasMapping>;
@@ -23,12 +21,22 @@ export class MySubClassedDexie extends Dexie {
   constructor() {
     super('trackerDatabase');
     this.version(3).stores({
-      trackerDataTb: '++id, startTime, endTime, [id+startTime+endTime]', // Primary key and indexed props
-      rosterRecords: null,
+      sessions:
+        '++id, sessionId, isActive, needsExport, startedAt, endedAt, meetingUUID, meetingId, selectedProfileId',
+      rosterPeople: '&personId, canonicalName, canonicalPinyin, subgroup, attendanceTier, active',
+      aliasMappings: '++id, zoomName, personId, [zoomName+personId], source',
+      meetingProfiles: '&id, name, active',
+      appMeta: '&key',
     });
     this.version(4).stores({
-      trackerDataTb: '++id, startTime, endTime, [id+startTime+endTime]',
-      rosterRecords: null,
+      sessions:
+        '++id, sessionId, isActive, needsExport, startedAt, endedAt, meetingUUID, meetingId, selectedProfileId',
+      rosterPeople: '&personId, canonicalName, canonicalPinyin, subgroup, attendanceTier, active',
+      aliasMappings: '++id, zoomName, personId, [zoomName+personId], source',
+      meetingProfiles: '&id, name, active',
+      appMeta: '&key',
+    });
+    this.version(5).stores({
       sessions:
         '++id, sessionId, isActive, needsExport, startedAt, endedAt, meetingUUID, meetingId, selectedProfileId',
       rosterPeople: '&personId, canonicalName, canonicalPinyin, subgroup, attendanceTier, active',
