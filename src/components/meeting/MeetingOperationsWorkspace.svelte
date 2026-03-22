@@ -5,6 +5,12 @@
     SessionMode,
     SessionRecord,
   } from '../../lib/models';
+  import {
+    getWorkspaceSummary,
+    getWorkspaceTitle,
+    pickText,
+    uiLanguage,
+  } from '../../lib/i18n';
   import { NEW_APP_VIEW_REGISTRY } from '../../lib/new-app/contracts';
 
   type WorkspaceEvent = {
@@ -62,26 +68,40 @@
 
   let isRosterMode = $derived.by(() => session?.mode === 'roster' && hasRosterLoaded);
 
+  function t(zh: string, en: string) {
+    return pickText($uiLanguage, zh, en);
+  }
+
   let operatorAlerts = $derived.by(() => {
     if (!session) {
-      return ['当前还没有活动会话，暂时无法使用会议工作台。'];
+      return [t('当前还没有活动会话，暂时无法使用会议工作台。', 'There is no active session yet, so the meeting workspace is not available right now.')];
     }
 
     const alerts: string[] = [];
     if (session.needsExport) {
-      alerts.push('当前会话已标记待导出，结束后请尽快生成 JSON/CSV 档案。');
+      alerts.push(
+        t(
+          '当前会话已标记待导出，结束后请尽快生成 JSON/CSV 档案。',
+          'This session is marked for export. Generate the JSON/CSV archive soon after the meeting.'
+        )
+      );
     }
     if (!hasRosterLoaded) {
-      alerts.push('当前未加载花名册，将保持通用模式工作。');
+      alerts.push(t('当前未加载花名册，将保持通用模式工作。', 'No roster is loaded, so the meeting will stay in generic mode.'));
     }
     if (isRosterMode && summary.unmatched > 0) {
-      alerts.push(`当前仍有 ${summary.unmatched} 条未匹配记录，建议尽快处理。`);
+      alerts.push(
+        t(
+          `当前仍有 ${summary.unmatched} 条未匹配记录，建议尽快处理。`,
+          `${summary.unmatched} unmatched record(s) still need attention.`
+        )
+      );
     }
     if (isRosterMode && summary.missing > 0) {
-      alerts.push(`当前有 ${summary.missing} 位应到未到。`);
+      alerts.push(t(`当前有 ${summary.missing} 位应到未到。`, `${summary.missing} expected attendee(s) are still missing.`));
     }
     if (summary.leftEarly > 0) {
-      alerts.push(`当前检测到 ${summary.leftEarly} 位离开/早退。`);
+      alerts.push(t(`当前检测到 ${summary.leftEarly} 位离开/早退。`, `${summary.leftEarly} attendee(s) have left early or are away.`));
     }
 
     return alerts;
@@ -95,54 +115,56 @@
 <section class="workspace-card">
   <div class="workspace-header">
     <div>
-      <h2>{view.title}</h2>
-      <p>{view.summary}</p>
+      <h2>{getWorkspaceTitle(view.id, $uiLanguage)}</h2>
+      <p>{getWorkspaceSummary(view.id, $uiLanguage)}</p>
     </div>
     <div class="header-meta">
       <span class="route-chip">{view.route}</span>
-      <span class="status-chip">{session ? '已载入实时会话' : '等待实时会话'}</span>
+      <span class="status-chip">
+        {session ? t('已载入实时会话', 'Live Session Loaded') : t('等待实时会话', 'Waiting For Live Session')}
+      </span>
     </div>
   </div>
 
   {#if session}
     <div class="summary-grid">
       <article class="summary-card">
-        <strong>当前会话</strong>
+        <strong>{t('当前会话', 'Current Session')}</strong>
         <span>{session.sessionId}</span>
       </article>
       <article class="summary-card">
-        <strong>会议主题</strong>
-        <span>{session.meetingTopic ?? '未命名会议'}</span>
+        <strong>{t('会议主题', 'Meeting Topic')}</strong>
+        <span>{session.meetingTopic ?? t('未命名会议', 'Untitled Meeting')}</span>
       </article>
       <article class="summary-card good">
-        <strong>当前在会</strong>
+        <strong>{t('当前在会', 'Currently Present')}</strong>
         <span>{summary.present}</span>
       </article>
       {#if isRosterMode}
         <article class="summary-card warn">
-          <strong>未匹配</strong>
+          <strong>{t('未匹配', 'Unmatched')}</strong>
           <span>{summary.unmatched}</span>
         </article>
         <article class="summary-card warn">
-          <strong>缺席 / 迟到</strong>
+          <strong>{t('缺席 / 迟到', 'Missing / Late')}</strong>
           <span>{summary.missing + summary.late}</span>
         </article>
       {:else}
         <article class="summary-card">
-          <strong>工作模式</strong>
-          <span>通用模式</span>
+          <strong>{t('工作模式', 'Operating Mode')}</strong>
+          <span>{t('通用模式', 'Generic Mode')}</span>
         </article>
       {/if}
       <article class="summary-card">
-        <strong>启动时间</strong>
+        <strong>{t('启动时间', 'Started At')}</strong>
         <span>{formatTimestamp(session.startedAt)}</span>
       </article>
     </div>
 
     <section class="command-panel">
       <div class="command-header">
-        <h3>快捷操作</h3>
-        <span>{session.mode === 'roster' ? '花名册模式' : '通用模式'}</span>
+        <h3>{t('快捷操作', 'Quick Actions')}</h3>
+        <span>{session.mode === 'roster' ? t('花名册模式', 'Roster Mode') : t('通用模式', 'Generic Mode')}</span>
       </div>
 
       <div class="button-row">
@@ -152,29 +174,29 @@
             class:active={session.mode === 'generic'}
             onclick={() => onChangeMode('generic')}
           >
-            切换通用模式
+            {t('切换通用模式', 'Switch To Generic Mode')}
           </button>
           <button
             type="button"
             class:active={session.mode === 'roster'}
             onclick={() => onChangeMode('roster')}
           >
-            切换花名册模式
+            {t('切换花名册模式', 'Switch To Roster Mode')}
           </button>
         {/if}
-        <button type="button" onclick={onRefreshLatestRoster} disabled={isBusy}>刷新当前名单</button>
-        <button type="button" onclick={onTakeManualSnapshot} disabled={isBusy}>记录手动快照</button>
-        <button type="button" onclick={onEndCurrentSession} disabled={isBusy}>结束当前会话</button>
+        <button type="button" onclick={onRefreshLatestRoster} disabled={isBusy}>{t('刷新当前名单', 'Refresh Current Roster')}</button>
+        <button type="button" onclick={onTakeManualSnapshot} disabled={isBusy}>{t('记录手动快照', 'Capture Manual Snapshot')}</button>
+        <button type="button" onclick={onEndCurrentSession} disabled={isBusy}>{t('结束当前会话', 'End Current Session')}</button>
       </div>
 
       {#if meetingProfiles.length > 1}
         <label class="profile-select">
-          会议配置：
+          {t('会议配置：', 'Meeting Profile:')}
           <select
             value={session.selectedProfileId ?? ''}
             onchange={(event) => onChangeProfile((event.currentTarget as HTMLSelectElement).value)}
           >
-            <option value="">默认配置</option>
+            <option value="">{t('默认配置', 'Default Profile')}</option>
             {#each meetingProfiles as profile}
               <option value={profile.id}>{profile.name}</option>
             {/each}
@@ -186,8 +208,8 @@
     <div class="workspace-grid">
       <section class="subpanel">
         <div class="subpanel-header">
-          <h3>操作提醒</h3>
-          <span>{operatorAlerts.length} 条</span>
+          <h3>{t('操作提醒', 'Operator Alerts')}</h3>
+          <span>{operatorAlerts.length} {t('条', 'items')}</span>
         </div>
 
         {#if operatorAlerts.length > 0}
@@ -197,14 +219,14 @@
             {/each}
           </ul>
         {:else}
-          <p>当前没有额外提醒，可以继续观察实时状态。</p>
+          <p>{t('当前没有额外提醒，可以继续观察实时状态。', 'There are no extra alerts right now. You can continue monitoring the live state.')}</p>
         {/if}
       </section>
 
       <section class="subpanel">
         <div class="subpanel-header">
-          <h3>最近事件</h3>
-          <span>显示 {recentEvents.length} 条</span>
+          <h3>{t('最近事件', 'Recent Events')}</h3>
+          <span>{t('显示', 'Showing')} {recentEvents.length} {t('条', 'items')}</span>
         </div>
 
         {#if recentEvents.length > 0}
@@ -225,13 +247,13 @@
             {/each}
           </ul>
         {:else}
-          <p>当前还没有记录到最近事件。</p>
+          <p>{t('当前还没有记录到最近事件。', 'No recent events have been captured yet.')}</p>
         {/if}
       </section>
     </div>
   {:else}
     <div class="empty-state">
-      <p>当前还没有活动会话。获得 host/co-host 权限并开始追踪后，这里会显示会议工作台。</p>
+      <p>{t('当前还没有活动会话。获得 host/co-host 权限并开始追踪后，这里会显示会议工作台。', 'There is no active session yet. Once host/co-host access is available and tracking starts, the meeting workspace will appear here.')}</p>
     </div>
   {/if}
 </section>

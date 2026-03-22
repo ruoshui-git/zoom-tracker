@@ -4,7 +4,9 @@
   import Router, { replace } from 'svelte-spa-router';
 
   import { onMount } from 'svelte';
+  import LanguageToggle from './components/common/LanguageToggle.svelte';
   import { userRole } from './stores/zoom';
+  import { pickText, uiLanguage } from './lib/i18n';
   import Meeting from './components/meeting/Meeting.svelte';
   import Install from './components/Install.svelte';
   import Client from './components/mainClient/Client.svelte';
@@ -77,17 +79,24 @@
     '/client/*': Client,
     '/*': Install,
   };
+
+  function t(zh: string, en: string) {
+    return pickText($uiLanguage, zh, en);
+  }
 </script>
 
 <main>
-  <h1>Zoom考勤</h1>
+  <div class="app-header">
+    <h1>{t('Zoom考勤', 'Zoom Attendance')}</h1>
+    <LanguageToggle />
+  </div>
 
   <ExportTray />
 
   {#if isZoom !== undefined}
     <Router {routes} />
   {:else}
-    <p>正在获取环境信息。请稍等……</p>
+    <p>{t('正在获取环境信息。请稍等……', 'Loading Zoom runtime context. Please wait...')}</p>
   {/if}
 </main>
 
@@ -95,5 +104,18 @@
   main {
     text-align: center;
     padding: 10px;
+  }
+
+  .app-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 1rem;
+    margin-bottom: 1rem;
+  }
+
+  .app-header h1 {
+    margin: 0;
+    text-align: left;
   }
 </style>

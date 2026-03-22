@@ -1,5 +1,12 @@
+<script lang="ts">
+  import { pickText, uiLanguage } from '../../lib/i18n';
 
-<h2 class="loading">正在获取当前用户权限。请稍等……</h2>
+  function t(zh: string, en: string) {
+    return pickText($uiLanguage, zh, en);
+  }
+</script>
+
+<h2 class="loading">{t('正在获取当前用户权限。请稍等……', 'Checking current Zoom privileges. Please wait...')}</h2>
 
 <style>
     .loading {

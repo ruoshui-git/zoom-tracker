@@ -6,6 +6,7 @@
         httpsCallable,
         type HttpsCallable,
     } from 'firebase/functions';
+    import { pickText, uiLanguage } from '../lib/i18n';
 
     const functions = getFunctions(getApp());
     const install: HttpsCallable<void, string> = httpsCallable(
@@ -26,7 +27,11 @@
             console.error(e);
         }
     };
+
+    function t(zh: string, en: string) {
+        return pickText($uiLanguage, zh, en);
+    }
 </script>
 
-<p>目前只能在Zoom房间中使用此软件。</p>
-<button class="install" onclick={onClick}>点此安装</button>
+<p>{t('目前只能在Zoom房间中使用此软件。', 'This app can only be used inside a Zoom meeting.')}</p>
+<button class="install" onclick={onClick}>{t('点此安装', 'Install App')}</button>

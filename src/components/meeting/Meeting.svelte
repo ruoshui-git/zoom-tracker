@@ -8,6 +8,12 @@
     SessionMode,
     ZoomParticipantRecord,
   } from '../../lib/models';
+  import {
+    getWorkspaceSummary,
+    getWorkspaceTitle,
+    pickText,
+    uiLanguage,
+  } from '../../lib/i18n';
   import { NEW_APP_VIEW_REGISTRY } from '../../lib/new-app/contracts';
   import { buildPinyin } from '../../lib/name-utils';
   import {
@@ -45,19 +51,6 @@
   };
 
   const RECENT_EVENTS_LIMIT = 30;
-  const eventTypeLabels: Record<MeetingEventType, string> = {
-    joinedBefore: '启动时已在会中',
-    join: '进入会议',
-    leave: '离开会议',
-    waitingRoomJoinFromOutside: '进入等候室',
-    waitingRoomJoinFromMeeting: '被移到等候室',
-    waitingRoomJoinedBefore: '启动时已在等候室',
-    waitingRoomLeave: '离开等候室',
-  };
-  const locationLabels: Record<ZoomParticipantRecord['location'], string> = {
-    meeting: '会议中',
-    'waiting-room': '等候室',
-  };
 
   let initDone = $state(false);
   let isBusy = $state(false);
@@ -110,10 +103,14 @@
       timestamp: event.timestamp,
       participantLabel: formatParticipantName(event.participant),
       label: formatEventLabel(event),
-      locationLabel: locationLabels[event.participant.location],
+      locationLabel: getLocationLabel(event.participant.location),
       role: event.participant.role,
     }))
   );
+
+  function t(zh: string, en: string) {
+    return pickText($uiLanguage, zh, en);
+  }
 
   function hasRosterLoaded() {
     return ($rosterPeople?.length ?? 0) > 0;
@@ -123,7 +120,7 @@
     participant: { participantUUID?: string; screenName?: string; role?: string },
     location: ZoomParticipantRecord['location']
   ): ZoomParticipantRecord {
-    const screenName = participant.screenName?.trim() || '未命名用户';
+    const screenName = participant.screenName?.trim() || t('未命名用户', 'Unnamed User');
     return {
       participantUUID:
         participant.participantUUID?.trim() ||
@@ -282,7 +279,9 @@
         });
       } catch (error) {
         console.error(error);
-        errorMessage = `记录参会人员变动失败：${error instanceof Error ? error.message : String(error)}`;
+        errorMessage = `${t('记录参会人员变动失败：', 'Failed to record participant change: ')}${
+          error instanceof Error ? error.message : String(error)
+        }`;
       }
     });
 
@@ -309,7 +308,9 @@
         });
       } catch (error) {
         console.error(error);
-        errorMessage = `记录等候室进入失败：${error instanceof Error ? error.message : String(error)}`;
+        errorMessage = `${t('记录等候室进入失败：', 'Failed to record waiting room join: ')}${
+          error instanceof Error ? error.message : String(error)
+        }`;
       }
     });
 
@@ -333,7 +334,9 @@
         });
       } catch (error) {
         console.error(error);
-        errorMessage = `记录等候室离开失败：${error instanceof Error ? error.message : String(error)}`;
+        errorMessage = `${t('记录等候室离开失败：', 'Failed to record waiting room leave: ')}${
+          error instanceof Error ? error.message : String(error)
+        }`;
       }
     });
 
@@ -352,10 +355,12 @@
     try {
       await bootstrapNewSession();
       registerListeners();
-      statusMessage = '已开始新的实时会议追踪。';
+      statusMessage = t('已开始新的实时会议追踪。', 'Started a new live meeting tracking session.');
     } catch (error) {
       console.error(error);
-      errorMessage = `初始化会话失败：${error instanceof Error ? error.message : String(error)}`;
+      errorMessage = `${t('初始化会话失败：', 'Failed to initialize session: ')}${
+        error instanceof Error ? error.message : String(error)
+      }`;
       hasStartedSession = false;
       currentSessionId = null;
     } finally {
@@ -373,11 +378,16 @@
     try {
       const participants = await getCurrentParticipants();
       await replaceLatestRoster(currentSessionId, participants);
-      statusMessage = `已刷新当前名单，共 ${participants.length} 人。`;
+      statusMessage = t(
+        `已刷新当前名单，共 ${participants.length} 人。`,
+        `Refreshed the current roster. ${participants.length} participant(s) found.`
+      );
       errorMessage = '';
     } catch (error) {
       console.error(error);
-      errorMessage = `刷新名单失败：${error instanceof Error ? error.message : String(error)}`;
+      errorMessage = `${t('刷新名单失败：', 'Failed to refresh roster: ')}${
+        error instanceof Error ? error.message : String(error)
+      }`;
     } finally {
       isBusy = false;
     }
@@ -392,11 +402,16 @@
     try {
       const participants = await getCurrentParticipants();
       const snapshot = await captureManualSnapshot(currentSessionId, participants);
-      statusMessage = `已记录手动快照：${snapshot.timestamp}，共 ${snapshot.participants.length} 人。`;
+      statusMessage = t(
+        `已记录手动快照：${snapshot.timestamp}，共 ${snapshot.participants.length} 人。`,
+        `Manual snapshot saved at ${snapshot.timestamp} with ${snapshot.participants.length} participant(s).`
+      );
       errorMessage = '';
     } catch (error) {
       console.error(error);
-      errorMessage = `记录手动快照失败：${error instanceof Error ? error.message : String(error)}`;
+      errorMessage = `${t('记录手动快照失败：', 'Failed to save manual snapshot: ')}${
+        error instanceof Error ? error.message : String(error)
+      }`;
     } finally {
       isBusy = false;
     }
@@ -408,18 +423,26 @@
     }
 
     if (mode === 'roster' && !hasRosterLoaded()) {
-      statusMessage = '当前尚未导入花名册，不能切换到花名册模式。';
+      statusMessage = t(
+        '当前尚未导入花名册，不能切换到花名册模式。',
+        'No roster has been imported yet, so roster mode is unavailable.'
+      );
       return;
     }
 
     isBusy = true;
     try {
       await setSessionMode(currentSessionId, mode);
-      statusMessage = mode === 'roster' ? '已切换到花名册模式。' : '已切换到通用模式。';
+      statusMessage =
+        mode === 'roster'
+          ? t('已切换到花名册模式。', 'Switched to roster mode.')
+          : t('已切换到通用模式。', 'Switched to generic mode.');
       errorMessage = '';
     } catch (error) {
       console.error(error);
-      errorMessage = `切换模式失败：${error instanceof Error ? error.message : String(error)}`;
+      errorMessage = `${t('切换模式失败：', 'Failed to change mode: ')}${
+        error instanceof Error ? error.message : String(error)
+      }`;
     } finally {
       isBusy = false;
     }
@@ -433,11 +456,15 @@
     isBusy = true;
     try {
       await setSessionProfile(currentSessionId, profileId || undefined);
-      statusMessage = profileId ? '已更新会议配置。' : '已清除会议配置。';
+      statusMessage = profileId
+        ? t('已更新会议配置。', 'Meeting profile updated.')
+        : t('已清除会议配置。', 'Meeting profile cleared.');
       errorMessage = '';
     } catch (error) {
       console.error(error);
-      errorMessage = `切换会议配置失败：${error instanceof Error ? error.message : String(error)}`;
+      errorMessage = `${t('切换会议配置失败：', 'Failed to change meeting profile: ')}${
+        error instanceof Error ? error.message : String(error)
+      }`;
     } finally {
       isBusy = false;
     }
@@ -451,20 +478,48 @@
     isBusy = true;
     try {
       await finalizeSession(currentSessionId);
-      statusMessage = '已结束当前会话，并标记为待导出。';
+      statusMessage = t(
+        '已结束当前会话，并标记为待导出。',
+        'Ended the current session and marked it for export.'
+      );
       errorMessage = '';
       currentSessionId = null;
       hasStartedSession = false;
     } catch (error) {
       console.error(error);
-      errorMessage = `结束会话失败：${error instanceof Error ? error.message : String(error)}`;
+      errorMessage = `${t('结束会话失败：', 'Failed to end session: ')}${
+        error instanceof Error ? error.message : String(error)
+      }`;
     } finally {
       isBusy = false;
     }
   }
 
   function formatEventLabel(event: SessionEvent) {
-    return eventTypeLabels[event.type] ?? event.type;
+    switch (event.type) {
+      case 'joinedBefore':
+        return t('启动时已在会中', 'Already In Meeting At Startup');
+      case 'join':
+        return t('进入会议', 'Joined Meeting');
+      case 'leave':
+        return t('离开会议', 'Left Meeting');
+      case 'waitingRoomJoinFromOutside':
+        return t('进入等候室', 'Entered Waiting Room');
+      case 'waitingRoomJoinFromMeeting':
+        return t('被移到等候室', 'Moved To Waiting Room');
+      case 'waitingRoomJoinedBefore':
+        return t('启动时已在等候室', 'Already In Waiting Room At Startup');
+      case 'waitingRoomLeave':
+        return t('离开等候室', 'Left Waiting Room');
+      default:
+        return event.type;
+    }
+  }
+
+  function getLocationLabel(location: ZoomParticipantRecord['location']) {
+    return location === 'meeting'
+      ? t('会议中', 'In Meeting')
+      : t('等候室', 'Waiting Room');
   }
 
   async function applyManualMatch(zoomName: string, personId: string) {
@@ -479,11 +534,16 @@
         zoomName,
         personId,
       });
-      statusMessage = `已保存 ${zoomName} 的匹配结果。`;
+      statusMessage = t(
+        `已保存 ${zoomName} 的匹配结果。`,
+        `Saved the match decision for ${zoomName}.`
+      );
       errorMessage = '';
     } catch (error) {
       console.error(error);
-      errorMessage = `保存匹配失败：${error instanceof Error ? error.message : String(error)}`;
+      errorMessage = `${t('保存匹配失败：', 'Failed to save match: ')}${
+        error instanceof Error ? error.message : String(error)
+      }`;
     } finally {
       isBusy = false;
     }
@@ -500,11 +560,13 @@
         sessionId: currentSessionId,
         zoomName,
       });
-      statusMessage = `已将 ${zoomName} 标记为来宾。`;
+      statusMessage = t(`已将 ${zoomName} 标记为来宾。`, `Marked ${zoomName} as a guest.`);
       errorMessage = '';
     } catch (error) {
       console.error(error);
-      errorMessage = `标记来宾失败：${error instanceof Error ? error.message : String(error)}`;
+      errorMessage = `${t('标记来宾失败：', 'Failed to mark guest: ')}${
+        error instanceof Error ? error.message : String(error)
+      }`;
     } finally {
       isBusy = false;
     }
@@ -522,11 +584,16 @@
         zoomName,
         canonicalName,
       });
-      statusMessage = `已新增临时人员 ${canonicalName}，并关联到 ${zoomName}。`;
+      statusMessage = t(
+        `已新增临时人员 ${canonicalName}，并关联到 ${zoomName}。`,
+        `Created provisional person ${canonicalName} and linked it to ${zoomName}.`
+      );
       errorMessage = '';
     } catch (error) {
       console.error(error);
-      errorMessage = `新增临时人员失败：${error instanceof Error ? error.message : String(error)}`;
+      errorMessage = `${t('新增临时人员失败：', 'Failed to create provisional person: ')}${
+        error instanceof Error ? error.message : String(error)
+      }`;
     } finally {
       isBusy = false;
     }
@@ -543,11 +610,16 @@
         sessionId: currentSessionId,
         zoomName,
       });
-      statusMessage = `已清除 ${zoomName} 的本次人工判定。`;
+      statusMessage = t(
+        `已清除 ${zoomName} 的本次人工判定。`,
+        `Cleared the current reconciliation decision for ${zoomName}.`
+      );
       errorMessage = '';
     } catch (error) {
       console.error(error);
-      errorMessage = `清除判定失败：${error instanceof Error ? error.message : String(error)}`;
+      errorMessage = `${t('清除判定失败：', 'Failed to clear decision: ')}${
+        error instanceof Error ? error.message : String(error)
+      }`;
     } finally {
       isBusy = false;
     }
@@ -565,11 +637,16 @@
         zoomName,
         personIds,
       });
-      statusMessage = `已将 ${zoomName} 设为多人共用拆分。`;
+      statusMessage = t(
+        `已将 ${zoomName} 设为多人共用拆分。`,
+        `Saved a shared-account split for ${zoomName}.`
+      );
       errorMessage = '';
     } catch (error) {
       console.error(error);
-      errorMessage = `保存拆分失败：${error instanceof Error ? error.message : String(error)}`;
+      errorMessage = `${t('保存拆分失败：', 'Failed to save split: ')}${
+        error instanceof Error ? error.message : String(error)
+      }`;
     } finally {
       isBusy = false;
     }
@@ -594,18 +671,23 @@
     <section class="dashboard-panel">
       <div class="dashboard-header">
         <div>
-          <h2>实时会议面板</h2>
-          <p>优先显示实时出席状态，控制区和配置区放在下方折叠面板中。</p>
+          <h2>{t('实时会议面板', 'Live Meeting Dashboard')}</h2>
+          <p>
+            {t(
+              '优先显示实时出席状态，控制区和配置区放在下方折叠面板中。',
+              'Live attendance is prioritized here, while controls and config stay in collapsible panels below.'
+            )}
+          </p>
         </div>
 
         {#if $activeSession}
           <div class="dashboard-meta">
-            <span class="meta-chip">会话 {$activeSession.sessionId}</span>
-            <span class="meta-chip">当前在会 {liveSummary.present} 人</span>
+            <span class="meta-chip">{t('会话', 'Session')} {$activeSession.sessionId}</span>
+            <span class="meta-chip">{t('当前在会', 'Currently present')} {liveSummary.present} {t('人', '')}</span>
             {#if isRosterMode}
-              <span class="meta-chip">未匹配 {liveSummary.unmatched} 条</span>
+              <span class="meta-chip">{t('未匹配', 'Unmatched')} {liveSummary.unmatched}</span>
             {:else}
-              <span class="meta-chip">通用模式</span>
+              <span class="meta-chip">{t('通用模式', 'Generic Mode')}</span>
             {/if}
           </div>
         {/if}
@@ -625,24 +707,24 @@
         />
       {:else}
         <div class="empty-state">
-          <p>当前还没有活动会话。开始追踪后，实时会议面板会显示在这里。</p>
+          <p>{t('当前还没有活动会话。开始追踪后，实时会议面板会显示在这里。', 'There is no active session yet. The live meeting dashboard will appear here after tracking starts.')}</p>
         </div>
       {/if}
     </section>
 
     {#if meetingWorkspaceView}
       <details class="secondary-panel" open={isRosterMode}>
-        <summary>
-          <div>
-            <strong>会议控制台</strong>
-            <span>快捷操作、提醒、配置切换和最近事件。</span>
-          </div>
-        </summary>
+      <summary>
+        <div>
+          <strong>{getWorkspaceTitle(meetingWorkspaceView.id, $uiLanguage)}</strong>
+          <span>{t('快捷操作、提醒、配置切换和最近事件。', 'Quick actions, reminders, profile switching, and recent events.')}</span>
+        </div>
+      </summary>
 
         <div class="secondary-body">
           <div class="secondary-actions">
             <a href={meetingWorkspaceView.route} class="workspace-link" use:link use:active>
-              打开独立页面
+              {t('打开独立页面', 'Open Full Page')}
             </a>
           </div>
 
@@ -666,8 +748,8 @@
     <details class="secondary-panel" open={false}>
       <summary>
         <div>
-          <strong>配置与花名册</strong>
-          <span>花名册导入、别名管理、会议配置和其他设置工具。</span>
+          <strong>{t('配置与花名册', 'Config And Roster')}</strong>
+          <span>{t('花名册导入、别名管理、会议配置和其他设置工具。', 'Roster import, alias management, meeting profiles, and other settings tools.')}</span>
         </div>
       </summary>
 
@@ -676,7 +758,7 @@
       </div>
     </details>
   {:else}
-    <p>正在初始化会议数据…</p>
+    <p>{t('正在初始化会议数据…', 'Initializing meeting data...')}</p>
   {/if}
 {:else if $userRole === ''}
   <Loading />

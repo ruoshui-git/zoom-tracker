@@ -7,6 +7,7 @@
     RosterPerson,
     SessionRecord,
   } from '../../lib/models';
+  import { pickText, uiLanguage } from '../../lib/i18n';
   import { getMatchStatusLabel } from '../../lib/session-labels';
   import {
     type NameMatchResult,
@@ -50,6 +51,10 @@
   let selectedSplitPersonIds = $state<Record<string, string[]>>({});
   let provisionalNames = $state<Record<string, string>>({});
 
+  function t(zh: string, en: string) {
+    return pickText($uiLanguage, zh, en);
+  }
+
   let reconciliationItems = $derived.by(() => {
     const byZoomName = new Map<string, ReconciliationItem>();
     for (const row of session.derivedRows) {
@@ -91,13 +96,13 @@
   function getDecisionActionLabel(decision: ReconciliationDecision) {
     switch (decision.action) {
       case 'match':
-        return '已人工匹配';
+        return t('已人工匹配', 'Matched Manually');
       case 'guest':
-        return '已标记来宾';
+        return t('已标记来宾', 'Marked As Guest');
       case 'provisional':
-        return '已新增临时人员';
+        return t('已新增临时人员', 'Created Provisional Person');
       case 'split':
-        return '已拆分';
+        return t('已拆分', 'Split Decision Saved');
       default:
         return decision.action;
     }
@@ -179,7 +184,9 @@
       clearLocalInputs(zoomName);
     } catch (error) {
       console.error(error);
-      actionMessage = `处理失败：${error instanceof Error ? error.message : String(error)}`;
+      actionMessage = `${t('处理失败：', 'Action failed: ')}${
+        error instanceof Error ? error.message : String(error)
+      }`;
     } finally {
       pendingZoomName = null;
     }
@@ -190,13 +197,13 @@
   <p class="status-message">{actionMessage}</p>
 {/if}
 {#if !session.isActive}
-  <p class="status-message">档案修正后会重新标记为“待导出”，方便重新生成最终文件。</p>
+  <p class="status-message">{t('档案修正后会重新标记为“待导出”，方便重新生成最终文件。', 'Archive edits will mark the session as pending export again so final files can be regenerated.')}</p>
 {/if}
 
 <section class="subpanel">
   <div class="subpanel-header">
-    <h3>待处理对照</h3>
-    <span>{reconciliationItems.length} 项</span>
+    <h3>{t('待处理对照', 'Pending Reconciliation')}</h3>
+    <span>{reconciliationItems.length} {t('项', 'items')}</span>
   </div>
 
   {#if reconciliationItems.length > 0}
@@ -206,11 +213,11 @@
           <div class="reconciliation-meta">
             <strong>{item.zoomName}</strong>
             <span>
-              已出现 {item.participantCount} 次 · 当前判定
+              {t('已出现', 'Seen')} {item.participantCount} {t('次', 'times')} · {t('当前判定', 'Current match')}
               {getMatchStatusLabel(item.match.matchStatus)}
             </span>
             {#if item.match.people?.length}
-              <span>候选人：{item.match.people.map((person) => person.canonicalName).join(' / ')}</span>
+              <span>{t('候选人：', 'Candidates: ')}{item.match.people.map((person) => person.canonicalName).join(' / ')}</span>
             {/if}
           </div>
 
@@ -224,10 +231,13 @@
                     withPendingZoomName(
                       item.zoomName,
                       () => onMatch(item.zoomName, person.personId),
-                      `已将 ${item.zoomName} 关联到 ${person.canonicalName}。`
+                      t(
+                        `已将 ${item.zoomName} 关联到 ${person.canonicalName}。`,
+                        `Linked ${item.zoomName} to ${person.canonicalName}.`
+                      )
                     )}
                 >
-                  关联到 {person.canonicalName}
+                  {t('关联到', 'Link To')} {person.canonicalName}
                 </button>
               {/each}
             </div>
@@ -244,7 +254,7 @@
                     (event.currentTarget as HTMLSelectElement).value
                   )}
               >
-                <option value="">选择花名册人员</option>
+                <option value="">{t('选择花名册人员', 'Select Roster Person')}</option>
                 {#each rosterPeople.filter((person) => person.active) as person}
                   <option value={person.personId}>
                     {person.canonicalName}
@@ -252,7 +262,7 @@
                       · {person.subgroup}
                     {/if}
                     {#if person.provisional}
-                      · 临时
+                      · {t('临时', 'Provisional')}
                     {/if}
                   </option>
                 {/each}
@@ -268,15 +278,18 @@
                   withPendingZoomName(
                     item.zoomName,
                     () => onMatch(item.zoomName, selectedPersonIds[item.zoomName]),
-                    `已保存 ${item.zoomName} 的人工匹配结果。`
+                    t(
+                      `已保存 ${item.zoomName} 的人工匹配结果。`,
+                      `Saved the manual match for ${item.zoomName}.`
+                    )
                   )}
               >
-                保存匹配
+                {t('保存匹配', 'Save Match')}
               </button>
             </div>
 
             <div class="split-panel">
-              <strong>多人共用拆分</strong>
+              <strong>{t('多人共用拆分', 'Shared Account Split')}</strong>
               <div class="split-options">
                 {#each (item.match.people?.length ? item.match.people : rosterPeople.filter((person) => person.active)) as person}
                   <label class="split-option">
@@ -324,10 +337,13 @@
                           item.match.people?.map((person) => person.personId) ?? []
                         )
                       ),
-                    `已将 ${item.zoomName} 设为多人共用拆分。`
+                    t(
+                      `已将 ${item.zoomName} 设为多人共用拆分。`,
+                      `Saved a shared-account split for ${item.zoomName}.`
+                    )
                   )}
               >
-                保存拆分
+                {t('保存拆分', 'Save Split')}
               </button>
             </div>
           {/if}
@@ -335,7 +351,7 @@
           <div class="manual-match-row">
             <input
               type="text"
-              placeholder="新增临时姓名"
+              placeholder={t('新增临时姓名', 'New Provisional Name')}
               value={provisionalNames[item.zoomName] ?? ''}
               disabled={isBusy || pendingZoomName === item.zoomName}
               oninput={(event) =>
@@ -359,10 +375,13 @@
                       item.zoomName,
                       (provisionalNames[item.zoomName] ?? '').trim()
                     ),
-                  `已为 ${item.zoomName} 新增临时人员并完成关联。`
+                  t(
+                    `已为 ${item.zoomName} 新增临时人员并完成关联。`,
+                    `Created and linked a provisional person for ${item.zoomName}.`
+                  )
                 )}
             >
-              新增临时人员
+              {t('新增临时人员', 'Create Provisional')}
             </button>
             <button
               type="button"
@@ -371,24 +390,24 @@
                 withPendingZoomName(
                   item.zoomName,
                   () => onMarkGuest(item.zoomName),
-                  `已将 ${item.zoomName} 标记为来宾。`
+                  t(`已将 ${item.zoomName} 标记为来宾。`, `Marked ${item.zoomName} as a guest.`)
                 )}
             >
-              标记来宾
+              {t('标记来宾', 'Mark As Guest')}
             </button>
           </div>
         </article>
       {/each}
     </div>
   {:else}
-    <p>当前没有待处理的名字对照项。</p>
+    <p>{t('当前没有待处理的名字对照项。', 'There are no pending name reconciliation items right now.')}</p>
   {/if}
 </section>
 
 <section class="subpanel">
   <div class="subpanel-header">
-    <h3>已处理对照</h3>
-    <span>{resolvedDecisions.length} 项</span>
+    <h3>{t('已处理对照', 'Resolved Reconciliation')}</h3>
+    <span>{resolvedDecisions.length} {t('项', 'items')}</span>
   </div>
 
   {#if resolvedDecisions.length > 0}
@@ -405,10 +424,10 @@
             </span>
             <span>{DateTime.fromISO(decision.createdAt).toFormat('yyyy-LL-dd HH:mm:ss')}</span>
             {#if decision.notes}
-              <span>备注：{decision.notes}</span>
+              <span>{t('备注：', 'Notes: ')}{decision.notes}</span>
             {/if}
             {#if decision.splitCanonicalNames?.length}
-              <span>拆分到：{decision.splitCanonicalNames.join(' / ')}</span>
+              <span>{t('拆分到：', 'Split To: ')}{decision.splitCanonicalNames.join(' / ')}</span>
             {/if}
           </div>
 
@@ -423,7 +442,7 @@
                     (event.currentTarget as HTMLSelectElement).value
                   )}
               >
-                <option value="">选择花名册人员</option>
+                <option value="">{t('选择花名册人员', 'Select Roster Person')}</option>
                 {#each rosterPeople.filter((person) => person.active) as person}
                   <option value={person.personId}>
                     {person.canonicalName}
@@ -431,7 +450,7 @@
                       · {person.subgroup}
                     {/if}
                     {#if person.provisional}
-                      · 临时
+                      · {t('临时', 'Provisional')}
                     {/if}
                   </option>
                 {/each}
@@ -451,15 +470,18 @@
                         decision.zoomName,
                         selectedPersonIds[decision.zoomName] ?? decision.personId ?? ''
                       ),
-                    `已更新 ${decision.zoomName} 的匹配结果。`
+                    t(
+                      `已更新 ${decision.zoomName} 的匹配结果。`,
+                      `Updated the match result for ${decision.zoomName}.`
+                    )
                   )}
               >
-                改为匹配
+                {t('改为匹配', 'Change To Match')}
               </button>
             </div>
 
             <div class="split-panel">
-              <strong>多人共用拆分</strong>
+              <strong>{t('多人共用拆分', 'Shared Account Split')}</strong>
               <div class="split-options">
                 {#each rosterPeople.filter((person) => person.active) as person}
                   <label class="split-option">
@@ -507,10 +529,13 @@
                           decision.splitPersonIds ?? []
                         )
                       ),
-                    `已更新 ${decision.zoomName} 的多人共用拆分。`
+                    t(
+                      `已更新 ${decision.zoomName} 的多人共用拆分。`,
+                      `Updated the shared-account split for ${decision.zoomName}.`
+                    )
                   )}
               >
-                改为拆分
+                {t('改为拆分', 'Change To Split')}
               </button>
             </div>
           {/if}
@@ -518,7 +543,7 @@
           <div class="manual-match-row">
             <input
               type="text"
-              placeholder="临时姓名"
+              placeholder={t('临时姓名', 'Provisional Name')}
               value={provisionalNames[decision.zoomName] ?? decision.canonicalName ?? ''}
               disabled={isBusy || pendingZoomName === decision.zoomName}
               oninput={(event) =>
@@ -546,10 +571,13 @@
                         ''
                       ).trim()
                     ),
-                  `已将 ${decision.zoomName} 更新为临时人员方案。`
+                  t(
+                    `已将 ${decision.zoomName} 更新为临时人员方案。`,
+                    `Updated ${decision.zoomName} to a provisional-person decision.`
+                  )
                 )}
             >
-              改为临时人员
+              {t('改为临时人员', 'Change To Provisional')}
             </button>
             <button
               type="button"
@@ -558,10 +586,13 @@
                 withPendingZoomName(
                   decision.zoomName,
                   () => onMarkGuest(decision.zoomName),
-                  `已将 ${decision.zoomName} 更新为来宾。`
+                  t(
+                    `已将 ${decision.zoomName} 更新为来宾。`,
+                    `Updated ${decision.zoomName} to a guest decision.`
+                  )
                 )}
             >
-              改为来宾
+              {t('改为来宾', 'Change To Guest')}
             </button>
             <button
               type="button"
@@ -570,10 +601,13 @@
                 withPendingZoomName(
                   decision.zoomName,
                   () => onClearDecision(decision.zoomName),
-                  `已清除 ${decision.zoomName} 的本次判定。`
+                  t(
+                    `已清除 ${decision.zoomName} 的本次判定。`,
+                    `Cleared the current decision for ${decision.zoomName}.`
+                  )
                 )}
             >
-              清除判定
+              {t('清除判定', 'Clear Decision')}
             </button>
           </div>
 
@@ -583,14 +617,14 @@
               disabled={isBusy || pendingZoomName === decision.zoomName}
               onclick={() => seedInputsFromDecision(decision)}
             >
-              载入当前值
+              {t('载入当前值', 'Load Current Values')}
             </button>
           </div>
         </article>
       {/each}
     </div>
   {:else}
-    <p>当前还没有已处理的人工对照记录。</p>
+    <p>{t('当前还没有已处理的人工对照记录。', 'There are no resolved reconciliation records yet.')}</p>
   {/if}
 </section>
 

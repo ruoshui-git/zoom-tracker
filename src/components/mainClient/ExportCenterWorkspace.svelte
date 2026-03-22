@@ -1,5 +1,11 @@
 <script lang="ts">
   import { DateTime } from 'luxon';
+  import {
+    getWorkspaceSummary,
+    getWorkspaceTitle,
+    pickText,
+    uiLanguage,
+  } from '../../lib/i18n';
   import { openDownloadUrl } from '../../lib/file-transfer';
   import { NEW_APP_VIEW_REGISTRY } from '../../lib/new-app/contracts';
   import {
@@ -38,6 +44,10 @@
 
   let activeUploads = $derived(($pendingExportFiles ?? []).filter((file) => file.status !== 'failed'));
   let fileFailures = $derived(($pendingExportFiles ?? []).filter((file) => file.status === 'failed'));
+
+  function t(zh: string, en: string) {
+    return pickText($uiLanguage, zh, en);
+  }
 
   async function exportSelectedSession() {
     if (!selectedSessionId) {
@@ -163,8 +173,8 @@
 <section class="workspace-card">
   <div class="workspace-header">
     <div>
-      <h2>{view.title}</h2>
-      <p>{view.summary}</p>
+      <h2>{getWorkspaceTitle(view.id, $uiLanguage)}</h2>
+      <p>{getWorkspaceSummary(view.id, $uiLanguage)}</p>
     </div>
     <span class="route-chip">{view.route}</span>
   </div>

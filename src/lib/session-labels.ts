@@ -5,50 +5,59 @@ import type {
   ParticipantLocation,
   SessionMode,
 } from './models';
+import { translate } from './i18n';
 
-const liveStatusLabels: Record<LiveStatus, string> = {
-  present: '在会中',
-  missing: '缺席',
-  late: '迟到',
-  leftEarly: '早退/离开',
-  returnedAfterLongAbsence: '久离后返回',
-  guest: '来宾',
-  unmatched: '未匹配',
+const liveStatusLabels: Record<LiveStatus, { zh: string; en: string }> = {
+  present: { zh: '在会中', en: 'Present' },
+  missing: { zh: '缺席', en: 'Missing' },
+  late: { zh: '迟到', en: 'Late' },
+  leftEarly: { zh: '早退/离开', en: 'Left Early / Away' },
+  returnedAfterLongAbsence: { zh: '久离后返回', en: 'Returned After Long Absence' },
+  guest: { zh: '来宾', en: 'Guest' },
+  unmatched: { zh: '未匹配', en: 'Unmatched' },
 };
 
-const matchStatusLabels: Record<MatchStatus, string> = {
-  'not-applicable': '不适用',
-  matched: '已匹配',
-  unmatched: '未匹配',
-  ambiguous: '候选过多',
-  guest: '来宾',
-  split: '多人共用',
+const matchStatusLabels: Record<MatchStatus, { zh: string; en: string }> = {
+  'not-applicable': { zh: '不适用', en: 'Not Applicable' },
+  matched: { zh: '已匹配', en: 'Matched' },
+  unmatched: { zh: '未匹配', en: 'Unmatched' },
+  ambiguous: { zh: '候选过多', en: 'Too Many Candidates' },
+  guest: { zh: '来宾', en: 'Guest' },
+  split: { zh: '多人共用', en: 'Shared Account Split' },
 };
 
-const participantLocationLabels: Record<ParticipantLocation, string> = {
-  meeting: '会议中',
-  'waiting-room': '等候室',
+const participantLocationLabels: Record<ParticipantLocation, { zh: string; en: string }> = {
+  meeting: { zh: '会议中', en: 'In Meeting' },
+  'waiting-room': { zh: '等候室', en: 'Waiting Room' },
 };
 
-const sessionModeLabels: Record<SessionMode, string> = {
-  generic: '通用模式',
-  roster: '花名册模式',
+const sessionModeLabels: Record<SessionMode, { zh: string; en: string }> = {
+  generic: { zh: '通用模式', en: 'Generic Mode' },
+  roster: { zh: '花名册模式', en: 'Roster Mode' },
 };
 
 export function getLiveStatusLabel(value: LiveStatus | string) {
-  return liveStatusLabels[value as LiveStatus] ?? value;
+  const label = liveStatusLabels[value as LiveStatus];
+  return label ? translate(label.zh, label.en) : value;
 }
 
 export function getMatchStatusLabel(value: MatchStatus) {
-  return matchStatusLabels[value] ?? value;
+  const label = matchStatusLabels[value];
+  return label ? translate(label.zh, label.en) : value;
 }
 
 export function getParticipantLocationLabel(value?: ParticipantLocation) {
-  return value ? participantLocationLabels[value] : '';
+  if (!value) {
+    return '';
+  }
+
+  const label = participantLocationLabels[value];
+  return label ? translate(label.zh, label.en) : value;
 }
 
 export function getSessionModeLabel(value: SessionMode) {
-  return sessionModeLabels[value] ?? value;
+  const label = sessionModeLabels[value];
+  return label ? translate(label.zh, label.en) : value;
 }
 
 export function formatDateTimeForExport(value?: string) {

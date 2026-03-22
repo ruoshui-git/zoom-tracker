@@ -2,6 +2,12 @@
   import { DateTime } from 'luxon';
   import { link } from 'svelte-spa-router';
   import active from 'svelte-spa-router/active';
+  import {
+    getWorkspaceSummary,
+    getWorkspaceTitle,
+    pickText,
+    uiLanguage,
+  } from '../../lib/i18n';
   import { NEW_APP_VIEW_REGISTRY } from '../../lib/new-app/contracts';
   import { sessionListQuery } from '../../lib/repository';
 
@@ -16,6 +22,10 @@
   let searchText = $state('');
   let statusFilter = $state<'all' | 'active' | 'pending' | 'archived'>('all');
   let modeFilter = $state<'all' | 'generic' | 'roster'>('all');
+
+  function t(zh: string, en: string) {
+    return pickText($uiLanguage, zh, en);
+  }
 
   let filteredSessions = $derived.by(() => {
     const keyword = searchText.trim().toLowerCase();
@@ -37,7 +47,7 @@
 
   function formatDateTime(value?: string) {
     if (!value) {
-      return '未结束';
+      return t('未结束', 'Not Ended');
     }
     return DateTime.fromISO(value).toFormat('yyyy-LL-dd HH:mm:ss');
   }
@@ -46,8 +56,8 @@
 <section class="workspace-card">
   <div class="workspace-header">
     <div>
-      <h2>{view.title}</h2>
-      <p>{view.summary}</p>
+      <h2>{getWorkspaceTitle(view.id, $uiLanguage)}</h2>
+      <p>{getWorkspaceSummary(view.id, $uiLanguage)}</p>
     </div>
     <span class="route-chip">{view.route}</span>
   </div>

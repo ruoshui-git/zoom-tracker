@@ -6,6 +6,7 @@
     RosterPerson,
     SessionRecord,
   } from '../../lib/models';
+  import { pickText, uiLanguage } from '../../lib/i18n';
   import { exportSessionArtifacts } from '../../lib/repository';
   import {
     getLiveStatusLabel,
@@ -56,6 +57,10 @@
     session.endedAt ? DateTime.fromISO(session.endedAt) : undefined
   );
   let isRosterMode = $derived.by(() => session.mode === 'roster' && rosterPeople.length > 0);
+
+  function t(zh: string, en: string) {
+    return pickText($uiLanguage, zh, en);
+  }
 
   let duplicateCounts = $derived.by(() => {
     const counts = new Map<string, number>();
@@ -118,10 +123,15 @@
   async function handleExport() {
     try {
       await exportSessionArtifacts(Number(session.id));
-      exportMessage = '导出文件已上传，并尝试打开 Zoom 下载页。若没有弹出，可到页面上方的导出中心托盘重新打开。';
+      exportMessage = t(
+        '导出文件已上传，并尝试打开 Zoom 下载页。若没有弹出，可到页面上方的导出中心托盘重新打开。',
+        'Export files were uploaded and the Zoom download page was opened. If nothing popped up, reopen it from the export tray at the top.'
+      );
     } catch (error) {
       console.error(error);
-      exportMessage = `导出失败：${error instanceof Error ? error.message : String(error)}`;
+      exportMessage = `${t('导出失败：', 'Export failed: ')}${
+        error instanceof Error ? error.message : String(error)
+      }`;
     }
   }
 </script>
@@ -129,16 +139,16 @@
 <section class="dashboard-shell">
   <div class="header-row">
     <div>
-      <h2>实时会务面板</h2>
-      <p>会话编号：{session.sessionId}</p>
+      <h2>{t('实时会务面板', 'Live Operations Dashboard')}</h2>
+      <p>{t('会话编号：', 'Session ID: ')}{session.sessionId}</p>
       <p>
         {getSessionModeLabel(session.mode)} · {startTime.toFormat('yyyy-LL-dd HH:mm:ss')}
         {#if endTime}
-          至 {endTime.toFormat('yyyy-LL-dd HH:mm:ss')}
+          {t('至', 'to')} {endTime.toFormat('yyyy-LL-dd HH:mm:ss')}
         {/if}
       </p>
     </div>
-    <button type="button" onclick={handleExport}>导出 JSON / CSV</button>
+    <button type="button" onclick={handleExport}>{t('导出 JSON / CSV', 'Export JSON / CSV')}</button>
   </div>
 
   {#if exportMessage}
@@ -147,30 +157,30 @@
 
   <div class="summary-grid">
     <article class="summary-card">
-      <strong>已统计行</strong>
+      <strong>{t('已统计行', 'Tracked Rows')}</strong>
       <span>{summary.total}</span>
     </article>
     <article class="summary-card good">
-      <strong>当前在会</strong>
+      <strong>{t('当前在会', 'Currently Present')}</strong>
       <span>{summary.present}</span>
     </article>
     <article class="summary-card warn">
-      <strong>{isRosterMode ? '需要关注' : '离开 / 返回异常'}</strong>
+      <strong>{isRosterMode ? t('需要关注', 'Needs Attention') : t('离开 / 返回异常', 'Leave / Return Issues')}</strong>
       <span>{summary.attention}</span>
     </article>
     {#if isRosterMode}
       <article class="summary-card alert">
-        <strong>待对照</strong>
+        <strong>{t('待对照', 'Needs Reconciliation')}</strong>
         <span>{summary.unresolved}</span>
       </article>
     {/if}
     <article class="summary-card">
-      <strong>手动快照</strong>
+      <strong>{t('手动快照', 'Manual Snapshots')}</strong>
       <span>{summary.snapshots}</span>
     </article>
     <article class="summary-card">
-      <strong>待导出</strong>
-      <span>{session.needsExport ? '是' : '否'}</span>
+      <strong>{t('待导出', 'Pending Export')}</strong>
+      <span>{session.needsExport ? t('是', 'Yes') : t('否', 'No')}</span>
     </article>
   </div>
 
@@ -190,8 +200,8 @@
     <details class="subpanel" open={false}>
       <summary class="generic-summary">
         <div>
-          <h3>花名册对照面板</h3>
-          <span>当前未加载花名册，已隐藏匹配、拆分、来宾标记等对照功能。</span>
+          <h3>{t('花名册对照面板', 'Roster Reconciliation Panel')}</h3>
+          <span>{t('当前未加载花名册，已隐藏匹配、拆分、来宾标记等对照功能。', 'No roster is loaded, so match, split, and guest reconciliation tools are hidden.')}</span>
         </div>
       </summary>
     </details>
@@ -199,8 +209,11 @@
 
   <section class="subpanel">
     <div class="subpanel-header">
-      <h3>实时状态</h3>
-      <span>会议号：{session.meetingId ?? '未知'} · 标题：{session.meetingTopic ?? '未知'}</span>
+      <h3>{t('实时状态', 'Live Status')}</h3>
+      <span>
+        {t('会议号：', 'Meeting ID: ')}{session.meetingId ?? t('未知', 'Unknown')} ·
+        {t('标题：', 'Topic: ')}{session.meetingTopic ?? t('未知', 'Unknown')}
+      </span>
     </div>
 
     <div class="table-wrap">
@@ -208,20 +221,20 @@
         <thead>
           <tr>
             {#if isRosterMode}
-              <th scope="col">姓名</th>
+              <th scope="col">{t('姓名', 'Name')}</th>
             {/if}
-            <th scope="col">Zoom 名称</th>
-            <th scope="col">状态</th>
+            <th scope="col">{t('Zoom 名称', 'Zoom Name')}</th>
+            <th scope="col">{t('状态', 'Status')}</th>
             {#if isRosterMode}
-              <th scope="col">匹配</th>
+              <th scope="col">{t('匹配', 'Match')}</th>
             {/if}
-            <th scope="col">位置</th>
+            <th scope="col">{t('位置', 'Location')}</th>
             {#if isRosterMode}
-              <th scope="col">组别</th>
+              <th scope="col">{t('组别', 'Group')}</th>
             {/if}
-            <th scope="col">首次进入</th>
-            <th scope="col">最后出现</th>
-            <th scope="col">在线分钟</th>
+            <th scope="col">{t('首次进入', 'First Join')}</th>
+            <th scope="col">{t('最后出现', 'Last Seen')}</th>
+            <th scope="col">{t('在线分钟', 'Minutes Present')}</th>
           </tr>
         </thead>
         <tbody>
@@ -229,9 +242,9 @@
             <tr class={`status-${row.currentStatus}`}>
               {#if isRosterMode}
                 <td>
-                  <strong>{row.canonicalName ?? '未匹配'}</strong>
+                  <strong>{row.canonicalName ?? t('未匹配', 'Unmatched')}</strong>
                   {#if row.sharedName}
-                    <div class="row-note">疑似共用账号名</div>
+                    <div class="row-note">{t('疑似共用账号名', 'Possible Shared Account Name')}</div>
                   {/if}
                 </td>
               {/if}
@@ -261,8 +274,8 @@
   <details class="subpanel" open={isRosterMode && session.manualSnapshots.length > 0}>
     <summary class="generic-summary">
       <div>
-        <h3>手动快照</h3>
-        <span>{session.manualSnapshots.length} 次</span>
+        <h3>{t('手动快照', 'Manual Snapshots')}</h3>
+        <span>{session.manualSnapshots.length} {t('次', 'items')}</span>
       </div>
     </summary>
 
@@ -271,12 +284,12 @@
         {#each [...session.manualSnapshots].reverse() as snapshot}
           <li>
             <strong>{DateTime.fromISO(snapshot.timestamp).toFormat('yyyy-LL-dd HH:mm:ss')}</strong>
-            <span>共 {snapshot.participants.length} 人</span>
+            <span>{t('共', 'Total')} {snapshot.participants.length} {t('人', 'participants')}</span>
           </li>
         {/each}
       </ul>
     {:else}
-      <p>暂无手动快照。</p>
+      <p>{t('暂无手动快照。', 'No manual snapshots yet.')}</p>
     {/if}
   </details>
 </section>

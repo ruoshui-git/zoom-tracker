@@ -1,5 +1,6 @@
 <script lang="ts">
   import { DateTime } from 'luxon';
+  import { pickText, uiLanguage } from '../../lib/i18n';
   import { openDownloadUrl } from '../../lib/file-transfer';
   import {
     clearCompletedExportFiles,
@@ -23,13 +24,19 @@
   );
   let failedFiles = $derived(($pendingExportFiles ?? []).filter((file) => file.status === 'failed'));
 
+  function t(zh: string, en: string) {
+    return pickText($uiLanguage, zh, en);
+  }
+
   async function copyContent(content: string) {
     try {
       await navigator.clipboard.writeText(content);
-      copyMessage = '导出内容已复制到剪贴板。';
+      copyMessage = t('导出内容已复制到剪贴板。', 'Export content copied to clipboard.');
     } catch (error) {
       console.error(error);
-      copyMessage = `复制失败：${error instanceof Error ? error.message : String(error)}`;
+      copyMessage = `${t('复制失败：', 'Copy failed: ')}${
+        error instanceof Error ? error.message : String(error)
+      }`;
     }
   }
 
@@ -39,7 +46,10 @@
     downloadUrl?: string;
   }) {
     if (!file.downloadUrl) {
-      markExportArtifactFailed(file.id, '下载链接尚未准备好，请稍后再试。');
+      markExportArtifactFailed(
+        file.id,
+        t('下载链接尚未准备好，请稍后再试。', 'The download link is not ready yet. Please try again shortly.')
+      );
       return;
     }
 
@@ -47,18 +57,18 @@
       markExportArtifactOpening(file.id);
       await openDownloadUrl(file.downloadUrl);
       markExportArtifactOpened(file.id);
-      copyMessage = `${file.filename} 的下载页已打开。`;
+      copyMessage = `${file.filename} ${t('的下载页已打开。', 'download page opened.')}`;
     } catch (error) {
       console.error(error);
       const message = error instanceof Error ? error.message : String(error);
       markExportArtifactFailed(file.id, message);
-      copyMessage = `打开下载页失败：${message}`;
+      copyMessage = `${t('打开下载页失败：', 'Failed to open download page: ')}${message}`;
     }
   }
 
   function formatTimestamp(value?: string) {
     if (!value) {
-      return '未记录';
+      return t('未记录', 'Not recorded');
     }
 
     return DateTime.fromISO(value).toFormat('yyyy-LL-dd HH:mm:ss');
@@ -67,15 +77,15 @@
   function getStatusLabel(status: string) {
     switch (status) {
       case 'uploading':
-        return '上传中';
+        return t('上传中', 'Uploading');
       case 'ready':
-        return '待打开';
+        return t('待打开', 'Ready');
       case 'opening':
-        return '打开中';
+        return t('打开中', 'Opening');
       case 'opened':
-        return '已打开';
+        return t('已打开', 'Opened');
       case 'failed':
-        return '失败';
+        return t('失败', 'Failed');
       default:
         return status;
     }
@@ -86,13 +96,18 @@
   <section class="export-tray">
     <div class="header-row">
       <div>
-        <h2>导出中心托盘</h2>
-        <p>导出文件会先上传到下载 Worker，再打开 Zoom 可访问的下载页。下载链接大约 5 分钟后过期。</p>
+        <h2>{t('导出中心托盘', 'Export Tray')}</h2>
+        <p>
+          {t(
+            '导出文件会先上传到下载 Worker，再打开 Zoom 可访问的下载页。下载链接大约 5 分钟后过期。',
+            'Export files are uploaded to the download worker first, then opened through a Zoom-accessible download page. Links expire after about 5 minutes.'
+          )}
+        </p>
       </div>
       <div class="button-row">
-        <button type="button" onclick={clearPendingExportFiles}>清空未完成</button>
-        <button type="button" onclick={clearCompletedExportFiles}>清空已打开</button>
-        <button type="button" onclick={clearFailedExportAttempts}>清空失败记录</button>
+        <button type="button" onclick={clearPendingExportFiles}>{t('清空未完成', 'Clear Pending')}</button>
+        <button type="button" onclick={clearCompletedExportFiles}>{t('清空已打开', 'Clear Opened')}</button>
+        <button type="button" onclick={clearFailedExportAttempts}>{t('清空失败记录', 'Clear Failures')}</button>
       </div>
     </div>
 
@@ -102,8 +117,8 @@
 
     {#if uploadingFiles.length > 0}
       <div class="section-header">
-        <h3>上传中</h3>
-        <span>{uploadingFiles.length} 个</span>
+        <h3>{t('上传中', 'Uploading')}</h3>
+        <span>{uploadingFiles.length} {t('个', 'files')}</span>
       </div>
       <ul class="file-list">
         {#each uploadingFiles as file}
@@ -114,8 +129,8 @@
               <p class="status-pill">{getStatusLabel(file.status)}</p>
             </div>
             <div class="button-row">
-              <button type="button" onclick={() => copyContent(file.content)}>复制内容</button>
-              <button type="button" onclick={() => removeExportArtifact(file.id)}>移除</button>
+              <button type="button" onclick={() => copyContent(file.content)}>{t('复制内容', 'Copy Content')}</button>
+              <button type="button" onclick={() => removeExportArtifact(file.id)}>{t('移除', 'Remove')}</button>
             </div>
           </li>
         {/each}
@@ -124,8 +139,8 @@
 
     {#if readyFiles.length > 0}
       <div class="section-header">
-        <h3>待下载</h3>
-        <span>{readyFiles.length} 个</span>
+        <h3>{t('待下载', 'Ready To Download')}</h3>
+        <span>{readyFiles.length} {t('个', 'files')}</span>
       </div>
       <ul class="file-list">
         {#each readyFiles as file}
@@ -137,13 +152,13 @@
             </div>
             <div class="button-row">
               <button type="button" onclick={() => openFile(file)} disabled={!file.downloadUrl}>
-                {file.status === 'opening' ? '打开中…' : '打开下载页'}
+                {file.status === 'opening' ? t('打开中…', 'Opening...') : t('打开下载页', 'Open Download Page')}
               </button>
               {#if file.downloadUrl}
-                <a href={file.downloadUrl} target="_blank" rel="noreferrer">复制后备链接</a>
+                <a href={file.downloadUrl} target="_blank" rel="noreferrer">{t('复制后备链接', 'Copy Backup Link')}</a>
               {/if}
-              <button type="button" onclick={() => copyContent(file.content)}>复制内容</button>
-              <button type="button" onclick={() => removeExportArtifact(file.id)}>移除</button>
+              <button type="button" onclick={() => copyContent(file.content)}>{t('复制内容', 'Copy Content')}</button>
+              <button type="button" onclick={() => removeExportArtifact(file.id)}>{t('移除', 'Remove')}</button>
             </div>
           </li>
         {/each}
@@ -152,8 +167,8 @@
 
     {#if failedFiles.length > 0}
       <div class="section-header">
-        <h3>文件级失败</h3>
-        <span>{failedFiles.length} 个</span>
+        <h3>{t('文件级失败', 'File-Level Failures')}</h3>
+        <span>{failedFiles.length} {t('个', 'files')}</span>
       </div>
       <ul class="file-list">
         {#each failedFiles as file}
@@ -161,14 +176,14 @@
             <div class="file-meta">
               <strong>{file.filename}</strong>
               <p>{formatTimestamp(file.createdAt)}</p>
-              <p class="error-text">{file.errorMessage ?? '未知错误'}</p>
+              <p class="error-text">{file.errorMessage ?? t('未知错误', 'Unknown error')}</p>
             </div>
             <div class="button-row">
               {#if file.downloadUrl}
-                <button type="button" onclick={() => openFile(file)}>重新打开</button>
+                <button type="button" onclick={() => openFile(file)}>{t('重新打开', 'Reopen')}</button>
               {/if}
-              <button type="button" onclick={() => copyContent(file.content)}>复制内容</button>
-              <button type="button" onclick={() => removeExportArtifact(file.id)}>移除</button>
+              <button type="button" onclick={() => copyContent(file.content)}>{t('复制内容', 'Copy Content')}</button>
+              <button type="button" onclick={() => removeExportArtifact(file.id)}>{t('移除', 'Remove')}</button>
             </div>
           </li>
         {/each}
@@ -177,20 +192,20 @@
 
     {#if $completedExportFiles.length > 0}
       <div class="section-header">
-        <h3>已打开下载页</h3>
-        <span>{$completedExportFiles.length} 个</span>
+        <h3>{t('已打开下载页', 'Opened Downloads')}</h3>
+        <span>{$completedExportFiles.length} {t('个', 'files')}</span>
       </div>
       <ul class="file-list">
         {#each $completedExportFiles as file}
           <li class="file-item">
             <div class="file-meta">
               <strong>{file.filename}</strong>
-              <p>最近打开：{formatTimestamp(file.lastOpenedAt)}</p>
+              <p>{t('最近打开：', 'Last opened: ')}{formatTimestamp(file.lastOpenedAt)}</p>
             </div>
             <div class="button-row">
-              <button type="button" onclick={() => openFile(file)}>再次打开</button>
-              <button type="button" onclick={() => copyContent(file.content)}>复制内容</button>
-              <button type="button" onclick={() => removeExportArtifact(file.id)}>移除</button>
+              <button type="button" onclick={() => openFile(file)}>{t('再次打开', 'Open Again')}</button>
+              <button type="button" onclick={() => copyContent(file.content)}>{t('复制内容', 'Copy Content')}</button>
+              <button type="button" onclick={() => removeExportArtifact(file.id)}>{t('移除', 'Remove')}</button>
             </div>
           </li>
         {/each}
@@ -199,19 +214,23 @@
 
     {#if $failedExportAttempts.length > 0}
       <div class="section-header">
-        <h3>批量导出失败记录</h3>
-        <span>{$failedExportAttempts.length} 个</span>
+        <h3>{t('批量导出失败记录', 'Batch Export Failures')}</h3>
+        <span>{$failedExportAttempts.length} {t('个', 'items')}</span>
       </div>
       <ul class="file-list">
         {#each $failedExportAttempts as failed}
           <li class="file-item file-item-failed">
             <div class="file-meta">
-              <strong>{failed.kind === 'session-package' ? '会话导出失败' : '配置导出失败'}</strong>
+              <strong>
+                {failed.kind === 'session-package'
+                  ? t('会话导出失败', 'Session export failed')
+                  : t('配置导出失败', 'Config export failed')}
+              </strong>
               <p>{formatTimestamp(failed.createdAt)}</p>
               <p>{failed.errorMessage}</p>
             </div>
             <div class="button-row">
-              <button type="button" onclick={() => removeFailedExportAttempt(failed.id)}>移除</button>
+              <button type="button" onclick={() => removeFailedExportAttempt(failed.id)}>{t('移除', 'Remove')}</button>
             </div>
           </li>
         {/each}

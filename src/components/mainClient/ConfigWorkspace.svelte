@@ -3,6 +3,11 @@
     ConfigImportPreviewRequest,
     ConfigImportPreviewResult,
   } from '../../lib/new-app/contracts';
+  import {
+    getWorkspaceSummary,
+    getWorkspaceTitle,
+    uiLanguage,
+  } from '../../lib/i18n';
   import { registerFailedExportAttempt } from '../../lib/export-queue';
   import { NEW_APP_VIEW_REGISTRY } from '../../lib/new-app/contracts';
   import { frontendArchitecture } from '../../lib/new-app/frontend-architecture';
@@ -175,8 +180,8 @@
 <section class="workspace-card">
   <div class="workspace-header">
     <div>
-      <h2>{view.title}</h2>
-      <p>{view.summary}</p>
+      <h2>{getWorkspaceTitle(view.id, $uiLanguage)}</h2>
+      <p>{getWorkspaceSummary(view.id, $uiLanguage)}</p>
     </div>
     <span class="route-chip">{view.route}</span>
   </div>
