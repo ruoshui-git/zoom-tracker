@@ -214,7 +214,7 @@
 
   <div class="summary-grid">
     <article class="summary-card">
-      <strong>{t('已统计行', 'Tracked Rows')}</strong>
+      <strong>{t('系统名单行', 'System Attendance Rows')}</strong>
       <span>{summary.total}</span>
     </article>
     <article class="summary-card good">
@@ -234,10 +234,6 @@
     <article class="summary-card">
       <strong>{t('手动快照', 'Manual Snapshots')}</strong>
       <span>{summary.snapshots}</span>
-    </article>
-    <article class="summary-card">
-      <strong>{t('待导出', 'Pending Export')}</strong>
-      <span>{session.needsExport ? t('是', 'Yes') : t('否', 'No')}</span>
     </article>
   </div>
 
@@ -434,9 +430,9 @@
 
   .summary-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-    gap: 0.75rem;
-    margin: 1rem 0;
+    grid-template-columns: repeat(auto-fit, minmax(108px, 1fr));
+    gap: 0.55rem;
+    margin: 0.8rem 0 1rem;
   }
 
   .summary-card,
@@ -448,10 +444,23 @@
   }
 
   .summary-card {
-    padding: 0.85rem;
+    padding: 0.6rem 0.7rem;
     display: flex;
     flex-direction: column;
-    gap: 0.35rem;
+    gap: 0.2rem;
+    min-height: 0;
+  }
+
+  .summary-card strong {
+    font-size: 0.83rem;
+    line-height: 1.2;
+    color: #475467;
+  }
+
+  .summary-card span {
+    font-size: 1.15rem;
+    line-height: 1.1;
+    font-weight: 700;
   }
 
   .summary-card.good {

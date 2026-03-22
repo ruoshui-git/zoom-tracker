@@ -781,10 +781,26 @@
     cursor: pointer;
     list-style: none;
     padding: 1rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 0.75rem;
   }
 
   .secondary-panel summary::-webkit-details-marker {
     display: none;
+  }
+
+  .secondary-panel > summary::after {
+    content: '▸';
+    color: #667085;
+    font-size: 1.5rem;
+    transition: transform 0.16s ease;
+    flex-shrink: 0;
+  }
+
+  .secondary-panel[open] > summary::after {
+    transform: rotate(90deg);
   }
 
   .secondary-panel summary strong,
