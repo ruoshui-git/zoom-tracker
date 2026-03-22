@@ -1,19 +1,28 @@
 <script lang="ts">
   import { DateTime } from 'luxon';
   import type {
-    ManualSnapshot,
     MatchStatus,
     MeetingEventType,
     SessionRecord,
     SnapshotParticipant,
   } from '../../lib/models';
-  import { exportSessionArtifacts } from '../../lib/repository';
+  import {
+    aliasMappingsQuery,
+    clearSessionReconciliation,
+    createProvisionalPersonAndMatch,
+    exportSessionArtifacts,
+    markSessionZoomNameAsGuest,
+    matchSessionZoomName,
+    rosterPeopleQuery,
+    splitSessionZoomName,
+  } from '../../lib/repository';
   import {
     getLiveStatusLabel,
     getMatchStatusLabel,
     getParticipantLocationLabel,
     getSessionModeLabel,
   } from '../../lib/session-labels';
+  import SessionReconciliationPanel from './SessionReconciliationPanel.svelte';
 
   const eventTypeLabels: Record<MeetingEventType, string> = {
     joinedBefore: '启动时已在会中',
@@ -27,6 +36,10 @@
 
   let { session }: { session: SessionRecord } = $props();
   let exportMessage = $state('');
+  let isBusy = $state(false);
+
+  const aliasMappings = aliasMappingsQuery;
+  const rosterPeople = rosterPeopleQuery;
 
   let duplicateCounts = $derived.by(() => {
     const counts = new Map<string, number>();
@@ -58,6 +71,17 @@
     events: session.rawEvents.length,
   }));
 
+  let startTime = $derived(DateTime.fromISO(session.startedAt));
+  let endTime = $derived(
+    session.endedAt ? DateTime.fromISO(session.endedAt) : undefined
+  );
+
+  let sortedSnapshots = $derived.by(() =>
+    [...session.manualSnapshots].sort((left, right) =>
+      right.timestamp.localeCompare(left.timestamp)
+    )
+  );
+
   async function handleExport() {
     try {
       await exportSessionArtifacts(Number(session.id));
@@ -67,6 +91,70 @@
       console.error(error);
       exportMessage = `导出失败：${error instanceof Error ? error.message : String(error)}`;
     }
+  }
+
+  function requireSessionId() {
+    if (!session.id) {
+      throw new Error('当前会话缺少档案 ID，无法保存对照修改。');
+    }
+    return Number(session.id);
+  }
+
+  async function runArchiveAction(action: () => Promise<unknown>) {
+    isBusy = true;
+    try {
+      await action();
+    } finally {
+      isBusy = false;
+    }
+  }
+
+  async function applyManualMatch(zoomName: string, personId: string) {
+    await runArchiveAction(() =>
+      matchSessionZoomName({
+        sessionId: requireSessionId(),
+        zoomName,
+        personId,
+      })
+    );
+  }
+
+  async function markAsGuest(zoomName: string) {
+    await runArchiveAction(() =>
+      markSessionZoomNameAsGuest({
+        sessionId: requireSessionId(),
+        zoomName,
+      })
+    );
+  }
+
+  async function createProvisionalPerson(zoomName: string, canonicalName: string) {
+    await runArchiveAction(() =>
+      createProvisionalPersonAndMatch({
+        sessionId: requireSessionId(),
+        zoomName,
+        canonicalName,
+      })
+    );
+  }
+
+  async function clearDecision(zoomName: string) {
+    await runArchiveAction(() =>
+      clearSessionReconciliation({
+        sessionId: requireSessionId(),
+        zoomName,
+      })
+    );
+  }
+
+  async function splitDecision(zoomName: string, personIds: string[]) {
+    await runArchiveAction(() =>
+      splitSessionZoomName({
+        sessionId: requireSessionId(),
+        zoomName,
+        personIds,
+      })
+    );
   }
 
   function getShortParticipantSuffix(participantUUID?: string) {
@@ -99,17 +187,6 @@
   function getEventTypeLabel(value: MeetingEventType) {
     return eventTypeLabels[value] ?? value;
   }
-
-  let startTime = $derived(DateTime.fromISO(session.startedAt));
-  let endTime = $derived(
-    session.endedAt ? DateTime.fromISO(session.endedAt) : undefined
-  );
-
-  let sortedSnapshots = $derived.by(() =>
-    [...session.manualSnapshots].sort((left, right) =>
-      right.timestamp.localeCompare(left.timestamp)
-    )
-  );
 </script>
 
 <section class="session-detail">
@@ -151,6 +228,18 @@
       <div class="summary-card"><strong>原始事件</strong><span>{summary.events}</span></div>
     </div>
   </section>
+
+  <SessionReconciliationPanel
+    {session}
+    rosterPeople={$rosterPeople ?? []}
+    aliasMappings={$aliasMappings ?? []}
+    {isBusy}
+    onMatch={applyManualMatch}
+    onMarkGuest={markAsGuest}
+    onCreateProvisional={createProvisionalPerson}
+    onClearDecision={clearDecision}
+    onSplit={splitDecision}
+  />
 
   <section class="subpanel">
     <div class="subpanel-header">
@@ -221,32 +310,6 @@
         </tbody>
       </table>
     </div>
-  </section>
-
-  <section class="subpanel">
-    <div class="subpanel-header">
-      <h3>人工判定记录</h3>
-      <span>{session.reconciliationDecisions.length} 项</span>
-    </div>
-
-    {#if session.reconciliationDecisions.length > 0}
-      <ul class="decision-list">
-        {#each [...session.reconciliationDecisions].reverse() as decision}
-          <li>
-            <strong>{decision.zoomName}</strong>
-            <span>
-              {decision.action}
-              {#if decision.canonicalName}
-                · {decision.canonicalName}
-              {/if}
-              · {DateTime.fromISO(decision.createdAt).toFormat('yyyy-LL-dd HH:mm:ss')}
-            </span>
-          </li>
-        {/each}
-      </ul>
-    {:else}
-      <p>暂无人工判定记录。</p>
-    {/if}
   </section>
 
   <section class="subpanel">
@@ -389,7 +452,6 @@
   }
 
   .snapshot-stack,
-  .decision-list,
   .event-list {
     display: flex;
     flex-direction: column;
@@ -397,13 +459,11 @@
     margin-top: 0.75rem;
   }
 
-  .decision-list,
   .event-list {
     list-style: none;
     padding: 0;
   }
 
-  .decision-list li,
   .event-list li {
     display: flex;
     justify-content: space-between;

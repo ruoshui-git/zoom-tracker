@@ -1,0 +1,683 @@
+<script lang="ts">
+  import { DateTime } from 'luxon';
+  import type {
+    AliasMapping,
+    AttendanceRow,
+    ReconciliationDecision,
+    RosterPerson,
+    SessionRecord,
+  } from '../../lib/models';
+  import { getMatchStatusLabel } from '../../lib/session-labels';
+  import {
+    type NameMatchResult,
+    matchZoomNameToRoster,
+  } from '../../lib/session-engine';
+
+  interface ReconciliationItem {
+    zoomName: string;
+    participantCount: number;
+    rows: AttendanceRow[];
+    match: NameMatchResult;
+  }
+
+  type SessionReconciliationPanelProps = {
+    session: SessionRecord;
+    rosterPeople: RosterPerson[];
+    aliasMappings: AliasMapping[];
+    isBusy?: boolean;
+    onMatch: (zoomName: string, personId: string) => Promise<void>;
+    onMarkGuest: (zoomName: string) => Promise<void>;
+    onCreateProvisional: (zoomName: string, canonicalName: string) => Promise<void>;
+    onClearDecision: (zoomName: string) => Promise<void>;
+    onSplit: (zoomName: string, personIds: string[]) => Promise<void>;
+  };
+
+  let {
+    session,
+    rosterPeople,
+    aliasMappings,
+    isBusy = false,
+    onMatch,
+    onMarkGuest,
+    onCreateProvisional,
+    onClearDecision,
+    onSplit,
+  }: SessionReconciliationPanelProps = $props();
+
+  let actionMessage = $state('');
+  let pendingZoomName = $state<string | null>(null);
+  let selectedPersonIds = $state<Record<string, string>>({});
+  let selectedSplitPersonIds = $state<Record<string, string[]>>({});
+  let provisionalNames = $state<Record<string, string>>({});
+
+  let reconciliationItems = $derived.by(() => {
+    const byZoomName = new Map<string, ReconciliationItem>();
+    for (const row of session.derivedRows) {
+      if (!['unmatched', 'ambiguous'].includes(row.matchStatus)) {
+        continue;
+      }
+
+      const existing = byZoomName.get(row.zoomName);
+      if (existing) {
+        existing.rows.push(row);
+        existing.participantCount += 1;
+        continue;
+      }
+
+      byZoomName.set(row.zoomName, {
+        zoomName: row.zoomName,
+        participantCount: 1,
+        rows: [row],
+        match: matchZoomNameToRoster(
+          row.zoomName,
+          rosterPeople,
+          aliasMappings,
+          session.reconciliationDecisions
+        ),
+      });
+    }
+
+    return [...byZoomName.values()].sort((left, right) =>
+      left.zoomName.localeCompare(right.zoomName, 'zh-CN')
+    );
+  });
+
+  let resolvedDecisions = $derived.by(() =>
+    [...session.reconciliationDecisions]
+      .slice()
+      .sort((left, right) => right.createdAt.localeCompare(left.createdAt))
+  );
+
+  function getDecisionActionLabel(decision: ReconciliationDecision) {
+    switch (decision.action) {
+      case 'match':
+        return '已人工匹配';
+      case 'guest':
+        return '已标记来宾';
+      case 'provisional':
+        return '已新增临时人员';
+      case 'split':
+        return '已拆分';
+      default:
+        return decision.action;
+    }
+  }
+
+  function setSelectedPersonId(zoomName: string, value: string) {
+    selectedPersonIds = {
+      ...selectedPersonIds,
+      [zoomName]: value,
+    };
+  }
+
+  function getSelectedSplitIds(zoomName: string, fallback: string[] = []) {
+    return Object.prototype.hasOwnProperty.call(selectedSplitPersonIds, zoomName)
+      ? selectedSplitPersonIds[zoomName]
+      : fallback;
+  }
+
+  function setSplitPersonIds(zoomName: string, values: string[]) {
+    selectedSplitPersonIds = {
+      ...selectedSplitPersonIds,
+      [zoomName]: [...new Set(values)],
+    };
+  }
+
+  function toggleSplitPersonId(zoomName: string, personId: string, checked: boolean) {
+    const current = getSelectedSplitIds(zoomName);
+    const next = checked
+      ? [...current, personId]
+      : current.filter((value) => value !== personId);
+    setSplitPersonIds(zoomName, next);
+  }
+
+  function setProvisionalName(zoomName: string, value: string) {
+    provisionalNames = {
+      ...provisionalNames,
+      [zoomName]: value,
+    };
+  }
+
+  function clearLocalInputs(zoomName: string) {
+    selectedPersonIds = {
+      ...selectedPersonIds,
+      [zoomName]: '',
+    };
+    selectedSplitPersonIds = {
+      ...selectedSplitPersonIds,
+      [zoomName]: [],
+    };
+    provisionalNames = {
+      ...provisionalNames,
+      [zoomName]: '',
+    };
+  }
+
+  function seedInputsFromDecision(decision: ReconciliationDecision) {
+    if (decision.personId) {
+      setSelectedPersonId(decision.zoomName, decision.personId);
+    }
+    if (decision.splitPersonIds?.length) {
+      setSplitPersonIds(decision.zoomName, decision.splitPersonIds);
+    }
+    if (decision.canonicalName) {
+      setProvisionalName(decision.zoomName, decision.canonicalName);
+    }
+  }
+
+  async function withPendingZoomName(
+    zoomName: string,
+    action: () => Promise<void>,
+    successMessage: string
+  ) {
+    pendingZoomName = zoomName;
+    actionMessage = '';
+
+    try {
+      await action();
+      actionMessage = successMessage;
+      clearLocalInputs(zoomName);
+    } catch (error) {
+      console.error(error);
+      actionMessage = `处理失败：${error instanceof Error ? error.message : String(error)}`;
+    } finally {
+      pendingZoomName = null;
+    }
+  }
+</script>
+
+{#if actionMessage}
+  <p class="status-message">{actionMessage}</p>
+{/if}
+{#if !session.isActive}
+  <p class="status-message">档案修正后会重新标记为“待导出”，方便重新生成最终文件。</p>
+{/if}
+
+<section class="subpanel">
+  <div class="subpanel-header">
+    <h3>待处理对照</h3>
+    <span>{reconciliationItems.length} 项</span>
+  </div>
+
+  {#if reconciliationItems.length > 0}
+    <div class="reconciliation-list">
+      {#each reconciliationItems as item}
+        <article class="reconciliation-card">
+          <div class="reconciliation-meta">
+            <strong>{item.zoomName}</strong>
+            <span>
+              已出现 {item.participantCount} 次 · 当前判定
+              {getMatchStatusLabel(item.match.matchStatus)}
+            </span>
+            {#if item.match.people?.length}
+              <span>候选人：{item.match.people.map((person) => person.canonicalName).join(' / ')}</span>
+            {/if}
+          </div>
+
+          {#if item.match.people?.length}
+            <div class="quick-actions">
+              {#each item.match.people as person}
+                <button
+                  type="button"
+                  disabled={isBusy || pendingZoomName === item.zoomName}
+                  onclick={() =>
+                    withPendingZoomName(
+                      item.zoomName,
+                      () => onMatch(item.zoomName, person.personId),
+                      `已将 ${item.zoomName} 关联到 ${person.canonicalName}。`
+                    )}
+                >
+                  关联到 {person.canonicalName}
+                </button>
+              {/each}
+            </div>
+          {/if}
+
+          {#if rosterPeople.length > 0}
+            <div class="manual-match-row">
+              <select
+                value={selectedPersonIds[item.zoomName] ?? ''}
+                disabled={isBusy || pendingZoomName === item.zoomName}
+                onchange={(event) =>
+                  setSelectedPersonId(
+                    item.zoomName,
+                    (event.currentTarget as HTMLSelectElement).value
+                  )}
+              >
+                <option value="">选择花名册人员</option>
+                {#each rosterPeople.filter((person) => person.active) as person}
+                  <option value={person.personId}>
+                    {person.canonicalName}
+                    {#if person.subgroup}
+                      · {person.subgroup}
+                    {/if}
+                    {#if person.provisional}
+                      · 临时
+                    {/if}
+                  </option>
+                {/each}
+              </select>
+              <button
+                type="button"
+                disabled={
+                  isBusy ||
+                  pendingZoomName === item.zoomName ||
+                  !(selectedPersonIds[item.zoomName] ?? '')
+                }
+                onclick={() =>
+                  withPendingZoomName(
+                    item.zoomName,
+                    () => onMatch(item.zoomName, selectedPersonIds[item.zoomName]),
+                    `已保存 ${item.zoomName} 的人工匹配结果。`
+                  )}
+              >
+                保存匹配
+              </button>
+            </div>
+
+            <div class="split-panel">
+              <strong>多人共用拆分</strong>
+              <div class="split-options">
+                {#each (item.match.people?.length ? item.match.people : rosterPeople.filter((person) => person.active)) as person}
+                  <label class="split-option">
+                    <input
+                      type="checkbox"
+                      checked={getSelectedSplitIds(
+                        item.zoomName,
+                        item.match.people?.map((person) => person.personId) ?? []
+                      ).includes(person.personId)}
+                      disabled={isBusy || pendingZoomName === item.zoomName}
+                      onchange={(event) =>
+                        toggleSplitPersonId(
+                          item.zoomName,
+                          person.personId,
+                          (event.currentTarget as HTMLInputElement).checked
+                        )}
+                    />
+                    <span>
+                      {person.canonicalName}
+                      {#if person.subgroup}
+                        · {person.subgroup}
+                      {/if}
+                    </span>
+                  </label>
+                {/each}
+              </div>
+              <button
+                type="button"
+                disabled={
+                  isBusy ||
+                  pendingZoomName === item.zoomName ||
+                  getSelectedSplitIds(
+                    item.zoomName,
+                    item.match.people?.map((person) => person.personId) ?? []
+                  ).length < 2
+                }
+                onclick={() =>
+                  withPendingZoomName(
+                    item.zoomName,
+                    () =>
+                      onSplit(
+                        item.zoomName,
+                        getSelectedSplitIds(
+                          item.zoomName,
+                          item.match.people?.map((person) => person.personId) ?? []
+                        )
+                      ),
+                    `已将 ${item.zoomName} 设为多人共用拆分。`
+                  )}
+              >
+                保存拆分
+              </button>
+            </div>
+          {/if}
+
+          <div class="manual-match-row">
+            <input
+              type="text"
+              placeholder="新增临时姓名"
+              value={provisionalNames[item.zoomName] ?? ''}
+              disabled={isBusy || pendingZoomName === item.zoomName}
+              oninput={(event) =>
+                setProvisionalName(
+                  item.zoomName,
+                  (event.currentTarget as HTMLInputElement).value
+                )}
+            />
+            <button
+              type="button"
+              disabled={
+                isBusy ||
+                pendingZoomName === item.zoomName ||
+                !(provisionalNames[item.zoomName] ?? '').trim()
+              }
+              onclick={() =>
+                withPendingZoomName(
+                  item.zoomName,
+                  () =>
+                    onCreateProvisional(
+                      item.zoomName,
+                      (provisionalNames[item.zoomName] ?? '').trim()
+                    ),
+                  `已为 ${item.zoomName} 新增临时人员并完成关联。`
+                )}
+            >
+              新增临时人员
+            </button>
+            <button
+              type="button"
+              disabled={isBusy || pendingZoomName === item.zoomName}
+              onclick={() =>
+                withPendingZoomName(
+                  item.zoomName,
+                  () => onMarkGuest(item.zoomName),
+                  `已将 ${item.zoomName} 标记为来宾。`
+                )}
+            >
+              标记来宾
+            </button>
+          </div>
+        </article>
+      {/each}
+    </div>
+  {:else}
+    <p>当前没有待处理的名字对照项。</p>
+  {/if}
+</section>
+
+<section class="subpanel">
+  <div class="subpanel-header">
+    <h3>已处理对照</h3>
+    <span>{resolvedDecisions.length} 项</span>
+  </div>
+
+  {#if resolvedDecisions.length > 0}
+    <div class="reconciliation-list">
+      {#each resolvedDecisions as decision}
+        <article class="reconciliation-card">
+          <div class="reconciliation-meta">
+            <strong>{decision.zoomName}</strong>
+            <span>
+              {getDecisionActionLabel(decision)}
+              {#if decision.canonicalName}
+                · {decision.canonicalName}
+              {/if}
+            </span>
+            <span>{DateTime.fromISO(decision.createdAt).toFormat('yyyy-LL-dd HH:mm:ss')}</span>
+            {#if decision.notes}
+              <span>备注：{decision.notes}</span>
+            {/if}
+            {#if decision.splitCanonicalNames?.length}
+              <span>拆分到：{decision.splitCanonicalNames.join(' / ')}</span>
+            {/if}
+          </div>
+
+          {#if rosterPeople.length > 0}
+            <div class="manual-match-row">
+              <select
+                value={selectedPersonIds[decision.zoomName] ?? decision.personId ?? ''}
+                disabled={isBusy || pendingZoomName === decision.zoomName}
+                onchange={(event) =>
+                  setSelectedPersonId(
+                    decision.zoomName,
+                    (event.currentTarget as HTMLSelectElement).value
+                  )}
+              >
+                <option value="">选择花名册人员</option>
+                {#each rosterPeople.filter((person) => person.active) as person}
+                  <option value={person.personId}>
+                    {person.canonicalName}
+                    {#if person.subgroup}
+                      · {person.subgroup}
+                    {/if}
+                    {#if person.provisional}
+                      · 临时
+                    {/if}
+                  </option>
+                {/each}
+              </select>
+              <button
+                type="button"
+                disabled={
+                  isBusy ||
+                  pendingZoomName === decision.zoomName ||
+                  !(selectedPersonIds[decision.zoomName] ?? decision.personId ?? '')
+                }
+                onclick={() =>
+                  withPendingZoomName(
+                    decision.zoomName,
+                    () =>
+                      onMatch(
+                        decision.zoomName,
+                        selectedPersonIds[decision.zoomName] ?? decision.personId ?? ''
+                      ),
+                    `已更新 ${decision.zoomName} 的匹配结果。`
+                  )}
+              >
+                改为匹配
+              </button>
+            </div>
+
+            <div class="split-panel">
+              <strong>多人共用拆分</strong>
+              <div class="split-options">
+                {#each rosterPeople.filter((person) => person.active) as person}
+                  <label class="split-option">
+                    <input
+                      type="checkbox"
+                      checked={getSelectedSplitIds(
+                        decision.zoomName,
+                        decision.splitPersonIds ?? []
+                      ).includes(person.personId)}
+                      disabled={isBusy || pendingZoomName === decision.zoomName}
+                      onchange={(event) =>
+                        toggleSplitPersonId(
+                          decision.zoomName,
+                          person.personId,
+                          (event.currentTarget as HTMLInputElement).checked
+                        )}
+                    />
+                    <span>
+                      {person.canonicalName}
+                      {#if person.subgroup}
+                        · {person.subgroup}
+                      {/if}
+                    </span>
+                  </label>
+                {/each}
+              </div>
+              <button
+                type="button"
+                disabled={
+                  isBusy ||
+                  pendingZoomName === decision.zoomName ||
+                  getSelectedSplitIds(
+                    decision.zoomName,
+                    decision.splitPersonIds ?? []
+                  ).length < 2
+                }
+                onclick={() =>
+                  withPendingZoomName(
+                    decision.zoomName,
+                    () =>
+                      onSplit(
+                        decision.zoomName,
+                        getSelectedSplitIds(
+                          decision.zoomName,
+                          decision.splitPersonIds ?? []
+                        )
+                      ),
+                    `已更新 ${decision.zoomName} 的多人共用拆分。`
+                  )}
+              >
+                改为拆分
+              </button>
+            </div>
+          {/if}
+
+          <div class="manual-match-row">
+            <input
+              type="text"
+              placeholder="临时姓名"
+              value={provisionalNames[decision.zoomName] ?? decision.canonicalName ?? ''}
+              disabled={isBusy || pendingZoomName === decision.zoomName}
+              oninput={(event) =>
+                setProvisionalName(
+                  decision.zoomName,
+                  (event.currentTarget as HTMLInputElement).value
+                )}
+            />
+            <button
+              type="button"
+              disabled={
+                isBusy ||
+                pendingZoomName === decision.zoomName ||
+                !(provisionalNames[decision.zoomName] ?? decision.canonicalName ?? '').trim()
+              }
+              onclick={() =>
+                withPendingZoomName(
+                  decision.zoomName,
+                  () =>
+                    onCreateProvisional(
+                      decision.zoomName,
+                      (
+                        provisionalNames[decision.zoomName] ??
+                        decision.canonicalName ??
+                        ''
+                      ).trim()
+                    ),
+                  `已将 ${decision.zoomName} 更新为临时人员方案。`
+                )}
+            >
+              改为临时人员
+            </button>
+            <button
+              type="button"
+              disabled={isBusy || pendingZoomName === decision.zoomName}
+              onclick={() =>
+                withPendingZoomName(
+                  decision.zoomName,
+                  () => onMarkGuest(decision.zoomName),
+                  `已将 ${decision.zoomName} 更新为来宾。`
+                )}
+            >
+              改为来宾
+            </button>
+            <button
+              type="button"
+              disabled={isBusy || pendingZoomName === decision.zoomName}
+              onclick={() =>
+                withPendingZoomName(
+                  decision.zoomName,
+                  () => onClearDecision(decision.zoomName),
+                  `已清除 ${decision.zoomName} 的本次判定。`
+                )}
+            >
+              清除判定
+            </button>
+          </div>
+
+          <div class="quick-actions">
+            <button
+              type="button"
+              disabled={isBusy || pendingZoomName === decision.zoomName}
+              onclick={() => seedInputsFromDecision(decision)}
+            >
+              载入当前值
+            </button>
+          </div>
+        </article>
+      {/each}
+    </div>
+  {:else}
+    <p>当前还没有已处理的人工对照记录。</p>
+  {/if}
+</section>
+
+<style>
+  .subpanel-header,
+  .manual-match-row,
+  .quick-actions,
+  .reconciliation-meta {
+    display: flex;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+  }
+
+  .subpanel-header {
+    justify-content: space-between;
+    align-items: flex-start;
+  }
+
+  .subpanel-header h3,
+  .subpanel-header span {
+    margin: 0;
+  }
+
+  .subpanel,
+  .reconciliation-card {
+    border-radius: 14px;
+    border: 1px solid #e6dcc8;
+    background: #ffffff;
+    color: #1f2937;
+  }
+
+  .subpanel {
+    padding: 1rem;
+    margin-top: 1rem;
+  }
+
+  .status-message {
+    color: #0b5cab;
+    margin-top: 0.75rem;
+  }
+
+  .reconciliation-list {
+    display: grid;
+    gap: 0.75rem;
+    margin-top: 0.75rem;
+  }
+
+  .reconciliation-card {
+    padding: 0.85rem;
+  }
+
+  .reconciliation-meta {
+    flex-direction: column;
+    gap: 0.25rem;
+    margin-bottom: 0.75rem;
+  }
+
+  .manual-match-row select,
+  .manual-match-row input,
+  button {
+    color: #1f2937;
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+  }
+
+  .manual-match-row select,
+  .manual-match-row input {
+    min-width: min(100%, 280px);
+  }
+
+  .split-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    margin-top: 0.75rem;
+  }
+
+  .split-options {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 0.5rem;
+  }
+
+  .split-option {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: #1f2937;
+  }
+</style>

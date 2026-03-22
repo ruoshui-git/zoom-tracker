@@ -294,6 +294,14 @@ async function saveSession(session: SessionRecord) {
   return session;
 }
 
+function markSessionChangedForReexport(session: SessionRecord) {
+  if (!session.isActive) {
+    session.needsExport = true;
+    session.exportedAt = undefined;
+  }
+  return session;
+}
+
 function makeDecisionId() {
   return `decision-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
@@ -619,6 +627,7 @@ export async function matchSessionZoomName(args: {
     notes: args.notes,
   });
   await setDirtyState({ aliases: true });
+  markSessionChangedForReexport(session);
   return saveSession(session);
 }
 
@@ -641,6 +650,7 @@ export async function markSessionZoomNameAsGuest(args: {
     notes: args.notes,
     createdAt: new Date().toISOString(),
   });
+  markSessionChangedForReexport(session);
   return saveSession(session);
 }
 
@@ -692,6 +702,7 @@ export async function createProvisionalPersonAndMatch(args: {
     notes: args.notes,
   });
   await setDirtyState({ roster: true, aliases: true });
+  markSessionChangedForReexport(session);
   return saveSession(session);
 }
 
@@ -731,6 +742,7 @@ export async function splitSessionZoomName(args: {
     createdAt: new Date().toISOString(),
   });
   await setDirtyState({ aliases: true });
+  markSessionChangedForReexport(session);
   return saveSession(session);
 }
 
@@ -751,6 +763,7 @@ export async function clearSessionReconciliation(args: {
   await removeSessionManagedAliasesForZoomName(args.zoomName);
 
   await setDirtyState({ aliases: true });
+  markSessionChangedForReexport(session);
   return saveSession(session);
 }
 
