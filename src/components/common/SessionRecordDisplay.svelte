@@ -1,6 +1,7 @@
 <script lang="ts">
   import { DateTime } from 'luxon';
   import type {
+    ManualSnapshot,
     MatchStatus,
     MeetingEventType,
     SessionRecord,
@@ -33,6 +34,20 @@
     waitingRoomJoinedBefore: '启动时已在等候室',
     waitingRoomLeave: '离开等候室',
   };
+
+  interface SnapshotParticipantChange {
+    before: SnapshotParticipant;
+    after: SnapshotParticipant;
+  }
+
+  interface SnapshotComparison {
+    current: ManualSnapshot;
+    previous: ManualSnapshot;
+    joined: SnapshotParticipant[];
+    left: SnapshotParticipant[];
+    moved: SnapshotParticipantChange[];
+    rematched: SnapshotParticipantChange[];
+  }
 
   let { session }: { session: SessionRecord } = $props();
   let exportMessage = $state('');
@@ -81,6 +96,75 @@
       right.timestamp.localeCompare(left.timestamp)
     )
   );
+
+  let snapshotComparisons = $derived.by(() => {
+    return sortedSnapshots
+      .slice(0, -1)
+      .map((current, index) => {
+        const previous = sortedSnapshots[index + 1];
+        const currentMap = new Map(
+          current.participants.map((participant) => [participant.participantUUID, participant])
+        );
+        const previousMap = new Map(
+          previous.participants.map((participant) => [participant.participantUUID, participant])
+        );
+
+        const joined: SnapshotParticipant[] = [];
+        const left: SnapshotParticipant[] = [];
+        const moved: SnapshotParticipantChange[] = [];
+        const rematched: SnapshotParticipantChange[] = [];
+
+        for (const participant of current.participants) {
+          const before = previousMap.get(participant.participantUUID);
+          if (!before) {
+            joined.push(participant);
+            continue;
+          }
+
+          if (before.location !== participant.location) {
+            moved.push({ before, after: participant });
+          }
+
+          if (
+            before.matchStatus !== participant.matchStatus ||
+            (before.matchedPersonId ?? '') !== (participant.matchedPersonId ?? '') ||
+            (before.matchedCanonicalName ?? '') !==
+              (participant.matchedCanonicalName ?? '')
+          ) {
+            rematched.push({ before, after: participant });
+          }
+        }
+
+        for (const participant of previous.participants) {
+          if (!currentMap.has(participant.participantUUID)) {
+            left.push(participant);
+          }
+        }
+
+        return {
+          current,
+          previous,
+          joined: joined.sort((left, right) =>
+            getParticipantSortLabel(left).localeCompare(getParticipantSortLabel(right), 'zh-CN')
+          ),
+          left: left.sort((left, right) =>
+            getParticipantSortLabel(left).localeCompare(getParticipantSortLabel(right), 'zh-CN')
+          ),
+          moved: moved.sort((left, right) =>
+            getParticipantSortLabel(left.after).localeCompare(
+              getParticipantSortLabel(right.after),
+              'zh-CN'
+            )
+          ),
+          rematched: rematched.sort((left, right) =>
+            getParticipantSortLabel(left.after).localeCompare(
+              getParticipantSortLabel(right.after),
+              'zh-CN'
+            )
+          ),
+        } satisfies SnapshotComparison;
+      });
+  });
 
   async function handleExport() {
     try {
@@ -180,12 +264,20 @@
       : participant.screenName;
   }
 
+  function getParticipantSortLabel(participant: SnapshotParticipant) {
+    return participant.matchedCanonicalName ?? participant.screenName;
+  }
+
   function getSnapshotMatchLabel(participant: SnapshotParticipant) {
     return getMatchStatusLabel(participant.matchStatus as MatchStatus);
   }
 
   function getEventTypeLabel(value: MeetingEventType) {
     return eventTypeLabels[value] ?? value;
+  }
+
+  function formatSnapshotTime(value: string) {
+    return DateTime.fromISO(value).toFormat('yyyy-LL-dd HH:mm:ss');
   }
 </script>
 
@@ -318,12 +410,106 @@
       <span>{session.manualSnapshots.length} 次</span>
     </div>
 
+    {#if snapshotComparisons.length > 0}
+      <details class="detail-box">
+        <summary>查看相邻快照变化对比</summary>
+        <div class="comparison-stack">
+          {#each snapshotComparisons as comparison}
+            <article class="comparison-entry">
+              <div class="subpanel-header">
+                <h4>
+                  {formatSnapshotTime(comparison.current.timestamp)}
+                  对比
+                  {formatSnapshotTime(comparison.previous.timestamp)}
+                </h4>
+                <span>
+                  新增 {comparison.joined.length} · 离开 {comparison.left.length} ·
+                  位置变化 {comparison.moved.length} · 匹配变化 {comparison.rematched.length}
+                </span>
+              </div>
+
+              <div class="comparison-grid">
+                <section class="comparison-card">
+                  <strong>新增出现</strong>
+                  {#if comparison.joined.length > 0}
+                    <ul>
+                      {#each comparison.joined as participant}
+                        <li>{formatSnapshotParticipant(participant)}</li>
+                      {/each}
+                    </ul>
+                  {:else}
+                    <p>无</p>
+                  {/if}
+                </section>
+
+                <section class="comparison-card">
+                  <strong>离开快照</strong>
+                  {#if comparison.left.length > 0}
+                    <ul>
+                      {#each comparison.left as participant}
+                        <li>{formatSnapshotParticipant(participant)}</li>
+                      {/each}
+                    </ul>
+                  {:else}
+                    <p>无</p>
+                  {/if}
+                </section>
+
+                <section class="comparison-card">
+                  <strong>位置变化</strong>
+                  {#if comparison.moved.length > 0}
+                    <ul>
+                      {#each comparison.moved as change}
+                        <li>
+                          {formatSnapshotParticipant(change.after)}：
+                          {getParticipantLocationLabel(change.before.location)}
+                          到
+                          {getParticipantLocationLabel(change.after.location)}
+                        </li>
+                      {/each}
+                    </ul>
+                  {:else}
+                    <p>无</p>
+                  {/if}
+                </section>
+
+                <section class="comparison-card">
+                  <strong>匹配变化</strong>
+                  {#if comparison.rematched.length > 0}
+                    <ul>
+                      {#each comparison.rematched as change}
+                        <li>
+                          {change.after.screenName}：
+                          {getSnapshotMatchLabel(change.before)}
+                          到
+                          {getSnapshotMatchLabel(change.after)}
+                          {#if change.before.matchedCanonicalName || change.after.matchedCanonicalName}
+                            （{change.before.matchedCanonicalName ?? '未匹配'}
+                            →
+                            {change.after.matchedCanonicalName ?? '未匹配'}）
+                          {/if}
+                        </li>
+                      {/each}
+                    </ul>
+                  {:else}
+                    <p>无</p>
+                  {/if}
+                </section>
+              </div>
+            </article>
+          {/each}
+        </div>
+      </details>
+    {:else if sortedSnapshots.length === 1}
+      <p class="comparison-empty">至少需要两次手动快照才能进行对比。</p>
+    {/if}
+
     {#if sortedSnapshots.length > 0}
       <div class="snapshot-stack">
         {#each sortedSnapshots as snapshot}
           <details class="detail-box">
             <summary>
-              {DateTime.fromISO(snapshot.timestamp).toFormat('yyyy-LL-dd HH:mm:ss')}
+              {formatSnapshotTime(snapshot.timestamp)}
               · 共 {snapshot.participants.length} 人
             </summary>
             <div class="table-wrap">
@@ -452,11 +638,55 @@
   }
 
   .snapshot-stack,
+  .comparison-stack,
   .event-list {
     display: flex;
     flex-direction: column;
     gap: 0.75rem;
     margin-top: 0.75rem;
+  }
+
+  .comparison-entry,
+  .comparison-card {
+    border-radius: 12px;
+    border: 1px solid #e6dcc8;
+    background: #ffffff;
+    color: #1f2937;
+  }
+
+  .comparison-entry {
+    padding: 0.85rem;
+  }
+
+  .comparison-entry h4 {
+    margin: 0;
+  }
+
+  .comparison-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 0.75rem;
+    margin-top: 0.75rem;
+  }
+
+  .comparison-card {
+    padding: 0.75rem;
+  }
+
+  .comparison-card strong {
+    display: block;
+    margin-bottom: 0.5rem;
+  }
+
+  .comparison-card ul {
+    margin: 0;
+    padding-left: 1.1rem;
+  }
+
+  .comparison-card p,
+  .comparison-empty {
+    margin: 0.75rem 0 0;
+    color: #475467;
   }
 
   .event-list {
