@@ -315,10 +315,25 @@ async function upsertAliasMapping(args: {
   notes?: string;
 }) {
   const now = new Date().toISOString();
-  const existing = (await db.aliasMappings.toArray()).find(
+  const normalizedZoomName = normalizeName(args.zoomName);
+  const existingAliases = await db.aliasMappings.toArray();
+  const replaceableAliases = existingAliases.filter(
+    (alias) =>
+      normalizeName(alias.zoomName) === normalizedZoomName &&
+      (alias.source === 'manual' || alias.source === 'provisional')
+  );
+  if (replaceableAliases.length > 0) {
+    await db.aliasMappings.bulkDelete(
+      replaceableAliases
+        .map((alias) => alias.id)
+        .filter((id): id is number => typeof id === 'number')
+    );
+  }
+
+  const existing = existingAliases.find(
     (alias) =>
       alias.personId === args.personId &&
-      normalizeName(alias.zoomName) === normalizeName(args.zoomName)
+      normalizeName(alias.zoomName) === normalizedZoomName
   );
 
   await db.aliasMappings.put({
@@ -598,6 +613,20 @@ export async function markSessionZoomNameAsGuest(args: {
     throw new Error('Session not found.');
   }
 
+  const normalizedZoomName = normalizeName(args.zoomName);
+  const removableAliases = (await db.aliasMappings.toArray()).filter(
+    (alias) =>
+      normalizeName(alias.zoomName) === normalizedZoomName &&
+      (alias.source === 'manual' || alias.source === 'provisional')
+  );
+  if (removableAliases.length > 0) {
+    await db.aliasMappings.bulkDelete(
+      removableAliases
+        .map((alias) => alias.id)
+        .filter((id): id is number => typeof id === 'number')
+    );
+  }
+
   session.reconciliationDecisions = upsertDecision(session.reconciliationDecisions, {
     id: makeDecisionId(),
     zoomName: args.zoomName,
@@ -656,6 +685,37 @@ export async function createProvisionalPersonAndMatch(args: {
     notes: args.notes,
   });
   await setDirtyState({ roster: true, aliases: true });
+  return saveSession(session);
+}
+
+export async function clearSessionReconciliation(args: {
+  sessionId: number;
+  zoomName: string;
+}) {
+  const session = await db.sessions.get(args.sessionId);
+  if (!session) {
+    throw new Error('Session not found.');
+  }
+
+  const normalizedZoomName = normalizeName(args.zoomName);
+  session.reconciliationDecisions = session.reconciliationDecisions.filter(
+    (decision) => normalizeName(decision.zoomName) !== normalizedZoomName
+  );
+
+  const removableAliases = (await db.aliasMappings.toArray()).filter(
+    (alias) =>
+      normalizeName(alias.zoomName) === normalizedZoomName &&
+      (alias.source === 'manual' || alias.source === 'provisional')
+  );
+  if (removableAliases.length > 0) {
+    await db.aliasMappings.bulkDelete(
+      removableAliases
+        .map((alias) => alias.id)
+        .filter((id): id is number => typeof id === 'number')
+    );
+  }
+
+  await setDirtyState({ aliases: true });
   return saveSession(session);
 }
 

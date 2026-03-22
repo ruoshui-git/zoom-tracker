@@ -13,6 +13,7 @@
     aliasMappingsQuery,
     appendSessionEvents,
     captureManualSnapshot,
+    clearSessionReconciliation,
     createProvisionalPersonAndMatch,
     finalizeSession,
     markSessionZoomNameAsGuest,
@@ -525,6 +526,27 @@
     }
   }
 
+  async function clearDecision(zoomName: string) {
+    if (!currentSessionId) {
+      return;
+    }
+
+    isBusy = true;
+    try {
+      await clearSessionReconciliation({
+        sessionId: currentSessionId,
+        zoomName,
+      });
+      statusMessage = `已清除 ${zoomName} 的本次人工判定。`;
+      errorMessage = '';
+    } catch (error) {
+      console.error(error);
+      errorMessage = `清除判定失败：${error instanceof Error ? error.message : String(error)}`;
+    } finally {
+      isBusy = false;
+    }
+  }
+
   onMount(() => {
     void connectMainClient();
   });
@@ -662,6 +684,7 @@
         onMatch={applyManualMatch}
         onMarkGuest={markAsGuest}
         onCreateProvisional={createProvisionalPerson}
+        onClearDecision={clearDecision}
       />
     {:else}
       <p>当前还没有活动会话。</p>

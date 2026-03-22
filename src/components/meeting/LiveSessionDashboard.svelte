@@ -3,6 +3,7 @@
   import type {
     AliasMapping,
     AttendanceRow,
+    ReconciliationDecision,
     RosterPerson,
     SessionRecord,
   } from '../../lib/models';
@@ -33,6 +34,7 @@
     onMatch: (zoomName: string, personId: string) => Promise<void>;
     onMarkGuest: (zoomName: string) => Promise<void>;
     onCreateProvisional: (zoomName: string, canonicalName: string) => Promise<void>;
+    onClearDecision: (zoomName: string) => Promise<void>;
   };
 
   const statusPriority: Record<string, number> = {
@@ -53,6 +55,7 @@
     onMatch,
     onMarkGuest,
     onCreateProvisional,
+    onClearDecision,
   }: LiveSessionDashboardProps = $props();
 
   let exportMessage = $state('');
@@ -135,6 +138,27 @@
     );
   });
 
+  let resolvedDecisions = $derived.by(() =>
+    [...session.reconciliationDecisions]
+      .slice()
+      .sort((left, right) => right.createdAt.localeCompare(left.createdAt))
+  );
+
+  function getDecisionActionLabel(decision: ReconciliationDecision) {
+    switch (decision.action) {
+      case 'match':
+        return '已人工匹配';
+      case 'guest':
+        return '已标记来宾';
+      case 'provisional':
+        return '已新增临时人员';
+      case 'split':
+        return '已拆分';
+      default:
+        return decision.action;
+    }
+  }
+
   function getShortParticipantSuffix(participantUUID?: string) {
     if (!participantUUID) {
       return '';
@@ -175,6 +199,15 @@
       ...provisionalNames,
       [zoomName]: '',
     };
+  }
+
+  function seedInputsFromDecision(decision: ReconciliationDecision) {
+    if (decision.personId) {
+      setSelectedPersonId(decision.zoomName, decision.personId);
+    }
+    if (decision.canonicalName) {
+      setProvisionalName(decision.zoomName, decision.canonicalName);
+    }
   }
 
   async function withPendingZoomName(
@@ -392,6 +425,156 @@
       </div>
     {:else}
       <p>当前没有待处理的名字对照项。</p>
+    {/if}
+  </section>
+
+  <section class="subpanel">
+    <div class="subpanel-header">
+      <h3>已处理对照</h3>
+      <span>{resolvedDecisions.length} 项</span>
+    </div>
+
+    {#if resolvedDecisions.length > 0}
+      <div class="reconciliation-list">
+        {#each resolvedDecisions as decision}
+          <article class="reconciliation-card">
+            <div class="reconciliation-meta">
+              <strong>{decision.zoomName}</strong>
+              <span>
+                {getDecisionActionLabel(decision)}
+                {#if decision.canonicalName}
+                  · {decision.canonicalName}
+                {/if}
+              </span>
+              <span>{DateTime.fromISO(decision.createdAt).toFormat('yyyy-LL-dd HH:mm:ss')}</span>
+              {#if decision.notes}
+                <span>备注：{decision.notes}</span>
+              {/if}
+            </div>
+
+            {#if rosterPeople.length > 0}
+              <div class="manual-match-row">
+                <select
+                  value={selectedPersonIds[decision.zoomName] ?? decision.personId ?? ''}
+                  disabled={isBusy || pendingZoomName === decision.zoomName}
+                  onchange={(event) =>
+                    setSelectedPersonId(
+                      decision.zoomName,
+                      (event.currentTarget as HTMLSelectElement).value
+                    )}
+                >
+                  <option value="">选择花名册人员</option>
+                  {#each rosterPeople.filter((person) => person.active) as person}
+                    <option value={person.personId}>
+                      {person.canonicalName}
+                      {#if person.subgroup}
+                        · {person.subgroup}
+                      {/if}
+                      {#if person.provisional}
+                        · 临时
+                      {/if}
+                    </option>
+                  {/each}
+                </select>
+                <button
+                  type="button"
+                  disabled={
+                    isBusy ||
+                    pendingZoomName === decision.zoomName ||
+                    !(selectedPersonIds[decision.zoomName] ?? decision.personId ?? '')
+                  }
+                  onclick={() =>
+                    withPendingZoomName(
+                      decision.zoomName,
+                      () =>
+                        onMatch(
+                          decision.zoomName,
+                          selectedPersonIds[decision.zoomName] ?? decision.personId ?? ''
+                        ),
+                      `已更新 ${decision.zoomName} 的匹配结果。`
+                    )}
+                >
+                  改为匹配
+                </button>
+              </div>
+            {/if}
+
+            <div class="manual-match-row">
+              <input
+                type="text"
+                placeholder="临时姓名"
+                value={provisionalNames[decision.zoomName] ?? decision.canonicalName ?? ''}
+                disabled={isBusy || pendingZoomName === decision.zoomName}
+                oninput={(event) =>
+                  setProvisionalName(
+                    decision.zoomName,
+                    (event.currentTarget as HTMLInputElement).value
+                  )}
+              />
+              <button
+                type="button"
+                disabled={
+                  isBusy ||
+                  pendingZoomName === decision.zoomName ||
+                  !(provisionalNames[decision.zoomName] ?? decision.canonicalName ?? '').trim()
+                }
+                onclick={() =>
+                  withPendingZoomName(
+                    decision.zoomName,
+                    () =>
+                      onCreateProvisional(
+                        decision.zoomName,
+                        (
+                          provisionalNames[decision.zoomName] ??
+                          decision.canonicalName ??
+                          ''
+                        ).trim()
+                      ),
+                    `已将 ${decision.zoomName} 更新为临时人员方案。`
+                  )}
+              >
+                改为临时人员
+              </button>
+              <button
+                type="button"
+                disabled={isBusy || pendingZoomName === decision.zoomName}
+                onclick={() =>
+                  withPendingZoomName(
+                    decision.zoomName,
+                    () => onMarkGuest(decision.zoomName),
+                    `已将 ${decision.zoomName} 更新为来宾。`
+                  )}
+              >
+                改为来宾
+              </button>
+              <button
+                type="button"
+                disabled={isBusy || pendingZoomName === decision.zoomName}
+                onclick={() =>
+                  withPendingZoomName(
+                    decision.zoomName,
+                    () => onClearDecision(decision.zoomName),
+                    `已清除 ${decision.zoomName} 的本次判定。`
+                  )}
+              >
+                清除判定
+              </button>
+            </div>
+
+            <div class="quick-actions">
+              <button
+                type="button"
+                disabled={isBusy || pendingZoomName === decision.zoomName}
+                onclick={() => seedInputsFromDecision(decision)}
+              >
+                载入当前值
+              </button>
+            </div>
+          </article>
+        {/each}
+      </div>
+    {:else}
+      <p>当前还没有已处理的人工对照记录。</p>
     {/if}
   </section>
 
