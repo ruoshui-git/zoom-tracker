@@ -202,7 +202,24 @@
   .button-row a,
   .header-row button {
     color: #1f2937;
+    background-color: #e8f0f8;
+    border: 1px solid #c7d7ef;
   }
+
+  .button-row button:hover,
+  .button-row a:hover,
+  .header-row button:hover {
+    background-color: #d4e4f1;
+    border-color: #a8c5e0;
+  }
+
+  .button-row button:focus-visible,
+  .button-row a:focus-visible,
+  .header-row button:focus-visible {
+    outline: 2px solid #0b5cab;
+    outline-offset: 2px;
+  }
+
   @media (max-width: 720px) {
     .header-row,
     .file-item {
