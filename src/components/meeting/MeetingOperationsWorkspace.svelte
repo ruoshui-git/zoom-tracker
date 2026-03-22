@@ -27,7 +27,6 @@
   };
 
   type MeetingOperationsWorkspaceProps = {
-    connectStatus: string;
     session?: SessionRecord;
     meetingProfiles: MeetingProfile[];
     hasRosterLoaded: boolean;
@@ -48,7 +47,6 @@
   }
 
   let {
-    connectStatus,
     session,
     meetingProfiles,
     hasRosterLoaded,
@@ -62,6 +60,8 @@
     onChangeProfile,
   }: MeetingOperationsWorkspaceProps = $props();
 
+  let isRosterMode = $derived.by(() => session?.mode === 'roster' && hasRosterLoaded);
+
   let operatorAlerts = $derived.by(() => {
     if (!session) {
       return ['当前还没有活动会话，暂时无法使用会议工作台。'];
@@ -74,10 +74,10 @@
     if (!hasRosterLoaded) {
       alerts.push('当前未加载花名册，将保持通用模式工作。');
     }
-    if (summary.unmatched > 0) {
+    if (isRosterMode && summary.unmatched > 0) {
       alerts.push(`当前仍有 ${summary.unmatched} 条未匹配记录，建议尽快处理。`);
     }
-    if (summary.missing > 0) {
+    if (isRosterMode && summary.missing > 0) {
       alerts.push(`当前有 ${summary.missing} 位应到未到。`);
     }
     if (summary.leftEarly > 0) {
@@ -100,7 +100,7 @@
     </div>
     <div class="header-meta">
       <span class="route-chip">{view.route}</span>
-      <span class="status-chip">连接状态：{connectStatus}</span>
+      <span class="status-chip">{session ? '已载入实时会话' : '等待实时会话'}</span>
     </div>
   </div>
 
@@ -118,14 +118,21 @@
         <strong>当前在会</strong>
         <span>{summary.present}</span>
       </article>
-      <article class="summary-card warn">
-        <strong>未匹配</strong>
-        <span>{summary.unmatched}</span>
-      </article>
-      <article class="summary-card warn">
-        <strong>缺席 / 迟到</strong>
-        <span>{summary.missing + summary.late}</span>
-      </article>
+      {#if isRosterMode}
+        <article class="summary-card warn">
+          <strong>未匹配</strong>
+          <span>{summary.unmatched}</span>
+        </article>
+        <article class="summary-card warn">
+          <strong>缺席 / 迟到</strong>
+          <span>{summary.missing + summary.late}</span>
+        </article>
+      {:else}
+        <article class="summary-card">
+          <strong>工作模式</strong>
+          <span>通用模式</span>
+        </article>
+      {/if}
       <article class="summary-card">
         <strong>启动时间</strong>
         <span>{formatTimestamp(session.startedAt)}</span>
@@ -139,38 +146,41 @@
       </div>
 
       <div class="button-row">
-        <button
-          type="button"
-          class:active={session.mode === 'generic'}
-          onclick={() => onChangeMode('generic')}
-        >
-          切换通用模式
-        </button>
-        <button
-          type="button"
-          class:active={session.mode === 'roster'}
-          disabled={!hasRosterLoaded}
-          onclick={() => onChangeMode('roster')}
-        >
-          切换花名册模式
-        </button>
+        {#if hasRosterLoaded}
+          <button
+            type="button"
+            class:active={session.mode === 'generic'}
+            onclick={() => onChangeMode('generic')}
+          >
+            切换通用模式
+          </button>
+          <button
+            type="button"
+            class:active={session.mode === 'roster'}
+            onclick={() => onChangeMode('roster')}
+          >
+            切换花名册模式
+          </button>
+        {/if}
         <button type="button" onclick={onRefreshLatestRoster} disabled={isBusy}>刷新当前名单</button>
         <button type="button" onclick={onTakeManualSnapshot} disabled={isBusy}>记录手动快照</button>
         <button type="button" onclick={onEndCurrentSession} disabled={isBusy}>结束当前会话</button>
       </div>
 
-      <label class="profile-select">
-        会议配置：
-        <select
-          value={session.selectedProfileId ?? ''}
-          onchange={(event) => onChangeProfile((event.currentTarget as HTMLSelectElement).value)}
-        >
-          <option value="">默认配置</option>
-          {#each meetingProfiles as profile}
-            <option value={profile.id}>{profile.name}</option>
-          {/each}
-        </select>
-      </label>
+      {#if meetingProfiles.length > 1}
+        <label class="profile-select">
+          会议配置：
+          <select
+            value={session.selectedProfileId ?? ''}
+            onchange={(event) => onChangeProfile((event.currentTarget as HTMLSelectElement).value)}
+          >
+            <option value="">默认配置</option>
+            {#each meetingProfiles as profile}
+              <option value={profile.id}>{profile.name}</option>
+            {/each}
+          </select>
+        </label>
+      {/if}
     </section>
 
     <div class="workspace-grid">

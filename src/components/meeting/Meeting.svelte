@@ -1,6 +1,5 @@
 <script lang="ts">
   import zoomSdk from '@zoom/appssdk';
-  import { onMount } from 'svelte';
   import { link } from 'svelte-spa-router';
   import active from 'svelte-spa-router/active';
   import type {
@@ -24,9 +23,9 @@
     meetingProfilesQuery,
     replaceLatestRoster,
     rosterPeopleQuery,
-    splitSessionZoomName,
     setSessionMode,
     setSessionProfile,
+    splitSessionZoomName,
     startNewSession,
   } from '../../lib/repository';
   import { userRole } from '../../stores/zoom';
@@ -36,7 +35,6 @@
   import Loading from './Loading.svelte';
   import MeetingWorkspacesRouter from './MeetingWorkspacesRouter.svelte';
 
-  type MainClientConnectStatus = '未连接' | '正在尝试连接' | '连接成功' | '连接失败';
   type MeetingContextLike = {
     meetingID?: string;
     meetingId?: string;
@@ -65,7 +63,6 @@
   let isBusy = $state(false);
   let statusMessage = $state('');
   let errorMessage = $state('');
-  let connectStatus = $state<MainClientConnectStatus>('未连接');
   let hasStartedSession = false;
   let hasRegisteredListeners = false;
   let currentSessionId = $state<number | null>(null);
@@ -77,6 +74,7 @@
   const meetingWorkspaceView = NEW_APP_VIEW_REGISTRY.find(
     (view) => view.id === 'meeting-operations'
   );
+  let isRosterMode = $derived.by(() => $activeSession?.mode === 'roster' && hasRosterLoaded());
 
   let liveSummary = $derived.by(() => {
     const session = $activeSession;
@@ -232,17 +230,6 @@
     });
   }
 
-  async function connectMainClient() {
-    connectStatus = '正在尝试连接';
-    try {
-      const response = await zoomSdk.connect();
-      connectStatus = response.message === 'Success' ? '连接成功' : '连接失败';
-    } catch (error) {
-      console.error(error);
-      connectStatus = '连接失败';
-    }
-  }
-
   async function bootstrapNewSession() {
     const metadata = await getMeetingMetadata();
     const participants = await getCurrentParticipants();
@@ -365,7 +352,7 @@
     try {
       await bootstrapNewSession();
       registerListeners();
-      statusMessage = '已开始新的实时会话追踪。';
+      statusMessage = '已开始新的实时会议追踪。';
     } catch (error) {
       console.error(error);
       errorMessage = `初始化会话失败：${error instanceof Error ? error.message : String(error)}`;
@@ -588,10 +575,6 @@
     }
   }
 
-  onMount(() => {
-    void connectMainClient();
-  });
-
   $effect(() => {
     if ($userRole === 'host' || $userRole === 'coHost') {
       void startTracking();
@@ -599,167 +582,99 @@
   });
 </script>
 
-<p>Zoom 客户端连接：{connectStatus}</p>
-{#if connectStatus === '连接失败' || connectStatus === '未连接'}
-  <button type="button" onclick={connectMainClient}>再次尝试连接 Main Client</button>
-{/if}
-
 {#if $userRole === 'host' || $userRole === 'coHost'}
   {#if initDone}
-    <ConfigManager />
-
     {#if statusMessage}
-      <p class="status-message">{statusMessage}</p>
+      <p class="status-message message-banner">{statusMessage}</p>
     {/if}
     {#if errorMessage}
-      <p class="error-message">{errorMessage}</p>
+      <p class="error-message message-banner">{errorMessage}</p>
     {/if}
+
+    <section class="dashboard-panel">
+      <div class="dashboard-header">
+        <div>
+          <h2>实时会议面板</h2>
+          <p>优先显示实时出席状态，控制区和配置区放在下方折叠面板中。</p>
+        </div>
+
+        {#if $activeSession}
+          <div class="dashboard-meta">
+            <span class="meta-chip">会话 {$activeSession.sessionId}</span>
+            <span class="meta-chip">当前在会 {liveSummary.present} 人</span>
+            {#if isRosterMode}
+              <span class="meta-chip">未匹配 {liveSummary.unmatched} 条</span>
+            {:else}
+              <span class="meta-chip">通用模式</span>
+            {/if}
+          </div>
+        {/if}
+      </div>
+
+      {#if $activeSession}
+        <LiveSessionDashboard
+          session={$activeSession}
+          rosterPeople={$rosterPeople ?? []}
+          aliasMappings={$aliasMappings ?? []}
+          {isBusy}
+          onMatch={applyManualMatch}
+          onMarkGuest={markAsGuest}
+          onCreateProvisional={createProvisionalPerson}
+          onClearDecision={clearDecision}
+          onSplit={splitDecision}
+        />
+      {:else}
+        <div class="empty-state">
+          <p>当前还没有活动会话。开始追踪后，实时会议面板会显示在这里。</p>
+        </div>
+      {/if}
+    </section>
 
     {#if meetingWorkspaceView}
-      <section class="workspace-panel">
-        <div class="workspace-header">
+      <details class="secondary-panel" open={isRosterMode}>
+        <summary>
           <div>
-            <h2>新会议工作台</h2>
-            <p>把新架构中的会务操作工作台接到真实会话状态和快捷操作上。</p>
+            <strong>会议控制台</strong>
+            <span>快捷操作、提醒、配置切换和最近事件。</span>
           </div>
-          <a href={meetingWorkspaceView.route} class="workspace-link" use:link use:active>
-            打开工作台
-          </a>
-        </div>
+        </summary>
 
-        <MeetingWorkspacesRouter
-          connectStatus={connectStatus}
-          session={$activeSession}
-          meetingProfiles={$meetingProfiles ?? []}
-          hasRosterLoaded={hasRosterLoaded()}
-          {isBusy}
-          summary={liveSummary}
-          recentEvents={workspaceRecentEvents}
-          onChangeMode={changeMode}
-          onRefreshLatestRoster={refreshLatestRoster}
-          onTakeManualSnapshot={takeManualSnapshot}
-          onEndCurrentSession={endCurrentSession}
-          onChangeProfile={changeProfile}
-        />
-      </section>
+        <div class="secondary-body">
+          <div class="secondary-actions">
+            <a href={meetingWorkspaceView.route} class="workspace-link" use:link use:active>
+              打开独立页面
+            </a>
+          </div>
+
+          <MeetingWorkspacesRouter
+            session={$activeSession}
+            meetingProfiles={$meetingProfiles ?? []}
+            hasRosterLoaded={hasRosterLoaded()}
+            {isBusy}
+            summary={liveSummary}
+            recentEvents={workspaceRecentEvents}
+            onChangeMode={changeMode}
+            onRefreshLatestRoster={refreshLatestRoster}
+            onTakeManualSnapshot={takeManualSnapshot}
+            onEndCurrentSession={endCurrentSession}
+            onChangeProfile={changeProfile}
+          />
+        </div>
+      </details>
     {/if}
 
-    {#if $activeSession}
-      <section class="control-panel">
-        <div class="summary-grid">
-          <div class="summary-card">
-            <strong>当前会话</strong>
-            <span>{$activeSession.sessionId}</span>
-          </div>
-          <div class="summary-card">
-            <strong>已统计人数</strong>
-            <span>{liveSummary.total}</span>
-          </div>
-          <div class="summary-card">
-            <strong>当前在线</strong>
-            <span>{liveSummary.present}</span>
-          </div>
-          <div class="summary-card alert">
-            <strong>早退 / 离开</strong>
-            <span>{liveSummary.leftEarly}</span>
-          </div>
-          <div class="summary-card">
-            <strong>久离后返回</strong>
-            <span>{liveSummary.returnedAfterLongAbsence}</span>
-          </div>
-          {#if $activeSession.mode === 'roster'}
-            <div class="summary-card">
-              <strong>缺席</strong>
-              <span>{liveSummary.missing}</span>
-            </div>
-            <div class="summary-card">
-              <strong>迟到</strong>
-              <span>{liveSummary.late}</span>
-            </div>
-            <div class="summary-card">
-              <strong>未匹配</strong>
-              <span>{liveSummary.unmatched}</span>
-            </div>
-          {/if}
+    <details class="secondary-panel" open={false}>
+      <summary>
+        <div>
+          <strong>配置与花名册</strong>
+          <span>花名册导入、别名管理、会议配置和其他设置工具。</span>
         </div>
+      </summary>
 
-        <div class="button-row">
-          <button
-            type="button"
-            class:active={$activeSession.mode === 'generic'}
-            onclick={() => changeMode('generic')}
-          >
-            通用模式
-          </button>
-          <button
-            type="button"
-            class:active={$activeSession.mode === 'roster'}
-            disabled={!hasRosterLoaded()}
-            onclick={() => changeMode('roster')}
-          >
-            花名册模式
-          </button>
-          <button type="button" onclick={refreshLatestRoster} disabled={isBusy}>刷新当前名单</button>
-          <button type="button" onclick={takeManualSnapshot} disabled={isBusy}>记录手动快照</button>
-          <button type="button" onclick={endCurrentSession} disabled={isBusy}>结束当前会话</button>
-        </div>
-
-        <label class="profile-select">
-          会议配置：
-          <select
-            value={$activeSession.selectedProfileId ?? ''}
-            onchange={(event) => changeProfile((event.currentTarget as HTMLSelectElement).value)}
-          >
-            <option value="">默认配置</option>
-            {#each $meetingProfiles ?? [] as profile}
-              <option value={profile.id}>{profile.name}</option>
-            {/each}
-          </select>
-        </label>
-      </section>
-
-      <section class="events-panel">
-        <div class="events-header">
-          <h3>最近事件</h3>
-          <span>显示最近 {RECENT_EVENTS_LIMIT} 条</span>
-        </div>
-
-        {#if recentEvents.length > 0}
-          <ul class="event-list">
-            {#each recentEvents as event}
-              <li class="event-item">
-                <div>
-                  <strong>{formatParticipantName(event.participant)}</strong>
-                  <span class="event-meta">
-                    {formatEventLabel(event)} · {locationLabels[event.participant.location]}
-                    {#if event.participant.role}
-                      · {event.participant.role}
-                    {/if}
-                  </span>
-                </div>
-                <time>{new Date(event.timestamp).toLocaleString()}</time>
-              </li>
-            {/each}
-          </ul>
-        {:else}
-          <p>当前还没有记录到事件。</p>
-        {/if}
-      </section>
-
-      <LiveSessionDashboard
-        session={$activeSession}
-        rosterPeople={$rosterPeople ?? []}
-        aliasMappings={$aliasMappings ?? []}
-        {isBusy}
-        onMatch={applyManualMatch}
-        onMarkGuest={markAsGuest}
-        onCreateProvisional={createProvisionalPerson}
-        onClearDecision={clearDecision}
-        onSplit={splitDecision}
-      />
-    {:else}
-      <p>当前还没有活动会话。</p>
-    {/if}
+      <div class="secondary-body">
+        <ConfigManager />
+      </div>
+    </details>
   {:else}
     <p>正在初始化会议数据…</p>
   {/if}
@@ -770,10 +685,23 @@
 {/if}
 
 <style>
-  :global(.control-panel),
-  :global(.events-panel),
   :global(.workspace-panel) {
     color: #1f2937;
+  }
+
+  .message-banner,
+  .dashboard-panel,
+  .secondary-panel {
+    margin: 1rem 0;
+    border: 1px solid #d1d9e6;
+    border-radius: 14px;
+    background: #fffdf7;
+    text-align: left;
+    color: #1f2937;
+  }
+
+  .message-banner {
+    padding: 1rem;
   }
 
   .status-message {
@@ -784,28 +712,87 @@
     color: #b42318;
   }
 
-  .control-panel,
-  .events-panel,
-  .workspace-panel {
-    margin: 1rem 0;
+  .dashboard-panel {
     padding: 1rem;
-    border: 1px solid #d1d9e6;
-    border-radius: 14px;
-    background: #fffdf7;
-    text-align: left;
+    background: linear-gradient(180deg, #fffdf7 0%, #ffffff 100%);
   }
 
-  .workspace-header {
+  .dashboard-header,
+  .dashboard-meta,
+  .secondary-actions {
     display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
     gap: 1rem;
     flex-wrap: wrap;
   }
 
-  .workspace-header h2,
-  .workspace-header p {
+  .dashboard-header {
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 1rem;
+  }
+
+  .dashboard-header h2,
+  .dashboard-header p {
     margin: 0;
+  }
+
+  .dashboard-meta {
+    justify-content: flex-end;
+  }
+
+  .meta-chip {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2rem;
+    padding: 0.2rem 0.7rem;
+    border-radius: 999px;
+    border: 1px solid #d6dfeb;
+    background: #ffffff;
+    color: #475467;
+    font-size: 0.9rem;
+  }
+
+  .secondary-panel {
+    overflow: hidden;
+  }
+
+  .secondary-panel summary {
+    cursor: pointer;
+    list-style: none;
+    padding: 1rem;
+  }
+
+  .secondary-panel summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .secondary-panel summary strong,
+  .secondary-panel summary span {
+    display: block;
+  }
+
+  .secondary-panel summary span {
+    margin-top: 0.2rem;
+    color: #667085;
+    font-size: 0.92rem;
+  }
+
+  .secondary-body {
+    border-top: 1px solid #e5e7eb;
+    background: #ffffff;
+  }
+
+  .secondary-actions {
+    justify-content: flex-end;
+    padding: 1rem 1rem 0;
+  }
+
+  .secondary-body :global(.workspace-card),
+  .secondary-body :global(.config-panel) {
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    background: #ffffff;
   }
 
   .workspace-link {
@@ -826,98 +813,11 @@
     color: #ffffff;
   }
 
-  .summary-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-    gap: 0.75rem;
-    margin-bottom: 1rem;
-  }
-
-  .summary-card {
-    display: flex;
-    flex-direction: column;
-    gap: 0.35rem;
-    padding: 0.85rem;
+  .empty-state {
+    padding: 1rem;
     border-radius: 12px;
-    border: 1px solid #e6dcc8;
-    background: white;
-    color: #1f2937;
-  }
-
-  .summary-card.alert {
-    border-color: #f3b2a8;
-    background: #fff6f5;
-  }
-
-  .button-row {
-    display: flex;
-    gap: 0.5rem;
-    flex-wrap: wrap;
-    margin-bottom: 1rem;
-  }
-
-  .button-row button.active {
-    background: #0b5cab;
-    color: white;
-  }
-
-  .button-row button,
-  .profile-select select {
-    color: #1f2937;
+    border: 1px dashed #d6dfeb;
     background: #ffffff;
-    border: 1px solid #cbd5e1;
-  }
-
-  .profile-select {
-    display: inline-flex;
-    gap: 0.5rem;
-    align-items: center;
-    flex-wrap: wrap;
-    color: #1f2937;
-  }
-
-  .events-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 1rem;
-    margin-bottom: 0.75rem;
-  }
-
-  .events-header h3,
-  .events-header span {
-    margin: 0;
-  }
-
-  .event-list {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 0.6rem;
-  }
-
-  .event-item {
-    display: flex;
-    justify-content: space-between;
-    gap: 1rem;
-    padding: 0.75rem;
-    border-radius: 12px;
-    background: white;
-    border: 1px solid #e5e7eb;
-    color: #1f2937;
-  }
-
-  .event-item strong,
-  .event-item time {
-    display: block;
-  }
-
-  .event-meta {
-    display: block;
-    margin-top: 0.2rem;
     color: #475467;
-    font-size: 0.92rem;
   }
 </style>

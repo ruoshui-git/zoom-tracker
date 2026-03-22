@@ -23,7 +23,6 @@
   };
 
   type MeetingWorkspacesRouterProps = {
-    connectStatus: string;
     session?: SessionRecord;
     meetingProfiles: MeetingProfile[];
     hasRosterLoaded: boolean;

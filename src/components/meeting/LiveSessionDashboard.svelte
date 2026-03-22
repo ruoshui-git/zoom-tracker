@@ -55,6 +55,7 @@
   let endTime = $derived(
     session.endedAt ? DateTime.fromISO(session.endedAt) : undefined
   );
+  let isRosterMode = $derived.by(() => session.mode === 'roster' && rosterPeople.length > 0);
 
   let duplicateCounts = $derived.by(() => {
     const counts = new Map<string, number>();
@@ -68,13 +69,17 @@
     total: session.derivedRows.length,
     present: session.derivedRows.filter((row) => row.currentStatus === 'present').length,
     attention: session.derivedRows.filter((row) =>
-      ['missing', 'late', 'leftEarly', 'returnedAfterLongAbsence', 'unmatched'].includes(
-        row.currentStatus
-      )
+      isRosterMode
+        ? ['missing', 'late', 'leftEarly', 'returnedAfterLongAbsence', 'unmatched'].includes(
+            row.currentStatus
+          )
+        : ['leftEarly', 'returnedAfterLongAbsence'].includes(row.currentStatus)
     ).length,
-    unresolved: session.derivedRows.filter((row) =>
-      ['unmatched', 'ambiguous'].includes(row.matchStatus)
-    ).length,
+    unresolved: isRosterMode
+      ? session.derivedRows.filter((row) =>
+          ['unmatched', 'ambiguous'].includes(row.matchStatus)
+        ).length
+      : 0,
     snapshots: session.manualSnapshots.length,
   }));
 
@@ -128,8 +133,7 @@
       <h2>实时会务面板</h2>
       <p>会话编号：{session.sessionId}</p>
       <p>
-        {getSessionModeLabel(session.mode)} ·
-        {startTime.toFormat('yyyy-LL-dd HH:mm:ss')}
+        {getSessionModeLabel(session.mode)} · {startTime.toFormat('yyyy-LL-dd HH:mm:ss')}
         {#if endTime}
           至 {endTime.toFormat('yyyy-LL-dd HH:mm:ss')}
         {/if}
@@ -152,13 +156,15 @@
       <span>{summary.present}</span>
     </article>
     <article class="summary-card warn">
-      <strong>需要关注</strong>
+      <strong>{isRosterMode ? '需要关注' : '离开 / 返回异常'}</strong>
       <span>{summary.attention}</span>
     </article>
-    <article class="summary-card alert">
-      <strong>待对照</strong>
-      <span>{summary.unresolved}</span>
-    </article>
+    {#if isRosterMode}
+      <article class="summary-card alert">
+        <strong>待对照</strong>
+        <span>{summary.unresolved}</span>
+      </article>
+    {/if}
     <article class="summary-card">
       <strong>手动快照</strong>
       <span>{summary.snapshots}</span>
@@ -169,17 +175,28 @@
     </article>
   </div>
 
-  <SessionReconciliationPanel
-    {session}
-    {rosterPeople}
-    {aliasMappings}
-    {isBusy}
-    {onMatch}
-    {onMarkGuest}
-    {onCreateProvisional}
-    {onClearDecision}
-    {onSplit}
-  />
+  {#if isRosterMode}
+    <SessionReconciliationPanel
+      {session}
+      {rosterPeople}
+      {aliasMappings}
+      {isBusy}
+      {onMatch}
+      {onMarkGuest}
+      {onCreateProvisional}
+      {onClearDecision}
+      {onSplit}
+    />
+  {:else}
+    <details class="subpanel" open={false}>
+      <summary class="generic-summary">
+        <div>
+          <h3>花名册对照面板</h3>
+          <span>当前未加载花名册，已隐藏匹配、拆分、来宾标记等对照功能。</span>
+        </div>
+      </summary>
+    </details>
+  {/if}
 
   <section class="subpanel">
     <div class="subpanel-header">
@@ -191,12 +208,18 @@
       <table>
         <thead>
           <tr>
-            <th scope="col">姓名</th>
+            {#if isRosterMode}
+              <th scope="col">姓名</th>
+            {/if}
             <th scope="col">Zoom 名称</th>
             <th scope="col">状态</th>
-            <th scope="col">匹配</th>
+            {#if isRosterMode}
+              <th scope="col">匹配</th>
+            {/if}
             <th scope="col">位置</th>
-            <th scope="col">组别</th>
+            {#if isRosterMode}
+              <th scope="col">组别</th>
+            {/if}
             <th scope="col">首次进入</th>
             <th scope="col">最后出现</th>
             <th scope="col">在线分钟</th>
@@ -205,17 +228,23 @@
         <tbody>
           {#each sortedRows as row}
             <tr class={`status-${row.currentStatus}`}>
-              <td>
-                <strong>{row.canonicalName ?? '未匹配'}</strong>
-                {#if row.sharedName}
-                  <div class="row-note">疑似共用账号名</div>
-                {/if}
-              </td>
+              {#if isRosterMode}
+                <td>
+                  <strong>{row.canonicalName ?? '未匹配'}</strong>
+                  {#if row.sharedName}
+                    <div class="row-note">疑似共用账号名</div>
+                  {/if}
+                </td>
+              {/if}
               <td>{formatZoomName(row)}</td>
               <td>{getLiveStatusLabel(row.currentStatus)}</td>
-              <td>{getMatchStatusLabel(row.matchStatus)}</td>
+              {#if isRosterMode}
+                <td>{getMatchStatusLabel(row.matchStatus)}</td>
+              {/if}
               <td>{getParticipantLocationLabel(row.currentLocation)}</td>
-              <td>{row.subgroup ?? ''}</td>
+              {#if isRosterMode}
+                <td>{row.subgroup ?? ''}</td>
+              {/if}
               <td>
                 {row.firstJoinAt ? DateTime.fromISO(row.firstJoinAt).toFormat('HH:mm:ss') : ''}
               </td>
@@ -230,11 +259,13 @@
     </div>
   </section>
 
-  <section class="subpanel">
-    <div class="subpanel-header">
-      <h3>手动快照</h3>
-      <span>{session.manualSnapshots.length} 次</span>
-    </div>
+  <details class="subpanel" open={isRosterMode && session.manualSnapshots.length > 0}>
+    <summary class="generic-summary">
+      <div>
+        <h3>手动快照</h3>
+        <span>{session.manualSnapshots.length} 次</span>
+      </div>
+    </summary>
 
     {#if session.manualSnapshots.length > 0}
       <ul class="snapshot-list">
@@ -248,7 +279,7 @@
     {:else}
       <p>暂无手动快照。</p>
     {/if}
-  </section>
+  </details>
 </section>
 
 <style>
@@ -263,14 +294,16 @@
   }
 
   .header-row,
-  .subpanel-header {
+  .subpanel-header,
+  .generic-summary {
     display: flex;
     gap: 0.75rem;
     flex-wrap: wrap;
   }
 
   .header-row,
-  .subpanel-header {
+  .subpanel-header,
+  .generic-summary {
     justify-content: space-between;
     align-items: flex-start;
   }
@@ -278,7 +311,9 @@
   .header-row h2,
   .header-row p,
   .subpanel-header h3,
-  .subpanel-header span {
+  .subpanel-header span,
+  .generic-summary h3,
+  .generic-summary span {
     margin: 0;
   }
 
@@ -322,6 +357,15 @@
   .subpanel {
     padding: 1rem;
     margin-top: 1rem;
+  }
+
+  .subpanel summary {
+    cursor: pointer;
+    list-style: none;
+  }
+
+  .subpanel summary::-webkit-details-marker {
+    display: none;
   }
 
   .status-message {

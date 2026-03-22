@@ -1,7 +1,5 @@
 <script lang="ts">
-  import zoomSdk from '@zoom/appssdk';
   import { DateTime } from 'luxon';
-  import { onMount } from 'svelte';
   import { link } from 'svelte-spa-router';
   import active from 'svelte-spa-router/active';
   import { NEW_APP_VIEW_REGISTRY } from '../../lib/new-app/contracts';
@@ -10,8 +8,6 @@
   import ClientWorkspacesRouter from './ClientWorkspacesRouter.svelte';
   import RecordsRouter from './RecordsRouter.svelte';
 
-  let hasMeetingConnected = $state(false);
-  let connectionStatus = $state('');
   let archiveImportInput: HTMLInputElement | null = null;
   let archiveStatusMessage = $state('');
 
@@ -28,16 +24,6 @@
   );
   let recentSessions = $derived.by(() => ($sessionRecords ?? []).slice(0, 8));
   const workspaceViews = NEW_APP_VIEW_REGISTRY.filter((view) => view.surface === 'client');
-
-  onMount(async () => {
-    zoomSdk.onConnect(() => {
-      hasMeetingConnected = true;
-      connectionStatus = '会议端已连接，档案页面会自动刷新。';
-      setTimeout(() => {
-        connectionStatus = '';
-      }, 5000);
-    });
-  });
 
   async function handleArchiveImport(files: FileList | null) {
     const selectedFiles = files ? Array.from(files) : [];
@@ -64,10 +50,7 @@
 
 <section class="client-shell">
   <div class="status-strip">
-    <span>会议连接：{hasMeetingConnected ? '已连接' : '未连接'}</span>
-    {#if connectionStatus}
-      <span>{connectionStatus}</span>
-    {/if}
+    <span>{activeSession ? '检测到活动会议，档案页会通过共享 Dexie 数据自动刷新。' : '当前没有活动会议，档案视图仍会保持实时同步。'}</span>
   </div>
 
   <ConfigManager />
@@ -115,8 +98,8 @@
       <div class="export-banner">
         <strong>导出提醒</strong>
         <span>
-          当前有 {sessionsNeedingExport.length} 份会话仍标记为待导出。建议尽快打开详情页导出
-          JSON/CSV，避免只依赖本地缓存。
+          当前有 {sessionsNeedingExport.length} 份会话仍标记为待导出。建议尽快打开详情页导出 JSON/CSV，
+          避免只依赖本地缓存。
         </span>
       </div>
     {/if}
@@ -153,12 +136,11 @@
           <strong>{activeSession.meetingTopic ?? '未命名会议'}</strong>
           <span>会话编号：{activeSession.sessionId}</span>
           <span>
-            {activeSession.mode === 'roster' ? '花名册模式' : '通用模式'} ·
-            开始于 {formatDateTime(activeSession.startedAt)}
+            {activeSession.mode === 'roster' ? '花名册模式' : '通用模式'} · 开始于
+            {formatDateTime(activeSession.startedAt)}
           </span>
           <span>
-            当前共 {activeSession.derivedRows.length} 行，手动快照 {activeSession.manualSnapshots.length}
-            次
+            当前共 {activeSession.derivedRows.length} 行，手动快照 {activeSession.manualSnapshots.length} 次
           </span>
         </div>
         <a href={`/client/records/${activeSession.id}`} class="action-link" use:link use:active>
@@ -222,7 +204,6 @@
       <p class="empty-state">暂无新格式会话。</p>
     {/if}
   </section>
-
 </section>
 
 <RecordsRouter />
