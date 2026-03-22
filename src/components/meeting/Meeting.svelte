@@ -21,6 +21,7 @@
     meetingProfilesQuery,
     replaceLatestRoster,
     rosterPeopleQuery,
+    splitSessionZoomName,
     setSessionMode,
     setSessionProfile,
     startNewSession,
@@ -547,6 +548,28 @@
     }
   }
 
+  async function splitDecision(zoomName: string, personIds: string[]) {
+    if (!currentSessionId) {
+      return;
+    }
+
+    isBusy = true;
+    try {
+      await splitSessionZoomName({
+        sessionId: currentSessionId,
+        zoomName,
+        personIds,
+      });
+      statusMessage = `已将 ${zoomName} 设为多人共用拆分。`;
+      errorMessage = '';
+    } catch (error) {
+      console.error(error);
+      errorMessage = `保存拆分失败：${error instanceof Error ? error.message : String(error)}`;
+    } finally {
+      isBusy = false;
+    }
+  }
+
   onMount(() => {
     void connectMainClient();
   });
@@ -685,6 +708,7 @@
         onMarkGuest={markAsGuest}
         onCreateProvisional={createProvisionalPerson}
         onClearDecision={clearDecision}
+        onSplit={splitDecision}
       />
     {:else}
       <p>当前还没有活动会话。</p>

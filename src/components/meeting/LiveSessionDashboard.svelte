@@ -35,6 +35,7 @@
     onMarkGuest: (zoomName: string) => Promise<void>;
     onCreateProvisional: (zoomName: string, canonicalName: string) => Promise<void>;
     onClearDecision: (zoomName: string) => Promise<void>;
+    onSplit: (zoomName: string, personIds: string[]) => Promise<void>;
   };
 
   const statusPriority: Record<string, number> = {
@@ -56,12 +57,14 @@
     onMarkGuest,
     onCreateProvisional,
     onClearDecision,
+    onSplit,
   }: LiveSessionDashboardProps = $props();
 
   let exportMessage = $state('');
   let actionMessage = $state('');
   let pendingZoomName = $state<string | null>(null);
   let selectedPersonIds = $state<Record<string, string>>({});
+  let selectedSplitPersonIds = $state<Record<string, string[]>>({});
   let provisionalNames = $state<Record<string, string>>({});
 
   let startTime = $derived(DateTime.fromISO(session.startedAt));
@@ -183,6 +186,27 @@
     };
   }
 
+  function getSelectedSplitIds(zoomName: string, fallback: string[] = []) {
+    return Object.prototype.hasOwnProperty.call(selectedSplitPersonIds, zoomName)
+      ? selectedSplitPersonIds[zoomName]
+      : fallback;
+  }
+
+  function setSplitPersonIds(zoomName: string, values: string[]) {
+    selectedSplitPersonIds = {
+      ...selectedSplitPersonIds,
+      [zoomName]: [...new Set(values)],
+    };
+  }
+
+  function toggleSplitPersonId(zoomName: string, personId: string, checked: boolean) {
+    const current = getSelectedSplitIds(zoomName);
+    const next = checked
+      ? [...current, personId]
+      : current.filter((value) => value !== personId);
+    setSplitPersonIds(zoomName, next);
+  }
+
   function setProvisionalName(zoomName: string, value: string) {
     provisionalNames = {
       ...provisionalNames,
@@ -195,6 +219,10 @@
       ...selectedPersonIds,
       [zoomName]: '',
     };
+    selectedSplitPersonIds = {
+      ...selectedSplitPersonIds,
+      [zoomName]: [],
+    };
     provisionalNames = {
       ...provisionalNames,
       [zoomName]: '',
@@ -204,6 +232,9 @@
   function seedInputsFromDecision(decision: ReconciliationDecision) {
     if (decision.personId) {
       setSelectedPersonId(decision.zoomName, decision.personId);
+    }
+    if (decision.splitPersonIds?.length) {
+      setSplitPersonIds(decision.zoomName, decision.splitPersonIds);
     }
     if (decision.canonicalName) {
       setProvisionalName(decision.zoomName, decision.canonicalName);
@@ -373,6 +404,62 @@
                   保存匹配
                 </button>
               </div>
+
+              <div class="split-panel">
+                <strong>多人共用拆分</strong>
+                <div class="split-options">
+                  {#each (item.match.people?.length ? item.match.people : rosterPeople.filter((person) => person.active)) as person}
+                    <label class="split-option">
+                      <input
+                        type="checkbox"
+                        checked={getSelectedSplitIds(
+                          item.zoomName,
+                          item.match.people?.map((person) => person.personId) ?? []
+                        ).includes(person.personId)}
+                        disabled={isBusy || pendingZoomName === item.zoomName}
+                        onchange={(event) =>
+                          toggleSplitPersonId(
+                            item.zoomName,
+                            person.personId,
+                            (event.currentTarget as HTMLInputElement).checked
+                          )}
+                      />
+                      <span>
+                        {person.canonicalName}
+                        {#if person.subgroup}
+                          · {person.subgroup}
+                        {/if}
+                      </span>
+                    </label>
+                  {/each}
+                </div>
+                <button
+                  type="button"
+                  disabled={
+                    isBusy ||
+                    pendingZoomName === item.zoomName ||
+                    getSelectedSplitIds(
+                      item.zoomName,
+                      item.match.people?.map((person) => person.personId) ?? []
+                    ).length < 2
+                  }
+                  onclick={() =>
+                    withPendingZoomName(
+                      item.zoomName,
+                      () =>
+                        onSplit(
+                          item.zoomName,
+                          getSelectedSplitIds(
+                            item.zoomName,
+                            item.match.people?.map((person) => person.personId) ?? []
+                          )
+                        ),
+                      `已将 ${item.zoomName} 设为多人共用拆分。`
+                    )}
+                >
+                  保存拆分
+                </button>
+              </div>
             {/if}
 
             <div class="manual-match-row">
@@ -450,6 +537,9 @@
               {#if decision.notes}
                 <span>备注：{decision.notes}</span>
               {/if}
+              {#if decision.splitCanonicalNames?.length}
+                <span>拆分到：{decision.splitCanonicalNames.join(' / ')}</span>
+              {/if}
             </div>
 
             {#if rosterPeople.length > 0}
@@ -495,6 +585,62 @@
                     )}
                 >
                   改为匹配
+                </button>
+              </div>
+
+              <div class="split-panel">
+                <strong>多人共用拆分</strong>
+                <div class="split-options">
+                  {#each rosterPeople.filter((person) => person.active) as person}
+                    <label class="split-option">
+                      <input
+                        type="checkbox"
+                        checked={getSelectedSplitIds(
+                          decision.zoomName,
+                          decision.splitPersonIds ?? []
+                        ).includes(person.personId)}
+                        disabled={isBusy || pendingZoomName === decision.zoomName}
+                        onchange={(event) =>
+                          toggleSplitPersonId(
+                            decision.zoomName,
+                            person.personId,
+                            (event.currentTarget as HTMLInputElement).checked
+                          )}
+                      />
+                      <span>
+                        {person.canonicalName}
+                        {#if person.subgroup}
+                          · {person.subgroup}
+                        {/if}
+                      </span>
+                    </label>
+                  {/each}
+                </div>
+                <button
+                  type="button"
+                  disabled={
+                    isBusy ||
+                    pendingZoomName === decision.zoomName ||
+                    getSelectedSplitIds(
+                      decision.zoomName,
+                      decision.splitPersonIds ?? []
+                    ).length < 2
+                  }
+                  onclick={() =>
+                    withPendingZoomName(
+                      decision.zoomName,
+                      () =>
+                        onSplit(
+                          decision.zoomName,
+                          getSelectedSplitIds(
+                            decision.zoomName,
+                            decision.splitPersonIds ?? []
+                          )
+                        ),
+                      `已更新 ${decision.zoomName} 的多人共用拆分。`
+                    )}
+                >
+                  改为拆分
                 </button>
               </div>
             {/if}
@@ -756,6 +902,26 @@
   .manual-match-row select,
   .manual-match-row input {
     min-width: min(100%, 280px);
+  }
+
+  .split-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    margin-top: 0.75rem;
+  }
+
+  .split-options {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 0.5rem;
+  }
+
+  .split-option {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: #1f2937;
   }
 
   .table-wrap {
