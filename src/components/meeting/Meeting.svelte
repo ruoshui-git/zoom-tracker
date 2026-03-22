@@ -598,6 +598,11 @@
 {/if}
 
 <style>
+  :global(.control-panel),
+  :global(.events-panel) {
+    color: #1f2937;
+  }
+
   .status-message {
     color: #0b5cab;
   }
@@ -631,6 +636,7 @@
     border-radius: 12px;
     border: 1px solid #e6dcc8;
     background: white;
+    color: #1f2937;
   }
 
   .summary-card.alert {
@@ -650,11 +656,19 @@
     color: white;
   }
 
+  .button-row button,
+  .profile-select select {
+    color: #1f2937;
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+  }
+
   .profile-select {
     display: inline-flex;
     gap: 0.5rem;
     align-items: center;
     flex-wrap: wrap;
+    color: #1f2937;
   }
 
   .events-header {
@@ -687,6 +701,7 @@
     border-radius: 12px;
     background: white;
     border: 1px solid #e5e7eb;
+    color: #1f2937;
   }
 
   .event-item strong,

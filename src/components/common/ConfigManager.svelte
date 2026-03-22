@@ -167,6 +167,7 @@
     border-radius: 14px;
     background: #f8fbff;
     text-align: left;
+    color: #1f2937;
   }
 
   .panel-header {
@@ -207,6 +208,7 @@
     border-radius: 12px;
     background: white;
     border: 1px solid #dbe4f0;
+    color: #1f2937;
   }
 
   .stat-card {
@@ -229,6 +231,12 @@
     display: flex;
     gap: 0.5rem;
     flex-wrap: wrap;
+  }
+
+  .button-row button {
+    color: #1f2937;
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
   }
 
   .status-message {

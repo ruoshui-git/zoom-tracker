@@ -63,6 +63,7 @@
     border-radius: 14px;
     background: #f5f9ff;
     text-align: left;
+    color: #1f2937;
   }
 
   .header-row {
@@ -100,6 +101,7 @@
     border-radius: 12px;
     background: white;
     border: 1px solid #dbe4f0;
+    color: #1f2937;
   }
 
   .file-meta p {
@@ -112,6 +114,12 @@
     flex-wrap: wrap;
     gap: 0.5rem;
     align-items: center;
+  }
+
+  .button-row button,
+  .button-row a,
+  .header-row button {
+    color: #1f2937;
   }
   @media (max-width: 720px) {
     .header-row,

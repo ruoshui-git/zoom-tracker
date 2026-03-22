@@ -151,6 +151,8 @@
     border: 1px solid #d1d9e6;
     border-radius: 14px;
     text-align: left;
+    background: #fffdf7;
+    color: #1f2937;
   }
 
   .header-row {
@@ -173,6 +175,10 @@
     margin: 1rem 0;
   }
 
+  .summary-grid > div {
+    color: #1f2937;
+  }
+
   table,
   th,
   td {
@@ -183,6 +189,8 @@
   table {
     width: 100%;
     border-collapse: collapse;
+    background: white;
+    color: #1f2937;
   }
 
   .snapshot-list {
@@ -192,5 +200,11 @@
 
   .status {
     color: #0b5cab;
+  }
+
+  button {
+    color: #1f2937;
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
   }
 </style>
