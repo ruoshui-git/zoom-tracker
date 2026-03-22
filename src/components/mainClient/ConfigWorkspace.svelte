@@ -3,6 +3,7 @@
     ConfigImportPreviewRequest,
     ConfigImportPreviewResult,
   } from '../../lib/new-app/contracts';
+  import { registerFailedExportAttempt } from '../../lib/export-queue';
   import { NEW_APP_VIEW_REGISTRY } from '../../lib/new-app/contracts';
   import { frontendArchitecture } from '../../lib/new-app/frontend-architecture';
   import { readTextFile } from '../../lib/file-transfer';
@@ -143,7 +144,15 @@
     } catch (error) {
       console.error(error);
       exportedFilenames = [];
-      errorMessage = `配置导出失败：${error instanceof Error ? error.message : String(error)}`;
+      const message = error instanceof Error ? error.message : String(error);
+      registerFailedExportAttempt({
+        kind: 'config-bundle',
+        errorMessage: message,
+        includeRoster,
+        includeAliases,
+        includeProfiles,
+      });
+      errorMessage = `配置导出失败：${message}`;
     } finally {
       isBusy = false;
     }

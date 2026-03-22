@@ -1,17 +1,27 @@
 <script lang="ts">
   import { DateTime } from 'luxon';
   import {
+    clearCompletedExportFiles,
+    clearFailedExportAttempts,
     clearPendingExportFiles,
+    completedExportFiles,
+    failedExportAttempts,
+    markPendingExportFileCompleted,
     pendingExportFiles,
+    removeCompletedExportFile,
+    removeFailedExportAttempt,
     removePendingExportFile,
   } from '../../lib/export-queue';
 
   let copyMessage = $state('');
 
-  async function copyContent(content: string) {
+  async function copyContent(content: string, fileId?: string) {
     try {
       await navigator.clipboard.writeText(content);
       copyMessage = '导出内容已复制到剪贴板。';
+      if (fileId) {
+        markPendingExportFileCompleted(fileId);
+      }
     } catch (error) {
       console.error(error);
       copyMessage = `复制失败：${error instanceof Error ? error.message : String(error)}`;
@@ -23,35 +33,94 @@
   }
 </script>
 
-{#if $pendingExportFiles.length > 0}
+{#if $pendingExportFiles.length > 0 || $completedExportFiles.length > 0 || $failedExportAttempts.length > 0}
   <section class="export-tray">
     <div class="header-row">
       <div>
         <h2>导出文件托盘</h2>
-        <p>如果 Zoom 客户端没有直接弹出下载，这里会保留所有已生成的导出文件。</p>
+        <p>如果 Zoom 客户端没有直接弹出下载，这里会保留导出文件、已完成记录和失败重试线索。</p>
       </div>
-      <button type="button" onclick={clearPendingExportFiles}>清空托盘</button>
+      <div class="button-row">
+        <button type="button" onclick={clearPendingExportFiles}>清空待处理</button>
+        <button type="button" onclick={clearCompletedExportFiles}>清空已完成</button>
+        <button type="button" onclick={clearFailedExportAttempts}>清空失败记录</button>
+      </div>
     </div>
 
     {#if copyMessage}
       <p class="copy-message">{copyMessage}</p>
     {/if}
 
-    <ul class="file-list">
-      {#each $pendingExportFiles as file}
-        <li class="file-item">
-          <div class="file-meta">
-            <strong>{file.filename}</strong>
-            <p>{formatTimestamp(file.createdAt)}</p>
-          </div>
-          <div class="button-row">
-            <a href={file.url} download={file.filename}>下载</a>
-            <button type="button" onclick={() => copyContent(file.content)}>复制内容</button>
-            <button type="button" onclick={() => removePendingExportFile(file.id)}>移除</button>
-          </div>
-        </li>
-      {/each}
-    </ul>
+    {#if $pendingExportFiles.length > 0}
+      <div class="section-header">
+        <h3>待处理导出</h3>
+        <span>{$pendingExportFiles.length} 个</span>
+      </div>
+      <ul class="file-list">
+        {#each $pendingExportFiles as file}
+          <li class="file-item">
+            <div class="file-meta">
+              <strong>{file.filename}</strong>
+              <p>{formatTimestamp(file.createdAt)}</p>
+            </div>
+            <div class="button-row">
+              <a
+                href={file.url}
+                download={file.filename}
+                onclick={() => markPendingExportFileCompleted(file.id)}
+              >
+                下载
+              </a>
+              <button type="button" onclick={() => copyContent(file.content, file.id)}>复制内容</button>
+              <button type="button" onclick={() => removePendingExportFile(file.id)}>移除</button>
+            </div>
+          </li>
+        {/each}
+      </ul>
+    {/if}
+
+    {#if $completedExportFiles.length > 0}
+      <div class="section-header">
+        <h3>已完成导出</h3>
+        <span>{$completedExportFiles.length} 个</span>
+      </div>
+      <ul class="file-list">
+        {#each $completedExportFiles as file}
+          <li class="file-item">
+            <div class="file-meta">
+              <strong>{file.filename}</strong>
+              <p>{formatTimestamp(file.createdAt)}</p>
+            </div>
+            <div class="button-row">
+              <a href={file.url} download={file.filename}>再次下载</a>
+              <button type="button" onclick={() => copyContent(file.content)}>复制内容</button>
+              <button type="button" onclick={() => removeCompletedExportFile(file.id)}>移除</button>
+            </div>
+          </li>
+        {/each}
+      </ul>
+    {/if}
+
+    {#if $failedExportAttempts.length > 0}
+      <div class="section-header">
+        <h3>失败记录</h3>
+        <span>{$failedExportAttempts.length} 个</span>
+      </div>
+      <ul class="file-list">
+        {#each $failedExportAttempts as failed}
+          <li class="file-item">
+            <div class="file-meta">
+              <strong>{failed.kind === 'session-package' ? '会话导出失败' : '配置导出失败'}</strong>
+              <p>{formatTimestamp(failed.createdAt)}</p>
+              <p>{failed.errorMessage}</p>
+            </div>
+            <div class="button-row">
+              <button type="button" onclick={() => removeFailedExportAttempt(failed.id)}>移除</button>
+            </div>
+          </li>
+        {/each}
+      </ul>
+    {/if}
   </section>
 {/if}
 
@@ -81,6 +150,19 @@
 
   .copy-message {
     color: #0b5cab;
+  }
+
+  .section-header {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    align-items: center;
+    margin-top: 1rem;
+  }
+
+  .section-header h3,
+  .section-header span {
+    margin: 0;
   }
 
   .file-list {
