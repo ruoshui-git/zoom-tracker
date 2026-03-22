@@ -1,5 +1,6 @@
 <script lang="ts">
   import { DateTime } from 'luxon';
+  import { openDownloadUrl } from '../../lib/file-transfer';
   import { NEW_APP_VIEW_REGISTRY } from '../../lib/new-app/contracts';
   import {
     clearCompletedExportFiles,
@@ -7,11 +8,13 @@
     clearPendingExportFiles,
     completedExportFiles,
     failedExportAttempts,
+    markExportArtifactFailed,
+    markExportArtifactOpened,
+    markExportArtifactOpening,
     pendingExportFiles,
     registerFailedExportAttempt,
-    removeCompletedExportFile,
+    removeExportArtifact,
     removeFailedExportAttempt,
-    removePendingExportFile,
   } from '../../lib/export-queue';
   import { frontendArchitecture } from '../../lib/new-app/frontend-architecture';
   import { sessionListQuery } from '../../lib/repository';
@@ -33,6 +36,9 @@
   let errorMessage = $state('');
   let generatedFiles = $state<string[]>([]);
 
+  let activeUploads = $derived(($pendingExportFiles ?? []).filter((file) => file.status !== 'failed'));
+  let fileFailures = $derived(($pendingExportFiles ?? []).filter((file) => file.status === 'failed'));
+
   async function exportSelectedSession() {
     if (!selectedSessionId) {
       errorMessage = '请先选择要导出的会话。';
@@ -52,7 +58,7 @@
         includeSnapshotCsv,
       });
       generatedFiles = result.filenames;
-      statusMessage = '导出文件已生成，并同步加入顶部导出托盘。';
+      statusMessage = '导出文件已上传，并尝试打开 Zoom 下载页。若其中某个文件没有弹出，可在下方重新打开。';
     } catch (error) {
       console.error(error);
       generatedFiles = [];
@@ -100,7 +106,7 @@
       }
 
       removeFailedExportAttempt(failed.id);
-      statusMessage = '失败导出已重试，新的文件已加入导出托盘。';
+      statusMessage = '失败导出已重试，新的文件已经重新上传。';
     } catch (error) {
       console.error(error);
       errorMessage = `重试失败：${error instanceof Error ? error.message : String(error)}`;
@@ -109,8 +115,48 @@
     }
   }
 
+  async function reopenFile(file: {
+    id: string;
+    filename: string;
+    downloadUrl?: string;
+  }) {
+    if (!file.downloadUrl) {
+      markExportArtifactFailed(file.id, '下载链接不存在，请重新导出。');
+      return;
+    }
+
+    try {
+      markExportArtifactOpening(file.id);
+      await openDownloadUrl(file.downloadUrl);
+      markExportArtifactOpened(file.id);
+      statusMessage = `${file.filename} 的下载页已重新打开。`;
+    } catch (error) {
+      console.error(error);
+      const message = error instanceof Error ? error.message : String(error);
+      markExportArtifactFailed(file.id, message);
+      errorMessage = `打开下载页失败：${message}`;
+    }
+  }
+
   function formatDateTime(value: string) {
     return DateTime.fromISO(value).toFormat('yyyy-LL-dd HH:mm:ss');
+  }
+
+  function getStatusLabel(status: string) {
+    switch (status) {
+      case 'uploading':
+        return '上传中';
+      case 'ready':
+        return '待打开';
+      case 'opening':
+        return '打开中';
+      case 'opened':
+        return '已打开';
+      case 'failed':
+        return '失败';
+      default:
+        return status;
+    }
   }
 </script>
 
@@ -125,15 +171,15 @@
 
   <div class="summary-grid">
     <article class="summary-card">
-      <strong>待处理</strong>
+      <strong>未完成</strong>
       <span>{$pendingExportFiles.length}</span>
     </article>
     <article class="summary-card">
-      <strong>已完成</strong>
+      <strong>已打开</strong>
       <span>{$completedExportFiles.length}</span>
     </article>
     <article class="summary-card warn">
-      <strong>失败记录</strong>
+      <strong>批量失败</strong>
       <span>{$failedExportAttempts.length}</span>
     </article>
   </div>
@@ -142,7 +188,7 @@
     <div class="subpanel-header">
       <div>
         <h3>生成会话导出包</h3>
-        <p>这里统一触发会话导出，并把结果送入共享导出托盘。</p>
+        <p>系统会把每个导出文件上传到 Worker，并直接打开 Zoom 可访问的下载页。</p>
       </div>
     </div>
 
@@ -183,11 +229,11 @@
     <div class="subpanel-header">
       <div>
         <h3>共享导出状态</h3>
-        <p>与顶部导出托盘共享同一份待处理 / 已完成 / 失败状态。</p>
+        <p>下载链接大约 5 分钟后过期；如果已经过期，请重新导出一次。</p>
       </div>
       <div class="button-row">
-        <button type="button" onclick={clearPendingExportFiles}>清空待处理</button>
-        <button type="button" onclick={clearCompletedExportFiles}>清空已完成</button>
+        <button type="button" onclick={clearPendingExportFiles}>清空未完成</button>
+        <button type="button" onclick={clearCompletedExportFiles}>清空已打开</button>
         <button type="button" onclick={clearFailedExportAttempts}>清空失败记录</button>
       </div>
     </div>
@@ -207,19 +253,31 @@
       </ul>
     {/if}
 
-    {#if $pendingExportFiles.length > 0}
+    {#if activeUploads.length > 0}
       <div class="section-header">
-        <h4>待处理导出</h4>
-        <span>{$pendingExportFiles.length} 个</span>
+        <h4>当前文件</h4>
+        <span>{activeUploads.length} 个</span>
       </div>
       <ul class="record-list">
-        {#each $pendingExportFiles as file}
+        {#each activeUploads as file}
           <li class="record-item">
             <div>
               <strong>{file.filename}</strong>
               <p>{formatDateTime(file.createdAt)}</p>
+              <p class="status-pill">{getStatusLabel(file.status)}</p>
             </div>
-            <button type="button" onclick={() => removePendingExportFile(file.id)}>移除</button>
+            <div class="button-row">
+              {#if file.downloadUrl}
+                <button
+                  type="button"
+                  onclick={() => reopenFile(file)}
+                  disabled={file.status === 'uploading' || file.status === 'opening'}
+                >
+                  {file.status === 'opening' ? '打开中…' : '打开下载页'}
+                </button>
+              {/if}
+              <button type="button" onclick={() => removeExportArtifact(file.id)}>移除</button>
+            </div>
           </li>
         {/each}
       </ul>
@@ -227,7 +285,7 @@
 
     {#if $completedExportFiles.length > 0}
       <div class="section-header">
-        <h4>已完成导出</h4>
+        <h4>已打开下载页</h4>
         <span>{$completedExportFiles.length} 个</span>
       </div>
       <ul class="record-list">
@@ -235,9 +293,37 @@
           <li class="record-item">
             <div>
               <strong>{file.filename}</strong>
-              <p>{formatDateTime(file.createdAt)}</p>
+              <p>{formatDateTime(file.lastOpenedAt ?? file.createdAt)}</p>
+              <p class="status-pill">{getStatusLabel(file.status)}</p>
             </div>
-            <button type="button" onclick={() => removeCompletedExportFile(file.id)}>移除</button>
+            <div class="button-row">
+              <button type="button" onclick={() => reopenFile(file)}>再次打开</button>
+              <button type="button" onclick={() => removeExportArtifact(file.id)}>移除</button>
+            </div>
+          </li>
+        {/each}
+      </ul>
+    {/if}
+
+    {#if fileFailures.length > 0}
+      <div class="section-header">
+        <h4>文件级失败</h4>
+        <span>{fileFailures.length} 个</span>
+      </div>
+      <ul class="record-list">
+        {#each fileFailures as file}
+          <li class="record-item failed">
+            <div>
+              <strong>{file.filename}</strong>
+              <p>{formatDateTime(file.createdAt)}</p>
+              <p>{file.errorMessage ?? '未知错误'}</p>
+            </div>
+            <div class="button-row">
+              {#if file.downloadUrl}
+                <button type="button" onclick={() => reopenFile(file)}>重新打开</button>
+              {/if}
+              <button type="button" onclick={() => removeExportArtifact(file.id)}>移除</button>
+            </div>
           </li>
         {/each}
       </ul>
@@ -245,12 +331,12 @@
 
     {#if $failedExportAttempts.length > 0}
       <div class="section-header">
-        <h4>失败记录与重试</h4>
+        <h4>批量失败记录与重试</h4>
         <span>{$failedExportAttempts.length} 个</span>
       </div>
       <ul class="record-list">
         {#each $failedExportAttempts as failed}
-          <li class="record-item">
+          <li class="record-item failed">
             <div>
               <strong>{failed.kind === 'session-package' ? '会话导出失败' : '配置导出失败'}</strong>
               <p>{formatDateTime(failed.createdAt)}</p>
@@ -382,6 +468,15 @@
     color: #b42318;
   }
 
+  .status-pill {
+    display: inline-flex;
+    width: fit-content;
+    padding: 0.12rem 0.45rem;
+    border-radius: 999px;
+    background: #eef4ff;
+    color: #0b5cab;
+  }
+
   .file-list,
   .record-list {
     margin: 0.9rem 0 0;
@@ -410,6 +505,11 @@
     background: #ffffff;
     border: 1px solid #dbe4f0;
     color: #1f2937;
+  }
+
+  .record-item.failed {
+    border-color: #f2c5bd;
+    background: #fff7f6;
   }
 
   .record-item p {

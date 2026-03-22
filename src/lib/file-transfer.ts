@@ -1,4 +1,68 @@
-import { registerPendingExportFile } from './export-queue';
+import zoomSdk from '@zoom/appssdk';
+import {
+  markExportArtifactFailed,
+  markExportArtifactOpened,
+  markExportArtifactOpening,
+  markExportArtifactReady,
+  queueExportArtifact,
+} from './export-queue';
+
+const DEFAULT_DOWNLOAD_WORKER_BASE_URL =
+  'https://zoom-download-worker.ruoshuim.workers.dev';
+const DOWNLOAD_WORKER_BASE_URL =
+  import.meta.env.VITE_ZOOM_DOWNLOAD_WORKER_BASE_URL ?? DEFAULT_DOWNLOAD_WORKER_BASE_URL;
+
+function buildWorkerUrl(path: string) {
+  return new URL(path, `${DOWNLOAD_WORKER_BASE_URL}/`).toString();
+}
+
+async function uploadTextContent(args: {
+  filename: string;
+  content: string;
+  mimeType: string;
+}) {
+  const response = await fetch(buildWorkerUrl('/upload'), {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      content: args.content,
+      filename: args.filename,
+      type: args.mimeType,
+    }),
+  });
+
+  const payload = (await response.json().catch(() => null)) as
+    | { url?: string; error?: string }
+    | null;
+
+  if (!response.ok || !payload?.url) {
+    throw new Error(payload?.error || `上传失败（${response.status}）`);
+  }
+
+  return payload.url;
+}
+
+export async function openDownloadUrl(url: string) {
+  try {
+    await zoomSdk.openUrl({ url });
+    return;
+  } catch (error) {
+    console.warn('Unable to open export URL via Zoom SDK, falling back to browser open.', error);
+  }
+
+  if (typeof window !== 'undefined' && typeof window.open === 'function') {
+    window.open(url, '_blank', 'noopener,noreferrer');
+    return;
+  }
+
+  throw new Error('当前环境无法打开下载链接。');
+}
+
+function waitFor(ms: number) {
+  return new Promise((resolve) => window.setTimeout(resolve, ms));
+}
 
 export async function readTextFile(file: File): Promise<string> {
   const buffer = await file.arrayBuffer();
@@ -15,18 +79,33 @@ export async function readTextFile(file: File): Promise<string> {
   return new TextDecoder().decode(buffer);
 }
 
-export function downloadTextFile(
+export async function downloadTextFile(
   filename: string,
   content: string,
   mimeType = 'text/plain;charset=utf-8'
 ) {
-  const blob = new Blob([content], { type: mimeType });
-  const url = URL.createObjectURL(blob);
-  registerPendingExportFile({ filename, content, mimeType, url });
-  const anchor = document.createElement('a');
-  anchor.href = url;
-  anchor.download = filename;
-  document.body.appendChild(anchor);
-  anchor.click();
-  document.body.removeChild(anchor);
+  const item = queueExportArtifact({ filename, content, mimeType });
+
+  try {
+    const downloadUrl = await uploadTextContent({
+      filename,
+      content,
+      mimeType,
+    });
+    markExportArtifactReady(item.id, downloadUrl);
+    markExportArtifactOpening(item.id);
+    await openDownloadUrl(downloadUrl);
+    markExportArtifactOpened(item.id);
+    return {
+      id: item.id,
+      filename,
+      downloadUrl,
+    };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    markExportArtifactFailed(item.id, message);
+    throw error;
+  } finally {
+    await waitFor(150);
+  }
 }

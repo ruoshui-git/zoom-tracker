@@ -140,7 +140,7 @@
         includeProfiles,
       });
       exportedFilenames = result.filenames;
-      statusMessage = '配置导出包已生成。如果 Zoom 没有直接下载，请在页面上方的导出托盘中手动下载。';
+      statusMessage = '配置导出包已上传，并尝试打开 Zoom 下载页。若没有弹出，可到页面上方的导出中心托盘重新打开。';
     } catch (error) {
       console.error(error);
       exportedFilenames = [];

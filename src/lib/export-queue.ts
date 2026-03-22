@@ -1,4 +1,11 @@
-import { writable } from 'svelte/store';
+import { derived, writable } from 'svelte/store';
+
+export type ExportArtifactStatus =
+  | 'uploading'
+  | 'ready'
+  | 'opening'
+  | 'opened'
+  | 'failed';
 
 export interface ExportArtifactRecord {
   id: string;
@@ -6,7 +13,10 @@ export interface ExportArtifactRecord {
   mimeType: string;
   createdAt: string;
   content: string;
-  url: string;
+  status: ExportArtifactStatus;
+  downloadUrl?: string;
+  lastOpenedAt?: string;
+  errorMessage?: string;
 }
 
 export interface FailedExportAttempt {
@@ -23,78 +33,84 @@ export interface FailedExportAttempt {
   includeProfiles?: boolean;
 }
 
-export const pendingExportFiles = writable<ExportArtifactRecord[]>([]);
-export const completedExportFiles = writable<ExportArtifactRecord[]>([]);
+const exportArtifactsStore = writable<ExportArtifactRecord[]>([]);
+
+export const exportArtifacts = derived(exportArtifactsStore, (items) => items);
+export const pendingExportFiles = derived(exportArtifactsStore, (items) =>
+  items.filter((item) => item.status !== 'opened')
+);
+export const completedExportFiles = derived(exportArtifactsStore, (items) =>
+  items.filter((item) => item.status === 'opened')
+);
 export const failedExportAttempts = writable<FailedExportAttempt[]>([]);
 
-export function registerPendingExportFile(args: {
+export function queueExportArtifact(args: {
   filename: string;
   mimeType: string;
   content: string;
-  url: string;
 }) {
   const item: ExportArtifactRecord = {
     id: `export-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
     filename: args.filename,
     mimeType: args.mimeType,
     content: args.content,
-    url: args.url,
     createdAt: new Date().toISOString(),
+    status: 'uploading',
   };
 
-  pendingExportFiles.update((items) => [item, ...items]);
+  exportArtifactsStore.update((items) => [item, ...items]);
   return item;
 }
 
-export function markPendingExportFileCompleted(id: string) {
-  let completedItem: ExportArtifactRecord | undefined;
-
-  pendingExportFiles.update((items) => {
-    completedItem = items.find((item) => item.id === id);
-    return items.filter((item) => item.id !== id);
-  });
-
-  if (completedItem) {
-    completedExportFiles.update((items) => [completedItem!, ...items]);
-  }
+export function patchExportArtifact(
+  id: string,
+  patch: Partial<Omit<ExportArtifactRecord, 'id' | 'createdAt' | 'filename' | 'mimeType' | 'content'>>
+) {
+  exportArtifactsStore.update((items) =>
+    items.map((item) => (item.id === id ? { ...item, ...patch } : item))
+  );
 }
 
-export function removePendingExportFile(id: string) {
-  pendingExportFiles.update((items) => {
-    const target = items.find((item) => item.id === id);
-    if (target) {
-      URL.revokeObjectURL(target.url);
-    }
-    return items.filter((item) => item.id !== id);
+export function markExportArtifactReady(id: string, downloadUrl: string) {
+  patchExportArtifact(id, {
+    status: 'ready',
+    downloadUrl,
+    errorMessage: undefined,
   });
 }
 
-export function removeCompletedExportFile(id: string) {
-  completedExportFiles.update((items) => {
-    const target = items.find((item) => item.id === id);
-    if (target) {
-      URL.revokeObjectURL(target.url);
-    }
-    return items.filter((item) => item.id !== id);
+export function markExportArtifactOpening(id: string) {
+  patchExportArtifact(id, {
+    status: 'opening',
+    errorMessage: undefined,
   });
+}
+
+export function markExportArtifactOpened(id: string) {
+  patchExportArtifact(id, {
+    status: 'opened',
+    lastOpenedAt: new Date().toISOString(),
+    errorMessage: undefined,
+  });
+}
+
+export function markExportArtifactFailed(id: string, errorMessage: string) {
+  patchExportArtifact(id, {
+    status: 'failed',
+    errorMessage,
+  });
+}
+
+export function removeExportArtifact(id: string) {
+  exportArtifactsStore.update((items) => items.filter((item) => item.id !== id));
 }
 
 export function clearPendingExportFiles() {
-  pendingExportFiles.update((items) => {
-    for (const item of items) {
-      URL.revokeObjectURL(item.url);
-    }
-    return [];
-  });
+  exportArtifactsStore.update((items) => items.filter((item) => item.status === 'opened'));
 }
 
 export function clearCompletedExportFiles() {
-  completedExportFiles.update((items) => {
-    for (const item of items) {
-      URL.revokeObjectURL(item.url);
-    }
-    return [];
-  });
+  exportArtifactsStore.update((items) => items.filter((item) => item.status !== 'opened'));
 }
 
 export function registerFailedExportAttempt(

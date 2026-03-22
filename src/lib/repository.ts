@@ -455,7 +455,7 @@ export async function exportRosterCsv() {
     { key: 'active', label: '启用' },
   ]);
 
-  downloadTextFile(filename, csv, 'text/csv;charset=utf-8');
+  await downloadTextFile(filename, csv, 'text/csv;charset=utf-8');
   await setDirtyState({ roster: false });
   return filename;
 }
@@ -472,7 +472,7 @@ export async function exportAliasCsv() {
     { key: 'lastUsedAt', label: '最近使用时间' },
   ]);
 
-  downloadTextFile(filename, csv, 'text/csv;charset=utf-8');
+  await downloadTextFile(filename, csv, 'text/csv;charset=utf-8');
   await setDirtyState({ aliases: false });
   return filename;
 }
@@ -480,7 +480,7 @@ export async function exportAliasCsv() {
 export async function exportProfilesJson() {
   const profiles = await db.meetingProfiles.orderBy('name').toArray();
   const filename = `meeting-profiles-${DateTime.now().toFormat('yyyyLLdd-HHmmss')}.json`;
-  downloadTextFile(
+  await downloadTextFile(
     filename,
     JSON.stringify(profiles, null, 2),
     'application/json;charset=utf-8'
@@ -1462,7 +1462,7 @@ export async function exportSessionArtifacts(
   }
 
   for (const artifact of artifacts) {
-    downloadTextFile(artifact.filename, artifact.content, artifact.mimeType);
+    await downloadTextFile(artifact.filename, artifact.content, artifact.mimeType);
   }
 
   session.needsExport = false;
