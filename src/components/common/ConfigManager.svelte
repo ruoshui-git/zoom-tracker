@@ -1,5 +1,6 @@
 <script lang="ts">
   import { DateTime } from 'luxon';
+  import { pickText, uiLanguage } from '../../lib/i18n';
   import {
     aliasMappingsQuery,
     configDirtyStateQuery,
@@ -33,6 +34,10 @@
   let aliasUsageFilter = $state<'all' | 'used' | 'unused'>('all');
   let aliasSort = $state<'recent' | 'usage' | 'name'>('recent');
   let selectedAliasIds = $state<Record<number, true>>({});
+
+  function t(zh: string, en: string) {
+    return pickText($uiLanguage, zh, en);
+  }
 
   let rosterPeople = $derived.by(() => rosterPeopleQuery);
   let aliasMappings = $derived.by(() => aliasMappingsQuery);
@@ -168,10 +173,15 @@
     isBusy = true;
     try {
       const count = await importer(file);
-      statusMessage = `${label}导入成功，共 ${count} 条。`;
+      statusMessage = t(
+        `${label}${t('导入成功，共', ' imported successfully with ')} ${count} ${t('条。', 'row(s).')}`,
+        `${label} imported successfully with ${count} row(s).`
+      );
     } catch (error) {
       console.error(error);
-      statusMessage = `${label}导入失败：${error instanceof Error ? error.message : String(error)}`;
+      statusMessage = `${label}${t('导入失败：', ' import failed: ')}${
+        error instanceof Error ? error.message : String(error)
+      }`;
     } finally {
       isBusy = false;
     }
@@ -181,10 +191,15 @@
     isBusy = true;
     try {
       await action();
-      statusMessage = `${label}导出已上传，并尝试打开 Zoom 下载页。若没有弹出，可到页面上方的导出中心托盘重新打开。`;
+      statusMessage = `${label}${t(
+        '导出已上传，并尝试打开 Zoom 下载页。若没有弹出，可到页面上方的导出中心托盘重新打开。',
+        ' export was uploaded and the Zoom download page was opened. If nothing popped up, reopen it from the export tray at the top.'
+      )}`;
     } catch (error) {
       console.error(error);
-      statusMessage = `${label}导出失败：${error instanceof Error ? error.message : String(error)}`;
+      statusMessage = `${label}${t('导出失败：', ' export failed: ')}${
+        error instanceof Error ? error.message : String(error)
+      }`;
     } finally {
       isBusy = false;
     }
@@ -206,7 +221,7 @@
 
   function formatTime(value?: string) {
     if (!value) {
-      return '未使用';
+      return t('未使用', 'Unused');
     }
     return DateTime.fromISO(value).toFormat('yyyy-LL-dd HH:mm:ss');
   }
@@ -224,11 +239,11 @@
   function getAliasSourceLabel(source: AliasMapping['source']) {
     switch (source) {
       case 'import':
-        return '导入';
+        return t('导入', 'Import');
       case 'manual':
-        return '人工';
+        return t('人工', 'Manual');
       case 'provisional':
-        return '临时人员';
+        return t('临时人员', 'Provisional');
       default:
         return source;
     }
@@ -236,8 +251,10 @@
 
   function getAliasSourceSummary(alias: AliasMapping) {
     const person = ($rosterPeople ?? []).find((entry) => entry.personId === alias.personId);
-    const targetLabel = person?.provisional ? '目标为临时人员' : '目标为花名册人员';
-    return `${getAliasSourceLabel(alias.source)} · 创建于 ${formatTime(alias.createdAt)} · ${targetLabel}`;
+    const targetLabel = person?.provisional
+      ? t('目标为临时人员', 'Target is provisional')
+      : t('目标为花名册人员', 'Target is roster person');
+    return `${getAliasSourceLabel(alias.source)} · ${t('创建于', 'Created at')} ${formatTime(alias.createdAt)} · ${targetLabel}`;
   }
 
   function toggleAliasSelection(id: number, checked: boolean) {
@@ -279,12 +296,14 @@
         source: editingAliasId ? undefined : 'manual',
       });
       statusMessage = editingAliasId
-        ? '别名映射已更新。'
-        : '已新增手动别名映射。';
+        ? t('别名映射已更新。', 'Alias mapping updated.')
+        : t('已新增手动别名映射。', 'Manual alias mapping added.');
       resetAliasEditor();
     } catch (error) {
       console.error(error);
-      statusMessage = `保存别名失败：${error instanceof Error ? error.message : String(error)}`;
+      statusMessage = `${t('保存别名失败：', 'Failed to save alias: ')}${
+        error instanceof Error ? error.message : String(error)
+      }`;
     } finally {
       isBusy = false;
     }
@@ -298,13 +317,15 @@
     isBusy = true;
     try {
       await deleteAliasMappingEntry(id);
-      statusMessage = '别名映射已删除。';
+      statusMessage = t('别名映射已删除。', 'Alias mapping deleted.');
       if (editingAliasId === id) {
         resetAliasEditor();
       }
     } catch (error) {
       console.error(error);
-      statusMessage = `删除别名失败：${error instanceof Error ? error.message : String(error)}`;
+      statusMessage = `${t('删除别名失败：', 'Failed to delete alias: ')}${
+        error instanceof Error ? error.message : String(error)
+      }`;
     } finally {
       isBusy = false;
     }
@@ -318,7 +339,10 @@
     isBusy = true;
     try {
       const deleted = await deleteAliasMappingEntries(selectedVisibleAliasIds);
-      statusMessage = `已批量删除 ${deleted} 条别名映射。`;
+      statusMessage = t(
+        `已批量删除 ${deleted} 条别名映射。`,
+        `Deleted ${deleted} alias mapping(s) in bulk.`
+      );
       if (
         editingAliasId !== null &&
         selectedVisibleAliasIds.includes(editingAliasId)
@@ -328,7 +352,9 @@
       clearAliasSelection();
     } catch (error) {
       console.error(error);
-      statusMessage = `批量删除别名失败：${error instanceof Error ? error.message : String(error)}`;
+      statusMessage = `${t('批量删除别名失败：', 'Bulk delete failed: ')}${
+        error instanceof Error ? error.message : String(error)
+      }`;
     } finally {
       isBusy = false;
     }
@@ -338,45 +364,45 @@
 <section class="config-panel">
   <div class="panel-header">
     <div>
-      <h3>配置管理</h3>
-      <p>可在主客户端或会议中导入/导出花名册、别名表和会议配置。</p>
+      <h3>{t('配置管理', 'Config Manager')}</h3>
+      <p>{t('可在主客户端或会议中导入/导出花名册、别名表和会议配置。', 'Import or export roster, alias map, and meeting profiles from either the main client or the meeting view.')}</p>
     </div>
     {#if isBusy}
-      <p class="busy">正在处理文件，请稍等…</p>
+      <p class="busy">{t('正在处理文件，请稍等…', 'Processing files, please wait...')}</p>
     {/if}
   </div>
 
   <div class="stats-grid">
     <div class="stat-card">
-      <strong>花名册</strong>
-      <span>{$rosterPeople?.length ?? 0} 人</span>
+      <strong>{t('花名册', 'Roster')}</strong>
+      <span>{$rosterPeople?.length ?? 0} {t('人', 'people')}</span>
       {#if $dirtyState?.roster}
-        <em>有未导出的本地修改</em>
+        <em>{t('有未导出的本地修改', 'Local changes need export')}</em>
       {/if}
     </div>
     <div class="stat-card">
-      <strong>别名表</strong>
-      <span>{$aliasMappings?.length ?? 0} 条</span>
+      <strong>{t('别名表', 'Alias Map')}</strong>
+      <span>{$aliasMappings?.length ?? 0} {t('条', 'rows')}</span>
       {#if $dirtyState?.aliases}
-        <em>有未导出的本地修改</em>
+        <em>{t('有未导出的本地修改', 'Local changes need export')}</em>
       {/if}
     </div>
     <div class="stat-card">
-      <strong>会议配置</strong>
-      <span>{$meetingProfiles?.length ?? 0} 条</span>
+      <strong>{t('会议配置', 'Meeting Profiles')}</strong>
+      <span>{$meetingProfiles?.length ?? 0} {t('条', 'rows')}</span>
       {#if $dirtyState?.profiles}
-        <em>有未导出的本地修改</em>
+        <em>{t('有未导出的本地修改', 'Local changes need export')}</em>
       {/if}
     </div>
   </div>
 
   <div class="action-grid">
     <div class="action-card">
-      <h4>花名册 CSV</h4>
+      <h4>{t('花名册 CSV', 'Roster CSV')}</h4>
       <div class="button-row">
-        <button type="button" onclick={() => rosterInput?.click()}>导入</button>
-        <button type="button" onclick={() => handleExport(exportRosterCsv, '花名册')}>
-          导出
+        <button type="button" onclick={() => rosterInput?.click()}>{t('导入', 'Import')}</button>
+        <button type="button" onclick={() => handleExport(exportRosterCsv, t('花名册', 'Roster'))}>
+          {t('导出', 'Export')}
         </button>
       </div>
       <input
@@ -385,16 +411,16 @@
         type="file"
         accept=".csv,text/csv"
         onchange={(event) =>
-          handleImport((event.currentTarget as HTMLInputElement).files, importRosterFile, '花名册')}
+          handleImport((event.currentTarget as HTMLInputElement).files, importRosterFile, t('花名册', 'Roster'))}
       />
     </div>
 
     <div class="action-card">
-      <h4>别名表 CSV</h4>
+      <h4>{t('别名表 CSV', 'Alias Map CSV')}</h4>
       <div class="button-row">
-        <button type="button" onclick={() => aliasInput?.click()}>导入</button>
-        <button type="button" onclick={() => handleExport(exportAliasCsv, '别名表')}>
-          导出
+        <button type="button" onclick={() => aliasInput?.click()}>{t('导入', 'Import')}</button>
+        <button type="button" onclick={() => handleExport(exportAliasCsv, t('别名表', 'Alias Map'))}>
+          {t('导出', 'Export')}
         </button>
       </div>
       <input
@@ -403,16 +429,16 @@
         type="file"
         accept=".csv,text/csv"
         onchange={(event) =>
-          handleImport((event.currentTarget as HTMLInputElement).files, importAliasFile, '别名表')}
+          handleImport((event.currentTarget as HTMLInputElement).files, importAliasFile, t('别名表', 'Alias Map'))}
       />
     </div>
 
     <div class="action-card">
-      <h4>会议配置 JSON</h4>
+      <h4>{t('会议配置 JSON', 'Meeting Profiles JSON')}</h4>
       <div class="button-row">
-        <button type="button" onclick={() => profilesInput?.click()}>导入</button>
-        <button type="button" onclick={() => handleExport(exportProfilesJson, '会议配置')}>
-          导出
+        <button type="button" onclick={() => profilesInput?.click()}>{t('导入', 'Import')}</button>
+        <button type="button" onclick={() => handleExport(exportProfilesJson, t('会议配置', 'Meeting Profiles'))}>
+          {t('导出', 'Export')}
         </button>
       </div>
       <input
@@ -424,7 +450,7 @@
           handleImport(
             (event.currentTarget as HTMLInputElement).files,
             importMeetingProfilesFile,
-            '会议配置'
+            t('会议配置', 'Meeting Profiles')
           )}
       />
     </div>
@@ -433,33 +459,33 @@
   <section class="alias-section">
     <div class="alias-header">
       <div>
-        <h4>别名管理</h4>
-        <p>集中查看最近使用的别名，并可按来源、命中情况和关键字批量筛查。</p>
+        <h4>{t('别名管理', 'Alias Management')}</h4>
+        <p>{t('集中查看最近使用的别名，并可按来源、命中情况和关键字批量筛查。', 'Review recent aliases in one place and filter them by source, usage, and keywords.')}</p>
       </div>
       {#if editingAliasId !== null}
-        <button type="button" onclick={resetAliasEditor} disabled={isBusy}>取消编辑</button>
+        <button type="button" onclick={resetAliasEditor} disabled={isBusy}>{t('取消编辑', 'Cancel Edit')}</button>
       {/if}
     </div>
 
     <div class="alias-summary-grid">
       <div class="alias-summary-card">
-        <strong>全部映射</strong>
+        <strong>{t('全部映射', 'All Mappings')}</strong>
         <span>{$aliasMappings?.length ?? 0}</span>
       </div>
       <div class="alias-summary-card">
-        <strong>导入来源</strong>
+        <strong>{t('导入来源', 'Imported')}</strong>
         <span>{aliasSourceCounts.import}</span>
       </div>
       <div class="alias-summary-card">
-        <strong>人工来源</strong>
+        <strong>{t('人工来源', 'Manual')}</strong>
         <span>{aliasSourceCounts.manual}</span>
       </div>
       <div class="alias-summary-card">
-        <strong>临时人员</strong>
+        <strong>{t('临时人员', 'Provisional')}</strong>
         <span>{aliasSourceCounts.provisional}</span>
       </div>
       <div class="alias-summary-card">
-        <strong>当前筛选结果</strong>
+        <strong>{t('当前筛选结果', 'Filtered Results')}</strong>
         <span>{filteredAliasRows.length}</span>
       </div>
     </div>
@@ -467,12 +493,12 @@
     <div class="alias-editor">
       <input
         type="text"
-        placeholder="Zoom 名称"
+        placeholder={t('Zoom 名称', 'Zoom Name')}
         bind:value={aliasDraftZoomName}
         disabled={isBusy}
       />
       <select bind:value={aliasDraftPersonId} disabled={isBusy}>
-        <option value="">选择花名册人员</option>
+        <option value="">{t('选择花名册人员', 'Select Roster Person')}</option>
         {#each $rosterPeople ?? [] as person}
           <option value={person.personId}>
             {person.canonicalName}
@@ -480,14 +506,14 @@
               · {person.subgroup}
             {/if}
             {#if person.provisional}
-              · 临时
+              · {t('临时', 'Provisional')}
             {/if}
           </option>
         {/each}
       </select>
       <input
         type="text"
-        placeholder="备注"
+        placeholder={t('备注', 'Notes')}
         bind:value={aliasDraftNotes}
         disabled={isBusy}
       />
@@ -496,47 +522,47 @@
         onclick={saveAliasDraft}
         disabled={isBusy || !aliasDraftZoomName.trim() || !aliasDraftPersonId}
       >
-        {editingAliasId !== null ? '保存修改' : '新增别名'}
+        {editingAliasId !== null ? t('保存修改', 'Save Changes') : t('新增别名', 'Add Alias')}
       </button>
     </div>
 
     <div class="alias-filters">
       <input
         type="text"
-        placeholder="搜索 Zoom 名称 / 姓名 / 固定编号 / 备注"
+        placeholder={t('搜索 Zoom 名称 / 姓名 / 固定编号 / 备注', 'Search Zoom name / name / person ID / notes')}
         bind:value={aliasSearch}
         disabled={isBusy}
       />
       <select bind:value={aliasSourceFilter} disabled={isBusy}>
-        <option value="all">全部来源</option>
-        <option value="import">仅导入</option>
-        <option value="manual">仅人工</option>
-        <option value="provisional">仅临时人员</option>
+        <option value="all">{t('全部来源', 'All sources')}</option>
+        <option value="import">{t('仅导入', 'Import only')}</option>
+        <option value="manual">{t('仅人工', 'Manual only')}</option>
+        <option value="provisional">{t('仅临时人员', 'Provisional only')}</option>
       </select>
       <select bind:value={aliasUsageFilter} disabled={isBusy}>
-        <option value="all">全部命中情况</option>
-        <option value="used">仅有档案命中</option>
-        <option value="unused">仅无档案命中</option>
+        <option value="all">{t('全部命中情况', 'All usage')}</option>
+        <option value="used">{t('仅有档案命中', 'Used in archives')}</option>
+        <option value="unused">{t('仅无档案命中', 'Unused in archives')}</option>
       </select>
       <select bind:value={aliasSort} disabled={isBusy}>
-        <option value="recent">按最近使用排序</option>
-        <option value="usage">按档案命中排序</option>
-        <option value="name">按姓名/Zoom 名称排序</option>
+        <option value="recent">{t('按最近使用排序', 'Sort by recent use')}</option>
+        <option value="usage">{t('按档案命中排序', 'Sort by archive hits')}</option>
+        <option value="name">{t('按姓名/Zoom 名称排序', 'Sort by name / Zoom name')}</option>
       </select>
     </div>
 
     {#if filteredAliasRows.length > 0}
       <div class="alias-batch-bar">
-        <span>当前已选 {selectedVisibleAliasIds.length} / {filteredAliasRows.length} 条</span>
+        <span>{t('当前已选', 'Selected')} {selectedVisibleAliasIds.length} / {filteredAliasRows.length} {t('条', 'rows')}</span>
         <button type="button" onclick={selectFilteredAliases} disabled={isBusy}>
-          全选当前筛选
+          {t('全选当前筛选', 'Select Filtered')}
         </button>
         <button
           type="button"
           onclick={clearAliasSelection}
           disabled={isBusy || selectedVisibleAliasIds.length === 0}
         >
-          清空选择
+          {t('清空选择', 'Clear Selection')}
         </button>
         <button
           type="button"
@@ -544,7 +570,7 @@
           onclick={deleteSelectedAliases}
           disabled={isBusy || selectedVisibleAliasIds.length === 0}
         >
-          批量删除
+          {t('批量删除', 'Bulk Delete')}
         </button>
       </div>
     {/if}
@@ -554,15 +580,15 @@
         <table class="alias-table">
           <thead>
             <tr>
-              <th scope="col">选择</th>
-              <th scope="col">Zoom 名称</th>
-              <th scope="col">对应人员</th>
-              <th scope="col">来源</th>
-              <th scope="col">来源详情</th>
-              <th scope="col">备注</th>
-              <th scope="col">最近使用</th>
-              <th scope="col">历史档案</th>
-              <th scope="col">操作</th>
+              <th scope="col">{t('选择', 'Select')}</th>
+              <th scope="col">{t('Zoom 名称', 'Zoom Name')}</th>
+              <th scope="col">{t('对应人员', 'Target Person')}</th>
+              <th scope="col">{t('来源', 'Source')}</th>
+              <th scope="col">{t('来源详情', 'Source Details')}</th>
+              <th scope="col">{t('备注', 'Notes')}</th>
+              <th scope="col">{t('最近使用', 'Last Used')}</th>
+              <th scope="col">{t('历史档案', 'Archive History')}</th>
+              <th scope="col">{t('操作', 'Action')}</th>
             </tr>
           </thead>
           <tbody>
@@ -592,11 +618,11 @@
                 <td>
                   <div class="usage-summary">
                     <strong>{usageHistory.length}</strong>
-                    <span>个档案</span>
+                    <span>{t('个档案', 'archives')}</span>
                   </div>
                   {#if usageHistory.length > 0}
                     <details class="usage-details">
-                      <summary>查看最近记录</summary>
+                      <summary>{t('查看最近记录', 'View Recent History')}</summary>
                       <ul>
                         {#each usageHistory.slice(0, 5) as usage}
                           <li>
@@ -607,15 +633,15 @@
                       </ul>
                     </details>
                   {:else}
-                    <span class="usage-empty">尚无档案命中</span>
+                    <span class="usage-empty">{t('尚无档案命中', 'No archive hits yet')}</span>
                   {/if}
                 </td>
                 <td class="alias-actions">
                   <button type="button" onclick={() => startEditingAlias(alias)} disabled={isBusy}>
-                    编辑
+                    {t('编辑', 'Edit')}
                   </button>
                   <button type="button" onclick={() => deleteAlias(alias.id)} disabled={isBusy}>
-                    删除
+                    {t('删除', 'Delete')}
                   </button>
                 </td>
               </tr>
@@ -624,10 +650,10 @@
         </table>
       </div>
       {#if filteredAliasRows.length === 0}
-        <p class="alias-empty">当前筛选条件下没有匹配的别名映射。</p>
+        <p class="alias-empty">{t('当前筛选条件下没有匹配的别名映射。', 'No alias mappings match the current filters.')}</p>
       {/if}
     {:else}
-      <p class="alias-empty">当前还没有别名映射。</p>
+      <p class="alias-empty">{t('当前还没有别名映射。', 'There are no alias mappings yet.')}</p>
     {/if}
   </section>
 

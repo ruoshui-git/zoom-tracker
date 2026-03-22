@@ -6,6 +6,7 @@
   import {
     getWorkspaceSummary,
     getWorkspaceTitle,
+    pickText,
     uiLanguage,
   } from '../../lib/i18n';
   import { registerFailedExportAttempt } from '../../lib/export-queue';
@@ -25,12 +26,6 @@
     throw new Error('config-management view registration is missing.');
   }
 
-  const importKinds: Array<{ value: ConfigImportPreviewRequest['kind']; label: string }> = [
-    { value: 'roster', label: '花名册 CSV' },
-    { value: 'aliases', label: '别名 CSV' },
-    { value: 'profiles', label: '会议配置 JSON' },
-  ];
-
   const rosterPeople = rosterPeopleQuery;
   const aliasMappings = aliasMappingsQuery;
   const meetingProfiles = meetingProfilesQuery;
@@ -48,6 +43,19 @@
   let includeProfiles = $state(true);
   let exportedFilenames = $state<string[]>([]);
 
+  function t(zh: string, en: string) {
+    return pickText($uiLanguage, zh, en);
+  }
+
+  const importKinds = $derived.by(
+    () =>
+      [
+        { value: 'roster', label: t('花名册 CSV', 'Roster CSV') },
+        { value: 'aliases', label: t('别名 CSV', 'Alias Map CSV') },
+        { value: 'profiles', label: t('会议配置 JSON', 'Meeting Profiles JSON') },
+      ] as Array<{ value: ConfigImportPreviewRequest['kind']; label: string }>
+  );
+
   async function handleFileChange(files: FileList | null) {
     const file = files?.[0];
     if (!file) {
@@ -64,7 +72,9 @@
       await runPreview();
     } catch (error) {
       console.error(error);
-      errorMessage = `读取文件失败：${error instanceof Error ? error.message : String(error)}`;
+      errorMessage = `${t('读取文件失败：', 'Failed to read file: ')}${
+        error instanceof Error ? error.message : String(error)
+      }`;
     } finally {
       isBusy = false;
     }
@@ -79,7 +89,7 @@
   async function runPreview() {
     if (!rawText.trim()) {
       preview = null;
-      errorMessage = '请先粘贴内容或选择文件。';
+      errorMessage = t('请先粘贴内容或选择文件。', 'Paste content or choose a file first.');
       statusMessage = '';
       return;
     }
@@ -94,11 +104,13 @@
         filename,
         rawText,
       });
-      statusMessage = '预览已更新，可以继续正式导入。';
+      statusMessage = t('预览已更新，可以继续正式导入。', 'Preview updated. You can continue with the real import.');
     } catch (error) {
       console.error(error);
       preview = null;
-      errorMessage = `预览失败：${error instanceof Error ? error.message : String(error)}`;
+      errorMessage = `${t('预览失败：', 'Preview failed: ')}${
+        error instanceof Error ? error.message : String(error)
+      }`;
     } finally {
       isBusy = false;
     }
@@ -106,7 +118,7 @@
 
   async function commitImport() {
     if (!rawText.trim()) {
-      errorMessage = '请先准备要导入的内容。';
+      errorMessage = t('请先准备要导入的内容。', 'Prepare the content to import first.');
       statusMessage = '';
       return;
     }
@@ -121,13 +133,18 @@
         filename,
         rawText,
       });
-      statusMessage = `正式导入完成：${getKindLabel(result.kind)}共导入 ${result.importedCount} 条。`;
+      statusMessage = t(
+        `正式导入完成：${getKindLabel(result.kind)}共导入 ${result.importedCount} 条。`,
+        `Import complete: ${getKindLabel(result.kind)} imported ${result.importedCount} row(s).`
+      );
       preview = null;
       rawText = '';
       filename = '';
     } catch (error) {
       console.error(error);
-      errorMessage = `正式导入失败：${error instanceof Error ? error.message : String(error)}`;
+      errorMessage = `${t('正式导入失败：', 'Import failed: ')}${
+        error instanceof Error ? error.message : String(error)
+      }`;
     } finally {
       isBusy = false;
     }
@@ -145,7 +162,10 @@
         includeProfiles,
       });
       exportedFilenames = result.filenames;
-      statusMessage = '配置导出包已上传，并尝试打开 Zoom 下载页。若没有弹出，可到页面上方的导出中心托盘重新打开。';
+      statusMessage = t(
+        '配置导出包已上传，并尝试打开 Zoom 下载页。若没有弹出，可到页面上方的导出中心托盘重新打开。',
+        'The config export bundle was uploaded and the Zoom download page was opened. If nothing popped up, reopen it from the export tray at the top.'
+      );
     } catch (error) {
       console.error(error);
       exportedFilenames = [];
@@ -157,7 +177,7 @@
         includeAliases,
         includeProfiles,
       });
-      errorMessage = `配置导出失败：${message}`;
+      errorMessage = `${t('配置导出失败：', 'Config export failed: ')}${message}`;
     } finally {
       isBusy = false;
     }
@@ -166,11 +186,11 @@
   function getKindLabel(kind: ConfigImportPreviewRequest['kind']) {
     switch (kind) {
       case 'roster':
-        return '花名册';
+        return t('花名册', 'Roster');
       case 'aliases':
-        return '别名表';
+        return t('别名表', 'Alias Map');
       case 'profiles':
-        return '会议配置';
+        return t('会议配置', 'Meeting Profiles');
       default:
         return kind;
     }
@@ -188,33 +208,33 @@
 
   <div class="summary-grid">
     <article class="summary-card">
-      <strong>花名册</strong>
+      <strong>{t('花名册', 'Roster')}</strong>
       <span>{$rosterPeople?.length ?? 0}</span>
-      <small>{$dirtyState?.roster ? '有未导出的本地修改' : '当前已同步'}</small>
+      <small>{$dirtyState?.roster ? t('有未导出的本地修改', 'Local changes need export') : t('当前已同步', 'Currently synced')}</small>
     </article>
     <article class="summary-card">
-      <strong>别名表</strong>
+      <strong>{t('别名表', 'Alias Map')}</strong>
       <span>{$aliasMappings?.length ?? 0}</span>
-      <small>{$dirtyState?.aliases ? '有未导出的本地修改' : '当前已同步'}</small>
+      <small>{$dirtyState?.aliases ? t('有未导出的本地修改', 'Local changes need export') : t('当前已同步', 'Currently synced')}</small>
     </article>
     <article class="summary-card">
-      <strong>会议配置</strong>
+      <strong>{t('会议配置', 'Meeting Profiles')}</strong>
       <span>{$meetingProfiles?.length ?? 0}</span>
-      <small>{$dirtyState?.profiles ? '有未导出的本地修改' : '当前已同步'}</small>
+      <small>{$dirtyState?.profiles ? t('有未导出的本地修改', 'Local changes need export') : t('当前已同步', 'Currently synced')}</small>
     </article>
   </div>
 
   <section class="subpanel">
     <div class="subpanel-header">
       <div>
-        <h3>导入预览与提交</h3>
-        <p>先预览，再正式提交到本地配置库。</p>
+        <h3>{t('导入预览与提交', 'Import Preview And Commit')}</h3>
+        <p>{t('先预览，再正式提交到本地配置库。', 'Preview first, then commit into the local config store.')}</p>
       </div>
     </div>
 
     <div class="control-grid">
       <label>
-        导入类型
+        {t('导入类型', 'Import Type')}
         <select
           bind:value={selectedKind}
           onchange={resetPreviewState}
@@ -226,7 +246,7 @@
       </label>
 
       <label>
-        选择文件
+        {t('选择文件', 'Choose File')}
         <input
           type="file"
           accept={selectedKind === 'profiles' ? '.json,application/json' : '.csv,text/csv'}
@@ -235,39 +255,39 @@
       </label>
 
       <label>
-        文件名
-        <input bind:value={filename} type="text" placeholder="可选，用于记录导入来源" />
+        {t('文件名', 'Filename')}
+        <input bind:value={filename} type="text" placeholder={t('可选，用于记录导入来源', 'Optional, used to record import source')} />
       </label>
     </div>
 
     <label class="text-block">
-      原始内容
+      {t('原始内容', 'Raw Content')}
       <textarea
         bind:value={rawText}
         rows="12"
-        placeholder="把配置文件内容粘贴到这里，或直接从上方选择文件。"
+        placeholder={t('把配置文件内容粘贴到这里，或直接从上方选择文件。', 'Paste config file contents here, or choose a file above.')}
       ></textarea>
     </label>
 
     <div class="button-row">
-      <button type="button" onclick={runPreview} disabled={isBusy}>执行预览</button>
+      <button type="button" onclick={runPreview} disabled={isBusy}>{t('执行预览', 'Run Preview')}</button>
       <button type="button" onclick={commitImport} disabled={isBusy || !rawText.trim()}>
-        正式导入
+        {t('正式导入', 'Commit Import')}
       </button>
     </div>
 
     {#if preview}
       <div class="summary-grid compact">
         <article class="summary-card">
-          <strong>通过行数</strong>
+          <strong>{t('通过行数', 'Accepted Rows')}</strong>
           <span>{preview.acceptedRows}</span>
         </article>
         <article class="summary-card warn">
-          <strong>拒绝行数</strong>
+          <strong>{t('拒绝行数', 'Rejected Rows')}</strong>
           <span>{preview.rejectedRows}</span>
         </article>
         <article class="summary-card">
-          <strong>预警条数</strong>
+          <strong>{t('预警条数', 'Warnings')}</strong>
           <span>{preview.warnings.length}</span>
         </article>
       </div>
@@ -285,30 +305,30 @@
   <section class="subpanel">
     <div class="subpanel-header">
       <div>
-        <h3>配置导出包</h3>
-        <p>统一导出花名册、别名表和会议配置，减少依赖旧面板的手工操作。</p>
+        <h3>{t('配置导出包', 'Config Export Bundle')}</h3>
+        <p>{t('统一导出花名册、别名表和会议配置，减少依赖旧面板的手工操作。', 'Export roster, alias map, and meeting profiles together to reduce manual work in the older panel.')}</p>
       </div>
     </div>
 
     <div class="bundle-row">
       <label class="checkbox-row">
         <input bind:checked={includeRoster} type="checkbox" />
-        <span>花名册 CSV</span>
+        <span>{t('花名册 CSV', 'Roster CSV')}</span>
       </label>
       <label class="checkbox-row">
         <input bind:checked={includeAliases} type="checkbox" />
-        <span>别名表 CSV</span>
+        <span>{t('别名表 CSV', 'Alias Map CSV')}</span>
       </label>
       <label class="checkbox-row">
         <input bind:checked={includeProfiles} type="checkbox" />
-        <span>会议配置 JSON</span>
+        <span>{t('会议配置 JSON', 'Meeting Profiles JSON')}</span>
       </label>
       <button
         type="button"
         onclick={exportBundle}
         disabled={isBusy || (!includeRoster && !includeAliases && !includeProfiles)}
       >
-        导出当前配置包
+        {t('导出当前配置包', 'Export Current Bundle')}
       </button>
     </div>
 

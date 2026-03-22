@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { NewAppSurface } from '../../lib/new-app/contracts';
+  import { pickText, uiLanguage } from '../../lib/i18n';
 
   type ArchitecturePlaceholderProps = {
     title: string;
@@ -20,23 +21,27 @@
     requiredFunctions,
     requiredState,
   }: ArchitecturePlaceholderProps = $props();
+
+  function t(zh: string, en: string) {
+    return pickText($uiLanguage, zh, en);
+  }
 </script>
 
 <section class="placeholder-shell">
   <div class="header-row">
     <div>
       <h2>{title}</h2>
-      <p>工作台标识：{workspaceId}</p>
-      <p>目标路由：{route}</p>
+      <p>{t('工作台标识：', 'Workspace ID: ')}{workspaceId}</p>
+      <p>{t('目标路由：', 'Route: ')}{route}</p>
     </div>
-    <span class="surface-badge">{surface === 'meeting' ? '会议端' : '主客户端'}</span>
+    <span class="surface-badge">{surface === 'meeting' ? t('会议端', 'Meeting Surface') : t('主客户端', 'Main Client')}</span>
   </div>
 
   <p class="summary">{summary}</p>
 
   <div class="grid">
     <article class="card">
-      <strong>待实现函数</strong>
+      <strong>{t('待实现函数', 'Pending Functions')}</strong>
       <ul>
         {#each requiredFunctions as item}
           <li>{item}</li>
@@ -45,7 +50,7 @@
     </article>
 
     <article class="card">
-      <strong>待落地状态</strong>
+      <strong>{t('待落地状态', 'Pending State')}</strong>
       <ul>
         {#each requiredState as item}
           <li>{item}</li>
@@ -55,7 +60,10 @@
   </div>
 
   <p class="note">
-    这是用于测试和架构对齐的占位视图。另一个 agent 可以直接围绕这里的函数名、状态名和路由名补测试。
+    {t(
+      '这是用于测试和架构对齐的占位视图。另一个 agent 可以直接围绕这里的函数名、状态名和路由名补测试。',
+      'This is a placeholder view for testing and architecture alignment. Another agent can add tests directly around the function names, state names, and route names shown here.'
+    )}
   </p>
 </section>
 

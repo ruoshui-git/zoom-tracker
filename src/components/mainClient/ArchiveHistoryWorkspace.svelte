@@ -64,26 +64,26 @@
 
   <div class="toolbar">
     <label>
-      搜索
-      <input bind:value={searchText} type="text" placeholder="会议主题 / 会议号 / 会话编号" />
+      {t('搜索', 'Search')}
+      <input bind:value={searchText} type="text" placeholder={t('会议主题 / 会议号 / 会话编号', 'Meeting topic / meeting ID / session ID')} />
     </label>
 
     <label>
-      状态
+      {t('状态', 'Status')}
       <select bind:value={statusFilter}>
-        <option value="all">全部状态</option>
-        <option value="active">进行中</option>
-        <option value="pending">待导出</option>
-        <option value="archived">已归档</option>
+        <option value="all">{t('全部状态', 'All statuses')}</option>
+        <option value="active">{t('进行中', 'Active')}</option>
+        <option value="pending">{t('待导出', 'Pending export')}</option>
+        <option value="archived">{t('已归档', 'Archived')}</option>
       </select>
     </label>
 
     <label>
-      模式
+      {t('模式', 'Mode')}
       <select bind:value={modeFilter}>
-        <option value="all">全部模式</option>
-        <option value="generic">通用模式</option>
-        <option value="roster">花名册模式</option>
+        <option value="all">{t('全部模式', 'All modes')}</option>
+        <option value="generic">{t('通用模式', 'Generic mode')}</option>
+        <option value="roster">{t('花名册模式', 'Roster mode')}</option>
       </select>
     </label>
   </div>
@@ -92,12 +92,12 @@
     <table>
       <thead>
         <tr>
-          <th scope="col">会话</th>
-          <th scope="col">开始</th>
-          <th scope="col">结束</th>
-          <th scope="col">模式</th>
-          <th scope="col">状态</th>
-          <th scope="col">操作</th>
+          <th scope="col">{t('会话', 'Session')}</th>
+          <th scope="col">{t('开始', 'Started')}</th>
+          <th scope="col">{t('结束', 'Ended')}</th>
+          <th scope="col">{t('模式', 'Mode')}</th>
+          <th scope="col">{t('状态', 'Status')}</th>
+          <th scope="col">{t('操作', 'Action')}</th>
         </tr>
       </thead>
       <tbody>
@@ -105,32 +105,32 @@
           {#each filteredSessions as session}
             <tr>
               <td>
-                <strong>{session.meetingTopic ?? '未命名会议'}</strong>
+                <strong>{session.meetingTopic ?? t('未命名会议', 'Untitled Meeting')}</strong>
                 <div class="cell-note">{session.sessionId}</div>
                 {#if session.meetingId}
-                  <div class="cell-note">会议号：{session.meetingId}</div>
+                  <div class="cell-note">{t('会议号：', 'Meeting ID: ')}{session.meetingId}</div>
                 {/if}
               </td>
               <td>{formatDateTime(session.startedAt)}</td>
               <td>{formatDateTime(session.endedAt)}</td>
-              <td>{session.mode === 'roster' ? '花名册模式' : '通用模式'}</td>
+              <td>{session.mode === 'roster' ? t('花名册模式', 'Roster Mode') : t('通用模式', 'Generic Mode')}</td>
               <td>
                 {#if session.isActive}
-                  进行中
+                  {t('进行中', 'Active')}
                 {:else if session.needsExport}
-                  待导出
+                  {t('待导出', 'Pending Export')}
                 {:else}
-                  已归档
+                  {t('已归档', 'Archived')}
                 {/if}
               </td>
               <td>
-                <a href={`/client/records/${session.id}`} use:link use:active>打开详情</a>
+                <a href={`/client/records/${session.id}`} use:link use:active>{t('打开详情', 'Open Detail')}</a>
               </td>
             </tr>
           {/each}
         {:else}
           <tr>
-            <td colspan="6" class="empty-cell">当前筛选条件下没有档案记录。</td>
+            <td colspan="6" class="empty-cell">{t('当前筛选条件下没有档案记录。', 'No archive records match the current filters.')}</td>
           </tr>
         {/if}
       </tbody>

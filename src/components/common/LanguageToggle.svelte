@@ -41,13 +41,8 @@
     line-height: 1.1;
   }
 
-  .toggle-copy strong,
-  .toggle-copy small {
+  .toggle-copy strong {
     display: block;
-  }
-
-  .toggle-copy small {
-    color: #667085;
   }
 
   .toggle-track {

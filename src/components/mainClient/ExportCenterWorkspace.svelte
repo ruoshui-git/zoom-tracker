@@ -51,7 +51,7 @@
 
   async function exportSelectedSession() {
     if (!selectedSessionId) {
-      errorMessage = '请先选择要导出的会话。';
+      errorMessage = t('请先选择要导出的会话。', 'Select a session to export first.');
       statusMessage = '';
       return;
     }
@@ -68,7 +68,10 @@
         includeSnapshotCsv,
       });
       generatedFiles = result.filenames;
-      statusMessage = '导出文件已上传，并尝试打开 Zoom 下载页。若其中某个文件没有弹出，可在下方重新打开。';
+      statusMessage = t(
+        '导出文件已上传，并尝试打开 Zoom 下载页。若其中某个文件没有弹出，可在下方重新打开。',
+        'Export files were uploaded and the Zoom download page was opened. If a file did not pop up, reopen it below.'
+      );
     } catch (error) {
       console.error(error);
       generatedFiles = [];
@@ -81,7 +84,7 @@
         includeSummaryCsv,
         includeSnapshotCsv,
       });
-      errorMessage = `导出失败：${message}`;
+      errorMessage = `${t('导出失败：', 'Export failed: ')}${message}`;
     } finally {
       isBusy = false;
     }
@@ -116,10 +119,12 @@
       }
 
       removeFailedExportAttempt(failed.id);
-      statusMessage = '失败导出已重试，新的文件已经重新上传。';
+      statusMessage = t('失败导出已重试，新的文件已经重新上传。', 'The failed export was retried and fresh files were uploaded.');
     } catch (error) {
       console.error(error);
-      errorMessage = `重试失败：${error instanceof Error ? error.message : String(error)}`;
+      errorMessage = `${t('重试失败：', 'Retry failed: ')}${
+        error instanceof Error ? error.message : String(error)
+      }`;
     } finally {
       isBusy = false;
     }
@@ -131,7 +136,7 @@
     downloadUrl?: string;
   }) {
     if (!file.downloadUrl) {
-      markExportArtifactFailed(file.id, '下载链接不存在，请重新导出。');
+      markExportArtifactFailed(file.id, t('下载链接不存在，请重新导出。', 'The download link is missing. Please export again.'));
       return;
     }
 
@@ -139,12 +144,12 @@
       markExportArtifactOpening(file.id);
       await openDownloadUrl(file.downloadUrl);
       markExportArtifactOpened(file.id);
-      statusMessage = `${file.filename} 的下载页已重新打开。`;
+      statusMessage = `${file.filename} ${t('的下载页已重新打开。', 'download page reopened.')}`;
     } catch (error) {
       console.error(error);
       const message = error instanceof Error ? error.message : String(error);
       markExportArtifactFailed(file.id, message);
-      errorMessage = `打开下载页失败：${message}`;
+      errorMessage = `${t('打开下载页失败：', 'Failed to open download page: ')}${message}`;
     }
   }
 
@@ -155,15 +160,15 @@
   function getStatusLabel(status: string) {
     switch (status) {
       case 'uploading':
-        return '上传中';
+        return t('上传中', 'Uploading');
       case 'ready':
-        return '待打开';
+        return t('待打开', 'Ready');
       case 'opening':
-        return '打开中';
+        return t('打开中', 'Opening');
       case 'opened':
-        return '已打开';
+        return t('已打开', 'Opened');
       case 'failed':
-        return '失败';
+        return t('失败', 'Failed');
       default:
         return status;
     }
@@ -181,15 +186,15 @@
 
   <div class="summary-grid">
     <article class="summary-card">
-      <strong>未完成</strong>
+      <strong>{t('未完成', 'Pending')}</strong>
       <span>{$pendingExportFiles.length}</span>
     </article>
     <article class="summary-card">
-      <strong>已打开</strong>
+      <strong>{t('已打开', 'Opened')}</strong>
       <span>{$completedExportFiles.length}</span>
     </article>
     <article class="summary-card warn">
-      <strong>批量失败</strong>
+      <strong>{t('批量失败', 'Batch Failures')}</strong>
       <span>{$failedExportAttempts.length}</span>
     </article>
   </div>
@@ -197,20 +202,20 @@
   <section class="subpanel">
     <div class="subpanel-header">
       <div>
-        <h3>生成会话导出包</h3>
-        <p>系统会把每个导出文件上传到 Worker，并直接打开 Zoom 可访问的下载页。</p>
+        <h3>{t('生成会话导出包', 'Build Session Export Package')}</h3>
+        <p>{t('系统会把每个导出文件上传到 Worker，并直接打开 Zoom 可访问的下载页。', 'Each export file is uploaded to the worker and opened through a Zoom-accessible download page.')}</p>
       </div>
     </div>
 
     <div class="toolbar">
       <label class="wide-field">
-        选择会话
+        {t('选择会话', 'Select Session')}
         <select bind:value={selectedSessionId}>
-          <option value="">请选择</option>
+          <option value="">{t('请选择', 'Please choose')}</option>
           {#each $sessionRecords ?? [] as session}
             <option value={String(session.id)}>
-              {(session.needsExport ? '待导出 / ' : '') +
-                (session.meetingTopic ?? '未命名会议') +
+              {(session.needsExport ? `${t('待导出', 'Pending Export')} / ` : '') +
+                (session.meetingTopic ?? t('未命名会议', 'Untitled Meeting')) +
                 ' / ' +
                 session.sessionId}
             </option>
@@ -220,31 +225,31 @@
 
       <label class="checkbox-row">
         <input bind:checked={includeJson} type="checkbox" />
-        <span>JSON 档案</span>
+        <span>{t('JSON 档案', 'JSON Archive')}</span>
       </label>
       <label class="checkbox-row">
         <input bind:checked={includeSummaryCsv} type="checkbox" />
-        <span>汇总 CSV</span>
+        <span>{t('汇总 CSV', 'Summary CSV')}</span>
       </label>
       <label class="checkbox-row">
         <input bind:checked={includeSnapshotCsv} type="checkbox" />
-        <span>快照 CSV</span>
+        <span>{t('快照 CSV', 'Snapshot CSV')}</span>
       </label>
 
-      <button type="button" onclick={exportSelectedSession} disabled={isBusy}>生成导出包</button>
+      <button type="button" onclick={exportSelectedSession} disabled={isBusy}>{t('生成导出包', 'Build Export Package')}</button>
     </div>
   </section>
 
   <section class="subpanel">
     <div class="subpanel-header">
       <div>
-        <h3>共享导出状态</h3>
-        <p>下载链接大约 5 分钟后过期；如果已经过期，请重新导出一次。</p>
+        <h3>{t('共享导出状态', 'Shared Export State')}</h3>
+        <p>{t('下载链接大约 5 分钟后过期；如果已经过期，请重新导出一次。', 'Download links expire after about 5 minutes. If a link has expired, export again.')}</p>
       </div>
       <div class="button-row">
-        <button type="button" onclick={clearPendingExportFiles}>清空未完成</button>
-        <button type="button" onclick={clearCompletedExportFiles}>清空已打开</button>
-        <button type="button" onclick={clearFailedExportAttempts}>清空失败记录</button>
+        <button type="button" onclick={clearPendingExportFiles}>{t('清空未完成', 'Clear Pending')}</button>
+        <button type="button" onclick={clearCompletedExportFiles}>{t('清空已打开', 'Clear Opened')}</button>
+        <button type="button" onclick={clearFailedExportAttempts}>{t('清空失败记录', 'Clear Failures')}</button>
       </div>
     </div>
 
@@ -265,8 +270,8 @@
 
     {#if activeUploads.length > 0}
       <div class="section-header">
-        <h4>当前文件</h4>
-        <span>{activeUploads.length} 个</span>
+        <h4>{t('当前文件', 'Current Files')}</h4>
+        <span>{activeUploads.length} {t('个', 'files')}</span>
       </div>
       <ul class="record-list">
         {#each activeUploads as file}
@@ -283,10 +288,10 @@
                   onclick={() => reopenFile(file)}
                   disabled={file.status === 'uploading' || file.status === 'opening'}
                 >
-                  {file.status === 'opening' ? '打开中…' : '打开下载页'}
+                  {file.status === 'opening' ? t('打开中…', 'Opening...') : t('打开下载页', 'Open Download Page')}
                 </button>
               {/if}
-              <button type="button" onclick={() => removeExportArtifact(file.id)}>移除</button>
+              <button type="button" onclick={() => removeExportArtifact(file.id)}>{t('移除', 'Remove')}</button>
             </div>
           </li>
         {/each}
@@ -295,8 +300,8 @@
 
     {#if $completedExportFiles.length > 0}
       <div class="section-header">
-        <h4>已打开下载页</h4>
-        <span>{$completedExportFiles.length} 个</span>
+        <h4>{t('已打开下载页', 'Opened Downloads')}</h4>
+        <span>{$completedExportFiles.length} {t('个', 'files')}</span>
       </div>
       <ul class="record-list">
         {#each $completedExportFiles as file}
@@ -307,8 +312,8 @@
               <p class="status-pill">{getStatusLabel(file.status)}</p>
             </div>
             <div class="button-row">
-              <button type="button" onclick={() => reopenFile(file)}>再次打开</button>
-              <button type="button" onclick={() => removeExportArtifact(file.id)}>移除</button>
+              <button type="button" onclick={() => reopenFile(file)}>{t('再次打开', 'Open Again')}</button>
+              <button type="button" onclick={() => removeExportArtifact(file.id)}>{t('移除', 'Remove')}</button>
             </div>
           </li>
         {/each}
@@ -317,8 +322,8 @@
 
     {#if fileFailures.length > 0}
       <div class="section-header">
-        <h4>文件级失败</h4>
-        <span>{fileFailures.length} 个</span>
+        <h4>{t('文件级失败', 'File-Level Failures')}</h4>
+        <span>{fileFailures.length} {t('个', 'files')}</span>
       </div>
       <ul class="record-list">
         {#each fileFailures as file}
@@ -326,13 +331,13 @@
             <div>
               <strong>{file.filename}</strong>
               <p>{formatDateTime(file.createdAt)}</p>
-              <p>{file.errorMessage ?? '未知错误'}</p>
+              <p>{file.errorMessage ?? t('未知错误', 'Unknown error')}</p>
             </div>
             <div class="button-row">
               {#if file.downloadUrl}
-                <button type="button" onclick={() => reopenFile(file)}>重新打开</button>
+                <button type="button" onclick={() => reopenFile(file)}>{t('重新打开', 'Reopen')}</button>
               {/if}
-              <button type="button" onclick={() => removeExportArtifact(file.id)}>移除</button>
+              <button type="button" onclick={() => removeExportArtifact(file.id)}>{t('移除', 'Remove')}</button>
             </div>
           </li>
         {/each}
@@ -341,23 +346,23 @@
 
     {#if $failedExportAttempts.length > 0}
       <div class="section-header">
-        <h4>批量失败记录与重试</h4>
-        <span>{$failedExportAttempts.length} 个</span>
+        <h4>{t('批量失败记录与重试', 'Batch Failures And Retry')}</h4>
+        <span>{$failedExportAttempts.length} {t('个', 'items')}</span>
       </div>
       <ul class="record-list">
         {#each $failedExportAttempts as failed}
           <li class="record-item failed">
             <div>
-              <strong>{failed.kind === 'session-package' ? '会话导出失败' : '配置导出失败'}</strong>
+              <strong>{failed.kind === 'session-package' ? t('会话导出失败', 'Session Export Failed') : t('配置导出失败', 'Config Export Failed')}</strong>
               <p>{formatDateTime(failed.createdAt)}</p>
               <p>{failed.errorMessage}</p>
             </div>
             <div class="button-row">
               <button type="button" onclick={() => retryFailedExport(failed.id)} disabled={isBusy}>
-                重试
+                {t('重试', 'Retry')}
               </button>
               <button type="button" onclick={() => removeFailedExportAttempt(failed.id)}>
-                移除
+                {t('移除', 'Remove')}
               </button>
             </div>
           </li>
