@@ -1,5 +1,6 @@
 <script lang="ts">
-  import type { SessionAnalyticsResult } from '../../lib/new-app/contracts';
+  import { DateTime } from 'luxon';
+  import type { ArchiveAnalyticsResult } from '../../lib/new-app/contracts';
   import { NEW_APP_VIEW_REGISTRY } from '../../lib/new-app/contracts';
   import { frontendArchitecture } from '../../lib/new-app/frontend-architecture';
   import { sessionListQuery } from '../../lib/repository';
@@ -12,15 +13,71 @@
 
   const sessionRecords = sessionListQuery;
 
-  let selectedSessionId = $state('');
-  let analytics = $state<SessionAnalyticsResult | null>(null);
+  let searchText = $state('');
+  let modeFilter = $state<'all' | 'generic' | 'roster'>('all');
+  let exportFilter = $state<'all' | 'needs-export' | 'archived'>('all');
+  let selectedSessionIds = $state<number[]>([]);
+  let analytics = $state<ArchiveAnalyticsResult | null>(null);
   let isBusy = $state(false);
   let errorMessage = $state('');
 
-  async function loadAnalytics() {
-    if (!selectedSessionId) {
+  let filteredSessions = $derived.by(() => {
+    const keyword = searchText.trim().toLowerCase();
+    return ($sessionRecords ?? []).filter((session) => {
+      const matchesKeyword =
+        !keyword ||
+        session.sessionId.toLowerCase().includes(keyword) ||
+        (session.meetingTopic ?? '').toLowerCase().includes(keyword) ||
+        (session.meetingId ?? '').toLowerCase().includes(keyword);
+      const matchesMode = modeFilter === 'all' || session.mode === modeFilter;
+      const matchesExport =
+        exportFilter === 'all' ||
+        (exportFilter === 'needs-export' && session.needsExport) ||
+        (exportFilter === 'archived' && !session.needsExport);
+      return matchesKeyword && matchesMode && matchesExport;
+    });
+  });
+
+  function isSelected(id?: number) {
+    return typeof id === 'number' && selectedSessionIds.includes(id);
+  }
+
+  function toggleSelection(id?: number, checked = false) {
+    if (typeof id !== 'number') {
+      return;
+    }
+
+    if (checked) {
+      selectedSessionIds = [...new Set([...selectedSessionIds, id])];
+      return;
+    }
+
+    selectedSessionIds = selectedSessionIds.filter((value) => value !== id);
+  }
+
+  function selectFilteredSessions() {
+    selectedSessionIds = filteredSessions
+      .map((session) => session.id)
+      .filter((id): id is number => typeof id === 'number');
+  }
+
+  function selectRecentSessions() {
+    selectedSessionIds = filteredSessions
+      .slice(0, 5)
+      .map((session) => session.id)
+      .filter((id): id is number => typeof id === 'number');
+  }
+
+  function clearSelection() {
+    selectedSessionIds = [];
+    analytics = null;
+    errorMessage = '';
+  }
+
+  async function runAnalytics() {
+    if (selectedSessionIds.length === 0) {
       analytics = null;
-      errorMessage = '请先选择一份会话档案。';
+      errorMessage = '请先选择至少一份会话档案。';
       return;
     }
 
@@ -28,8 +85,8 @@
     errorMessage = '';
 
     try {
-      analytics = await frontendArchitecture.computeSessionAnalytics({
-        sessionId: Number(selectedSessionId),
+      analytics = await frontendArchitecture.computeArchiveAnalytics({
+        sessionIds: selectedSessionIds,
       });
     } catch (error) {
       console.error(error);
@@ -38,6 +95,13 @@
     } finally {
       isBusy = false;
     }
+  }
+
+  function formatDateTime(value?: string) {
+    if (!value) {
+      return '未结束';
+    }
+    return DateTime.fromISO(value).toFormat('yyyy-LL-dd HH:mm:ss');
   }
 </script>
 
@@ -52,46 +116,176 @@
 
   <div class="toolbar">
     <label>
-      选择会话
-      <select bind:value={selectedSessionId}>
-        <option value="">请选择</option>
-        {#each $sessionRecords ?? [] as session}
-          <option value={String(session.id)}>
-            {(session.meetingTopic ?? '未命名会议') + ' / ' + session.sessionId}
-          </option>
-        {/each}
+      搜索
+      <input bind:value={searchText} type="text" placeholder="会议主题 / 会议号 / 会话编号" />
+    </label>
+
+    <label>
+      模式
+      <select bind:value={modeFilter}>
+        <option value="all">全部模式</option>
+        <option value="generic">通用模式</option>
+        <option value="roster">花名册模式</option>
       </select>
     </label>
 
-    <button type="button" onclick={loadAnalytics} disabled={isBusy}>计算本次统计</button>
+    <label>
+      导出状态
+      <select bind:value={exportFilter}>
+        <option value="all">全部状态</option>
+        <option value="needs-export">待导出</option>
+        <option value="archived">已归档</option>
+      </select>
+    </label>
+
+    <div class="mini-actions">
+      <button type="button" onclick={selectRecentSessions}>选择最近 5 场</button>
+      <button type="button" onclick={selectFilteredSessions}>选择当前筛选结果</button>
+      <button type="button" onclick={clearSelection}>清空</button>
+      <button type="button" onclick={runAnalytics} disabled={isBusy}>
+        计算 {selectedSessionIds.length} 场统计
+      </button>
+    </div>
   </div>
 
   {#if errorMessage}
     <p class="error-message">{errorMessage}</p>
   {/if}
 
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">选择</th>
+          <th scope="col">会话</th>
+          <th scope="col">开始</th>
+          <th scope="col">模式</th>
+          <th scope="col">导出状态</th>
+          <th scope="col">统计行</th>
+        </tr>
+      </thead>
+      <tbody>
+        {#if filteredSessions.length > 0}
+          {#each filteredSessions as session}
+            <tr>
+              <td>
+                <input
+                  type="checkbox"
+                  checked={isSelected(session.id)}
+                  onchange={(event) =>
+                    toggleSelection(session.id, (event.currentTarget as HTMLInputElement).checked)}
+                />
+              </td>
+              <td>
+                <strong>{session.meetingTopic ?? '未命名会议'}</strong>
+                <div class="cell-note">{session.sessionId}</div>
+              </td>
+              <td>{formatDateTime(session.startedAt)}</td>
+              <td>{session.mode === 'roster' ? '花名册模式' : '通用模式'}</td>
+              <td>{session.needsExport ? '待导出' : '已归档'}</td>
+              <td>{session.derivedRows.length}</td>
+            </tr>
+          {/each}
+        {:else}
+          <tr>
+            <td colspan="6" class="empty-cell">当前筛选条件下没有会话档案。</td>
+          </tr>
+        {/if}
+      </tbody>
+    </table>
+  </div>
+
   {#if analytics}
     <div class="summary-grid">
       <article class="summary-card">
-        <strong>迟到</strong>
-        <span>{analytics.lateCount}</span>
+        <strong>统计会话数</strong>
+        <span>{analytics.sessionCount}</span>
       </article>
       <article class="summary-card">
-        <strong>缺席</strong>
-        <span>{analytics.missingCount}</span>
+        <strong>累计统计行</strong>
+        <span>{analytics.totals.totalRows}</span>
+      </article>
+      <article class="summary-card warn">
+        <strong>缺席 + 迟到</strong>
+        <span>{analytics.totals.missingCount + analytics.totals.lateCount}</span>
+      </article>
+      <article class="summary-card warn">
+        <strong>未匹配</strong>
+        <span>{analytics.totals.unmatchedCount}</span>
       </article>
       <article class="summary-card">
         <strong>来宾</strong>
-        <span>{analytics.guestCount}</span>
+        <span>{analytics.totals.guestCount}</span>
       </article>
       <article class="summary-card">
-        <strong>未匹配</strong>
-        <span>{analytics.unmatchedCount}</span>
+        <strong>待导出会话</strong>
+        <span>{analytics.totals.needsExportCount}</span>
       </article>
-      <article class="summary-card warn">
+    </div>
+
+    <div class="summary-grid compact">
+      <article class="summary-card">
+        <strong>通用模式</strong>
+        <span>{analytics.modeBreakdown.generic}</span>
+      </article>
+      <article class="summary-card">
+        <strong>花名册模式</strong>
+        <span>{analytics.modeBreakdown.roster}</span>
+      </article>
+      <article class="summary-card">
         <strong>久离后返回</strong>
-        <span>{analytics.returnAfterAbsenceCount}</span>
+        <span>{analytics.totals.returnAfterAbsenceCount}</span>
       </article>
+      <article class="summary-card">
+        <strong>早退 / 离开</strong>
+        <span>{analytics.totals.leftEarlyCount}</span>
+      </article>
+      <article class="summary-card">
+        <strong>手动快照</strong>
+        <span>{analytics.totals.snapshotCount}</span>
+      </article>
+      <article class="summary-card">
+        <strong>人工判定</strong>
+        <span>{analytics.totals.decisionCount}</span>
+      </article>
+    </div>
+
+    <div class="table-wrap analytics-table">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">会话</th>
+            <th scope="col">模式</th>
+            <th scope="col">统计行</th>
+            <th scope="col">缺席</th>
+            <th scope="col">迟到</th>
+            <th scope="col">未匹配</th>
+            <th scope="col">来宾</th>
+            <th scope="col">快照</th>
+            <th scope="col">判定</th>
+            <th scope="col">导出</th>
+          </tr>
+        </thead>
+        <tbody>
+          {#each analytics.summaries as summary}
+            <tr>
+              <td>
+                <strong>{summary.meetingLabel}</strong>
+                <div class="cell-note">{summary.sessionKey}</div>
+              </td>
+              <td>{summary.mode === 'roster' ? '花名册模式' : '通用模式'}</td>
+              <td>{summary.totalRows}</td>
+              <td>{summary.missingCount}</td>
+              <td>{summary.lateCount}</td>
+              <td>{summary.unmatchedCount}</td>
+              <td>{summary.guestCount}</td>
+              <td>{summary.snapshotCount}</td>
+              <td>{summary.decisionCount}</td>
+              <td>{summary.needsExport ? '待导出' : '已归档'}</td>
+            </tr>
+          {/each}
+        </tbody>
+      </table>
     </div>
   {/if}
 </section>
@@ -107,7 +301,8 @@
   }
 
   .workspace-header,
-  .toolbar {
+  .toolbar,
+  .mini-actions {
     display: flex;
     gap: 0.75rem;
     flex-wrap: wrap;
@@ -142,6 +337,7 @@
     gap: 0.35rem;
   }
 
+  input,
   select,
   button {
     color: #1f2937;
@@ -153,11 +349,49 @@
     color: #b42318;
   }
 
+  .table-wrap {
+    margin-top: 1rem;
+    overflow-x: auto;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    background: #ffffff;
+    color: #1f2937;
+  }
+
+  th,
+  td {
+    padding: 0.55rem;
+    border: 1px solid #e5e7eb;
+    vertical-align: top;
+  }
+
+  th {
+    background: #f8fafc;
+  }
+
+  .cell-note {
+    margin-top: 0.2rem;
+    color: #667085;
+    font-size: 0.86rem;
+  }
+
+  .empty-cell {
+    text-align: center;
+    color: #667085;
+  }
+
   .summary-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
     gap: 0.75rem;
     margin-top: 1rem;
+  }
+
+  .summary-grid.compact {
+    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
   }
 
   .summary-card {

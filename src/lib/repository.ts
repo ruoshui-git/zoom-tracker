@@ -112,6 +112,44 @@ export interface SessionAnalyticsSummary {
   guestCount: number;
   unmatchedCount: number;
   returnAfterAbsenceCount: number;
+  leftEarlyCount: number;
+}
+
+export interface ArchiveAnalyticsSessionSummary extends SessionAnalyticsSummary {
+  sessionRecordId: number;
+  sessionKey: string;
+  meetingLabel: string;
+  startedAt: string;
+  endedAt?: string;
+  mode: SessionMode;
+  totalRows: number;
+  snapshotCount: number;
+  decisionCount: number;
+  rawEventCount: number;
+  needsExport: boolean;
+}
+
+export interface ArchiveAnalyticsSummary {
+  sessionIds: number[];
+  sessionCount: number;
+  totals: {
+    totalRows: number;
+    lateCount: number;
+    missingCount: number;
+    guestCount: number;
+    unmatchedCount: number;
+    returnAfterAbsenceCount: number;
+    leftEarlyCount: number;
+    snapshotCount: number;
+    decisionCount: number;
+    rawEventCount: number;
+    needsExportCount: number;
+  };
+  modeBreakdown: {
+    generic: number;
+    roster: number;
+  };
+  summaries: ArchiveAnalyticsSessionSummary[];
 }
 
 export interface SessionExportOptions {
@@ -643,6 +681,19 @@ export async function getSessionById(id: number) {
   return db.sessions.get(id);
 }
 
+function countSessionAnalytics(rows: AttendanceRow[]) {
+  return {
+    lateCount: rows.filter((row) => row.currentStatus === 'late').length,
+    missingCount: rows.filter((row) => row.currentStatus === 'missing').length,
+    guestCount: rows.filter((row) => row.matchStatus === 'guest').length,
+    unmatchedCount: rows.filter((row) => row.matchStatus === 'unmatched').length,
+    returnAfterAbsenceCount: rows.filter(
+      (row) => row.currentStatus === 'returnedAfterLongAbsence'
+    ).length,
+    leftEarlyCount: rows.filter((row) => row.currentStatus === 'leftEarly').length,
+  };
+}
+
 export async function computeSessionAnalyticsSummary(
   sessionId: number
 ): Promise<SessionAnalyticsSummary> {
@@ -653,13 +704,85 @@ export async function computeSessionAnalyticsSummary(
 
   return {
     sessionId,
-    lateCount: session.derivedRows.filter((row) => row.currentStatus === 'late').length,
-    missingCount: session.derivedRows.filter((row) => row.currentStatus === 'missing').length,
-    guestCount: session.derivedRows.filter((row) => row.matchStatus === 'guest').length,
-    unmatchedCount: session.derivedRows.filter((row) => row.matchStatus === 'unmatched').length,
-    returnAfterAbsenceCount: session.derivedRows.filter(
-      (row) => row.currentStatus === 'returnedAfterLongAbsence'
-    ).length,
+    ...countSessionAnalytics(session.derivedRows),
+  };
+}
+
+export async function computeArchiveAnalyticsSummary(
+  sessionIds: number[]
+): Promise<ArchiveAnalyticsSummary> {
+  const uniqueSessionIds = [...new Set(sessionIds)].filter((id) => Number.isInteger(id));
+  const sessions = await db.sessions.toArray();
+  const selectedSessions =
+    uniqueSessionIds.length > 0
+      ? sessions.filter((session) => session.id && uniqueSessionIds.includes(Number(session.id)))
+      : sessions;
+
+  const summaries = selectedSessions
+    .filter((session): session is SessionRecord & { id: number } => typeof session.id === 'number')
+    .map((session) => {
+      const analytics = countSessionAnalytics(session.derivedRows);
+      return {
+        sessionId: session.id,
+        sessionRecordId: session.id,
+        sessionKey: session.sessionId,
+        meetingLabel: session.meetingTopic ?? session.sessionId,
+        startedAt: session.startedAt,
+        endedAt: session.endedAt,
+        mode: session.mode,
+        totalRows: session.derivedRows.length,
+        snapshotCount: session.manualSnapshots.length,
+        decisionCount: session.reconciliationDecisions.length,
+        rawEventCount: session.rawEvents.length,
+        needsExport: session.needsExport,
+        ...analytics,
+      } satisfies ArchiveAnalyticsSessionSummary;
+    })
+    .sort((left, right) => right.startedAt.localeCompare(left.startedAt));
+
+  return {
+    sessionIds: summaries.map((summary) => summary.sessionId),
+    sessionCount: summaries.length,
+    totals: summaries.reduce(
+      (totals, summary) => ({
+        totalRows: totals.totalRows + summary.totalRows,
+        lateCount: totals.lateCount + summary.lateCount,
+        missingCount: totals.missingCount + summary.missingCount,
+        guestCount: totals.guestCount + summary.guestCount,
+        unmatchedCount: totals.unmatchedCount + summary.unmatchedCount,
+        returnAfterAbsenceCount:
+          totals.returnAfterAbsenceCount + summary.returnAfterAbsenceCount,
+        leftEarlyCount: totals.leftEarlyCount + summary.leftEarlyCount,
+        snapshotCount: totals.snapshotCount + summary.snapshotCount,
+        decisionCount: totals.decisionCount + summary.decisionCount,
+        rawEventCount: totals.rawEventCount + summary.rawEventCount,
+        needsExportCount: totals.needsExportCount + (summary.needsExport ? 1 : 0),
+      }),
+      {
+        totalRows: 0,
+        lateCount: 0,
+        missingCount: 0,
+        guestCount: 0,
+        unmatchedCount: 0,
+        returnAfterAbsenceCount: 0,
+        leftEarlyCount: 0,
+        snapshotCount: 0,
+        decisionCount: 0,
+        rawEventCount: 0,
+        needsExportCount: 0,
+      }
+    ),
+    modeBreakdown: summaries.reduce(
+      (counts, summary) => ({
+        generic: counts.generic + (summary.mode === 'generic' ? 1 : 0),
+        roster: counts.roster + (summary.mode === 'roster' ? 1 : 0),
+      }),
+      {
+        generic: 0,
+        roster: 0,
+      }
+    ),
+    summaries,
   };
 }
 

@@ -1,4 +1,6 @@
 import type {
+  ArchiveAnalyticsRequest,
+  ArchiveAnalyticsResult,
   AliasBatchActionRequest,
   AliasBatchActionResult,
   ConfigImportPreviewRequest,
@@ -12,6 +14,7 @@ import type {
 import { NEW_APP_VIEW_REGISTRY } from './contracts';
 import {
   applyAliasBatchMutation,
+  computeArchiveAnalyticsSummary,
   computeSessionAnalyticsSummary,
   prepareSessionExportArtifacts,
   previewConfigImportText,
@@ -33,6 +36,9 @@ export function createFrontendArchitecture(): NewAppFrontendArchitecture {
     computeSessionAnalytics: async (
       request: SessionAnalyticsRequest
     ): Promise<SessionAnalyticsResult> => computeSessionAnalyticsSummary(request.sessionId),
+    computeArchiveAnalytics: async (
+      request: ArchiveAnalyticsRequest
+    ): Promise<ArchiveAnalyticsResult> => computeArchiveAnalyticsSummary(request.sessionIds),
     prepareExportPackage: async (
       request: ExportPackageRequest
     ): Promise<ExportPackageResult> => prepareSessionExportArtifacts(request),

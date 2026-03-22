@@ -53,6 +53,48 @@ export interface SessionAnalyticsResult {
   guestCount: number;
   unmatchedCount: number;
   returnAfterAbsenceCount: number;
+  leftEarlyCount: number;
+}
+
+export interface ArchiveAnalyticsRequest {
+  sessionIds: number[];
+}
+
+export interface ArchiveAnalyticsSessionSummary extends SessionAnalyticsResult {
+  sessionRecordId: number;
+  sessionKey: string;
+  meetingLabel: string;
+  startedAt: string;
+  endedAt?: string;
+  mode: 'generic' | 'roster';
+  totalRows: number;
+  snapshotCount: number;
+  decisionCount: number;
+  rawEventCount: number;
+  needsExport: boolean;
+}
+
+export interface ArchiveAnalyticsResult {
+  sessionIds: number[];
+  sessionCount: number;
+  totals: {
+    totalRows: number;
+    lateCount: number;
+    missingCount: number;
+    guestCount: number;
+    unmatchedCount: number;
+    returnAfterAbsenceCount: number;
+    leftEarlyCount: number;
+    snapshotCount: number;
+    decisionCount: number;
+    rawEventCount: number;
+    needsExportCount: number;
+  };
+  modeBreakdown: {
+    generic: number;
+    roster: number;
+  };
+  summaries: ArchiveAnalyticsSessionSummary[];
 }
 
 export interface ExportPackageRequest {
@@ -72,6 +114,7 @@ export interface NewAppFrontendArchitecture {
   previewConfigImport(request: ConfigImportPreviewRequest): Promise<ConfigImportPreviewResult>;
   applyAliasBatchAction(request: AliasBatchActionRequest): Promise<AliasBatchActionResult>;
   computeSessionAnalytics(request: SessionAnalyticsRequest): Promise<SessionAnalyticsResult>;
+  computeArchiveAnalytics(request: ArchiveAnalyticsRequest): Promise<ArchiveAnalyticsResult>;
   prepareExportPackage(request: ExportPackageRequest): Promise<ExportPackageResult>;
 }
 
