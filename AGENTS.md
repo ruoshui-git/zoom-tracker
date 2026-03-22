@@ -121,6 +121,11 @@ Completed in the repo so far:
   - if no roster is loaded, roster-only controls and summaries are hidden or collapsed by default
   - the live dashboard now suppresses roster-only reconciliation counts/columns when running in generic mode
   - the standalone meeting operations workspace now avoids showing unusable roster-specific buttons/cards in generic mode
+- Meeting-side dashboard responsibilities are now more clearly separated
+  - [src/components/meeting/LiveSessionDashboard.svelte](src/components/meeting/LiveSessionDashboard.svelte) is now the primary live attendance/reconciliation surface
+  - [src/components/meeting/MeetingOperationsWorkspace.svelte](src/components/meeting/MeetingOperationsWorkspace.svelte) is now focused on quick actions, alerts, recent events, and profile/mode controls rather than duplicating the main dashboard summary
+  - in generic mode, the reconciliation panel is hidden entirely instead of showing a placeholder explanation
+  - the meeting operations workspace now uses shared session-mode label helpers so the `通用模式` / `花名册模式` text switches correctly with the UI language
 - Added active meeting reconciliation actions backed by [src/lib/repository.ts](src/lib/repository.ts)
   - manual match to roster person
   - mark Zoom name as guest

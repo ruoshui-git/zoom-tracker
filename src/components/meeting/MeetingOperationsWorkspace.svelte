@@ -12,6 +12,7 @@
     uiLanguage,
   } from '../../lib/i18n';
   import { NEW_APP_VIEW_REGISTRY } from '../../lib/new-app/contracts';
+  import { getSessionModeLabel } from '../../lib/session-labels';
 
   type WorkspaceEvent = {
     id: string;
@@ -127,45 +128,17 @@
   </div>
 
   {#if session}
-    <div class="summary-grid">
-      <article class="summary-card">
-        <strong>{t('当前会话', 'Current Session')}</strong>
-        <span>{session.sessionId}</span>
-      </article>
-      <article class="summary-card">
-        <strong>{t('会议主题', 'Meeting Topic')}</strong>
-        <span>{session.meetingTopic ?? t('未命名会议', 'Untitled Meeting')}</span>
-      </article>
-      <article class="summary-card good">
-        <strong>{t('当前在会', 'Currently Present')}</strong>
-        <span>{summary.present}</span>
-      </article>
-      {#if isRosterMode}
-        <article class="summary-card warn">
-          <strong>{t('未匹配', 'Unmatched')}</strong>
-          <span>{summary.unmatched}</span>
-        </article>
-        <article class="summary-card warn">
-          <strong>{t('缺席 / 迟到', 'Missing / Late')}</strong>
-          <span>{summary.missing + summary.late}</span>
-        </article>
-      {:else}
-        <article class="summary-card">
-          <strong>{t('工作模式', 'Operating Mode')}</strong>
-          <span>{t('通用模式', 'Generic Mode')}</span>
-        </article>
-      {/if}
-      <article class="summary-card">
-        <strong>{t('启动时间', 'Started At')}</strong>
-        <span>{formatTimestamp(session.startedAt)}</span>
-      </article>
-    </div>
-
     <section class="command-panel">
       <div class="command-header">
         <h3>{t('快捷操作', 'Quick Actions')}</h3>
-        <span>{session.mode === 'roster' ? t('花名册模式', 'Roster Mode') : t('通用模式', 'Generic Mode')}</span>
+        <span>{getSessionModeLabel(session.mode, $uiLanguage)}</span>
       </div>
+
+      <p class="command-meta">
+        {t('会话编号：', 'Session ID: ')}{session.sessionId} ·
+        {t('会议主题：', 'Meeting Topic: ')}{session.meetingTopic ?? t('未命名会议', 'Untitled Meeting')} ·
+        {t('启动时间：', 'Started At: ')}{formatTimestamp(session.startedAt)}
+      </p>
 
       <div class="button-row">
         {#if hasRosterLoaded}
@@ -316,22 +289,16 @@
     color: #475467;
   }
 
-  .summary-grid,
   .workspace-grid {
     display: grid;
     gap: 0.75rem;
     margin-top: 1rem;
   }
 
-  .summary-grid {
-    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  }
-
   .workspace-grid {
     grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
   }
 
-  .summary-card,
   .command-panel,
   .subpanel,
   .empty-state {
@@ -339,23 +306,6 @@
     border-radius: 12px;
     background: #fdfefe;
     color: #1f2937;
-  }
-
-  .summary-card {
-    display: flex;
-    flex-direction: column;
-    gap: 0.3rem;
-    padding: 0.8rem;
-  }
-
-  .summary-card.good {
-    background: #effaf3;
-    border-color: #b7e1c2;
-  }
-
-  .summary-card.warn {
-    background: #fff8e8;
-    border-color: #edd39c;
   }
 
   .command-panel,
@@ -367,6 +317,12 @@
 
   .button-row {
     margin-top: 0.9rem;
+  }
+
+  .command-meta {
+    margin: 0.6rem 0 0;
+    color: #667085;
+    font-size: 0.92rem;
   }
 
   .button-row button.active {

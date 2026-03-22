@@ -214,7 +214,7 @@
             <strong>{item.zoomName}</strong>
             <span>
               {t('已出现', 'Seen')} {item.participantCount} {t('次', 'times')} · {t('当前判定', 'Current match')}
-              {getMatchStatusLabel(item.match.matchStatus)}
+              {getMatchStatusLabel(item.match.matchStatus, $uiLanguage)}
             </span>
             {#if item.match.people?.length}
               <span>{t('候选人：', 'Candidates: ')}{item.match.people.map((person) => person.canonicalName).join(' / ')}</span>

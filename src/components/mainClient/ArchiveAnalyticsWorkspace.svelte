@@ -513,8 +513,8 @@
                       <div class="cell-note">{formatDateTime(row.startedAt)}</div>
                     </td>
                     <td>{row.mode === 'roster' ? t('花名册模式', 'Roster Mode') : t('通用模式', 'Generic Mode')}</td>
-                    <td>{getLiveStatusLabel(row.currentStatus)}</td>
-                    <td>{getMatchStatusLabel(row.matchStatus)}</td>
+                    <td>{getLiveStatusLabel(row.currentStatus, $uiLanguage)}</td>
+                    <td>{getMatchStatusLabel(row.matchStatus, $uiLanguage)}</td>
                     <td>
                       {row.zoomNames}
                       {#if row.sharedName}

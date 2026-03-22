@@ -9,7 +9,6 @@
     ZoomParticipantRecord,
   } from '../../lib/models';
   import {
-    getWorkspaceSummary,
     getWorkspaceTitle,
     pickText,
     uiLanguage,
@@ -668,49 +667,24 @@
       <p class="error-message message-banner">{errorMessage}</p>
     {/if}
 
-    <section class="dashboard-panel">
-      <div class="dashboard-header">
-        <div>
-          <h2>{t('实时会议面板', 'Live Meeting Dashboard')}</h2>
-          <p>
-            {t(
-              '优先显示实时出席状态，控制区和配置区放在下方折叠面板中。',
-              'Live attendance is prioritized here, while controls and config stay in collapsible panels below.'
-            )}
-          </p>
-        </div>
-
-        {#if $activeSession}
-          <div class="dashboard-meta">
-            <span class="meta-chip">{t('会话', 'Session')} {$activeSession.sessionId}</span>
-            <span class="meta-chip">{t('当前在会', 'Currently present')} {liveSummary.present} {t('人', '')}</span>
-            {#if isRosterMode}
-              <span class="meta-chip">{t('未匹配', 'Unmatched')} {liveSummary.unmatched}</span>
-            {:else}
-              <span class="meta-chip">{t('通用模式', 'Generic Mode')}</span>
-            {/if}
-          </div>
-        {/if}
+    {#if $activeSession}
+      <LiveSessionDashboard
+        session={$activeSession}
+        rosterPeople={$rosterPeople ?? []}
+        aliasMappings={$aliasMappings ?? []}
+        {isBusy}
+        onTakeManualSnapshot={takeManualSnapshot}
+        onMatch={applyManualMatch}
+        onMarkGuest={markAsGuest}
+        onCreateProvisional={createProvisionalPerson}
+        onClearDecision={clearDecision}
+        onSplit={splitDecision}
+      />
+    {:else}
+      <div class="empty-state">
+        <p>{t('当前还没有活动会话。开始追踪后，实时会议面板会显示在这里。', 'There is no active session yet. The live meeting dashboard will appear here after tracking starts.')}</p>
       </div>
-
-      {#if $activeSession}
-        <LiveSessionDashboard
-          session={$activeSession}
-          rosterPeople={$rosterPeople ?? []}
-          aliasMappings={$aliasMappings ?? []}
-          {isBusy}
-          onMatch={applyManualMatch}
-          onMarkGuest={markAsGuest}
-          onCreateProvisional={createProvisionalPerson}
-          onClearDecision={clearDecision}
-          onSplit={splitDecision}
-        />
-      {:else}
-        <div class="empty-state">
-          <p>{t('当前还没有活动会话。开始追踪后，实时会议面板会显示在这里。', 'There is no active session yet. The live meeting dashboard will appear here after tracking starts.')}</p>
-        </div>
-      {/if}
-    </section>
+    {/if}
 
     {#if meetingWorkspaceView}
       <details class="secondary-panel" open={isRosterMode}>
@@ -772,7 +746,6 @@
   }
 
   .message-banner,
-  .dashboard-panel,
   .secondary-panel {
     margin: 1rem 0;
     border: 1px solid #d1d9e6;
@@ -794,44 +767,10 @@
     color: #b42318;
   }
 
-  .dashboard-panel {
-    padding: 1rem;
-    background: linear-gradient(180deg, #fffdf7 0%, #ffffff 100%);
-  }
-
-  .dashboard-header,
-  .dashboard-meta,
   .secondary-actions {
     display: flex;
     gap: 1rem;
     flex-wrap: wrap;
-  }
-
-  .dashboard-header {
-    justify-content: space-between;
-    align-items: flex-start;
-    margin-bottom: 1rem;
-  }
-
-  .dashboard-header h2,
-  .dashboard-header p {
-    margin: 0;
-  }
-
-  .dashboard-meta {
-    justify-content: flex-end;
-  }
-
-  .meta-chip {
-    display: inline-flex;
-    align-items: center;
-    min-height: 2rem;
-    padding: 0.2rem 0.7rem;
-    border-radius: 999px;
-    border: 1px solid #d6dfeb;
-    background: #ffffff;
-    color: #475467;
-    font-size: 0.9rem;
   }
 
   .secondary-panel {

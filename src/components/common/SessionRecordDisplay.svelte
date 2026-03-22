@@ -283,7 +283,7 @@
   }
 
   function getSnapshotMatchLabel(participant: SnapshotParticipant) {
-    return getMatchStatusLabel(participant.matchStatus as MatchStatus);
+    return getMatchStatusLabel(participant.matchStatus as MatchStatus, $uiLanguage);
   }
 
   function getEventTypeLabel(value: MeetingEventType) {
@@ -310,7 +310,7 @@
   {/if}
 
   <div class="summary-grid">
-    <div><strong>{t('模式：', 'Mode: ')}</strong>{getSessionModeLabel(session.mode)}</div>
+    <div><strong>{t('模式：', 'Mode: ')}</strong>{getSessionModeLabel(session.mode, $uiLanguage)}</div>
     <div><strong>{t('开始时间：', 'Started At: ')}</strong>{startTime.toFormat('yyyy-LL-dd HH:mm:ss')}</div>
     <div><strong>{t('结束时间：', 'Ended At: ')}</strong>{endTime?.toFormat('yyyy-LL-dd HH:mm:ss') ?? t('尚未结束', 'Not Ended')}</div>
     <div><strong>{t('需要导出：', 'Needs Export: ')}</strong>{session.needsExport ? t('是', 'Yes') : t('否', 'No')}</div>
@@ -405,11 +405,11 @@
             <tr>
               <td>{row.canonicalName ?? t('未匹配', 'Unmatched')}</td>
               <td>{formatZoomName(row)}</td>
-              <td>{getParticipantLocationLabel(row.currentLocation)}</td>
+              <td>{getParticipantLocationLabel(row.currentLocation, $uiLanguage)}</td>
               <td>{row.role ?? ''}</td>
               <td>{row.firstJoinAt ? DateTime.fromISO(row.firstJoinAt).toFormat('HH:mm:ss') : ''}</td>
-              <td>{getLiveStatusLabel(row.currentStatus)}</td>
-              <td>{getMatchStatusLabel(row.matchStatus)}</td>
+              <td>{getLiveStatusLabel(row.currentStatus, $uiLanguage)}</td>
+              <td>{getMatchStatusLabel(row.matchStatus, $uiLanguage)}</td>
               <td>{row.subgroup ?? ''}</td>
               <td>{row.totalPresenceMinutes}</td>
             </tr>
@@ -477,9 +477,9 @@
                       {#each comparison.moved as change}
                         <li>
                           {formatSnapshotParticipant(change.after)}：
-                          {getParticipantLocationLabel(change.before.location)}
+                          {getParticipantLocationLabel(change.before.location, $uiLanguage)}
                           {t('到', 'to')}
-                          {getParticipantLocationLabel(change.after.location)}
+                          {getParticipantLocationLabel(change.after.location, $uiLanguage)}
                         </li>
                       {/each}
                     </ul>
@@ -541,7 +541,7 @@
                   {#each snapshot.participants as participant}
                     <tr>
                       <td>{formatSnapshotParticipant(participant)}</td>
-                      <td>{getParticipantLocationLabel(participant.location)}</td>
+                      <td>{getParticipantLocationLabel(participant.location, $uiLanguage)}</td>
                       <td>{getSnapshotMatchLabel(participant)}</td>
                       <td>{participant.participantUUID}</td>
                     </tr>

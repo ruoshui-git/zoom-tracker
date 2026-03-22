@@ -5,7 +5,8 @@ import type {
   ParticipantLocation,
   SessionMode,
 } from './models';
-import { translate } from './i18n';
+import { get, type Readable } from 'svelte/store';
+import { pickText, uiLanguage, type UiLanguage } from './i18n';
 
 const liveStatusLabels: Record<LiveStatus, { zh: string; en: string }> = {
   present: { zh: '在会中', en: 'Present' },
@@ -36,28 +37,48 @@ const sessionModeLabels: Record<SessionMode, { zh: string; en: string }> = {
   roster: { zh: '花名册模式', en: 'Roster Mode' },
 };
 
-export function getLiveStatusLabel(value: LiveStatus | string) {
+function resolveLanguage(language?: UiLanguage | Readable<UiLanguage>) {
+  if (!language) {
+    return get(uiLanguage);
+  }
+
+  return typeof language === 'string' ? language : get(language);
+}
+
+export function getLiveStatusLabel(
+  value: LiveStatus | string,
+  language?: UiLanguage | Readable<UiLanguage>
+) {
   const label = liveStatusLabels[value as LiveStatus];
-  return label ? translate(label.zh, label.en) : value;
+  return label ? pickText(resolveLanguage(language), label.zh, label.en) : value;
 }
 
-export function getMatchStatusLabel(value: MatchStatus) {
+export function getMatchStatusLabel(
+  value: MatchStatus,
+  language?: UiLanguage | Readable<UiLanguage>
+) {
   const label = matchStatusLabels[value];
-  return label ? translate(label.zh, label.en) : value;
+  return label ? pickText(resolveLanguage(language), label.zh, label.en) : value;
 }
 
-export function getParticipantLocationLabel(value?: ParticipantLocation) {
+export function getParticipantLocationLabel(
+  value?: ParticipantLocation,
+  language?: UiLanguage | Readable<UiLanguage>
+) {
   if (!value) {
     return '';
   }
 
   const label = participantLocationLabels[value];
-  return label ? translate(label.zh, label.en) : value;
+  return label ? pickText(resolveLanguage(language), label.zh, label.en) : value;
 }
 
-export function getSessionModeLabel(value: SessionMode) {
+export function getSessionModeLabel(
+  value: SessionMode,
+  language?: UiLanguage | Readable<UiLanguage>
+) {
   const label = sessionModeLabels[value];
-  return label ? translate(label.zh, label.en) : value;
+  return label ? pickText(resolveLanguage(language), label.zh, label.en) : value;
 }
 
 export function formatDateTimeForExport(value?: string) {

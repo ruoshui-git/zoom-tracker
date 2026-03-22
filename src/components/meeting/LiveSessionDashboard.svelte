@@ -3,7 +3,9 @@
   import type {
     AliasMapping,
     AttendanceRow,
+    MatchStatus,
     RosterPerson,
+    SnapshotParticipant,
     SessionRecord,
   } from '../../lib/models';
   import { pickText, uiLanguage } from '../../lib/i18n';
@@ -21,6 +23,7 @@
     rosterPeople: RosterPerson[];
     aliasMappings: AliasMapping[];
     isBusy?: boolean;
+    onTakeManualSnapshot: () => Promise<void>;
     onMatch: (zoomName: string, personId: string) => Promise<void>;
     onMarkGuest: (zoomName: string) => Promise<void>;
     onCreateProvisional: (zoomName: string, canonicalName: string) => Promise<void>;
@@ -43,6 +46,7 @@
     rosterPeople,
     aliasMappings,
     isBusy = false,
+    onTakeManualSnapshot,
     onMatch,
     onMarkGuest,
     onCreateProvisional,
@@ -51,12 +55,23 @@
   }: LiveSessionDashboardProps = $props();
 
   let exportMessage = $state('');
+  let isReconciliationOpen = $state(true);
+  let isLiveStatusOpen = $state(true);
+  let isSnapshotsOpen = $state(false);
+  let expandedSnapshotId = $state<string | null>(null);
+  let previousSnapshotCount = $state(0);
+  let previousLatestSnapshotId = $state<string | null>(null);
 
   let startTime = $derived(DateTime.fromISO(session.startedAt));
   let endTime = $derived(
     session.endedAt ? DateTime.fromISO(session.endedAt) : undefined
   );
   let isRosterMode = $derived.by(() => session.mode === 'roster' && rosterPeople.length > 0);
+  let sortedSnapshots = $derived.by(() =>
+    [...session.manualSnapshots].sort((left, right) =>
+      right.timestamp.localeCompare(left.timestamp)
+    )
+  );
 
   function t(zh: string, en: string) {
     return pickText($uiLanguage, zh, en);
@@ -120,6 +135,20 @@
     return row.zoomNames.join(' / ') || row.zoomName;
   }
 
+  function formatSnapshotParticipant(participant: SnapshotParticipant) {
+    return participant.matchedCanonicalName
+      ? `${participant.matchedCanonicalName} / ${participant.screenName}`
+      : participant.screenName;
+  }
+
+  function getSnapshotMatchLabel(participant: SnapshotParticipant) {
+    return getMatchStatusLabel(participant.matchStatus as MatchStatus, $uiLanguage);
+  }
+
+  function formatSnapshotTime(value: string) {
+    return DateTime.fromISO(value).toFormat('yyyy-LL-dd HH:mm:ss');
+  }
+
   async function handleExport() {
     try {
       await exportSessionArtifacts(Number(session.id));
@@ -134,15 +163,43 @@
       }`;
     }
   }
+
+  async function handleTakeManualSnapshot() {
+    try {
+      await onTakeManualSnapshot();
+    } catch (error) {
+      console.error(error);
+    }
+  }
+
+  function handleSnapshotToggle(snapshotId: string, isOpen: boolean) {
+    expandedSnapshotId = isOpen ? snapshotId : expandedSnapshotId === snapshotId ? null : expandedSnapshotId;
+  }
+
+  $effect(() => {
+    const latestSnapshotId = session.manualSnapshots.at(-1)?.id ?? null;
+    const snapshotCount = session.manualSnapshots.length;
+
+    if (
+      snapshotCount > previousSnapshotCount ||
+      (latestSnapshotId && latestSnapshotId !== previousLatestSnapshotId)
+    ) {
+      isSnapshotsOpen = true;
+      expandedSnapshotId = latestSnapshotId;
+    }
+
+    previousSnapshotCount = snapshotCount;
+    previousLatestSnapshotId = latestSnapshotId;
+  });
 </script>
 
 <section class="dashboard-shell">
   <div class="header-row">
     <div>
-      <h2>{t('实时会务面板', 'Live Operations Dashboard')}</h2>
+      <h2>{t('实时会务面板', 'Live Attendance Dashboard')}</h2>
       <p>{t('会话编号：', 'Session ID: ')}{session.sessionId}</p>
       <p>
-        {getSessionModeLabel(session.mode)} · {startTime.toFormat('yyyy-LL-dd HH:mm:ss')}
+        {getSessionModeLabel(session.mode, $uiLanguage)} · {startTime.toFormat('yyyy-LL-dd HH:mm:ss')}
         {#if endTime}
           {t('至', 'to')} {endTime.toFormat('yyyy-LL-dd HH:mm:ss')}
         {/if}
@@ -185,36 +242,50 @@
   </div>
 
   {#if isRosterMode}
-    <SessionReconciliationPanel
-      {session}
-      {rosterPeople}
-      {aliasMappings}
-      {isBusy}
-      {onMatch}
-      {onMarkGuest}
-      {onCreateProvisional}
-      {onClearDecision}
-      {onSplit}
-    />
-  {:else}
-    <details class="subpanel" open={false}>
+    <details class="subpanel" bind:open={isReconciliationOpen}>
       <summary class="generic-summary">
         <div>
-          <h3>{t('花名册对照面板', 'Roster Reconciliation Panel')}</h3>
-          <span>{t('当前未加载花名册，已隐藏匹配、拆分、来宾标记等对照功能。', 'No roster is loaded, so match, split, and guest reconciliation tools are hidden.')}</span>
+          <h3>{t('花名册对照', 'Roster Reconciliation')}</h3>
+          <span>{summary.unresolved} {t('条待处理', 'pending item(s)')}</span>
         </div>
       </summary>
+
+      <SessionReconciliationPanel
+        {session}
+        {rosterPeople}
+        {aliasMappings}
+        {isBusy}
+        {onMatch}
+        {onMarkGuest}
+        {onCreateProvisional}
+        {onClearDecision}
+        {onSplit}
+      />
     </details>
   {/if}
 
-  <section class="subpanel">
-    <div class="subpanel-header">
-      <h3>{t('实时状态', 'Live Status')}</h3>
-      <span>
-        {t('会议号：', 'Meeting ID: ')}{session.meetingId ?? t('未知', 'Unknown')} ·
-        {t('标题：', 'Topic: ')}{session.meetingTopic ?? t('未知', 'Unknown')}
-      </span>
-    </div>
+  <details class="subpanel" bind:open={isLiveStatusOpen}>
+    <summary class="generic-summary">
+      <div>
+        <h3>{t('实时状态', 'Live Status')}</h3>
+        <span>
+          {t('会议号：', 'Meeting ID: ')}{session.meetingId ?? t('未知', 'Unknown')} ·
+          {t('标题：', 'Topic: ')}{session.meetingTopic ?? t('未知', 'Unknown')}
+        </span>
+      </div>
+      <button
+        type="button"
+        class="summary-action"
+        onclick={(event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          void handleTakeManualSnapshot();
+        }}
+        disabled={isBusy}
+      >
+        {t('记录手动快照', 'Capture Manual Snapshot')}
+      </button>
+    </summary>
 
     <div class="table-wrap">
       <table>
@@ -249,11 +320,11 @@
                 </td>
               {/if}
               <td>{formatZoomName(row)}</td>
-              <td>{getLiveStatusLabel(row.currentStatus)}</td>
+              <td>{getLiveStatusLabel(row.currentStatus, $uiLanguage)}</td>
               {#if isRosterMode}
-                <td>{getMatchStatusLabel(row.matchStatus)}</td>
+                <td>{getMatchStatusLabel(row.matchStatus, $uiLanguage)}</td>
               {/if}
-              <td>{getParticipantLocationLabel(row.currentLocation)}</td>
+              <td>{getParticipantLocationLabel(row.currentLocation, $uiLanguage)}</td>
               {#if isRosterMode}
                 <td>{row.subgroup ?? ''}</td>
               {/if}
@@ -269,9 +340,9 @@
         </tbody>
       </table>
     </div>
-  </section>
+  </details>
 
-  <details class="subpanel" open={isRosterMode && session.manualSnapshots.length > 0}>
+  <details class="subpanel" bind:open={isSnapshotsOpen}>
     <summary class="generic-summary">
       <div>
         <h3>{t('手动快照', 'Manual Snapshots')}</h3>
@@ -279,15 +350,49 @@
       </div>
     </summary>
 
-    {#if session.manualSnapshots.length > 0}
-      <ul class="snapshot-list">
-        {#each [...session.manualSnapshots].reverse() as snapshot}
-          <li>
-            <strong>{DateTime.fromISO(snapshot.timestamp).toFormat('yyyy-LL-dd HH:mm:ss')}</strong>
-            <span>{t('共', 'Total')} {snapshot.participants.length} {t('人', 'participants')}</span>
-          </li>
+    {#if sortedSnapshots.length > 0}
+      <div class="snapshot-list">
+        {#each sortedSnapshots as snapshot}
+          <details
+            class="snapshot-item"
+            open={expandedSnapshotId === snapshot.id}
+            ontoggle={(event) =>
+              handleSnapshotToggle(snapshot.id, (event.currentTarget as HTMLDetailsElement).open)}
+          >
+            <summary class="snapshot-summary">
+              <div>
+                <strong>{formatSnapshotTime(snapshot.timestamp)}</strong>
+                <span>{t('共', 'Total')} {snapshot.participants.length} {t('人', 'participants')}</span>
+              </div>
+            </summary>
+
+            <div class="snapshot-table-shell">
+              <div class="snapshot-table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th scope="col">{t('姓名/Zoom 名称', 'Name / Zoom Name')}</th>
+                      <th scope="col">{t('位置', 'Location')}</th>
+                      <th scope="col">{t('匹配状态', 'Match Status')}</th>
+                      <th scope="col">{t('参与者标识', 'Participant Identifier')}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {#each snapshot.participants as participant}
+                      <tr>
+                        <td>{formatSnapshotParticipant(participant)}</td>
+                        <td>{getParticipantLocationLabel(participant.location, $uiLanguage)}</td>
+                        <td>{getSnapshotMatchLabel(participant)}</td>
+                        <td>{participant.participantUUID}</td>
+                      </tr>
+                    {/each}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </details>
         {/each}
-      </ul>
+      </div>
     {:else}
       <p>{t('暂无手动快照。', 'No manual snapshots yet.')}</p>
     {/if}
@@ -322,8 +427,6 @@
 
   .header-row h2,
   .header-row p,
-  .subpanel-header h3,
-  .subpanel-header span,
   .generic-summary h3,
   .generic-summary span {
     margin: 0;
@@ -380,8 +483,25 @@
     display: none;
   }
 
+  .subpanel > summary::after,
+  .snapshot-item > summary::after {
+    content: '▸';
+    color: #667085;
+    font-size: 1.5rem;
+    transition: transform 0.16s ease;
+  }
+
+  .subpanel[open] > summary::after,
+  .snapshot-item[open] > summary::after {
+    transform: rotate(90deg);
+  }
+
   .status-message {
     color: #0b5cab;
+  }
+
+  .summary-action {
+    flex-shrink: 0;
   }
 
   .table-wrap {
@@ -432,20 +552,43 @@
     display: flex;
     flex-direction: column;
     gap: 0.6rem;
-    list-style: none;
-    padding: 0;
     margin: 0.75rem 0 0;
   }
 
-  .snapshot-list li {
-    display: flex;
-    justify-content: space-between;
-    gap: 1rem;
-    flex-wrap: wrap;
-    padding: 0.75rem;
+  .snapshot-item {
     border-radius: 12px;
     background: #ffffff;
     border: 1px solid #e6dcc8;
     color: #1f2937;
+  }
+
+  .snapshot-summary {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 1rem;
+    padding: 0.75rem;
+  }
+
+  .snapshot-summary div {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+  }
+
+  .snapshot-summary strong,
+  .snapshot-summary span {
+    margin: 0;
+  }
+
+  .snapshot-table-shell {
+    padding: 0 0.75rem 0.75rem;
+  }
+
+  .snapshot-table-wrap {
+    max-height: 16rem;
+    overflow: auto;
+    border: 1px solid #e5e7eb;
+    border-radius: 10px;
   }
 </style>
