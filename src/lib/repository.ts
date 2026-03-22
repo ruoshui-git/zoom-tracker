@@ -313,6 +313,17 @@ export async function deleteAliasMappingEntry(id: number) {
   await setDirtyState({ aliases: true });
 }
 
+export async function deleteAliasMappingEntries(ids: number[]) {
+  const uniqueIds = [...new Set(ids)].filter((id) => Number.isInteger(id));
+  if (uniqueIds.length === 0) {
+    return 0;
+  }
+
+  await db.aliasMappings.bulkDelete(uniqueIds);
+  await setDirtyState({ aliases: true });
+  return uniqueIds.length;
+}
+
 async function buildDerivedRows(session: SessionRecord): Promise<AttendanceRow[]> {
   const [rosterPeople, aliasMappings, profiles] = await Promise.all([
     db.rosterPeople.toArray(),

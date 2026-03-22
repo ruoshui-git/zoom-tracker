@@ -3,6 +3,7 @@
   import {
     aliasMappingsQuery,
     configDirtyStateQuery,
+    deleteAliasMappingEntries,
     deleteAliasMappingEntry,
     exportAliasCsv,
     exportProfilesJson,
@@ -31,6 +32,7 @@
   let aliasSourceFilter = $state<'all' | AliasMapping['source']>('all');
   let aliasUsageFilter = $state<'all' | 'used' | 'unused'>('all');
   let aliasSort = $state<'recent' | 'usage' | 'name'>('recent');
+  let selectedAliasIds = $state<Record<number, true>>({});
 
   let rosterPeople = $derived.by(() => rosterPeopleQuery);
   let aliasMappings = $derived.by(() => aliasMappingsQuery);
@@ -146,6 +148,12 @@
         return rightTime.localeCompare(leftTime);
       });
   });
+  let selectedVisibleAliasIds = $derived.by(() =>
+    filteredAliasRows
+      .map((alias) => alias.id)
+      .filter((id): id is number => id !== undefined)
+      .filter((id) => Boolean(selectedAliasIds[id]))
+  );
 
   async function handleImport(
     files: FileList | null,
@@ -226,6 +234,40 @@
     }
   }
 
+  function getAliasSourceSummary(alias: AliasMapping) {
+    const person = ($rosterPeople ?? []).find((entry) => entry.personId === alias.personId);
+    const targetLabel = person?.provisional ? '目标为临时人员' : '目标为花名册人员';
+    return `${getAliasSourceLabel(alias.source)} · 创建于 ${formatTime(alias.createdAt)} · ${targetLabel}`;
+  }
+
+  function toggleAliasSelection(id: number, checked: boolean) {
+    if (checked) {
+      selectedAliasIds = {
+        ...selectedAliasIds,
+        [id]: true,
+      };
+      return;
+    }
+
+    const next = { ...selectedAliasIds };
+    delete next[id];
+    selectedAliasIds = next;
+  }
+
+  function selectFilteredAliases() {
+    const next = { ...selectedAliasIds };
+    for (const id of filteredAliasRows
+      .map((alias) => alias.id)
+      .filter((id): id is number => id !== undefined)) {
+      next[id] = true;
+    }
+    selectedAliasIds = next;
+  }
+
+  function clearAliasSelection() {
+    selectedAliasIds = {};
+  }
+
   async function saveAliasDraft() {
     isBusy = true;
     try {
@@ -263,6 +305,30 @@
     } catch (error) {
       console.error(error);
       statusMessage = `删除别名失败：${error instanceof Error ? error.message : String(error)}`;
+    } finally {
+      isBusy = false;
+    }
+  }
+
+  async function deleteSelectedAliases() {
+    if (selectedVisibleAliasIds.length === 0) {
+      return;
+    }
+
+    isBusy = true;
+    try {
+      const deleted = await deleteAliasMappingEntries(selectedVisibleAliasIds);
+      statusMessage = `已批量删除 ${deleted} 条别名映射。`;
+      if (
+        editingAliasId !== null &&
+        selectedVisibleAliasIds.includes(editingAliasId)
+      ) {
+        resetAliasEditor();
+      }
+      clearAliasSelection();
+    } catch (error) {
+      console.error(error);
+      statusMessage = `批量删除别名失败：${error instanceof Error ? error.message : String(error)}`;
     } finally {
       isBusy = false;
     }
@@ -459,14 +525,40 @@
       </select>
     </div>
 
+    {#if filteredAliasRows.length > 0}
+      <div class="alias-batch-bar">
+        <span>当前已选 {selectedVisibleAliasIds.length} / {filteredAliasRows.length} 条</span>
+        <button type="button" onclick={selectFilteredAliases} disabled={isBusy}>
+          全选当前筛选
+        </button>
+        <button
+          type="button"
+          onclick={clearAliasSelection}
+          disabled={isBusy || selectedVisibleAliasIds.length === 0}
+        >
+          清空选择
+        </button>
+        <button
+          type="button"
+          class="danger"
+          onclick={deleteSelectedAliases}
+          disabled={isBusy || selectedVisibleAliasIds.length === 0}
+        >
+          批量删除
+        </button>
+      </div>
+    {/if}
+
     {#if aliasRows.length > 0}
       <div class="alias-table-wrap">
         <table class="alias-table">
           <thead>
             <tr>
+              <th scope="col">选择</th>
               <th scope="col">Zoom 名称</th>
               <th scope="col">对应人员</th>
               <th scope="col">来源</th>
+              <th scope="col">来源详情</th>
               <th scope="col">备注</th>
               <th scope="col">最近使用</th>
               <th scope="col">历史档案</th>
@@ -477,9 +569,24 @@
             {#each filteredAliasRows as alias}
               {@const usageHistory = getAliasUsage(alias)}
               <tr>
+                <td>
+                  {#if alias.id !== undefined}
+                    <input
+                      type="checkbox"
+                      checked={Boolean(selectedAliasIds[alias.id])}
+                      disabled={isBusy}
+                      onchange={(event) =>
+                        toggleAliasSelection(
+                          alias.id!,
+                          (event.currentTarget as HTMLInputElement).checked
+                        )}
+                    />
+                  {/if}
+                </td>
                 <td>{alias.zoomName}</td>
                 <td>{getRosterName(alias.personId)}</td>
                 <td>{getAliasSourceLabel(alias.source)}</td>
+                <td>{getAliasSourceSummary(alias)}</td>
                 <td>{alias.notes || ''}</td>
                 <td>{formatTime(alias.lastUsedAt ?? alias.createdAt)}</td>
                 <td>
@@ -605,6 +712,7 @@
   .alias-header,
   .alias-editor,
   .alias-filters,
+  .alias-batch-bar,
   .alias-actions {
     display: flex;
     gap: 0.75rem;
@@ -634,11 +742,17 @@
     margin-bottom: 0.75rem;
   }
 
+  .alias-batch-bar {
+    align-items: center;
+    margin-bottom: 0.75rem;
+  }
+
   .alias-editor input,
   .alias-editor select,
   .alias-filters input,
   .alias-filters select,
   .alias-header button,
+  .alias-batch-bar button,
   .alias-actions button {
     color: #1f2937;
     background: #ffffff;
@@ -736,6 +850,11 @@
     color: #1f2937;
     background: #ffffff;
     border: 1px solid #cbd5e1;
+  }
+
+  .alias-batch-bar .danger {
+    border-color: #d92d20;
+    color: #b42318;
   }
 
   .status-message {
