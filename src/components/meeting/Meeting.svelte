@@ -10,9 +10,13 @@
   import { buildPinyin } from '../../lib/name-utils';
   import {
     activeSessionQuery,
+    aliasMappingsQuery,
     appendSessionEvents,
     captureManualSnapshot,
+    createProvisionalPersonAndMatch,
     finalizeSession,
+    markSessionZoomNameAsGuest,
+    matchSessionZoomName,
     meetingProfilesQuery,
     replaceLatestRoster,
     rosterPeopleQuery,
@@ -22,8 +26,8 @@
   } from '../../lib/repository';
   import { userRole } from '../../stores/zoom';
   import ConfigManager from '../common/ConfigManager.svelte';
-  import SessionRecordDisplay from '../common/SessionRecordDisplay.svelte';
   import InsufficientPrivilege from './InsufficientPrivilege.svelte';
+  import LiveSessionDashboard from './LiveSessionDashboard.svelte';
   import Loading from './Loading.svelte';
 
   type MainClientConnectStatus = '未连接' | '正在尝试连接' | '连接成功' | '连接失败';
@@ -61,6 +65,7 @@
   let currentSessionId = $state<number | null>(null);
 
   const activeSession = activeSessionQuery;
+  const aliasMappings = aliasMappingsQuery;
   const meetingProfiles = meetingProfilesQuery;
   const rosterPeople = rosterPeopleQuery;
 
@@ -455,6 +460,71 @@
     return eventTypeLabels[event.type] ?? event.type;
   }
 
+  async function applyManualMatch(zoomName: string, personId: string) {
+    if (!currentSessionId) {
+      return;
+    }
+
+    isBusy = true;
+    try {
+      await matchSessionZoomName({
+        sessionId: currentSessionId,
+        zoomName,
+        personId,
+      });
+      statusMessage = `已保存 ${zoomName} 的匹配结果。`;
+      errorMessage = '';
+    } catch (error) {
+      console.error(error);
+      errorMessage = `保存匹配失败：${error instanceof Error ? error.message : String(error)}`;
+    } finally {
+      isBusy = false;
+    }
+  }
+
+  async function markAsGuest(zoomName: string) {
+    if (!currentSessionId) {
+      return;
+    }
+
+    isBusy = true;
+    try {
+      await markSessionZoomNameAsGuest({
+        sessionId: currentSessionId,
+        zoomName,
+      });
+      statusMessage = `已将 ${zoomName} 标记为来宾。`;
+      errorMessage = '';
+    } catch (error) {
+      console.error(error);
+      errorMessage = `标记来宾失败：${error instanceof Error ? error.message : String(error)}`;
+    } finally {
+      isBusy = false;
+    }
+  }
+
+  async function createProvisionalPerson(zoomName: string, canonicalName: string) {
+    if (!currentSessionId) {
+      return;
+    }
+
+    isBusy = true;
+    try {
+      await createProvisionalPersonAndMatch({
+        sessionId: currentSessionId,
+        zoomName,
+        canonicalName,
+      });
+      statusMessage = `已新增临时人员 ${canonicalName}，并关联到 ${zoomName}。`;
+      errorMessage = '';
+    } catch (error) {
+      console.error(error);
+      errorMessage = `新增临时人员失败：${error instanceof Error ? error.message : String(error)}`;
+    } finally {
+      isBusy = false;
+    }
+  }
+
   onMount(() => {
     void connectMainClient();
   });
@@ -584,7 +654,15 @@
         {/if}
       </section>
 
-      <SessionRecordDisplay session={$activeSession} />
+      <LiveSessionDashboard
+        session={$activeSession}
+        rosterPeople={$rosterPeople ?? []}
+        aliasMappings={$aliasMappings ?? []}
+        {isBusy}
+        onMatch={applyManualMatch}
+        onMarkGuest={markAsGuest}
+        onCreateProvisional={createProvisionalPerson}
+      />
     {:else}
       <p>当前还没有活动会话。</p>
     {/if}

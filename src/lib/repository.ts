@@ -11,6 +11,7 @@ import {
   type ConfigDirtyState,
   type ManualSnapshot,
   type MeetingProfile,
+  type ReconciliationDecision,
   type RosterPerson,
   type SessionEvent,
   type SessionExportBundle,
@@ -18,7 +19,7 @@ import {
   type SessionRecord,
   type ZoomParticipantRecord,
 } from './models';
-import { buildPinyin } from './name-utils';
+import { buildPinyin, normalizeName } from './name-utils';
 import {
   annotateSnapshotParticipants,
   deriveAttendanceRows,
@@ -287,6 +288,44 @@ async function saveSession(session: SessionRecord) {
   return session;
 }
 
+function makeDecisionId() {
+  return `decision-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+function upsertDecision(
+  decisions: ReconciliationDecision[],
+  nextDecision: ReconciliationDecision
+) {
+  const normalizedZoomName = normalizeName(nextDecision.zoomName);
+  return decisions
+    .filter((decision) => normalizeName(decision.zoomName) !== normalizedZoomName)
+    .concat(nextDecision);
+}
+
+async function upsertAliasMapping(args: {
+  zoomName: string;
+  personId: string;
+  source: AliasMapping['source'];
+  notes?: string;
+}) {
+  const now = new Date().toISOString();
+  const existing = (await db.aliasMappings.toArray()).find(
+    (alias) =>
+      alias.personId === args.personId &&
+      normalizeName(alias.zoomName) === normalizeName(args.zoomName)
+  );
+
+  await db.aliasMappings.put({
+    id: existing?.id,
+    zoomName: args.zoomName,
+    personId: args.personId,
+    source: args.source,
+    notes: args.notes ?? existing?.notes ?? '',
+    createdAt: existing?.createdAt ?? now,
+    lastUsedAt: now,
+  });
+}
+
 export async function getSessionById(id: number) {
   return db.sessions.get(id);
 }
@@ -498,6 +537,119 @@ export async function setSessionProfile(sessionId: number, profileId?: string) {
   }
 
   session.selectedProfileId = profileId;
+  return saveSession(session);
+}
+
+export async function matchSessionZoomName(args: {
+  sessionId: number;
+  zoomName: string;
+  personId: string;
+  notes?: string;
+  source?: AliasMapping['source'];
+}) {
+  const session = await db.sessions.get(args.sessionId);
+  if (!session) {
+    throw new Error('Session not found.');
+  }
+
+  const person = await db.rosterPeople.get(args.personId);
+  if (!person) {
+    throw new Error('Roster person not found.');
+  }
+
+  const now = new Date().toISOString();
+  const decision: ReconciliationDecision = {
+    id: makeDecisionId(),
+    zoomName: args.zoomName,
+    action: 'match',
+    personId: person.personId,
+    canonicalName: person.canonicalName,
+    notes: args.notes,
+    createdAt: now,
+  };
+
+  session.reconciliationDecisions = upsertDecision(
+    session.reconciliationDecisions,
+    decision
+  );
+  await upsertAliasMapping({
+    zoomName: args.zoomName,
+    personId: person.personId,
+    source: args.source ?? 'manual',
+    notes: args.notes,
+  });
+  await setDirtyState({ aliases: true });
+  return saveSession(session);
+}
+
+export async function markSessionZoomNameAsGuest(args: {
+  sessionId: number;
+  zoomName: string;
+  notes?: string;
+}) {
+  const session = await db.sessions.get(args.sessionId);
+  if (!session) {
+    throw new Error('Session not found.');
+  }
+
+  session.reconciliationDecisions = upsertDecision(session.reconciliationDecisions, {
+    id: makeDecisionId(),
+    zoomName: args.zoomName,
+    action: 'guest',
+    notes: args.notes,
+    createdAt: new Date().toISOString(),
+  });
+  return saveSession(session);
+}
+
+export async function createProvisionalPersonAndMatch(args: {
+  sessionId: number;
+  zoomName: string;
+  canonicalName: string;
+  subgroup?: string;
+  attendanceTier?: string;
+  notes?: string;
+}) {
+  const session = await db.sessions.get(args.sessionId);
+  if (!session) {
+    throw new Error('Session not found.');
+  }
+
+  const canonicalName = args.canonicalName.trim();
+  if (!canonicalName) {
+    throw new Error('Canonical name is required.');
+  }
+
+  const now = new Date().toISOString();
+  const provisionalPerson: RosterPerson = {
+    personId: `prov-${Date.now()}`,
+    canonicalName,
+    canonicalPinyin: buildPinyin(canonicalName),
+    subgroup: args.subgroup?.trim() ?? '',
+    attendanceTier: args.attendanceTier?.trim() ?? '',
+    active: true,
+    provisional: true,
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  await db.rosterPeople.put(provisionalPerson);
+  session.reconciliationDecisions = upsertDecision(session.reconciliationDecisions, {
+    id: makeDecisionId(),
+    zoomName: args.zoomName,
+    action: 'provisional',
+    personId: provisionalPerson.personId,
+    canonicalName: provisionalPerson.canonicalName,
+    notes: args.notes,
+    createdAt: now,
+  });
+  await upsertAliasMapping({
+    zoomName: args.zoomName,
+    personId: provisionalPerson.personId,
+    source: 'provisional',
+    notes: args.notes,
+  });
+  await setDirtyState({ roster: true, aliases: true });
   return saveSession(session);
 }
 
