@@ -1,6 +1,12 @@
 <script lang="ts">
   import { DateTime } from 'luxon';
-  import type { SessionRecord } from '../../lib/models';
+  import type {
+    ManualSnapshot,
+    MatchStatus,
+    MeetingEventType,
+    SessionRecord,
+    SnapshotParticipant,
+  } from '../../lib/models';
   import { exportSessionArtifacts } from '../../lib/repository';
   import {
     getLiveStatusLabel,
@@ -8,6 +14,16 @@
     getParticipantLocationLabel,
     getSessionModeLabel,
   } from '../../lib/session-labels';
+
+  const eventTypeLabels: Record<MeetingEventType, string> = {
+    joinedBefore: '启动时已在会中',
+    join: '进入会议',
+    leave: '离开会议',
+    waitingRoomJoinFromOutside: '从外部进入等候室',
+    waitingRoomJoinFromMeeting: '从会议进入等候室',
+    waitingRoomJoinedBefore: '启动时已在等候室',
+    waitingRoomLeave: '离开等候室',
+  };
 
   let { session }: { session: SessionRecord } = $props();
   let exportMessage = $state('');
@@ -19,6 +35,28 @@
     }
     return counts;
   });
+
+  let eventCounts = $derived.by(() => {
+    const counts = new Map<MeetingEventType, number>();
+    for (const event of session.rawEvents) {
+      counts.set(event.type, (counts.get(event.type) ?? 0) + 1);
+    }
+    return counts;
+  });
+
+  let summary = $derived.by(() => ({
+    totalRows: session.derivedRows.length,
+    present: session.derivedRows.filter((row) => row.currentStatus === 'present').length,
+    missing: session.derivedRows.filter((row) => row.currentStatus === 'missing').length,
+    late: session.derivedRows.filter((row) => row.currentStatus === 'late').length,
+    unresolved: session.derivedRows.filter((row) =>
+      ['unmatched', 'ambiguous'].includes(row.matchStatus)
+    ).length,
+    guests: session.derivedRows.filter((row) => row.matchStatus === 'guest').length,
+    snapshots: session.manualSnapshots.length,
+    decisions: session.reconciliationDecisions.length,
+    events: session.rawEvents.length,
+  }));
 
   async function handleExport() {
     try {
@@ -48,9 +86,29 @@
     return row.zoomNames.join(' / ') || row.zoomName;
   }
 
+  function formatSnapshotParticipant(participant: SnapshotParticipant) {
+    return participant.matchedCanonicalName
+      ? `${participant.matchedCanonicalName} / ${participant.screenName}`
+      : participant.screenName;
+  }
+
+  function getSnapshotMatchLabel(participant: SnapshotParticipant) {
+    return getMatchStatusLabel(participant.matchStatus as MatchStatus);
+  }
+
+  function getEventTypeLabel(value: MeetingEventType) {
+    return eventTypeLabels[value] ?? value;
+  }
+
   let startTime = $derived(DateTime.fromISO(session.startedAt));
   let endTime = $derived(
     session.endedAt ? DateTime.fromISO(session.endedAt) : undefined
+  );
+
+  let sortedSnapshots = $derived.by(() =>
+    [...session.manualSnapshots].sort((left, right) =>
+      right.timestamp.localeCompare(left.timestamp)
+    )
   );
 </script>
 
@@ -76,51 +134,164 @@
     <div><strong>会议标题：</strong>{session.meetingTopic ?? '未知'}</div>
   </div>
 
-  <h3>出席状态</h3>
-  <table>
-    <thead>
-      <tr>
-        <th scope="col">姓名</th>
-        <th scope="col">Zoom 名称</th>
-        <th scope="col">位置</th>
-        <th scope="col">角色</th>
-        <th scope="col">首次进入</th>
-        <th scope="col">状态</th>
-        <th scope="col">匹配</th>
-        <th scope="col">组别</th>
-        <th scope="col">在线分钟</th>
-      </tr>
-    </thead>
-    <tbody>
-      {#each session.derivedRows as row}
-        <tr>
-          <td>{row.canonicalName ?? '未匹配'}</td>
-          <td>{formatZoomName(row)}</td>
-          <td>{getParticipantLocationLabel(row.currentLocation)}</td>
-          <td>{row.role ?? ''}</td>
-          <td>{row.firstJoinAt ? DateTime.fromISO(row.firstJoinAt).toFormat('HH:mm:ss') : ''}</td>
-          <td>{getLiveStatusLabel(row.currentStatus)}</td>
-          <td>{getMatchStatusLabel(row.matchStatus)}</td>
-          <td>{row.subgroup ?? ''}</td>
-          <td>{row.totalPresenceMinutes}</td>
-        </tr>
-      {/each}
-    </tbody>
-  </table>
+  <section class="subpanel">
+    <div class="subpanel-header">
+      <h3>会话概况</h3>
+      <span>导出前快速核对</span>
+    </div>
+    <div class="summary-grid compact">
+      <div class="summary-card"><strong>统计行</strong><span>{summary.totalRows}</span></div>
+      <div class="summary-card"><strong>当前在会</strong><span>{summary.present}</span></div>
+      <div class="summary-card"><strong>缺席</strong><span>{summary.missing}</span></div>
+      <div class="summary-card"><strong>迟到</strong><span>{summary.late}</span></div>
+      <div class="summary-card"><strong>未解决匹配</strong><span>{summary.unresolved}</span></div>
+      <div class="summary-card"><strong>来宾</strong><span>{summary.guests}</span></div>
+      <div class="summary-card"><strong>手动快照</strong><span>{summary.snapshots}</span></div>
+      <div class="summary-card"><strong>人工判定</strong><span>{summary.decisions}</span></div>
+      <div class="summary-card"><strong>原始事件</strong><span>{summary.events}</span></div>
+    </div>
+  </section>
 
-  <h3>手动快照</h3>
-  {#if session.manualSnapshots.length > 0}
-    <ul class="snapshot-list">
-      {#each session.manualSnapshots as snapshot}
-        <li>
-          <strong>{DateTime.fromISO(snapshot.timestamp).toFormat('yyyy-LL-dd HH:mm:ss')}</strong>
-          ，共 {snapshot.participants.length} 人
-        </li>
-      {/each}
-    </ul>
-  {:else}
-    <p>暂无手动快照。</p>
-  {/if}
+  <section class="subpanel">
+    <div class="subpanel-header">
+      <h3>原始事件统计</h3>
+      <span>{session.rawEvents.length} 条</span>
+    </div>
+
+    {#if session.rawEvents.length > 0}
+      <div class="summary-grid compact">
+        {#each Object.entries(eventTypeLabels) as [eventType, label]}
+          <div class="summary-card">
+            <strong>{label}</strong>
+            <span>{eventCounts.get(eventType as MeetingEventType) ?? 0}</span>
+          </div>
+        {/each}
+      </div>
+
+      <details class="detail-box">
+        <summary>查看最近事件</summary>
+        <ul class="event-list">
+          {#each [...session.rawEvents].slice(-20).reverse() as event}
+            <li>
+              <strong>{event.participant.screenName}</strong>
+              <span>{getEventTypeLabel(event.type)} · {DateTime.fromISO(event.timestamp).toFormat('yyyy-LL-dd HH:mm:ss')}</span>
+            </li>
+          {/each}
+        </ul>
+      </details>
+    {:else}
+      <p>当前没有原始事件记录。</p>
+    {/if}
+  </section>
+
+  <section class="subpanel">
+    <div class="subpanel-header">
+      <h3>出席状态</h3>
+      <span>{session.derivedRows.length} 行</span>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">姓名</th>
+            <th scope="col">Zoom 名称</th>
+            <th scope="col">位置</th>
+            <th scope="col">角色</th>
+            <th scope="col">首次进入</th>
+            <th scope="col">状态</th>
+            <th scope="col">匹配</th>
+            <th scope="col">组别</th>
+            <th scope="col">在线分钟</th>
+          </tr>
+        </thead>
+        <tbody>
+          {#each session.derivedRows as row}
+            <tr>
+              <td>{row.canonicalName ?? '未匹配'}</td>
+              <td>{formatZoomName(row)}</td>
+              <td>{getParticipantLocationLabel(row.currentLocation)}</td>
+              <td>{row.role ?? ''}</td>
+              <td>{row.firstJoinAt ? DateTime.fromISO(row.firstJoinAt).toFormat('HH:mm:ss') : ''}</td>
+              <td>{getLiveStatusLabel(row.currentStatus)}</td>
+              <td>{getMatchStatusLabel(row.matchStatus)}</td>
+              <td>{row.subgroup ?? ''}</td>
+              <td>{row.totalPresenceMinutes}</td>
+            </tr>
+          {/each}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="subpanel">
+    <div class="subpanel-header">
+      <h3>人工判定记录</h3>
+      <span>{session.reconciliationDecisions.length} 项</span>
+    </div>
+
+    {#if session.reconciliationDecisions.length > 0}
+      <ul class="decision-list">
+        {#each [...session.reconciliationDecisions].reverse() as decision}
+          <li>
+            <strong>{decision.zoomName}</strong>
+            <span>
+              {decision.action}
+              {#if decision.canonicalName}
+                · {decision.canonicalName}
+              {/if}
+              · {DateTime.fromISO(decision.createdAt).toFormat('yyyy-LL-dd HH:mm:ss')}
+            </span>
+          </li>
+        {/each}
+      </ul>
+    {:else}
+      <p>暂无人工判定记录。</p>
+    {/if}
+  </section>
+
+  <section class="subpanel">
+    <div class="subpanel-header">
+      <h3>手动快照</h3>
+      <span>{session.manualSnapshots.length} 次</span>
+    </div>
+
+    {#if sortedSnapshots.length > 0}
+      <div class="snapshot-stack">
+        {#each sortedSnapshots as snapshot}
+          <details class="detail-box">
+            <summary>
+              {DateTime.fromISO(snapshot.timestamp).toFormat('yyyy-LL-dd HH:mm:ss')}
+              · 共 {snapshot.participants.length} 人
+            </summary>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">姓名/Zoom 名称</th>
+                    <th scope="col">位置</th>
+                    <th scope="col">匹配状态</th>
+                    <th scope="col">参与者标识</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {#each snapshot.participants as participant}
+                    <tr>
+                      <td>{formatSnapshotParticipant(participant)}</td>
+                      <td>{getParticipantLocationLabel(participant.location)}</td>
+                      <td>{getSnapshotMatchLabel(participant)}</td>
+                      <td>{participant.participantUUID}</td>
+                    </tr>
+                  {/each}
+                </tbody>
+              </table>
+            </div>
+          </details>
+        {/each}
+      </div>
+    {:else}
+      <p>暂无手动快照。</p>
+    {/if}
+  </section>
 </section>
 
 <style>
@@ -134,7 +305,8 @@
     color: #1f2937;
   }
 
-  .header-row {
+  .header-row,
+  .subpanel-header {
     display: flex;
     justify-content: space-between;
     align-items: flex-start;
@@ -143,8 +315,9 @@
 
   .header-row h2,
   .header-row p,
-  .session-detail h3 {
-    margin: 0 0 0.5rem;
+  .subpanel-header h3,
+  .subpanel-header span {
+    margin: 0;
   }
 
   .summary-grid {
@@ -154,15 +327,38 @@
     margin: 1rem 0;
   }
 
-  .summary-grid > div {
+  .summary-grid.compact {
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    margin: 0.75rem 0 0;
+  }
+
+  .summary-grid > div,
+  .summary-card {
     color: #1f2937;
   }
 
-  table,
-  th,
-  td {
-    border: 1px solid;
-    padding: 5px;
+  .summary-card,
+  .subpanel {
+    border-radius: 12px;
+    border: 1px solid #e6dcc8;
+    background: #ffffff;
+  }
+
+  .summary-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    padding: 0.75rem;
+  }
+
+  .subpanel {
+    margin-top: 1rem;
+    padding: 1rem;
+  }
+
+  .table-wrap {
+    overflow-x: auto;
+    margin-top: 0.75rem;
   }
 
   table {
@@ -172,9 +368,51 @@
     color: #1f2937;
   }
 
-  .snapshot-list {
-    margin: 0;
-    padding-left: 1.25rem;
+  th,
+  td {
+    border: 1px solid #e5e7eb;
+    padding: 0.5rem;
+    vertical-align: top;
+  }
+
+  th {
+    background: #f8fafc;
+  }
+
+  .detail-box {
+    margin-top: 0.75rem;
+  }
+
+  .detail-box summary {
+    cursor: pointer;
+    font-weight: 600;
+  }
+
+  .snapshot-stack,
+  .decision-list,
+  .event-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    margin-top: 0.75rem;
+  }
+
+  .decision-list,
+  .event-list {
+    list-style: none;
+    padding: 0;
+  }
+
+  .decision-list li,
+  .event-list li {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    flex-wrap: wrap;
+    padding: 0.75rem;
+    border-radius: 12px;
+    background: #ffffff;
+    border: 1px solid #e6dcc8;
   }
 
   .status {
