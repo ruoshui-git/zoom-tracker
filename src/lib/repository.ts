@@ -21,6 +21,12 @@ import {
 } from './models';
 import { buildPinyin, normalizeName } from './name-utils';
 import {
+  formatDateTimeForExport,
+  getLiveStatusLabel,
+  getMatchStatusLabel,
+  getParticipantLocationLabel,
+} from './session-labels';
+import {
   annotateSnapshotParticipants,
   deriveAttendanceRows,
   getProfileById,
@@ -656,30 +662,39 @@ export async function createProvisionalPersonAndMatch(args: {
 function buildSessionSummaryRows(rows: AttendanceRow[]) {
   return rows.map((row) => ({
     固定编号: row.personId ?? '',
-    姓名: row.canonicalName ?? '',
+    姓名: row.canonicalName ?? '未匹配',
     Zoom名称: row.zoomNames.join(' / ') || row.zoomName,
     组别: row.subgroup ?? '',
     出席层级: row.attendanceTier ?? '',
-    当前状态: row.currentStatus,
+    角色: row.role ?? '',
+    当前状态: getLiveStatusLabel(row.currentStatus),
+    当前所在位置: getParticipantLocationLabel(row.currentLocation),
     是否应到: row.isExpected ? '是' : '否',
-    匹配状态: row.matchStatus,
-    首次进入时间: row.firstJoinAt ?? '',
-    最后出现时间: row.lastSeenAt ?? '',
+    是否当前在会: row.isCurrentlyPresent ? '是' : '否',
+    匹配状态: getMatchStatusLabel(row.matchStatus),
+    首次进入时间: formatDateTimeForExport(row.firstJoinAt),
+    最后出现时间: formatDateTimeForExport(row.lastSeenAt),
     累计在线分钟: row.totalPresenceMinutes,
     离开次数: row.absenceCount,
+    是否疑似共用名称: row.sharedName ? '是' : '否',
+    备注:
+      row.notes ??
+      (row.splitCanonicalNames?.length
+        ? `拆分到：${row.splitCanonicalNames.join(' / ')}`
+        : ''),
   }));
 }
 
 function buildSnapshotRows(snapshots: ManualSnapshot[]) {
   return snapshots.flatMap((snapshot) =>
     snapshot.participants.map((participant) => ({
-      快照时间: snapshot.timestamp,
+      快照时间: formatDateTimeForExport(snapshot.timestamp),
       Zoom名称: participant.screenName,
-      participantUUID: participant.participantUUID,
-      位置: participant.location,
+      参与者标识: participant.participantUUID,
+      位置: getParticipantLocationLabel(participant.location),
       匹配固定编号: participant.matchedPersonId ?? '',
       匹配姓名: participant.matchedCanonicalName ?? '',
-      匹配状态: participant.matchStatus,
+      匹配状态: getMatchStatusLabel(participant.matchStatus),
     }))
   );
 }
@@ -711,13 +726,18 @@ export async function exportSessionArtifacts(sessionId: number) {
       { key: 'Zoom名称', label: 'Zoom名称' },
       { key: '组别', label: '组别' },
       { key: '出席层级', label: '出席层级' },
+      { key: '角色', label: '角色' },
       { key: '当前状态', label: '当前状态' },
+      { key: '当前所在位置', label: '当前所在位置' },
       { key: '是否应到', label: '是否应到' },
+      { key: '是否当前在会', label: '是否当前在会' },
       { key: '匹配状态', label: '匹配状态' },
       { key: '首次进入时间', label: '首次进入时间' },
       { key: '最后出现时间', label: '最后出现时间' },
       { key: '累计在线分钟', label: '累计在线分钟' },
       { key: '离开次数', label: '离开次数' },
+      { key: '是否疑似共用名称', label: '是否疑似共用名称' },
+      { key: '备注', label: '备注' },
     ]),
     'text/csv;charset=utf-8'
   );
@@ -727,7 +747,7 @@ export async function exportSessionArtifacts(sessionId: number) {
     serializeCsv(buildSnapshotRows(session.manualSnapshots), [
       { key: '快照时间', label: '快照时间' },
       { key: 'Zoom名称', label: 'Zoom名称' },
-      { key: 'participantUUID', label: 'participantUUID' },
+      { key: '参与者标识', label: '参与者标识' },
       { key: '位置', label: '位置' },
       { key: '匹配固定编号', label: '匹配固定编号' },
       { key: '匹配姓名', label: '匹配姓名' },

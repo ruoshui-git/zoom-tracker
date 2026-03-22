@@ -1,26 +1,13 @@
 <script lang="ts">
   import { DateTime } from 'luxon';
-  import type { MatchStatus, SessionRecord } from '../../lib/models';
+  import type { SessionRecord } from '../../lib/models';
   import { exportSessionArtifacts } from '../../lib/repository';
-
-  const liveStatusLabels: Record<string, string> = {
-    present: '在会中',
-    missing: '缺席',
-    late: '迟到',
-    leftEarly: '早退/离开',
-    returnedAfterLongAbsence: '久离后返回',
-    guest: '来宾',
-    unmatched: '未匹配',
-  };
-
-  const matchStatusLabels: Record<MatchStatus, string> = {
-    'not-applicable': '不适用',
-    matched: '已匹配',
-    unmatched: '未匹配',
-    ambiguous: '候选过多',
-    guest: '来宾',
-    split: '多人共用',
-  };
+  import {
+    getLiveStatusLabel,
+    getMatchStatusLabel,
+    getParticipantLocationLabel,
+    getSessionModeLabel,
+  } from '../../lib/session-labels';
 
   let { session }: { session: SessionRecord } = $props();
   let exportMessage = $state('');
@@ -42,14 +29,6 @@
       console.error(error);
       exportMessage = `导出失败：${error instanceof Error ? error.message : String(error)}`;
     }
-  }
-
-  function getLiveStatusLabel(value: string) {
-    return liveStatusLabels[value] ?? value;
-  }
-
-  function getMatchStatusLabel(value: MatchStatus) {
-    return matchStatusLabels[value] ?? value;
   }
 
   function getShortParticipantSuffix(participantUUID?: string) {
@@ -89,7 +68,7 @@
   {/if}
 
   <div class="summary-grid">
-    <div><strong>模式：</strong>{session.mode === 'roster' ? '花名册模式' : '通用模式'}</div>
+    <div><strong>模式：</strong>{getSessionModeLabel(session.mode)}</div>
     <div><strong>开始时间：</strong>{startTime.toFormat('yyyy-LL-dd HH:mm:ss')}</div>
     <div><strong>结束时间：</strong>{endTime?.toFormat('yyyy-LL-dd HH:mm:ss') ?? '尚未结束'}</div>
     <div><strong>需要导出：</strong>{session.needsExport ? '是' : '否'}</div>
@@ -117,7 +96,7 @@
         <tr>
           <td>{row.canonicalName ?? '未匹配'}</td>
           <td>{formatZoomName(row)}</td>
-          <td>{row.currentLocation === 'waiting-room' ? '等候室' : row.currentLocation === 'meeting' ? '会议中' : ''}</td>
+          <td>{getParticipantLocationLabel(row.currentLocation)}</td>
           <td>{row.role ?? ''}</td>
           <td>{row.firstJoinAt ? DateTime.fromISO(row.firstJoinAt).toFormat('HH:mm:ss') : ''}</td>
           <td>{getLiveStatusLabel(row.currentStatus)}</td>

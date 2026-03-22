@@ -3,11 +3,16 @@
   import type {
     AliasMapping,
     AttendanceRow,
-    MatchStatus,
     RosterPerson,
     SessionRecord,
   } from '../../lib/models';
   import { exportSessionArtifacts } from '../../lib/repository';
+  import {
+    getLiveStatusLabel,
+    getMatchStatusLabel,
+    getParticipantLocationLabel,
+    getSessionModeLabel,
+  } from '../../lib/session-labels';
   import {
     type NameMatchResult,
     matchZoomNameToRoster,
@@ -28,25 +33,6 @@
     onMatch: (zoomName: string, personId: string) => Promise<void>;
     onMarkGuest: (zoomName: string) => Promise<void>;
     onCreateProvisional: (zoomName: string, canonicalName: string) => Promise<void>;
-  };
-
-  const liveStatusLabels: Record<string, string> = {
-    present: '在会中',
-    missing: '缺席',
-    late: '迟到',
-    leftEarly: '早退/离开',
-    returnedAfterLongAbsence: '久离后返回',
-    guest: '来宾',
-    unmatched: '未匹配',
-  };
-
-  const matchStatusLabels: Record<MatchStatus, string> = {
-    'not-applicable': '不适用',
-    matched: '已匹配',
-    unmatched: '未匹配',
-    ambiguous: '候选过多',
-    guest: '来宾',
-    split: '多人共用',
   };
 
   const statusPriority: Record<string, number> = {
@@ -149,14 +135,6 @@
     );
   });
 
-  function getLiveStatusLabel(value: string) {
-    return liveStatusLabels[value] ?? value;
-  }
-
-  function getMatchStatusLabel(value: MatchStatus) {
-    return matchStatusLabels[value] ?? value;
-  }
-
   function getShortParticipantSuffix(participantUUID?: string) {
     if (!participantUUID) {
       return '';
@@ -237,7 +215,7 @@
       <h2>实时会务面板</h2>
       <p>会话编号：{session.sessionId}</p>
       <p>
-        {session.mode === 'roster' ? '花名册模式' : '通用模式'} ·
+        {getSessionModeLabel(session.mode)} ·
         {startTime.toFormat('yyyy-LL-dd HH:mm:ss')}
         {#if endTime}
           至 {endTime.toFormat('yyyy-LL-dd HH:mm:ss')}
@@ -450,13 +428,7 @@
               <td>{formatZoomName(row)}</td>
               <td>{getLiveStatusLabel(row.currentStatus)}</td>
               <td>{getMatchStatusLabel(row.matchStatus)}</td>
-              <td>
-                {row.currentLocation === 'waiting-room'
-                  ? '等候室'
-                  : row.currentLocation === 'meeting'
-                    ? '会议中'
-                    : ''}
-              </td>
+              <td>{getParticipantLocationLabel(row.currentLocation)}</td>
               <td>{row.subgroup ?? ''}</td>
               <td>
                 {row.firstJoinAt ? DateTime.fromISO(row.firstJoinAt).toFormat('HH:mm:ss') : ''}
