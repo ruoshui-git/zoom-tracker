@@ -1,9 +1,12 @@
 <script lang="ts">
   import { DateTime } from 'luxon';
+  import { link } from 'svelte-spa-router';
   import type { ArchiveAnalyticsResult } from '../../lib/new-app/contracts';
+  import { normalizeName } from '../../lib/name-utils';
   import { NEW_APP_VIEW_REGISTRY } from '../../lib/new-app/contracts';
   import { frontendArchitecture } from '../../lib/new-app/frontend-architecture';
   import { sessionListQuery } from '../../lib/repository';
+  import { getLiveStatusLabel, getMatchStatusLabel } from '../../lib/session-labels';
 
   const view = NEW_APP_VIEW_REGISTRY.find((entry) => entry.id === 'archive-analytics');
 
@@ -18,6 +21,7 @@
   let exportFilter = $state<'all' | 'needs-export' | 'archived'>('all');
   let selectedSessionIds = $state<number[]>([]);
   let participantSearchText = $state('');
+  let selectedParticipantKey = $state('');
   let analytics = $state<ArchiveAnalyticsResult | null>(null);
   let isBusy = $state(false);
   let errorMessage = $state('');
@@ -72,6 +76,7 @@
   function clearSelection() {
     selectedSessionIds = [];
     analytics = null;
+    selectedParticipantKey = '';
     errorMessage = '';
   }
 
@@ -105,6 +110,10 @@
     return DateTime.fromISO(value).toFormat('yyyy-LL-dd HH:mm:ss');
   }
 
+  function buildParticipantKey(args: { personId?: string; zoomName: string }) {
+    return args.personId || `zoom:${normalizeName(args.zoomName)}`;
+  }
+
   let filteredParticipantSummaries = $derived.by(() => {
     const keyword = participantSearchText.trim().toLowerCase();
     const participantSummaries = analytics?.participantSummaries ?? [];
@@ -122,6 +131,58 @@
       );
     });
   });
+
+  let selectedSessions = $derived.by(() => {
+    const analyticsSessionIds = new Set(analytics?.sessionIds ?? []);
+    return ($sessionRecords ?? [])
+      .filter((session) => typeof session.id === 'number' && analyticsSessionIds.has(Number(session.id)))
+      .sort((left, right) => right.startedAt.localeCompare(left.startedAt));
+  });
+
+  let participantDrilldownRows = $derived.by(() => {
+    if (!selectedParticipantKey) {
+      return [];
+    }
+
+    return selectedSessions
+      .flatMap((session) => {
+        const matchingRows = session.derivedRows.filter(
+          (row) =>
+            buildParticipantKey({
+              personId: row.personId,
+              zoomName: row.zoomName,
+            }) === selectedParticipantKey
+        );
+
+        return matchingRows.map((row) => ({
+          sessionId: Number(session.id),
+          sessionKey: session.sessionId,
+          meetingLabel: session.meetingTopic ?? session.sessionId,
+          startedAt: session.startedAt,
+          endedAt: session.endedAt,
+          mode: session.mode,
+          displayName: row.canonicalName ?? (row.zoomNames.join(' / ') || row.zoomName),
+          zoomNames: row.zoomNames.join(' / ') || row.zoomName,
+          currentStatus: row.currentStatus,
+          matchStatus: row.matchStatus,
+          subgroup: row.subgroup ?? '',
+          attendanceTier: row.attendanceTier ?? '',
+          firstJoinAt: row.firstJoinAt,
+          lastSeenAt: row.lastSeenAt,
+          totalPresenceMinutes: row.totalPresenceMinutes,
+          absenceCount: row.absenceCount,
+          sharedName: row.sharedName,
+          notes: row.notes ?? '',
+        }));
+      })
+      .sort((left, right) => right.startedAt.localeCompare(left.startedAt));
+  });
+
+  let selectedParticipantSummary = $derived.by(() =>
+    (analytics?.participantSummaries ?? []).find(
+      (summary) => summary.participantKey === selectedParticipantKey
+    )
+  );
 </script>
 
 <section class="workspace-card">
@@ -344,7 +405,18 @@
               {#each filteredParticipantSummaries as summary}
                 <tr>
                   <td>
-                    <strong>{summary.displayName}</strong>
+                    <button
+                      type="button"
+                      class:selected-row={summary.participantKey === selectedParticipantKey}
+                      class="participant-link"
+                      onclick={() =>
+                        (selectedParticipantKey =
+                          summary.participantKey === selectedParticipantKey
+                            ? ''
+                            : summary.participantKey)}
+                    >
+                      {summary.displayName}
+                    </button>
                     <div class="cell-note">{summary.zoomNames.join(' / ')}</div>
                   </td>
                   <td>{summary.personId ?? '无'}</td>
@@ -366,6 +438,91 @@
           </tbody>
         </table>
       </div>
+
+      {#if selectedParticipantSummary}
+        <section class="drilldown-panel">
+          <div class="participant-header">
+            <div>
+              <h3>参与者会次明细</h3>
+              <p>
+                {selectedParticipantSummary.displayName}
+                {#if selectedParticipantSummary.personId}
+                  · {selectedParticipantSummary.personId}
+                {/if}
+              </p>
+            </div>
+            <button type="button" onclick={() => (selectedParticipantKey = '')}>关闭明细</button>
+          </div>
+
+          <div class="summary-grid compact">
+            <article class="summary-card">
+              <strong>出现会次</strong>
+              <span>{selectedParticipantSummary.sessionCount}</span>
+            </article>
+            <article class="summary-card">
+              <strong>缺席 / 迟到</strong>
+              <span>
+                {selectedParticipantSummary.missingCount + selectedParticipantSummary.lateCount}
+              </span>
+            </article>
+            <article class="summary-card">
+              <strong>未匹配 / 来宾</strong>
+              <span>
+                {selectedParticipantSummary.unmatchedCount + selectedParticipantSummary.guestCount}
+              </span>
+            </article>
+            <article class="summary-card">
+              <strong>累计在线分钟</strong>
+              <span>{selectedParticipantSummary.totalPresenceMinutes}</span>
+            </article>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">会次</th>
+                  <th scope="col">模式</th>
+                  <th scope="col">状态</th>
+                  <th scope="col">匹配</th>
+                  <th scope="col">Zoom 名称</th>
+                  <th scope="col">首次进入</th>
+                  <th scope="col">最后出现</th>
+                  <th scope="col">在线分钟</th>
+                  <th scope="col">离开次数</th>
+                  <th scope="col">操作</th>
+                </tr>
+              </thead>
+              <tbody>
+                {#each participantDrilldownRows as row}
+                  <tr>
+                    <td>
+                      <strong>{row.meetingLabel}</strong>
+                      <div class="cell-note">{formatDateTime(row.startedAt)}</div>
+                    </td>
+                    <td>{row.mode === 'roster' ? '花名册模式' : '通用模式'}</td>
+                    <td>{getLiveStatusLabel(row.currentStatus)}</td>
+                    <td>{getMatchStatusLabel(row.matchStatus)}</td>
+                    <td>
+                      {row.zoomNames}
+                      {#if row.sharedName}
+                        <div class="cell-note">疑似共名</div>
+                      {/if}
+                    </td>
+                    <td>{row.firstJoinAt ? formatDateTime(row.firstJoinAt) : '无'}</td>
+                    <td>{row.lastSeenAt ? formatDateTime(row.lastSeenAt) : '无'}</td>
+                    <td>{row.totalPresenceMinutes}</td>
+                    <td>{row.absenceCount}</td>
+                    <td>
+                      <a href={`/client/records/${row.sessionId}`} use:link>打开档案</a>
+                    </td>
+                  </tr>
+                {/each}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      {/if}
     </section>
   {/if}
 </section>
@@ -505,5 +662,29 @@
   .participant-panel {
     margin-top: 1rem;
     padding-top: 0.25rem;
+  }
+
+  .participant-link {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: #0b5cab;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .participant-link.selected-row {
+    color: #7a2e0b;
+    font-weight: 700;
+  }
+
+  .drilldown-panel {
+    margin-top: 1rem;
+    padding: 1rem;
+    border: 1px solid #d6dfeb;
+    border-radius: 14px;
+    background: #fffdf7;
+    color: #1f2937;
   }
 </style>
