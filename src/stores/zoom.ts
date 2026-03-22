@@ -1,6 +1,5 @@
 import { writable, type Writable } from 'svelte/store';
 import { persisted } from 'svelte-persisted-store';
-import { type OnActiveSpeakerChangeEvent } from '@zoom/appssdk';
 import { DateTime } from 'luxon';
 import ZoomUser, { WaitingRoomUser } from '../lib/zoomUser';
 import zoomSdk from '@zoom/appssdk';
@@ -80,7 +79,6 @@ export interface ITrackerAppData {
   endTime?: string;
   entranceHistory: EntranceHistoryItem[];
   rosterRecords: RosterRecord[];
-  activeSpeakerTimeline: ActiveSpeakerTimeline;
 }
 
 // export class TrackerAppData implements ITrackerAppData {
@@ -90,7 +88,6 @@ export interface ITrackerAppData {
 //   endTime?: string;
 //   entranceHistory: EntranceHistoryItem[];
 //   rosterRecords: RosterRecord[];
-//   activeSpeakerTimeline: ActiveSpeakerTimeline;
 
 //   constructor(opts: {
 //     id?: number;
@@ -99,20 +96,14 @@ export interface ITrackerAppData {
 //     endTime?: string;
 //     entranceHistory: EntranceHistoryItem[];
 //     rosterRecords: RosterRecord[];
-//     activeSpeakerTimeline: ActiveSpeakerTimeline;
 //   }) {
 //     this.id = opts.id;
 //     this.startTime = opts.startTime;
 //     this.endTime = opts.endTime;
 //     this.entranceHistory = opts.entranceHistory;
 //     this.rosterRecords = opts.rosterRecords;
-//     this.activeSpeakerTimeline = opts.activeSpeakerTimeline;
 //   }
 // }
-
-export interface ActiveSpeakerTimeline {
-  timeline: OnActiveSpeakerChangeEvent[];
-}
 
 // export const trackerData: PersistentStore<TrackerAppData | undefined> = persist(writable(), createLocalStorage(), 'tracker-app-data');
 export const trackerData: Writable<ITrackerAppData | null> = persisted(
@@ -149,7 +140,6 @@ export async function initializeTrackerData() {
       }),
     ],
     rosterRecords: [],
-    activeSpeakerTimeline: { timeline: [] },
   });
 
   // participantsJoinedBefore.set((
@@ -248,14 +238,6 @@ export async function initializeTrackerData() {
   // zoomSdk.onParticipantChange(
   //   (pChangeEvent) => entranceEvents.update((entranceE => [...entranceE, pChangeEvent]))
   // );
-
-  zoomSdk.onActiveSpeakerChange((event) => {
-    trackerData.update((d) => {
-      d?.activeSpeakerTimeline.timeline.push(event);
-      return d;
-    });
-  });
-
   console.debug('initialization done');
   isInitializingAppData.set(false);
 }

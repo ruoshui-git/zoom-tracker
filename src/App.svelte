@@ -33,7 +33,6 @@
           'admitParticipantFromWaitingRoom',
           'getWaitingRoomParticipants',
 
-          'onActiveSpeakerChange',
           'onParticipantChange',
           'onConnect',
           'onMessage',
