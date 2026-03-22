@@ -1,12 +1,15 @@
 <script lang="ts">
   import zoomSdk from '@zoom/appssdk';
   import { onMount } from 'svelte';
+  import { link } from 'svelte-spa-router';
+  import active from 'svelte-spa-router/active';
   import type {
     MeetingEventType,
     SessionEvent,
     SessionMode,
     ZoomParticipantRecord,
   } from '../../lib/models';
+  import { NEW_APP_VIEW_REGISTRY } from '../../lib/new-app/contracts';
   import { buildPinyin } from '../../lib/name-utils';
   import {
     activeSessionQuery,
@@ -31,6 +34,7 @@
   import InsufficientPrivilege from './InsufficientPrivilege.svelte';
   import LiveSessionDashboard from './LiveSessionDashboard.svelte';
   import Loading from './Loading.svelte';
+  import MeetingWorkspacesRouter from './MeetingWorkspacesRouter.svelte';
 
   type MainClientConnectStatus = '未连接' | '正在尝试连接' | '连接成功' | '连接失败';
   type MeetingContextLike = {
@@ -70,6 +74,9 @@
   const aliasMappings = aliasMappingsQuery;
   const meetingProfiles = meetingProfilesQuery;
   const rosterPeople = rosterPeopleQuery;
+  const meetingWorkspaceView = NEW_APP_VIEW_REGISTRY.find(
+    (view) => view.id === 'meeting-operations'
+  );
 
   let liveSummary = $derived.by(() => {
     const session = $activeSession;
@@ -97,6 +104,17 @@
 
   let recentEvents = $derived.by(() =>
     [...($activeSession?.rawEvents ?? []).slice(-RECENT_EVENTS_LIMIT)].reverse()
+  );
+
+  let workspaceRecentEvents = $derived.by(() =>
+    recentEvents.map((event) => ({
+      id: event.id,
+      timestamp: event.timestamp,
+      participantLabel: formatParticipantName(event.participant),
+      label: formatEventLabel(event),
+      locationLabel: locationLabels[event.participant.location],
+      role: event.participant.role,
+    }))
   );
 
   function hasRosterLoaded() {
@@ -597,6 +615,35 @@
       <p class="error-message">{errorMessage}</p>
     {/if}
 
+    {#if meetingWorkspaceView}
+      <section class="workspace-panel">
+        <div class="workspace-header">
+          <div>
+            <h2>新会议工作台</h2>
+            <p>把新架构中的会务操作工作台接到真实会话状态和快捷操作上。</p>
+          </div>
+          <a href={meetingWorkspaceView.route} class="workspace-link" use:link use:active>
+            打开工作台
+          </a>
+        </div>
+
+        <MeetingWorkspacesRouter
+          connectStatus={connectStatus}
+          session={$activeSession}
+          meetingProfiles={$meetingProfiles ?? []}
+          hasRosterLoaded={hasRosterLoaded()}
+          {isBusy}
+          summary={liveSummary}
+          recentEvents={workspaceRecentEvents}
+          onChangeMode={changeMode}
+          onRefreshLatestRoster={refreshLatestRoster}
+          onTakeManualSnapshot={takeManualSnapshot}
+          onEndCurrentSession={endCurrentSession}
+          onChangeProfile={changeProfile}
+        />
+      </section>
+    {/if}
+
     {#if $activeSession}
       <section class="control-panel">
         <div class="summary-grid">
@@ -724,7 +771,8 @@
 
 <style>
   :global(.control-panel),
-  :global(.events-panel) {
+  :global(.events-panel),
+  :global(.workspace-panel) {
     color: #1f2937;
   }
 
@@ -737,13 +785,45 @@
   }
 
   .control-panel,
-  .events-panel {
+  .events-panel,
+  .workspace-panel {
     margin: 1rem 0;
     padding: 1rem;
     border: 1px solid #d1d9e6;
     border-radius: 14px;
     background: #fffdf7;
     text-align: left;
+  }
+
+  .workspace-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 1rem;
+    flex-wrap: wrap;
+  }
+
+  .workspace-header h2,
+  .workspace-header p {
+    margin: 0;
+  }
+
+  .workspace-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.25rem;
+    padding: 0.35rem 0.8rem;
+    border-radius: 999px;
+    border: 1px solid #d6dfeb;
+    background: #ffffff;
+    color: #0b5cab;
+    text-decoration: none;
+  }
+
+  :global(.workspace-link.active) {
+    background: #0b5cab;
+    border-color: #0b5cab;
+    color: #ffffff;
   }
 
   .summary-grid {
