@@ -1,7 +1,9 @@
 <script lang="ts">
+  import { DateTime } from 'luxon';
   import {
     aliasMappingsQuery,
     configDirtyStateQuery,
+    deleteAliasMappingEntry,
     exportAliasCsv,
     exportProfilesJson,
     exportRosterCsv,
@@ -10,18 +12,31 @@
     importRosterFile,
     meetingProfilesQuery,
     rosterPeopleQuery,
+    saveAliasMappingEntry,
   } from '../../lib/repository';
+  import type { AliasMapping } from '../../lib/models';
 
   let rosterInput: HTMLInputElement | null = null;
   let aliasInput: HTMLInputElement | null = null;
   let profilesInput: HTMLInputElement | null = null;
   let statusMessage = $state('');
   let isBusy = $state(false);
+  let editingAliasId = $state<number | null>(null);
+  let aliasDraftZoomName = $state('');
+  let aliasDraftPersonId = $state('');
+  let aliasDraftNotes = $state('');
 
   let rosterPeople = $derived.by(() => rosterPeopleQuery);
   let aliasMappings = $derived.by(() => aliasMappingsQuery);
   let meetingProfiles = $derived.by(() => meetingProfilesQuery);
   let dirtyState = $derived.by(() => configDirtyStateQuery);
+  let aliasRows = $derived.by(() =>
+    [...($aliasMappings ?? [])].sort((left, right) => {
+      const leftTime = left.lastUsedAt ?? left.createdAt;
+      const rightTime = right.lastUsedAt ?? right.createdAt;
+      return rightTime.localeCompare(leftTime);
+    })
+  );
 
   async function handleImport(
     files: FileList | null,
@@ -53,6 +68,73 @@
     } catch (error) {
       console.error(error);
       statusMessage = `${label}导出失败：${error instanceof Error ? error.message : String(error)}`;
+    } finally {
+      isBusy = false;
+    }
+  }
+
+  function resetAliasEditor() {
+    editingAliasId = null;
+    aliasDraftZoomName = '';
+    aliasDraftPersonId = '';
+    aliasDraftNotes = '';
+  }
+
+  function startEditingAlias(alias: AliasMapping) {
+    editingAliasId = alias.id ?? null;
+    aliasDraftZoomName = alias.zoomName;
+    aliasDraftPersonId = alias.personId;
+    aliasDraftNotes = alias.notes;
+  }
+
+  function formatTime(value?: string) {
+    if (!value) {
+      return '未使用';
+    }
+    return DateTime.fromISO(value).toFormat('yyyy-LL-dd HH:mm:ss');
+  }
+
+  function getRosterName(personId: string) {
+    return ($rosterPeople ?? []).find((person) => person.personId === personId)?.canonicalName ?? personId;
+  }
+
+  async function saveAliasDraft() {
+    isBusy = true;
+    try {
+      await saveAliasMappingEntry({
+        id: editingAliasId ?? undefined,
+        zoomName: aliasDraftZoomName,
+        personId: aliasDraftPersonId,
+        notes: aliasDraftNotes,
+        source: editingAliasId ? undefined : 'manual',
+      });
+      statusMessage = editingAliasId
+        ? '别名映射已更新。'
+        : '已新增手动别名映射。';
+      resetAliasEditor();
+    } catch (error) {
+      console.error(error);
+      statusMessage = `保存别名失败：${error instanceof Error ? error.message : String(error)}`;
+    } finally {
+      isBusy = false;
+    }
+  }
+
+  async function deleteAlias(id?: number) {
+    if (id === undefined) {
+      return;
+    }
+
+    isBusy = true;
+    try {
+      await deleteAliasMappingEntry(id);
+      statusMessage = '别名映射已删除。';
+      if (editingAliasId === id) {
+        resetAliasEditor();
+      }
+    } catch (error) {
+      console.error(error);
+      statusMessage = `删除别名失败：${error instanceof Error ? error.message : String(error)}`;
     } finally {
       isBusy = false;
     }
@@ -154,6 +236,92 @@
     </div>
   </div>
 
+  <section class="alias-section">
+    <div class="alias-header">
+      <div>
+        <h4>别名管理</h4>
+        <p>集中查看最近使用的别名，并可手动新增、修正或删除映射。</p>
+      </div>
+      {#if editingAliasId !== null}
+        <button type="button" onclick={resetAliasEditor} disabled={isBusy}>取消编辑</button>
+      {/if}
+    </div>
+
+    <div class="alias-editor">
+      <input
+        type="text"
+        placeholder="Zoom 名称"
+        bind:value={aliasDraftZoomName}
+        disabled={isBusy}
+      />
+      <select bind:value={aliasDraftPersonId} disabled={isBusy}>
+        <option value="">选择花名册人员</option>
+        {#each $rosterPeople ?? [] as person}
+          <option value={person.personId}>
+            {person.canonicalName}
+            {#if person.subgroup}
+              · {person.subgroup}
+            {/if}
+            {#if person.provisional}
+              · 临时
+            {/if}
+          </option>
+        {/each}
+      </select>
+      <input
+        type="text"
+        placeholder="备注"
+        bind:value={aliasDraftNotes}
+        disabled={isBusy}
+      />
+      <button
+        type="button"
+        onclick={saveAliasDraft}
+        disabled={isBusy || !aliasDraftZoomName.trim() || !aliasDraftPersonId}
+      >
+        {editingAliasId !== null ? '保存修改' : '新增别名'}
+      </button>
+    </div>
+
+    {#if aliasRows.length > 0}
+      <div class="alias-table-wrap">
+        <table class="alias-table">
+          <thead>
+            <tr>
+              <th scope="col">Zoom 名称</th>
+              <th scope="col">对应人员</th>
+              <th scope="col">来源</th>
+              <th scope="col">备注</th>
+              <th scope="col">最近使用</th>
+              <th scope="col">操作</th>
+            </tr>
+          </thead>
+          <tbody>
+            {#each aliasRows as alias}
+              <tr>
+                <td>{alias.zoomName}</td>
+                <td>{getRosterName(alias.personId)}</td>
+                <td>{alias.source}</td>
+                <td>{alias.notes || ''}</td>
+                <td>{formatTime(alias.lastUsedAt ?? alias.createdAt)}</td>
+                <td class="alias-actions">
+                  <button type="button" onclick={() => startEditingAlias(alias)} disabled={isBusy}>
+                    编辑
+                  </button>
+                  <button type="button" onclick={() => deleteAlias(alias.id)} disabled={isBusy}>
+                    删除
+                  </button>
+                </td>
+              </tr>
+            {/each}
+          </tbody>
+        </table>
+      </div>
+    {:else}
+      <p class="alias-empty">当前还没有别名映射。</p>
+    {/if}
+  </section>
+
   {#if statusMessage}
     <p class="status-message">{statusMessage}</p>
   {/if}
@@ -203,7 +371,8 @@
   }
 
   .stat-card,
-  .action-card {
+  .action-card,
+  .alias-section {
     padding: 0.9rem;
     border-radius: 12px;
     background: white;
@@ -225,6 +394,77 @@
 
   .action-card h4 {
     margin: 0 0 0.75rem;
+  }
+
+  .alias-section {
+    margin-top: 1rem;
+  }
+
+  .alias-header,
+  .alias-editor,
+  .alias-actions {
+    display: flex;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+  }
+
+  .alias-header {
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 0.75rem;
+  }
+
+  .alias-header h4,
+  .alias-header p {
+    margin: 0;
+  }
+
+  .alias-header p {
+    margin-top: 0.25rem;
+  }
+
+  .alias-editor {
+    margin-bottom: 0.75rem;
+  }
+
+  .alias-editor input,
+  .alias-editor select,
+  .alias-header button,
+  .alias-actions button {
+    color: #1f2937;
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+  }
+
+  .alias-editor input,
+  .alias-editor select {
+    min-width: min(100%, 220px);
+  }
+
+  .alias-table-wrap {
+    overflow-x: auto;
+  }
+
+  .alias-table {
+    width: 100%;
+    border-collapse: collapse;
+    color: #1f2937;
+  }
+
+  .alias-table th,
+  .alias-table td {
+    border: 1px solid #e5e7eb;
+    padding: 0.55rem;
+    vertical-align: top;
+  }
+
+  .alias-table th {
+    background: #f8fafc;
+  }
+
+  .alias-empty {
+    margin: 0;
+    color: #475467;
   }
 
   .button-row {

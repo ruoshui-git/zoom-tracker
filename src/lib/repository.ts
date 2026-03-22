@@ -273,6 +273,46 @@ export async function markConfigDirty(key: keyof ConfigDirtyState) {
   await setDirtyState({ [key]: true });
 }
 
+export async function saveAliasMappingEntry(args: {
+  id?: number;
+  zoomName: string;
+  personId: string;
+  notes?: string;
+  source?: AliasMapping['source'];
+}) {
+  const zoomName = args.zoomName.trim();
+  const personId = args.personId.trim();
+  if (!zoomName || !personId) {
+    throw new Error('Zoom 名称和固定编号不能为空。');
+  }
+
+  const person = await db.rosterPeople.get(personId);
+  if (!person) {
+    throw new Error('未找到对应的花名册人员。');
+  }
+
+  const now = new Date().toISOString();
+  const existing =
+    args.id !== undefined ? await db.aliasMappings.get(args.id) : undefined;
+
+  await db.aliasMappings.put({
+    id: existing?.id ?? args.id,
+    zoomName,
+    personId,
+    source: args.source ?? existing?.source ?? 'manual',
+    notes: args.notes?.trim() ?? existing?.notes ?? '',
+    createdAt: existing?.createdAt ?? now,
+    lastUsedAt: existing?.lastUsedAt,
+  });
+
+  await setDirtyState({ aliases: true });
+}
+
+export async function deleteAliasMappingEntry(id: number) {
+  await db.aliasMappings.delete(id);
+  await setDirtyState({ aliases: true });
+}
+
 async function buildDerivedRows(session: SessionRecord): Promise<AttendanceRow[]> {
   const [rosterPeople, aliasMappings, profiles] = await Promise.all([
     db.rosterPeople.toArray(),
