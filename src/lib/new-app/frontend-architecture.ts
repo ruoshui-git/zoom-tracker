@@ -3,6 +3,10 @@ import type {
   ArchiveAnalyticsResult,
   AliasBatchActionRequest,
   AliasBatchActionResult,
+  ConfigBundleExportRequest,
+  ConfigBundleExportResult,
+  ConfigImportCommitRequest,
+  ConfigImportCommitResult,
   ConfigImportPreviewRequest,
   ConfigImportPreviewResult,
   ExportPackageRequest,
@@ -14,8 +18,10 @@ import type {
 import { NEW_APP_VIEW_REGISTRY } from './contracts';
 import {
   applyAliasBatchMutation,
+  commitConfigImportText,
   computeArchiveAnalyticsSummary,
   computeSessionAnalyticsSummary,
+  exportCurrentConfigBundle,
   prepareSessionExportArtifacts,
   previewConfigImportText,
 } from '../repository';
@@ -30,6 +36,13 @@ export function createFrontendArchitecture(): NewAppFrontendArchitecture {
         kind: request.kind,
         rawText: request.rawText,
       }),
+    commitConfigImport: async (
+      request: ConfigImportCommitRequest
+    ): Promise<ConfigImportCommitResult> =>
+      commitConfigImportText({
+        kind: request.kind,
+        rawText: request.rawText,
+      }),
     applyAliasBatchAction: async (
       request: AliasBatchActionRequest
     ): Promise<AliasBatchActionResult> => applyAliasBatchMutation(request),
@@ -39,6 +52,11 @@ export function createFrontendArchitecture(): NewAppFrontendArchitecture {
     computeArchiveAnalytics: async (
       request: ArchiveAnalyticsRequest
     ): Promise<ArchiveAnalyticsResult> => computeArchiveAnalyticsSummary(request.sessionIds),
+    exportCurrentConfigBundle: async (
+      request: ConfigBundleExportRequest
+    ): Promise<ConfigBundleExportResult> => ({
+      filenames: await exportCurrentConfigBundle(request),
+    }),
     prepareExportPackage: async (
       request: ExportPackageRequest
     ): Promise<ExportPackageResult> => prepareSessionExportArtifacts(request),

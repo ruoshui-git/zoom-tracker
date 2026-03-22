@@ -30,6 +30,17 @@ export interface ConfigImportPreviewResult {
   warnings: string[];
 }
 
+export interface ConfigImportCommitRequest {
+  kind: 'roster' | 'aliases' | 'profiles';
+  filename?: string;
+  rawText: string;
+}
+
+export interface ConfigImportCommitResult {
+  kind: 'roster' | 'aliases' | 'profiles';
+  importedCount: number;
+}
+
 export interface AliasBatchActionRequest {
   aliasIds: number[];
   action: 'delete' | 'retarget' | 'append-note';
@@ -127,6 +138,16 @@ export interface ExportPackageRequest {
   includeSnapshotCsv: boolean;
 }
 
+export interface ConfigBundleExportRequest {
+  includeRoster: boolean;
+  includeAliases: boolean;
+  includeProfiles: boolean;
+}
+
+export interface ConfigBundleExportResult {
+  filenames: string[];
+}
+
 export interface ExportPackageResult {
   sessionId: number;
   filenames: string[];
@@ -135,9 +156,11 @@ export interface ExportPackageResult {
 export interface NewAppFrontendArchitecture {
   views: NewAppViewRegistration[];
   previewConfigImport(request: ConfigImportPreviewRequest): Promise<ConfigImportPreviewResult>;
+  commitConfigImport(request: ConfigImportCommitRequest): Promise<ConfigImportCommitResult>;
   applyAliasBatchAction(request: AliasBatchActionRequest): Promise<AliasBatchActionResult>;
   computeSessionAnalytics(request: SessionAnalyticsRequest): Promise<SessionAnalyticsResult>;
   computeArchiveAnalytics(request: ArchiveAnalyticsRequest): Promise<ArchiveAnalyticsResult>;
+  exportCurrentConfigBundle(request: ConfigBundleExportRequest): Promise<ConfigBundleExportResult>;
   prepareExportPackage(request: ExportPackageRequest): Promise<ExportPackageResult>;
 }
 

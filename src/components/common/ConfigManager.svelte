@@ -177,7 +177,7 @@
     }
   }
 
-  async function handleExport(action: () => Promise<void>, label: string) {
+  async function handleExport(action: () => Promise<unknown>, label: string) {
     isBusy = true;
     try {
       await action();

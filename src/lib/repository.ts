@@ -100,6 +100,11 @@ export interface ConfigImportPreviewSummary {
   warnings: string[];
 }
 
+export interface ConfigImportCommitSummary {
+  importedCount: number;
+  kind: 'roster' | 'aliases' | 'profiles';
+}
+
 export interface AliasBatchMutationSummary {
   affectedCount: number;
   warnings: string[];
@@ -179,6 +184,12 @@ export interface SessionExportOptions {
   includeJson?: boolean;
   includeSummaryCsv?: boolean;
   includeSnapshotCsv?: boolean;
+}
+
+export interface ConfigBundleExportOptions {
+  includeRoster?: boolean;
+  includeAliases?: boolean;
+  includeProfiles?: boolean;
 }
 
 function remapRow<T extends object>(
@@ -346,9 +357,8 @@ export async function previewConfigImportText(args: {
   };
 }
 
-export async function importRosterFile(file: File) {
-  const text = await readTextFile(file);
-  const parsedRows = parseCsvToObjects<Record<string, string>>(text);
+export async function importRosterText(rawText: string) {
+  const parsedRows = parseCsvToObjects<Record<string, string>>(rawText);
   const now = new Date().toISOString();
   const rosterPeople: RosterPerson[] = parsedRows
     .map((row: Record<string, string>) =>
@@ -378,9 +388,13 @@ export async function importRosterFile(file: File) {
   return rosterPeople.length;
 }
 
-export async function importAliasFile(file: File) {
+export async function importRosterFile(file: File) {
   const text = await readTextFile(file);
-  const parsedRows = parseCsvToObjects<Record<string, string>>(text);
+  return importRosterText(text);
+}
+
+export async function importAliasText(rawText: string) {
+  const parsedRows = parseCsvToObjects<Record<string, string>>(rawText);
   const aliasMappings: AliasMapping[] = parsedRows
     .map((row: Record<string, string>) =>
       remapRow<AliasMapping>(row, ALIAS_HEADER_ALIASES)
@@ -404,9 +418,13 @@ export async function importAliasFile(file: File) {
   return aliasMappings.length;
 }
 
-export async function importMeetingProfilesFile(file: File) {
+export async function importAliasFile(file: File) {
   const text = await readTextFile(file);
-  const parsedProfiles = JSON.parse(text) as MeetingProfile[];
+  return importAliasText(text);
+}
+
+export async function importMeetingProfilesText(rawText: string) {
+  const parsedProfiles = JSON.parse(rawText) as MeetingProfile[];
   const profiles = parsedProfiles.length
     ? parsedProfiles.map((profile) => ({
         ...DEFAULT_PROFILE,
@@ -420,8 +438,14 @@ export async function importMeetingProfilesFile(file: File) {
   return profiles.length;
 }
 
+export async function importMeetingProfilesFile(file: File) {
+  const text = await readTextFile(file);
+  return importMeetingProfilesText(text);
+}
+
 export async function exportRosterCsv() {
   const rosterPeople = await db.rosterPeople.orderBy('canonicalName').toArray();
+  const filename = `roster-${DateTime.now().toFormat('yyyyLLdd-HHmmss')}.csv`;
   const csv = serializeCsv(rosterPeople, [
     { key: 'personId', label: '固定编号' },
     { key: 'canonicalName', label: '姓名' },
@@ -431,16 +455,14 @@ export async function exportRosterCsv() {
     { key: 'active', label: '启用' },
   ]);
 
-  downloadTextFile(
-    `roster-${DateTime.now().toFormat('yyyyLLdd-HHmmss')}.csv`,
-    csv,
-    'text/csv;charset=utf-8'
-  );
+  downloadTextFile(filename, csv, 'text/csv;charset=utf-8');
   await setDirtyState({ roster: false });
+  return filename;
 }
 
 export async function exportAliasCsv() {
   const aliasMappings = await db.aliasMappings.toArray();
+  const filename = `alias-map-${DateTime.now().toFormat('yyyyLLdd-HHmmss')}.csv`;
   const csv = serializeCsv(aliasMappings, [
     { key: 'zoomName', label: 'Zoom名称' },
     { key: 'personId', label: '固定编号' },
@@ -450,22 +472,73 @@ export async function exportAliasCsv() {
     { key: 'lastUsedAt', label: '最近使用时间' },
   ]);
 
-  downloadTextFile(
-    `alias-map-${DateTime.now().toFormat('yyyyLLdd-HHmmss')}.csv`,
-    csv,
-    'text/csv;charset=utf-8'
-  );
+  downloadTextFile(filename, csv, 'text/csv;charset=utf-8');
   await setDirtyState({ aliases: false });
+  return filename;
 }
 
 export async function exportProfilesJson() {
   const profiles = await db.meetingProfiles.orderBy('name').toArray();
+  const filename = `meeting-profiles-${DateTime.now().toFormat('yyyyLLdd-HHmmss')}.json`;
   downloadTextFile(
-    `meeting-profiles-${DateTime.now().toFormat('yyyyLLdd-HHmmss')}.json`,
+    filename,
     JSON.stringify(profiles, null, 2),
     'application/json;charset=utf-8'
   );
   await setDirtyState({ profiles: false });
+  return filename;
+}
+
+export async function commitConfigImportText(args: {
+  kind: 'roster' | 'aliases' | 'profiles';
+  rawText: string;
+}): Promise<ConfigImportCommitSummary> {
+  switch (args.kind) {
+    case 'roster':
+      return {
+        kind: args.kind,
+        importedCount: await importRosterText(args.rawText),
+      };
+    case 'aliases':
+      return {
+        kind: args.kind,
+        importedCount: await importAliasText(args.rawText),
+      };
+    case 'profiles':
+      return {
+        kind: args.kind,
+        importedCount: await importMeetingProfilesText(args.rawText),
+      };
+    default:
+      throw new Error('Unsupported config import kind.');
+  }
+}
+
+export async function exportCurrentConfigBundle(
+  options: ConfigBundleExportOptions = {}
+) {
+  const normalizedOptions: Required<ConfigBundleExportOptions> = {
+    includeRoster: options.includeRoster ?? true,
+    includeAliases: options.includeAliases ?? true,
+    includeProfiles: options.includeProfiles ?? true,
+  };
+
+  const filenames: string[] = [];
+  if (normalizedOptions.includeRoster) {
+    filenames.push(await exportRosterCsv());
+  }
+  if (normalizedOptions.includeAliases) {
+    filenames.push(await exportAliasCsv());
+  }
+  if (normalizedOptions.includeProfiles) {
+    filenames.push(await exportProfilesJson());
+  }
+
+  if (filenames.length === 0) {
+    throw new Error('请至少选择一种配置导出文件。');
+  }
+
+  return filenames;
 }
 
 export async function markConfigDirty(key: keyof ConfigDirtyState) {

@@ -6,6 +6,12 @@
   import { NEW_APP_VIEW_REGISTRY } from '../../lib/new-app/contracts';
   import { frontendArchitecture } from '../../lib/new-app/frontend-architecture';
   import { readTextFile } from '../../lib/file-transfer';
+  import {
+    aliasMappingsQuery,
+    configDirtyStateQuery,
+    meetingProfilesQuery,
+    rosterPeopleQuery,
+  } from '../../lib/repository';
 
   const view = NEW_APP_VIEW_REGISTRY.find((entry) => entry.id === 'config-management');
 
@@ -19,12 +25,22 @@
     { value: 'profiles', label: '会议配置 JSON' },
   ];
 
+  const rosterPeople = rosterPeopleQuery;
+  const aliasMappings = aliasMappingsQuery;
+  const meetingProfiles = meetingProfilesQuery;
+  const dirtyState = configDirtyStateQuery;
+
   let selectedKind = $state<ConfigImportPreviewRequest['kind']>('roster');
   let rawText = $state('');
   let filename = $state('');
   let preview = $state<ConfigImportPreviewResult | null>(null);
   let isBusy = $state(false);
   let errorMessage = $state('');
+  let statusMessage = $state('');
+  let includeRoster = $state(true);
+  let includeAliases = $state(true);
+  let includeProfiles = $state(true);
+  let exportedFilenames = $state<string[]>([]);
 
   async function handleFileChange(files: FileList | null) {
     const file = files?.[0];
@@ -34,6 +50,7 @@
 
     isBusy = true;
     errorMessage = '';
+    statusMessage = '';
 
     try {
       filename = file.name;
@@ -47,15 +64,23 @@
     }
   }
 
+  function resetPreviewState() {
+    preview = null;
+    errorMessage = '';
+    statusMessage = '';
+  }
+
   async function runPreview() {
     if (!rawText.trim()) {
       preview = null;
       errorMessage = '请先粘贴内容或选择文件。';
+      statusMessage = '';
       return;
     }
 
     isBusy = true;
     errorMessage = '';
+    statusMessage = '';
 
     try {
       preview = await frontendArchitecture.previewConfigImport({
@@ -63,12 +88,77 @@
         filename,
         rawText,
       });
+      statusMessage = '预览已更新，可以继续正式导入。';
     } catch (error) {
       console.error(error);
       preview = null;
       errorMessage = `预览失败：${error instanceof Error ? error.message : String(error)}`;
     } finally {
       isBusy = false;
+    }
+  }
+
+  async function commitImport() {
+    if (!rawText.trim()) {
+      errorMessage = '请先准备要导入的内容。';
+      statusMessage = '';
+      return;
+    }
+
+    isBusy = true;
+    errorMessage = '';
+    statusMessage = '';
+
+    try {
+      const result = await frontendArchitecture.commitConfigImport({
+        kind: selectedKind,
+        filename,
+        rawText,
+      });
+      statusMessage = `正式导入完成：${getKindLabel(result.kind)}共导入 ${result.importedCount} 条。`;
+      preview = null;
+      rawText = '';
+      filename = '';
+    } catch (error) {
+      console.error(error);
+      errorMessage = `正式导入失败：${error instanceof Error ? error.message : String(error)}`;
+    } finally {
+      isBusy = false;
+    }
+  }
+
+  async function exportBundle() {
+    isBusy = true;
+    errorMessage = '';
+    statusMessage = '';
+
+    try {
+      const result = await frontendArchitecture.exportCurrentConfigBundle({
+        includeRoster,
+        includeAliases,
+        includeProfiles,
+      });
+      exportedFilenames = result.filenames;
+      statusMessage = '配置导出包已生成。如果 Zoom 没有直接下载，请在页面上方的导出托盘中手动下载。';
+    } catch (error) {
+      console.error(error);
+      exportedFilenames = [];
+      errorMessage = `配置导出失败：${error instanceof Error ? error.message : String(error)}`;
+    } finally {
+      isBusy = false;
+    }
+  }
+
+  function getKindLabel(kind: ConfigImportPreviewRequest['kind']) {
+    switch (kind) {
+      case 'roster':
+        return '花名册';
+      case 'aliases':
+        return '别名表';
+      case 'profiles':
+        return '会议配置';
+      default:
+        return kind;
     }
   }
 </script>
@@ -82,72 +172,146 @@
     <span class="route-chip">{view.route}</span>
   </div>
 
-  <div class="control-grid">
-    <label>
-      导入类型
-      <select bind:value={selectedKind}>
-        {#each importKinds as kind}
-          <option value={kind.value}>{kind.label}</option>
-        {/each}
-      </select>
-    </label>
-
-    <label>
-      选择文件
-      <input
-        type="file"
-        accept={selectedKind === 'profiles' ? '.json,application/json' : '.csv,text/csv'}
-        onchange={(event) => handleFileChange((event.currentTarget as HTMLInputElement).files)}
-      />
-    </label>
-
-    <label>
-      文件名
-      <input bind:value={filename} type="text" placeholder="可选，仅用于记录预览来源" />
-    </label>
+  <div class="summary-grid">
+    <article class="summary-card">
+      <strong>花名册</strong>
+      <span>{$rosterPeople?.length ?? 0}</span>
+      <small>{$dirtyState?.roster ? '有未导出的本地修改' : '当前已同步'}</small>
+    </article>
+    <article class="summary-card">
+      <strong>别名表</strong>
+      <span>{$aliasMappings?.length ?? 0}</span>
+      <small>{$dirtyState?.aliases ? '有未导出的本地修改' : '当前已同步'}</small>
+    </article>
+    <article class="summary-card">
+      <strong>会议配置</strong>
+      <span>{$meetingProfiles?.length ?? 0}</span>
+      <small>{$dirtyState?.profiles ? '有未导出的本地修改' : '当前已同步'}</small>
+    </article>
   </div>
 
-  <label class="text-block">
-    原始内容
-    <textarea
-      bind:value={rawText}
-      rows="12"
-      placeholder="把配置文件内容粘贴到这里，或直接从上方选择文件。"
-    ></textarea>
-  </label>
-
-  <div class="button-row">
-    <button type="button" onclick={runPreview} disabled={isBusy}>执行预览</button>
-    <span class="hint">正式导入和导出仍可在上方的配置面板中完成。</span>
-  </div>
-
-  {#if errorMessage}
-    <p class="error-message">{errorMessage}</p>
-  {/if}
-
-  {#if preview}
-    <div class="summary-grid">
-      <article class="summary-card">
-        <strong>通过行数</strong>
-        <span>{preview.acceptedRows}</span>
-      </article>
-      <article class="summary-card warn">
-        <strong>拒绝行数</strong>
-        <span>{preview.rejectedRows}</span>
-      </article>
-      <article class="summary-card">
-        <strong>预警条数</strong>
-        <span>{preview.warnings.length}</span>
-      </article>
+  <section class="subpanel">
+    <div class="subpanel-header">
+      <div>
+        <h3>导入预览与提交</h3>
+        <p>先预览，再正式提交到本地配置库。</p>
+      </div>
     </div>
 
-    {#if preview.warnings.length > 0}
-      <ul class="warning-list">
-        {#each preview.warnings as warning}
-          <li>{warning}</li>
+    <div class="control-grid">
+      <label>
+        导入类型
+        <select
+          bind:value={selectedKind}
+          onchange={resetPreviewState}
+        >
+          {#each importKinds as kind}
+            <option value={kind.value}>{kind.label}</option>
+          {/each}
+        </select>
+      </label>
+
+      <label>
+        选择文件
+        <input
+          type="file"
+          accept={selectedKind === 'profiles' ? '.json,application/json' : '.csv,text/csv'}
+          onchange={(event) => handleFileChange((event.currentTarget as HTMLInputElement).files)}
+        />
+      </label>
+
+      <label>
+        文件名
+        <input bind:value={filename} type="text" placeholder="可选，用于记录导入来源" />
+      </label>
+    </div>
+
+    <label class="text-block">
+      原始内容
+      <textarea
+        bind:value={rawText}
+        rows="12"
+        placeholder="把配置文件内容粘贴到这里，或直接从上方选择文件。"
+      ></textarea>
+    </label>
+
+    <div class="button-row">
+      <button type="button" onclick={runPreview} disabled={isBusy}>执行预览</button>
+      <button type="button" onclick={commitImport} disabled={isBusy || !rawText.trim()}>
+        正式导入
+      </button>
+    </div>
+
+    {#if preview}
+      <div class="summary-grid compact">
+        <article class="summary-card">
+          <strong>通过行数</strong>
+          <span>{preview.acceptedRows}</span>
+        </article>
+        <article class="summary-card warn">
+          <strong>拒绝行数</strong>
+          <span>{preview.rejectedRows}</span>
+        </article>
+        <article class="summary-card">
+          <strong>预警条数</strong>
+          <span>{preview.warnings.length}</span>
+        </article>
+      </div>
+
+      {#if preview.warnings.length > 0}
+        <ul class="warning-list">
+          {#each preview.warnings as warning}
+            <li>{warning}</li>
+          {/each}
+        </ul>
+      {/if}
+    {/if}
+  </section>
+
+  <section class="subpanel">
+    <div class="subpanel-header">
+      <div>
+        <h3>配置导出包</h3>
+        <p>统一导出花名册、别名表和会议配置，减少依赖旧面板的手工操作。</p>
+      </div>
+    </div>
+
+    <div class="bundle-row">
+      <label class="checkbox-row">
+        <input bind:checked={includeRoster} type="checkbox" />
+        <span>花名册 CSV</span>
+      </label>
+      <label class="checkbox-row">
+        <input bind:checked={includeAliases} type="checkbox" />
+        <span>别名表 CSV</span>
+      </label>
+      <label class="checkbox-row">
+        <input bind:checked={includeProfiles} type="checkbox" />
+        <span>会议配置 JSON</span>
+      </label>
+      <button
+        type="button"
+        onclick={exportBundle}
+        disabled={isBusy || (!includeRoster && !includeAliases && !includeProfiles)}
+      >
+        导出当前配置包
+      </button>
+    </div>
+
+    {#if exportedFilenames.length > 0}
+      <ul class="file-list">
+        {#each exportedFilenames as exportFilename}
+          <li>{exportFilename}</li>
         {/each}
       </ul>
     {/if}
+  </section>
+
+  {#if statusMessage}
+    <p class="status-message">{statusMessage}</p>
+  {/if}
+  {#if errorMessage}
+    <p class="error-message">{errorMessage}</p>
   {/if}
 </section>
 
@@ -162,7 +326,9 @@
   }
 
   .workspace-header,
-  .button-row {
+  .subpanel-header,
+  .button-row,
+  .bundle-row {
     display: flex;
     justify-content: space-between;
     gap: 1rem;
@@ -171,7 +337,9 @@
   }
 
   .workspace-header h2,
-  .workspace-header p {
+  .workspace-header p,
+  .subpanel-header h3,
+  .subpanel-header p {
     margin: 0;
   }
 
@@ -181,6 +349,44 @@
     background: #eef4ff;
     color: #0b5cab;
     font-size: 0.85rem;
+  }
+
+  .subpanel {
+    margin-top: 1rem;
+    padding: 1rem;
+    border: 1px solid #d6dfeb;
+    border-radius: 14px;
+    background: #fdfefe;
+  }
+
+  .summary-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 0.75rem;
+    margin-top: 1rem;
+  }
+
+  .summary-grid.compact {
+    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  }
+
+  .summary-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    padding: 0.8rem;
+    border: 1px solid #d6dfeb;
+    border-radius: 12px;
+    background: #f8fbff;
+  }
+
+  .summary-card.warn {
+    border-color: #edd39c;
+    background: #fff8e8;
+  }
+
+  .summary-card small {
+    color: #667085;
   }
 
   .control-grid {
@@ -201,6 +407,11 @@
     margin-top: 0.9rem;
   }
 
+  .checkbox-row {
+    flex-direction: row;
+    align-items: center;
+  }
+
   textarea,
   input,
   select,
@@ -214,44 +425,33 @@
     resize: vertical;
   }
 
-  .button-row {
+  .button-row,
+  .bundle-row {
     margin-top: 0.9rem;
+    align-items: center;
   }
 
-  .hint {
-    color: #667085;
-    font-size: 0.92rem;
-  }
-
-  .error-message {
-    color: #b42318;
-  }
-
-  .summary-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-    gap: 0.75rem;
-    margin-top: 1rem;
-  }
-
-  .summary-card {
-    display: flex;
-    flex-direction: column;
-    gap: 0.3rem;
-    padding: 0.8rem;
-    border: 1px solid #d6dfeb;
-    border-radius: 12px;
-    background: #f8fbff;
-  }
-
-  .summary-card.warn {
-    border-color: #edd39c;
-    background: #fff8e8;
+  .warning-list,
+  .file-list {
+    margin: 0.85rem 0 0;
+    padding-left: 1.2rem;
   }
 
   .warning-list {
-    margin: 0.85rem 0 0;
-    padding-left: 1.2rem;
     color: #7a2e0b;
+  }
+
+  .file-list {
+    color: #475467;
+  }
+
+  .status-message {
+    margin-top: 1rem;
+    color: #0b5cab;
+  }
+
+  .error-message {
+    margin-top: 1rem;
+    color: #b42318;
   }
 </style>
