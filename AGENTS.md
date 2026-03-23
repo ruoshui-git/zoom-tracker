@@ -285,6 +285,75 @@ Completed in the repo so far:
 - Config (roster/aliases) flows from Main Client to Meeting
 - Graceful handling of large data (512KB chunking for Zoom message limit)
 
+## Session: Cross-WebView Sync & UI Improvements (Latest)
+
+### Cross-WebView Sync Implementation
+- **Problem**: Zoom changed app isolation; IndexedDB no longer shared between Meeting and Main Client webviews
+- **Solution**: Implemented heartbeat-based sync via Zoom `postMessage` API
+  - Meeting sends heartbeat every 15 seconds
+  - Main Client tracks connection (45s timeout)
+  - Auto-sync on first connection
+  - Manual "Sync Data" button in app header
+  - Two-way sync: Meeting sends sessions, Main Client sends config
+  - Connection status displayed: "已连接" / "未连接"
+  - Error messages properly translate and update on language change
+
+### UI String Simplification
+Comprehensive pass to reduce technical jargon and improve clarity:
+
+**Terminology changes:**
+- 别名 → 用户名匹配 (alias → name match)
+- 花名册 → 名单 (roster → list)
+- 快照 → 记录 (snapshot → record)
+- 会话 → 会议 (session → meeting, when referring to meetings)
+
+**Key UI updates:**
+- LiveSessionDashboard: 实时会务面板 → 会议面板, 系统名单行 → 总人数, 事件日志 → 进出记录
+- SessionRecordDisplay: 当前会话详情 → 会议记录详情, 原始事件 → 进出记录
+- ConfigManager: 别名表 → 用户名匹配表, 别名管理 → 用户名匹配管理
+- session-labels.ts: Simplified status labels (在会中 → 在会，花名册模式 → 名单模式, etc.)
+
+### Full App Backup/Restore
+- **New feature**: Export/import all app data in single JSON file
+- `exportAllAppData()` / `importAllAppData()` in repository.ts
+- Backup includes: sessions, roster, aliases, profiles, app meta
+- Validation: version check, structure validation, detailed error messages
+- UI: New "完整数据备份" section in ConfigManager with export/restore buttons
+- Warning note about data overwriting on restore
+
+### Meeting Operations Workspace Fix
+- Removed routing dependency that was breaking inline display
+- Now embeds MeetingOperationsWorkspace directly instead of via router
+- Panel shows content immediately when expanded
+
+### Bug Fixes
+- Session JSON import validation (required fields, array validation)
+- Multiple file import handling (properly processes all selected files)
+- Removed Export Center workspace (redundant with per-session export)
+- Added individual export buttons to Session Detail (JSON, Summary CSV, Records CSV)
+
+### Files Modified
+- `src/App.svelte` - Sync logic, heartbeat, connection status
+- `src/lib/dexie-sync.ts` - New sync service (serialization, chunking, validation)
+- `src/lib/repository.ts` - Backup/restore functions, import validation
+- `src/lib/session-labels.ts` - Simplified status labels
+- `src/components/meeting/Meeting.svelte` - Direct workspace embedding
+- `src/components/meeting/LiveSessionDashboard.svelte` - UI string updates
+- `src/components/common/SessionRecordDisplay.svelte` - Export buttons, UI strings
+- `src/components/common/ConfigManager.svelte` - Backup/restore UI, UI strings
+- `src/components/mainClient/ConfigWorkspace.svelte` - UI strings
+- `src/components/mainClient/AliasBatchWorkspace.svelte` - UI strings
+- `src/components/mainClient/Client.svelte` - UI strings, sync message handling
+- `src/lib/new-app/contracts.ts` - Removed export-center from workspace list
+- `src/lib/i18n.ts` - Removed export-center translations
+
+### Testing Notes
+- Test sync by opening both Meeting and Main Client
+- Verify heartbeat in console: "Heartbeat started (Meeting client)"
+- Check connection status updates in both clients
+- Test backup/restore with full data export/import
+- Verify all UI strings display correctly in both Chinese and English
+
 Not done yet:
 
 - Reconciliation UI now supports unresolved names and reviewing/editing current session decisions, but it is still limited
