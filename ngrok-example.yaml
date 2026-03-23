@@ -1,0 +1,9 @@
+version: "2"
+authtoken: <your-authtoken>
+tunnels:
+  first:
+    addr: 5173
+    proto: http    
+  second:
+    addr: 5001
+    proto: http

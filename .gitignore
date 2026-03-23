@@ -11,6 +11,8 @@ firebase.config.js
 .debugging/
 notes-ignore
 
+ngrok*
+
 
 # Logs
 logs
