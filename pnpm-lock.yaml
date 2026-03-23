@@ -9,7 +9,7 @@ importers:
   .:
     dependencies:
       '@zoom/appssdk':
-        specifier: ^0.16.17
+        specifier: ^0.16.37
         version: 0.16.37
       debug:
         specifier: ^4.3.4
