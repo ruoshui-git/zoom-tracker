@@ -24,17 +24,8 @@
     getParticipantLocationLabel,
     getSessionModeLabel,
   } from '../../lib/session-labels';
+  import { eventTypeLabels } from '../../lib/event-type-labels';
   import SessionReconciliationPanel from './SessionReconciliationPanel.svelte';
-
-  const eventTypeLabels: Record<MeetingEventType, { zh: string; en: string }> = {
-    joinedBefore: { zh: '启动时已在会中', en: 'Already In Meeting At Startup' },
-    join: { zh: '进入会议', en: 'Joined Meeting' },
-    leave: { zh: '离开会议', en: 'Left Meeting' },
-    waitingRoomJoinFromOutside: { zh: '从外部进入等候室', en: 'Entered Waiting Room From Outside' },
-    waitingRoomJoinFromMeeting: { zh: '从会议进入等候室', en: 'Moved From Meeting To Waiting Room' },
-    waitingRoomJoinedBefore: { zh: '启动时已在等候室', en: 'Already In Waiting Room At Startup' },
-    waitingRoomLeave: { zh: '离开等候室', en: 'Left Waiting Room' },
-  };
 
   interface SnapshotParticipantChange {
     before: SnapshotParticipant;

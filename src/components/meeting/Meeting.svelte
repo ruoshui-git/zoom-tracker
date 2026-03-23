@@ -601,7 +601,7 @@
   function formatEventLabel(event: SessionEvent) {
     switch (event.type) {
       case 'joinedBefore':
-        return t('启动时已在会中', 'Already In Meeting At Startup');
+        return t('启动时已加入', 'Already In Meeting At Startup');
       case 'join':
         return t('进入会议', 'Joined Meeting');
       case 'leave':
@@ -836,23 +836,6 @@
       </details>
     {/if}
 
-    <details class="secondary-panel" open={false}>
-      <summary>
-        <div>
-          <strong>{t('配置与花名册', 'Config And Roster')}</strong>
-          <span
-            >{t(
-              '花名册导入、别名管理、会议配置和其他设置工具。',
-              'Roster import, alias management, meeting profiles, and other settings tools.'
-            )}</span
-          >
-        </div>
-      </summary>
-
-      <div class="secondary-body">
-        <ConfigManager />
-      </div>
-    </details>
   {:else}
     <p>{t('正在初始化会议数据…', 'Initializing meeting data...')}</p>
   {/if}

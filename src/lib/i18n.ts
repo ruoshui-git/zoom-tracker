@@ -40,8 +40,8 @@ export function translate<T>(zh: T, en: T) {
 
 const workspaceTitles: Record<NewAppWorkspaceId, { zh: string; en: string }> = {
   'meeting-operations': {
-    zh: '会议操作工作台',
-    en: 'Meeting Operations Workspace',
+    zh: '会议操作',
+    en: 'Meeting Operations',
   },
   'config-management': {
     zh: '配置工作台',

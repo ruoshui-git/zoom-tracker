@@ -9,8 +9,8 @@ import { get, type Readable } from 'svelte/store';
 import { pickText, uiLanguage, type UiLanguage } from './i18n';
 
 const liveStatusLabels: Record<LiveStatus, { zh: string; en: string }> = {
-  present: { zh: '在会', en: 'Present' },
-  missing: { zh: '缺席', en: 'Missing' },
+  present: { zh: '已加入', en: 'Present' },
+  missing: { zh: '未加入', en: 'Missing' },
   late: { zh: '迟到', en: 'Late' },
   leftEarly: { zh: '早退', en: 'Left Early' },
   returnedAfterLongAbsence: { zh: '久离后返回', en: 'Returned' },

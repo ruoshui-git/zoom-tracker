@@ -18,6 +18,7 @@
     getSessionModeLabel,
   } from '../../lib/session-labels';
   import { buildPinyin } from '../../lib/name-utils';
+  import { eventTypeLabels } from '../../lib/event-type-labels';
   import SessionReconciliationPanel from '../common/SessionReconciliationPanel.svelte';
 
   type LiveSessionDashboardProps = {
@@ -31,16 +32,6 @@
     onCreateProvisional: (zoomName: string, canonicalName: string) => Promise<void>;
     onClearDecision: (zoomName: string) => Promise<void>;
     onSplit: (zoomName: string, personIds: string[]) => Promise<void>;
-  };
-
-  const eventTypeLabels: Record<SessionEvent['type'], { zh: string; en: string }> = {
-    joinedBefore: { zh: '启动时已在会中', en: 'Already In Meeting At Startup' },
-    join: { zh: '进入会议', en: 'Joined Meeting' },
-    leave: { zh: '离开会议', en: 'Left Meeting' },
-    waitingRoomJoinFromOutside: { zh: '进入等候室', en: 'Entered Waiting Room' },
-    waitingRoomJoinFromMeeting: { zh: '被移到等候室', en: 'Moved To Waiting Room' },
-    waitingRoomJoinedBefore: { zh: '启动时已在等候室', en: 'Already In Waiting Room' },
-    waitingRoomLeave: { zh: '离开等候室', en: 'Left Waiting Room' },
   };
 
   const statusPriority: Record<string, number> = {

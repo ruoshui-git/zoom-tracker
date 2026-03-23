@@ -165,10 +165,10 @@ export interface NewAppFrontendArchitecture {
 export const NEW_APP_VIEW_REGISTRY: NewAppViewRegistration[] = [
   {
     id: 'meeting-operations',
-    title: '会议操作工作台',
+    title: '会议操作',
     route: '/tracker/workspaces/operations',
     surface: 'meeting',
-    summary: '新的会议工作台骨架，预留给下一轮会议命令区、提醒区和快捷操作区。',
+    summary: '会议操作骨架，预留给下一轮会议命令区、提醒区和快捷操作区。',
     requiredFunctions: [
       'initializeMeetingWorkspace',
       'syncMeetingWorkspaceState',
