@@ -66,39 +66,39 @@ export async function serializeDexieData(): Promise<DexieSyncData> {
  * Filters out sessions that have been deleted locally
  */
 export async function deserializeDexieData(data: DexieSyncData): Promise<void> {
-  console.log('[dexie-sync] Deserializing sync data:', {
-    sessions: data.sessions.length,
-    rosterPeople: data.rosterPeople.length,
-    aliasMappings: data.aliasMappings.length,
-    meetingProfiles: data.meetingProfiles.length,
-    appMeta: data.appMeta.length,
-  });
-
   const errors: string[] = [];
 
-  // Import deleted session IDs from sync (merge with local list)
+  // STEP 1: Import deleted session IDs from sync FIRST (before filtering sessions)
+  let localDeletedIds: string[] = [];
+  let remoteDeletedIds: string[] = [];
+  let mergedIds: string[] = [];
+  
   try {
+    const { getDeletedSessionIds } = await import('./repository');
+    localDeletedIds = await getDeletedSessionIds();
+    
     const deletedSessionsMeta = data.appMeta.find(m => m.key === 'deletedSessionIds');
     if (deletedSessionsMeta) {
-      const remoteDeletedIds = deletedSessionsMeta.value as string[];
-      const { getDeletedSessionIds } = await import('./repository');
-      const localDeletedIds = await getDeletedSessionIds();
+      remoteDeletedIds = deletedSessionsMeta.value as string[];
       
       // Merge and deduplicate
-      const mergedIds = [...new Set([...localDeletedIds, ...remoteDeletedIds])];
+      mergedIds = [...new Set([...localDeletedIds, ...remoteDeletedIds])];
       
       await db.appMeta.put({
         key: 'deletedSessionIds',
         value: mergedIds,
         updatedAt: new Date().toISOString(),
       });
-      console.log('[dexie-sync] Merged deleted session IDs:', mergedIds.length);
+    } else {
+      mergedIds = localDeletedIds;
     }
   } catch (error) {
     console.error('[dexie-sync] Deleted sessions merge failed:', error);
+    // Continue with empty list if merge fails
+    mergedIds = localDeletedIds;
   }
 
-  // Filter out deleted sessions before importing
+  // STEP 2: Filter out deleted sessions before importing
   let sessionsToImport = data.sessions;
   try {
     const { filterDeletedSessions } = await import('./repository');
@@ -111,21 +111,20 @@ export async function deserializeDexieData(data: DexieSyncData): Promise<void> {
     // Continue with unfiltered sessions if filter fails
   }
 
-  // Upsert data using bulkPut (handles both new and existing records)
+  // STEP 3: Upsert data using bulkPut
   try {
     if (sessionsToImport.length > 0) {
       await db.sessions.bulkPut(sessionsToImport);
-      console.log('[dexie-sync] Imported', sessionsToImport.length, 'sessions');
     }
   } catch (error) {
     console.error('[dexie-sync] Session import failed:', error);
     errors.push(`Sessions: ${error instanceof Error ? error.message : String(error)}`);
   }
 
+  // STEP 4: Import other data
   try {
     if (data.rosterPeople.length > 0) {
       await db.rosterPeople.bulkPut(data.rosterPeople);
-      console.log('[dexie-sync] Imported', data.rosterPeople.length, 'roster people');
     }
   } catch (error) {
     console.error('[dexie-sync] Roster import failed:', error);
@@ -135,7 +134,6 @@ export async function deserializeDexieData(data: DexieSyncData): Promise<void> {
   try {
     if (data.aliasMappings.length > 0) {
       await db.aliasMappings.bulkPut(data.aliasMappings);
-      console.log('[dexie-sync] Imported', data.aliasMappings.length, 'alias mappings');
     }
   } catch (error) {
     console.error('[dexie-sync] Alias import failed:', error);
@@ -145,7 +143,6 @@ export async function deserializeDexieData(data: DexieSyncData): Promise<void> {
   try {
     if (data.meetingProfiles.length > 0) {
       await db.meetingProfiles.bulkPut(data.meetingProfiles);
-      console.log('[dexie-sync] Imported', data.meetingProfiles.length, 'meeting profiles');
     }
   } catch (error) {
     console.error('[dexie-sync] Profiles import failed:', error);
@@ -154,8 +151,11 @@ export async function deserializeDexieData(data: DexieSyncData): Promise<void> {
 
   try {
     if (data.appMeta.length > 0) {
-      await db.appMeta.bulkPut(data.appMeta);
-      console.log('[dexie-sync] Imported', data.appMeta.length, 'app meta entries');
+      // Filter out deletedSessionIds since we already merged it in STEP 1
+      const appMetaToImport = data.appMeta.filter(m => m.key !== 'deletedSessionIds');
+      if (appMetaToImport.length > 0) {
+        await db.appMeta.bulkPut(appMetaToImport);
+      }
     }
   } catch (error) {
     console.error('[dexie-sync] App meta import failed:', error);
@@ -166,8 +166,6 @@ export async function deserializeDexieData(data: DexieSyncData): Promise<void> {
     console.warn('[dexie-sync] Sync completed with errors:', errors);
     throw new Error(`Sync errors: ${errors.join('; ')}`);
   }
-
-  console.log('[dexie-sync] Sync completed successfully');
 }
 
 /**

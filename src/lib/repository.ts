@@ -247,12 +247,26 @@ export const activeSessionQuery = liveQuery(async () => {
 });
 
 export const sessionListQuery = liveQuery(async () => {
-  const sessions = await db.sessions.toArray();
+  // Get all sessions from DB
+  const allSessions = await db.sessions.toArray();
+  
+  // Get deleted IDs from appMeta (this makes liveQuery watch appMeta table too)
+  const deletedSessionsMeta = await db.appMeta.get('deletedSessionIds');
+  const deletedIds: string[] = deletedSessionsMeta?.value as string[] ?? [];
+  
   // Filter out deleted sessions and ensure each session has its numeric id
-  const filteredSessions = await filterDeletedSessions(sessions);
-  return filteredSessions
-    .filter((s) => s.id !== undefined && s.id !== null)
+  const filteredSessions = allSessions
+    .filter((s) => {
+      // Check if this session is deleted
+      const isDeleted = deletedIds.includes(s.sessionId) || 
+                        deletedIds.includes(String(s.id ?? ''));
+      // Also ensure session has valid id
+      const hasValidId = s.id !== undefined && s.id !== null;
+      return !isDeleted && hasValidId;
+    })
     .sort((left, right) => right.startedAt.localeCompare(left.startedAt));
+  
+  return filteredSessions;
 });
 
 export async function previewConfigImportText(args: {
@@ -1846,7 +1860,7 @@ export async function deleteSessionById(sessionId: number): Promise<void> {
  * Track a deleted session ID in appMeta to prevent it from being re-imported via sync
  */
 async function trackDeletedSessionId(sessionDbId: number): Promise<void> {
-  // Get the session to find its sessionId string
+  // Get the session to find its sessionId string (might already be deleted)
   const session = await db.sessions.get(sessionDbId);
   if (!session) {
     // Session already deleted, use the db id as string
@@ -1894,15 +1908,24 @@ export async function getDeletedSessionIds(): Promise<string[]> {
  */
 export async function filterDeletedSessions(sessions: SessionRecord[]): Promise<SessionRecord[]> {
   const deletedIds = await getDeletedSessionIds();
+  console.log('[repository] filterDeletedSessions: input=', sessions.length, 'deletedIds=', deletedIds.length);
+  
   if (deletedIds.length === 0) {
+    console.log('[repository] No deleted IDs, returning all sessions');
     return sessions;
   }
   
-  return sessions.filter((session) => {
-    // Filter by both sessionId string and numeric id
-    return !deletedIds.includes(session.sessionId) && 
-           !deletedIds.includes(String(session.id ?? ''));
+  const filtered = sessions.filter((session) => {
+    const isDeleted = deletedIds.includes(session.sessionId) || 
+                      deletedIds.includes(String(session.id ?? ''));
+    if (isDeleted) {
+      console.log('[repository] Filtering out deleted session:', session.sessionId, session.id);
+    }
+    return !isDeleted;
   });
+  
+  console.log('[repository] filterDeletedSessions: output=', filtered.length, 'filtered=', sessions.length - filtered.length);
+  return filtered;
 }
 
 /**
