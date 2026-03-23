@@ -1577,24 +1577,88 @@ export async function prepareSessionExportArtifacts(args: {
 
 export async function importSessionBundles(files: File[]) {
   let imported = 0;
+  const errors: string[] = [];
+  
   for (const file of files) {
-    const text = await readTextFile(file);
-    const parsed = JSON.parse(text) as SessionExportBundle | SessionRecord;
-    const session = 'session' in parsed ? parsed.session : parsed;
-    const existing = await db.sessions
-      .filter((row) => row.sessionId === session.sessionId)
-      .first();
+    try {
+      const text = await readTextFile(file);
+      let parsed: any;
+      
+      try {
+        parsed = JSON.parse(text);
+      } catch (parseError) {
+        errors.push(`File "${file.name}": Invalid JSON - ${parseError instanceof Error ? parseError.message : String(parseError)}`);
+        continue;
+      }
+      
+      // Validate structure
+      const session: Partial<SessionRecord> = 'session' in parsed ? parsed.session : parsed;
+      
+      // Required fields validation
+      if (!session?.sessionId) {
+        errors.push(`File "${file.name}": Missing sessionId field`);
+        continue;
+      }
+      if (!session?.startedAt) {
+        errors.push(`File "${file.name}": Missing startedAt field`);
+        continue;
+      }
+      if (!session?.mode || !['generic', 'roster'].includes(session.mode)) {
+        errors.push(`File "${file.name}": Invalid or missing mode field`);
+        continue;
+      }
+      
+      // Validate arrays exist
+      if (!Array.isArray(session.rawEvents)) {
+        errors.push(`File "${file.name}": rawEvents must be an array`);
+        continue;
+      }
+      if (!Array.isArray(session.manualSnapshots)) {
+        errors.push(`File "${file.name}": manualSnapshots must be an array`);
+        continue;
+      }
+      if (!Array.isArray(session.reconciliationDecisions)) {
+        errors.push(`File "${file.name}": reconciliationDecisions must be an array`);
+        continue;
+      }
+      if (!Array.isArray(session.derivedRows)) {
+        errors.push(`File "${file.name}": derivedRows must be an array`);
+        continue;
+      }
+      
+      const existing = await db.sessions
+        .filter((row) => row.sessionId === session.sessionId)
+        .first();
 
-    if (existing) {
-      continue;
+      if (existing) {
+        console.log(`[repository.ts] Skipping duplicate session: ${session.sessionId}`);
+        continue;
+      }
+
+      await db.sessions.put({
+        ...session,
+        sessionId: session.sessionId!,
+        startedAt: session.startedAt!,
+        mode: session.mode as SessionMode,
+        rawEvents: session.rawEvents!,
+        manualSnapshots: session.manualSnapshots!,
+        reconciliationDecisions: session.reconciliationDecisions!,
+        derivedRows: session.derivedRows!,
+        privilegeAcquiredAt: session.privilegeAcquiredAt || session.startedAt!,
+        latestRoster: session.latestRoster || [],
+        isActive: false,
+        needsExport: false,
+      });
+      imported += 1;
+      console.log(`[repository.ts] Imported session: ${session.sessionId}`);
+    } catch (error) {
+      errors.push(`File "${file.name}": ${error instanceof Error ? error.message : String(error)}`);
     }
-
-    await db.sessions.put({
-      ...session,
-      isActive: false,
-      needsExport: false,
-    });
-    imported += 1;
+  }
+  
+  if (errors.length > 0) {
+    console.error('[repository.ts] Import errors:', errors);
+    throw new Error(`Import failed for some files:\n${errors.join('\n')}`);
   }
 
   return imported;
