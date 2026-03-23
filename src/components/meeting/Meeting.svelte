@@ -954,6 +954,9 @@
   .secondary-actions {
     justify-content: flex-end;
     padding: 1rem 1rem 0;
+    display: flex;
+    gap: 0.75rem;
+    flex-wrap: wrap;
   }
 
   .secondary-body :global(.workspace-card),

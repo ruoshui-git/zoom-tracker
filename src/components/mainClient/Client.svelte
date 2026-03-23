@@ -1,4 +1,5 @@
 <script lang="ts">
+  import zoomSdk from '@zoom/appssdk';
   import { DateTime } from 'luxon';
   import { link } from 'svelte-spa-router';
   import active from 'svelte-spa-router/active';
@@ -12,6 +13,11 @@
   import ConfigManager from '../common/ConfigManager.svelte';
   import ClientWorkspacesRouter from './ClientWorkspacesRouter.svelte';
   import RecordsRouter from './RecordsRouter.svelte';
+  import {
+    deserializeDexieData,
+    parseSyncMessage,
+    type SyncStatus,
+  } from '../../lib/dexie-sync';
 
   let archiveImportInput: HTMLInputElement | null = null;
   let archiveStatusMessage = $state('');
@@ -20,6 +26,10 @@
   let isWorkspaceOpen = $state(true);
   let isActiveSessionOpen = $state(true);
   let isRecentArchivesOpen = $state(true);
+  
+  // Sync status from Meeting
+  let syncStatus: SyncStatus = $state({ state: 'idle' });
+  let isZoom = $state(true); // We're in Main Client, so we're in Zoom
 
   let sessionRecords = $derived.by(() => sessionListQuery);
 
@@ -65,21 +75,105 @@
     }
     return DateTime.fromISO(value).toFormat('yyyy-LL-dd HH:mm:ss');
   }
+
+  // Handle sync messages from Meeting
+  async function handleSyncMessage(message: string) {
+    console.log('[Client.svelte] Parsing sync message:', message.substring(0, 200));
+    const syncMessage = parseSyncMessage(message);
+    console.log('[Client.svelte] Parsed result:', syncMessage?.type, syncMessage?.source);
+    
+    if (!syncMessage) {
+      console.log('[Client.svelte] parseSyncMessage returned null');
+      return;
+    }
+    
+    // Handle SYNC_REQUEST from Meeting (send our config data)
+    if (syncMessage.type === 'SYNC_REQUEST' && syncMessage.source === 'meeting') {
+      console.log('[Client.svelte] Received sync request from Meeting, sending config...');
+      // Meeting will handle receiving our response
+      return;
+    }
+    
+    // Handle DEXIE_SYNC from Meeting (receive session data)
+    if (syncMessage.type === 'DEXIE_SYNC' && syncMessage.source === 'meeting') {
+      console.log('[Client.svelte] Received sync data from Meeting, processing...');
+      syncStatus = { state: 'received' };
+
+      try {
+        console.log('[Client.svelte] Starting Dexie deserialization...');
+        await deserializeDexieData(syncMessage.data!);
+        console.log('[Client.svelte] Dexie deserialization complete!');
+
+        syncStatus = {
+          state: 'received',
+          lastSyncAt: new Date().toISOString(),
+          peerContext: 'inMeeting',
+        };
+
+        // Verify data was imported
+        const { db } = await import('../../database/db');
+        const sessionCount = await db.sessions.count();
+        console.log('[Client.svelte] Sync completed! Sessions in DB:', sessionCount);
+      } catch (error) {
+        console.error('[Client.svelte] Sync error:', error);
+        syncStatus = {
+          state: 'error',
+          error: error instanceof Error ? error.message : String(error),
+        };
+      }
+      return;
+    }
+    
+    console.log('[Client.svelte] Unknown sync message type:', syncMessage.type);
+  }
+
+  // Register Zoom SDK listeners on mount
+  $effect(() => {
+    if (!isZoom) return;
+
+    const handleMessage = (event: any) => {
+      console.log('[Client.svelte] Received message:', event);
+      // Zoom SDK wraps the message in event.payload.message
+      const message = event.payload?.message ?? event.message;
+      if (message) {
+        handleSyncMessage(message);
+      }
+    };
+
+    const handleConnect = (event: any) => {
+      console.log('[Client.svelte] Connected:', event.context);
+      syncStatus = { ...syncStatus, peerContext: event.context };
+    };
+
+    zoomSdk.onMessage(handleMessage);
+    zoomSdk.onConnect(handleConnect);
+
+    // Note: Zoom SDK doesn't provide unsubscribe, so we can't clean up
+  });
 </script>
 
 <section class="client-shell">
   <div class="status-strip">
-    <span>
-      {activeSession
-        ? t(
-            '检测到活动会议，档案页会通过共享 Dexie 数据自动刷新。',
-            'An active meeting is running. This archive view will refresh through shared Dexie state.'
-          )
-        : t(
-            '当前没有活动会议，档案视图仍会保持实时同步。',
-            'There is no active meeting right now, but the archive view still stays live-synced.'
-          )}
-    </span>
+    {#if syncStatus.state === 'received'}
+      <span class="sync-success">
+        ✓ {t('已从会议客户端同步数据！', 'Data synced from Meeting Client!')}
+        {#if syncStatus.lastSyncAt}
+          ({new Date(syncStatus.lastSyncAt).toLocaleTimeString()})
+        {/if}
+      </span>
+    {:else if syncStatus.peerContext === 'inMeeting'}
+      <span>
+        {t('会议客户端已连接。请从会议客户端点击"同步到主客户端"按钮。', 'Meeting Client connected. Please click "Sync to Main Client" button in Meeting Client.')}
+      </span>
+    {:else if activeSession}
+      <span>
+        {t('检测到活动会议，档案页会通过共享 Dexie 数据自动刷新。', 'An active meeting is running. This archive view will refresh through shared Dexie state.')}
+      </span>
+    {:else}
+      <span>
+        {t('当前没有活动会议。打开会议客户端并点击同步按钮来传输数据。', 'There is no active meeting right now. Open Meeting Client and click the sync button to transfer data.')}
+      </span>
+    {/if}
   </div>
 
   <details class="panel config-panel" bind:open={isConfigOpen}>
@@ -439,6 +533,11 @@
 
   .archive-status {
     color: #0b5cab;
+  }
+
+  .sync-success {
+    color: #059669;
+    font-weight: 500;
   }
 
   .empty-state,

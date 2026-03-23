@@ -13,63 +13,171 @@
   import ExportTray from './components/common/ExportTray.svelte';
 
   let context = $state<string | undefined>(undefined);
-  // When isZoom === undefined, zoomSdk hasn't loaded yet! Don't set this value to `false` by default.
   let isZoom = $state<boolean | undefined>(undefined);
   let isMainClient = $state(false);
-  onMount(async () => {
-    try {
-      const configResponse = await zoomSdk.config({
-        size: { width: 480, height: 360 },
-        capabilities: [
-          'openUrl',
-          'getRunningContext',
-          'getMeetingContext',
-          'getMeetingParticipants',
-          'getUserContext',
-          'getMeetingUUID',
-          'connect',
-          'postMessage',
-          'getWaitingRoomState',
-          'setWaitingRoomState',
-          'putParticipantToWaitingRoom',
-          'admitParticipantFromWaitingRoom',
-          'getWaitingRoomParticipants',
+  let isConnected = $state(false);
+  let peerContext = $state<string | undefined>(undefined);
+  let syncStatus = $state<{ state: string; errorCode?: string }>({ state: 'idle' });
 
-          'onParticipantChange',
-          'onConnect',
-          'onMessage',
-          'onMyUserContextChange',
-          'onIncomingParticipantAudioChange',
-          'onWaitingRoomParticipantJoin',
-          'onWaitingRoomParticipantLeave',
-        ],
+  // Heartbeat-based connection tracking
+  let lastHeartbeatAt = $state<Date | undefined>(undefined);
+  let heartbeatIntervalId: ReturnType<typeof setInterval> | null = null;
+  let connectionCheckIntervalId: ReturnType<typeof setInterval> | null = null;
+  const HEARTBEAT_INTERVAL_MS = 15000; // Send heartbeat every 15 seconds
+  const HEARTBEAT_TIMEOUT_MS = 45000; // Consider disconnected after 45 seconds without heartbeat
+  const SYNC_DEBOUNCE_MS = 3000; // Debounce sync requests
+  
+  // Sync state tracking
+  let isSyncing = $state(false);
+  let lastSyncAt = $state<Date | undefined>(undefined);
+
+  // Meeting is connected if it's sending heartbeats, Main Client is connected if it's receiving them
+  // Using $state and manual updates for better reactivity control
+  let effectiveConnection = $state(false);
+  
+  // Update connection status when dependencies change
+  $effect(() => {
+    // For Main Client, check heartbeat reception
+    if (isMainClient) {
+      const hasRecentHeartbeat = lastHeartbeatAt ? (Date.now() - lastHeartbeatAt.getTime() < HEARTBEAT_TIMEOUT_MS) : false;
+      
+      console.log('[App.svelte] Main Client connection check:', {
+        lastHeartbeatAgo: lastHeartbeatAt ? Math.round((Date.now() - lastHeartbeatAt.getTime()) / 1000) + 's' : 'never',
+        hasRecentHeartbeat,
       });
-      isZoom = true;
-
-      context = configResponse.runningContext;
-      console.debug('Zoom JS SDK Configuration', configResponse);
-
-      isMainClient = context === 'inMainClient';
-      if (isMainClient) {
-        replace('/client');
-      } else if (isZoom) {
-        const userContextRes = await zoomSdk.getUserContext();
-        userRole.set(userContextRes.role);
-        // zoomSdk.onMyUserContextChange((e) => {
-        //   if (e.role === 'host' || e.role === 'coHost') {
-        //     window.location.reload();
-        //   }
-        // });
-        replace('/tracker');
-      }
-    } catch (e) {
-      isZoom = false;
-      console.error(e);
+      
+      effectiveConnection = hasRecentHeartbeat;
     }
+    // For Meeting client, connection is handled explicitly in startHeartbeat()
+  });
+  
+  // Log connection state changes
+  $effect(() => {
+    console.log('[App.svelte] Connection state changed:', {
+      isMainClient,
+      hasHeartbeat: !!lastHeartbeatAt,
+      effectiveConnection,
+      lastHeartbeatAgo: lastHeartbeatAt ? Math.round((Date.now() - lastHeartbeatAt.getTime()) / 1000) + 's' : 'never',
+    });
   });
 
+  onMount(() => {
+    (async () => {
+      try {
+        const configResponse = await zoomSdk.config({
+          size: { width: 480, height: 360 },
+          capabilities: [
+            'openUrl',
+            'getRunningContext',
+            'getMeetingContext',
+            'getMeetingParticipants',
+            'getUserContext',
+            'getMeetingUUID',
+            'connect',
+            'postMessage',
+            'getWaitingRoomState',
+            'setWaitingRoomState',
+            'putParticipantToWaitingRoom',
+            'admitParticipantFromWaitingRoom',
+            'getWaitingRoomParticipants',
+
+            'onParticipantChange',
+            'onConnect',
+            'onMessage',
+            'onMyUserContextChange',
+            'onIncomingParticipantAudioChange',
+            'onWaitingRoomParticipantJoin',
+            'onWaitingRoomParticipantLeave',
+            'onRunningContextChange',
+          ],
+        });
+        isZoom = true;
+
+        context = configResponse.runningContext;
+        console.debug('Zoom JS SDK Configuration', configResponse);
+
+        isMainClient = context === 'inMainClient';
+
+        // Establish connection for cross-context communication
+        if (isZoom) {
+          try {
+            await zoomSdk.connect();
+            isConnected = true;
+            console.log('[App.svelte] Connected successfully');
+          } catch (connectError) {
+            console.warn(
+              '[App.svelte] Connect failed (expected in Main Client):',
+              connectError
+            );
+            // Main Client will rely on heartbeat messages from Meeting
+          }
+        }
+
+        if (isMainClient) {
+          replace('/client');
+        } else if (isZoom) {
+          const userContextRes = await zoomSdk.getUserContext();
+          userRole.set(userContextRes.role);
+          replace('/tracker');
+        }
+      } catch (e) {
+        isZoom = false;
+        console.error(e);
+      }
+    })();
+
+    // Cleanup on unmount
+    return () => {
+      if (heartbeatIntervalId) {
+        clearInterval(heartbeatIntervalId);
+        heartbeatIntervalId = null;
+        // Mark as disconnected
+        if (!isMainClient) {
+          effectiveConnection = false;
+          console.log('[App.svelte] Meeting heartbeat stopped, marked as disconnected');
+        }
+      }
+      if (connectionCheckIntervalId) {
+        clearInterval(connectionCheckIntervalId);
+        connectionCheckIntervalId = null;
+      }
+    };
+  });
+
+  // Listen for connection events
   $effect(() => {
-    console.log(`Context: ${context}`);
+    if (!isZoom) return;
+
+    const handleConnect = (event: {
+      action: 'success' | 'failure';
+      timestamp: number;
+    }) => {
+      console.log('[App.svelte] onConnect fired:', event);
+      peerContext = 'connected';
+
+      // Start heartbeat when in Meeting client (onConnect only fires in Meeting)
+      if (!isMainClient) {
+        console.log('[App.svelte] Meeting connected, starting heartbeat...');
+        startHeartbeat();
+      }
+    };
+
+    const handleMessage = (event: any) => {
+      // Handle messages in both clients
+      const message = event.payload?.message ?? event.message;
+      if (!message) return;
+      
+      if (isMainClient) {
+        // Main Client handles heartbeat from Meeting
+        handleHeartbeatMessage(message);
+      }
+      // Both clients handle sync requests and sync data
+      handleSyncRequest(message);
+      handleSyncData(message);
+    };
+
+    zoomSdk.onConnect(handleConnect);
+    zoomSdk.onMessage(handleMessage);
   });
 
   const routes = {
@@ -83,12 +191,251 @@
   function t(zh: string, en: string) {
     return pickText($uiLanguage, zh, en);
   }
+
+  // Send heartbeat message (called from Meeting client)
+  async function sendHeartbeat() {
+    if (!isZoom || isMainClient) return;
+    
+    try {
+      await zoomSdk.postMessage({
+        message: JSON.stringify({
+          type: 'HEARTBEAT',
+          timestamp: new Date().toISOString(),
+          source: 'meeting',
+        }),
+      });
+    } catch (error) {
+      const errorMsg = error instanceof Error ? error.message : String(error);
+      // Store error code for translation at render time
+      let errorCode = 'unknown_error';
+      if (errorMsg.includes('Failed to post message to connected app')) {
+        errorCode = 'post_message_failed';
+      }
+      console.warn('[App.svelte] Heartbeat failed:', errorCode);
+    }
+  }
+  
+  // Start heartbeat interval (Meeting client only)
+  function startHeartbeat() {
+    if (!isMainClient && isZoom) {
+      // Send initial heartbeat immediately
+      void sendHeartbeat();
+      // Then send periodically
+      heartbeatIntervalId = setInterval(() => {
+        void sendHeartbeat();
+      }, HEARTBEAT_INTERVAL_MS);
+      console.log('[App.svelte] Heartbeat started (Meeting client)');
+      
+      // Explicitly update connection status
+      effectiveConnection = true;
+      console.log('[App.svelte] Meeting connection status updated to connected');
+      
+      // Also periodically verify connection status (in case of issues)
+      connectionCheckIntervalId = setInterval(() => {
+        if (heartbeatIntervalId && !isMainClient) {
+          effectiveConnection = true; // Still connected if heartbeat is running
+        }
+      }, 10000);
+    }
+  }
+  
+  // Handle incoming heartbeat (Main Client)
+  function handleHeartbeatMessage(message: string) {
+    try {
+      const parsed = JSON.parse(message);
+      if (parsed.type === 'HEARTBEAT' && parsed.source === 'meeting') {
+        // Check if we were disconnected BEFORE updating the timestamp
+        const wasDisconnected = !lastHeartbeatAt || (Date.now() - lastHeartbeatAt.getTime() > HEARTBEAT_TIMEOUT_MS);
+        lastHeartbeatAt = new Date();
+        peerContext = 'inMeeting';
+        console.log('[App.svelte] Heartbeat received from Meeting, wasDisconnected:', wasDisconnected);
+
+        // Auto-sync on first connection
+        if (wasDisconnected) {
+          console.log(
+            '[App.svelte] First connection detected, auto-syncing...'
+          );
+          setTimeout(() => {
+            void triggerSync();
+          }, 1000);
+        }
+        
+        // Start a periodic check to force UI updates for connection timeout
+        if (isMainClient && !connectionCheckIntervalId) {
+          connectionCheckIntervalId = setInterval(() => {
+            // Force reactivity by touching the state (only if we have a heartbeat)
+            if (lastHeartbeatAt) {
+              lastHeartbeatAt = new Date(lastHeartbeatAt.getTime());
+            }
+          }, 5000);
+          console.log('[App.svelte] Started connection check interval');
+        }
+      }
+    } catch {
+      // Not a heartbeat message
+    }
+  }
+  
+  // Handle incoming sync request
+  async function handleSyncRequest(message: string) {
+    try {
+      const parsed = JSON.parse(message);
+      if (parsed.type === 'SYNC_REQUEST') {
+        console.log('[App.svelte] Received sync request from', parsed.source);
+        // Respond with our data
+        const { serializeDexieData, sendSyncMessage } = await import('./lib/dexie-sync');
+        const data = await serializeDexieData();
+        await sendSyncMessage(data, isMainClient ? 'client' : 'meeting');
+        console.log('[App.svelte] Sent sync response');
+      }
+    } catch (error) {
+      console.warn('[App.svelte] Sync request handling failed:', error);
+    }
+  }
+  
+  // Handle incoming sync data
+  async function handleSyncData(message: string) {
+    // Prevent concurrent sync processing
+    if (isSyncing) {
+      console.log('[App.svelte] Sync data received but sync in progress, ignoring...');
+      return;
+    }
+    
+    try {
+      const { parseSyncMessage, deserializeDexieData } = await import('./lib/dexie-sync');
+      const syncMessage = parseSyncMessage(message);
+      
+      if (!syncMessage || syncMessage.type !== 'DEXIE_SYNC' || !syncMessage.data) {
+        return;
+      }
+      
+      console.log('[App.svelte] Received sync data from', syncMessage.source);
+      isSyncing = true;
+      
+      // Import the data
+      await deserializeDexieData(syncMessage.data);
+      console.log('[App.svelte] Sync data imported successfully');
+      
+      // Show success status
+      syncStatus = { state: 'sent' };
+      setTimeout(() => { syncStatus = { state: 'idle' }; }, 3000);
+    } catch (error) {
+      console.error('[App.svelte] Sync data handling failed:', error);
+      syncStatus = { state: 'error', errorCode: 'unknown_error' };
+    } finally {
+      isSyncing = false;
+    }
+  }
+
+  async function triggerSync() {
+    // Prevent concurrent syncs
+    if (isSyncing) {
+      console.log('[App.svelte] Sync already in progress, skipping...');
+      return;
+    }
+    
+    // Debounce rapid sync requests
+    if (lastSyncAt && (Date.now() - lastSyncAt.getTime() < SYNC_DEBOUNCE_MS)) {
+      console.log('[App.svelte] Sync debounced, skipping...');
+      return;
+    }
+    
+    if (!isZoom || !effectiveConnection) {
+      syncStatus = {
+        state: 'error',
+        errorCode: 'not_connected',
+      };
+      return;
+    }
+
+    isSyncing = true;
+    lastSyncAt = new Date();
+    syncStatus = { state: 'sending' };
+
+    try {
+      const { serializeDexieData, sendSyncMessage } = await import('./lib/dexie-sync');
+      
+      // Step 1: Request data from the other client first
+      console.log('[App.svelte] Requesting sync from peer...');
+      await zoomSdk.postMessage({
+        message: JSON.stringify({
+          type: 'SYNC_REQUEST',
+          timestamp: new Date().toISOString(),
+          source: isMainClient ? 'client' : 'meeting',
+        }),
+      });
+      
+      // Small delay to allow peer to prepare
+      await new Promise(resolve => setTimeout(resolve, 500));
+      
+      // Step 2: Send our data
+      console.log('[App.svelte] Sending our data...');
+      const data = await serializeDexieData();
+      await sendSyncMessage(data, isMainClient ? 'client' : 'meeting');
+      
+      syncStatus = { state: 'sent' };
+      setTimeout(() => {
+        syncStatus = { state: 'idle' };
+      }, 3000);
+      
+      console.log('[App.svelte] Two-way sync initiated');
+    } catch (error) {
+      console.error(error);
+      const errorMsg = error instanceof Error ? error.message : String(error);
+      // Store error code for translation at render time
+      let errorCode = 'unknown_error';
+      if (errorMsg.includes('Failed to post message to connected app')) {
+        errorCode = 'post_message_failed';
+      } else if (errorMsg.includes('Not connected')) {
+        errorCode = 'not_connected';
+      }
+      syncStatus = {
+        state: 'error',
+        errorCode,
+      };
+    } finally {
+      isSyncing = false;
+    }
+  }
 </script>
 
 <main>
   <div class="app-header">
-    <h1>{t('Zoom考勤', 'Zoom Attendance')}</h1>
-    <LanguageToggle />
+    <h1>{t('Zoom 考勤', 'Zoom Attendance')}</h1>
+    <div class="header-actions">
+      {#if syncStatus.state === 'sent'}
+        <span class="sync-status success"
+          >✓ {t('同步成功', 'Sync successful')}</span
+        >
+      {:else if syncStatus.state === 'error'}
+        <span class="sync-status error">
+          ✗ {
+            syncStatus.errorCode === 'post_message_failed'
+              ? t('无法发送到已连接的应用', 'Failed to send to connected app')
+              : syncStatus.errorCode === 'not_connected'
+                ? t('未连接到 Zoom', 'Not connected to Zoom')
+                : syncStatus.errorCode
+                  ? t('未知错误', 'Unknown error')
+                  : t('未知错误', 'Unknown error')
+          }
+        </span>
+      {/if}
+      {#if isZoom && effectiveConnection}
+        <button
+          class="sync-button"
+          onclick={triggerSync}
+          disabled={syncStatus.state === 'sending'}
+        >
+          {syncStatus.state === 'sending'
+            ? t('同步中...', 'Syncing...')
+            : t('同步数据', 'Sync Data')}
+        </button>
+        <span class="sync-status connected">{t('已连接', 'Connected')}</span>
+      {:else if isZoom && !effectiveConnection}
+        <span class="sync-status disconnected">{t('未连接', 'Not connected')}</span>
+      {/if}
+      <LanguageToggle />
+    </div>
   </div>
 
   <ExportTray />
@@ -96,7 +443,12 @@
   {#if isZoom !== undefined}
     <Router {routes} />
   {:else}
-    <p>{t('正在获取环境信息。请稍等……', 'Loading Zoom runtime context. Please wait...')}</p>
+    <p>
+      {t(
+        '正在获取环境信息。请稍等……',
+        'Loading Zoom runtime context. Please wait...'
+      )}
+    </p>
   {/if}
 </main>
 
@@ -117,5 +469,55 @@
   .app-header h1 {
     margin: 0;
     text-align: left;
+  }
+
+  .header-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  .sync-button {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.4rem 0.9rem;
+    border-radius: 999px;
+    border: 1px solid #0b5cab;
+    background: #0b5cab;
+    color: #ffffff;
+    font-size: 0.85rem;
+    cursor: pointer;
+    transition: all 0.2s ease;
+  }
+
+  .sync-button:hover:not(:disabled) {
+    background: #0a4a8a;
+    border-color: #0a4a8a;
+  }
+
+  .sync-button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+
+  .sync-status {
+    font-size: 0.85rem;
+  }
+
+  .sync-status.success {
+    color: #059669;
+  }
+
+  .sync-status.connected {
+    color: #059669;
+    font-weight: 500;
+  }
+
+  .sync-status.disconnected {
+    color: #b45309;
+  }
+
+  .sync-status.error {
+    color: #b42318;
   }
 </style>

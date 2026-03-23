@@ -257,6 +257,34 @@ Completed in the repo so far:
   - explicit colors set for search input, filter dropdown, and clear button
   - placeholder text has proper contrast color
 
+## Architecture Update: IndexedDB Isolation
+
+**Important**: Zoom has changed app isolation since v1 of this app. IndexedDB is **no longer shared** between Meeting and Main Client webview instances.
+
+**Current behavior**:
+- Meeting WebView has its own isolated Dexie/IndexedDB instance
+- Main Client WebView has a separate isolated Dexie/IndexedDB instance
+- Data written in Meeting does NOT automatically appear in Main Client
+
+**Solution implemented**:
+- Implemented Zoom `postMessage` API for bidirectional sync between webviews
+- Created `src/lib/dexie-sync.ts` with serialization/deserialization helpers
+- Added heartbeat-based connection detection (15s interval, 45s timeout)
+- Added "Sync Data" button in app header (visible when connected)
+- Auto-sync on first connection between clients
+- Two-way sync: Meeting sends session data, Main Client sends config data
+- Uses `bulkPut` for upserts (handles duplicate records gracefully)
+- Sync debouncing (3s) and concurrency prevention
+- Connection status shows in header: "已连接" (Connected) / "未连接" (Disconnected)
+- Error messages properly translate and update on language change
+
+**Design rationale**:
+- No server involvement (keeps architecture simple)
+- Minimal user friction (just open both clients, sync is automatic)
+- Meeting remains the "source of truth" for session data
+- Config (roster/aliases) flows from Main Client to Meeting
+- Graceful handling of large data (512KB chunking for Zoom message limit)
+
 Not done yet:
 
 - Reconciliation UI now supports unresolved names and reviewing/editing current session decisions, but it is still limited
