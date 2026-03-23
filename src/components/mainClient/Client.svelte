@@ -442,9 +442,9 @@
                   {#if session.isActive}
                     {t('正在进行', 'Active')}
                   {:else if session.needsExport}
-                    {t('待导出', 'Pending Export')}
+                    {t('未下载', 'Not Downloaded')}
                   {:else}
-                    {t('已归档', 'Archived')}
+                    {t('已下载', 'Downloaded')}
                   {/if}
                 </td>
               </tr>

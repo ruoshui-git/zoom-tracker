@@ -225,8 +225,8 @@
       {t('导出状态', 'Export Status')}
       <select bind:value={exportFilter}>
         <option value="all">{t('全部状态', 'All statuses')}</option>
-        <option value="needs-export">{t('待导出', 'Pending export')}</option>
-        <option value="archived">{t('已归档', 'Archived')}</option>
+        <option value="needs-export">{t('未下载', 'Not Downloaded')}</option>
+        <option value="archived">{t('已下载', 'Downloaded')}</option>
       </select>
     </label>
 
@@ -274,7 +274,7 @@
               </td>
               <td>{formatDateTime(session.startedAt)}</td>
               <td>{session.mode === 'roster' ? t('花名册模式', 'Roster Mode') : t('通用模式', 'Generic Mode')}</td>
-              <td>{session.needsExport ? t('待导出', 'Pending Export') : t('已归档', 'Archived')}</td>
+              <td>{session.needsExport ? t('未下载', 'Not Downloaded') : t('已下载', 'Downloaded')}</td>
               <td>{session.derivedRows.length}</td>
             </tr>
           {/each}
@@ -377,7 +377,7 @@
               <td>{summary.guestCount}</td>
               <td>{summary.snapshotCount}</td>
               <td>{summary.decisionCount}</td>
-              <td>{summary.needsExport ? t('待导出', 'Pending Export') : t('已归档', 'Archived')}</td>
+              <td>{summary.needsExport ? t('未下载', 'Not Downloaded') : t('已下载', 'Downloaded')}</td>
             </tr>
           {/each}
         </tbody>
