@@ -26,7 +26,7 @@
   let isRecentArchivesOpen = $state(true);
   let selectedSessionId = $state<number | null>(null);
   let isPanelOpen = $state(false);
-  let sessionSearchDate = $state(new Date().toISOString().slice(0, 7)); // YYYY-MM format
+  let sessionSearchDate = $state(''); // ISO 8601 date/time string (can be partial)
 
   // Sync status from Meeting
   let syncStatus: SyncStatus = $state({ state: 'idle' });
@@ -395,10 +395,12 @@
     </summary>
 
     <div class="search-bar">
-      <label>
-        {t('按月份搜索', 'Search by month')}
+      <label class="search-label">
+        {t('按日期/时间搜索', 'Search by date/time')}
         <input
-          type="month"
+          type="text"
+          class="date-text-input"
+          placeholder={t('例如：2024-03, 2024-03-15, 2024-03-15T14:30', 'e.g. 2024-03, 2024-03-15, 2024-03-15T14:30')}
           value={sessionSearchDate}
           oninput={(e) => {
             sessionSearchDate = (e.currentTarget as HTMLInputElement).value;
@@ -453,7 +455,7 @@
     {:else}
       <p class="empty-state">
         {sessionSearchDate
-          ? t('该月份暂无会议记录。', 'No meeting records for this month.')
+          ? t('未搜到相应会议记录。', 'No meeting records found.')
           : t('暂无会议记录。', 'No meeting records yet.')}
       </p>
     {/if}
@@ -474,11 +476,11 @@
 
 <style>
   .client-shell {
-    width: min(100%, 72rem);
-    max-width: 72rem;
+    width: 100%;
     box-sizing: border-box;
     text-align: left;
     color: #1f2937;
+    min-width: 712px;
   }
 
   .status-strip,
@@ -629,17 +631,33 @@
     flex-wrap: wrap;
   }
 
-  .search-bar label {
+  .search-label {
     display: flex;
     flex-direction: column;
     gap: 0.35rem;
+    flex: 1;
+    min-width: 200px;
   }
 
-  .search-bar input[type="month"] {
+  .date-text-input {
     padding: 0.4rem 0.6rem;
     border: 1px solid #cbd5e1;
     border-radius: 6px;
     font-size: 0.9rem;
+    font-family: 'SF Mono', 'Consolas', 'Monaco', monospace;
+    letter-spacing: 0.5px;
+    min-width: 180px;
+  }
+
+  .date-text-input::placeholder {
+    color: #94a3b8;
+    font-size: 0.85rem;
+  }
+
+  .date-text-input:focus {
+    outline: none;
+    border-color: #0b5cab;
+    box-shadow: 0 0 0 2px rgba(11, 92, 171, 0.15);
   }
 
   .result-count {

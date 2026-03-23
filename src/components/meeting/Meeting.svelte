@@ -768,16 +768,17 @@
   });
 </script>
 
-{#if $userRole === 'host' || $userRole === 'coHost'}
-  {#if initDone}
-    {#if statusMessage}
-      <p class="status-message message-banner">{statusMessage}</p>
-    {/if}
-    {#if errorMessage}
-      <p class="error-message message-banner">{errorMessage}</p>
-    {/if}
+<div class="meeting-shell">
+  {#if $userRole === 'host' || $userRole === 'coHost'}
+    {#if initDone}
+      {#if statusMessage}
+        <p class="status-message message-banner">{statusMessage}</p>
+      {/if}
+      {#if errorMessage}
+        <p class="error-message message-banner">{errorMessage}</p>
+      {/if}
 
-    {#if $activeSession}
+      {#if $activeSession}
       <LiveSessionDashboard
         session={$activeSession}
         rosterPeople={$rosterPeople ?? []}
@@ -860,8 +861,15 @@
 {:else}
   <InsufficientPrivilege />
 {/if}
+</div>
 
 <style>
+  .meeting-shell {
+    width: 100%;
+    box-sizing: border-box;
+    min-width: 20rem;
+  }
+
   :global(.workspace-panel) {
     color: #1f2937;
   }

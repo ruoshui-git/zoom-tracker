@@ -518,7 +518,7 @@
                     <td>
                       {row.zoomNames}
                       {#if row.sharedName}
-                        <div class="cell-note">{t('疑似共名', 'Possible Shared Name')}</div>
+                        <div class="cell-note">{t('疑似共用名', 'Possible Shared Name')}</div>
                       {/if}
                     </td>
                     <td>{row.firstJoinAt ? formatDateTime(row.firstJoinAt) : t('无', 'None')}</td>

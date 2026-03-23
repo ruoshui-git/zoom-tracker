@@ -456,6 +456,11 @@
   main {
     text-align: center;
     padding: 10px;
+    /* Width based on viewport, constrained by max */
+    width: 80vw;
+    max-width: 85rem;
+    box-sizing: border-box;
+    margin: 0 auto;
   }
 
   .app-header {
