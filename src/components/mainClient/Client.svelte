@@ -5,8 +5,15 @@
   import active from 'svelte-spa-router/active';
   import { getWorkspaceTitle, pickText, uiLanguage } from '../../lib/i18n';
   import { NEW_APP_VIEW_REGISTRY } from '../../lib/new-app/contracts';
-  import { importSessionBundles, sessionListQuery } from '../../lib/repository';
+  import {
+    deleteSessionById,
+    deleteSessionsByIds,
+    importSessionBundles,
+    sessionListQuery,
+  } from '../../lib/repository';
+  import { db } from '../../database/db';
   import ConfigManager from '../common/ConfigManager.svelte';
+  import ConfirmDialog from '../common/ConfirmDialog.svelte';
   import SlideOverPanel from '../common/SlideOverPanel.svelte';
   import SessionRecordDisplay from '../common/SessionRecordDisplay.svelte';
   import ClientWorkspacesRouter from './ClientWorkspacesRouter.svelte';
@@ -19,6 +26,7 @@
 
   let archiveImportInput: HTMLInputElement | null = null;
   let archiveStatusMessage = $state('');
+  let deleteStatusMessage = $state('');
   let isConfigOpen = $state(false);
   let isOverviewOpen = $state(true);
   let isWorkspaceOpen = $state(true);
@@ -27,6 +35,16 @@
   let selectedSessionId = $state<number | null>(null);
   let isPanelOpen = $state(false);
   let sessionSearchDate = $state(''); // ISO 8601 date/time string (can be partial)
+  let selectedSessionIds = $state<Set<number>>(new Set());
+  let isSelectionMode = $state(false);
+
+  // Delete confirmation dialog state
+  let isDeleteDialogOpen = $state(false);
+  let pendingDeleteSession: {
+    id?: number;
+    sessionId?: string;
+    meetingTopic?: string;
+  } | null = $state(null);
 
   // Sync status from Meeting
   let syncStatus: SyncStatus = $state({ state: 'idle' });
@@ -105,6 +123,176 @@
     }
     return DateTime.fromISO(value).toFormat('yyyy-LL-dd HH:mm:ss');
   }
+
+  async function handleDeleteSession(session: {
+    id?: number;
+    sessionId?: string;
+    meetingTopic?: string;
+    startedAt?: string;
+  }) {
+    let sessionId = session.id;
+
+    // If we don't have the numeric id, look it up by sessionId string
+    if (!sessionId && session.sessionId) {
+      const found = await db.sessions
+        .where('sessionId')
+        .equals(session.sessionId)
+        .first();
+      if (found && found.id) {
+        sessionId = found.id;
+      }
+    }
+
+    if (!sessionId) {
+      console.error('[Client] Session has no ID, cannot delete', session);
+      deleteStatusMessage = t(
+        '删除失败：会话 ID 无效',
+        'Delete failed: Invalid session ID'
+      );
+      return;
+    }
+
+    // Store the session and open dialog
+    pendingDeleteSession = { ...session, id: sessionId };
+    isDeleteDialogOpen = true;
+  }
+
+  async function confirmDeleteSession() {
+    if (!pendingDeleteSession) {
+      return;
+    }
+
+    const session = pendingDeleteSession;
+    const sessionId = session.id;
+    pendingDeleteSession = null;
+    isDeleteDialogOpen = false;
+
+    if (!sessionId) {
+      console.error('[Client] No session ID for confirmed delete');
+      return;
+    }
+
+    try {
+      await deleteSessionById(sessionId);
+      deleteStatusMessage = t(
+        `已成功删除会议记录。`,
+        `Meeting record deleted successfully.`
+      );
+      setTimeout(() => {
+        deleteStatusMessage = '';
+      }, 3000);
+    } catch (error) {
+      console.error('[Client] Delete failed:', error);
+      deleteStatusMessage = `${t('删除失败：', 'Delete failed: ')}${
+        error instanceof Error ? error.message : String(error)
+      }`;
+    }
+  }
+
+  function cancelDeleteSession() {
+    pendingDeleteSession = null;
+    isDeleteDialogOpen = false;
+  }
+
+  async function handleBulkDelete() {
+    const count = selectedSessionIds.size;
+    if (count === 0) {
+      return;
+    }
+
+    // Store the count and open dialog
+    pendingBulkDeleteCount = count;
+    isBulkDeleteDialogOpen = true;
+  }
+
+  let pendingBulkDeleteCount = $state(0);
+  let isBulkDeleteDialogOpen = $state(false);
+
+  async function confirmBulkDelete() {
+    const count = pendingBulkDeleteCount;
+    pendingBulkDeleteCount = 0;
+    isBulkDeleteDialogOpen = false;
+
+    if (count === 0) {
+      return;
+    }
+
+    try {
+      // selectedSessionIds should contain numeric IDs, but verify each one exists
+      const idsToDelete = Array.from(selectedSessionIds).filter(
+        (id) => id !== undefined && id !== null
+      );
+      const result = await deleteSessionsByIds(idsToDelete);
+      selectedSessionIds = new Set();
+      isSelectionMode = false;
+
+      if (result.deleted > 0) {
+        deleteStatusMessage = t(
+          `成功删除 ${result.deleted} 份会议记录。`,
+          `Successfully deleted ${result.deleted} meeting record(s).`
+        );
+      }
+      if (result.failed > 0) {
+        deleteStatusMessage += ` ${t('失败：', 'Failed: ')}${result.failed}`;
+      }
+      setTimeout(() => {
+        deleteStatusMessage = '';
+      }, 5000);
+    } catch (error) {
+      console.error('[Client] Bulk delete failed:', error);
+      deleteStatusMessage = `${t('批量删除失败：', 'Bulk delete failed: ')}${
+        error instanceof Error ? error.message : String(error)
+      }`;
+    }
+  }
+
+  function cancelBulkDelete() {
+    pendingBulkDeleteCount = 0;
+    isBulkDeleteDialogOpen = false;
+  }
+
+  function toggleSessionSelection(sessionId: number, event: Event) {
+    event.stopPropagation();
+    const newSet = new Set(selectedSessionIds);
+    if (newSet.has(sessionId)) {
+      newSet.delete(sessionId);
+      selectedSessionIds = newSet;
+      // Don't exit selection mode when last item is deselected
+      // User must explicitly click "取消" to exit
+    } else {
+      newSet.add(sessionId);
+      selectedSessionIds = newSet;
+      isSelectionMode = true;
+    }
+  }
+
+  function enterSelectionMode() {
+    isSelectionMode = true;
+  }
+
+  function exitSelectionMode() {
+    isSelectionMode = false;
+    selectedSessionIds = new Set();
+  }
+
+  function selectAllSessions() {
+    const newSet = new Set<number>();
+    recentSessions.forEach((session) => {
+      if (session.id) {
+        newSet.add(session.id);
+      }
+    });
+    selectedSessionIds = newSet;
+    isSelectionMode = true;
+  }
+
+  function clearSelection() {
+    selectedSessionIds = new Set();
+    // Don't exit selection mode - user must explicitly click "取消" to exit
+  }
+
+  // Derived value for sessions with valid IDs (for checkbox calculations)
+  let sessionsWithIds = $derived(recentSessions.filter((s) => s.id));
 
   // Handle sync messages from Meeting
   async function handleSyncMessage(message: string) {
@@ -272,6 +460,10 @@
       <p class="archive-status">{archiveStatusMessage}</p>
     {/if}
 
+    {#if deleteStatusMessage}
+      <p class="delete-status">{deleteStatusMessage}</p>
+    {/if}
+
     <div class="summary-grid">
       <article class="summary-card">
         <strong>{t('正在进行的会议', 'Meetings In Progress')}</strong>
@@ -396,6 +588,67 @@
           )}
         </p>
       </div>
+      {#if isSelectionMode}
+        <div class="selection-actions">
+          <button
+            type="button"
+            class="btn-select-all"
+            onclick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              selectAllSessions();
+            }}
+          >
+            {t('全选', 'Select All')}
+          </button>
+          <button
+            type="button"
+            class="btn-clear"
+            onclick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              clearSelection();
+            }}
+          >
+            {t('清除选择', 'Clear Selection')}
+          </button>
+          <button
+            type="button"
+            class="btn-delete"
+            onclick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              void handleBulkDelete();
+            }}
+            disabled={selectedSessionIds.size === 0}
+          >
+            {t('删除选中', 'Delete Selected')} ({selectedSessionIds.size})
+          </button>
+          <button
+            type="button"
+            class="btn-cancel"
+            onclick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              exitSelectionMode();
+            }}
+          >
+            {t('取消', 'Cancel')}
+          </button>
+        </div>
+      {:else}
+        <button
+          type="button"
+          class="btn-bulk-actions"
+          onclick={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            enterSelectionMode();
+          }}
+        >
+          {t('批量管理', 'Bulk Management')}
+        </button>
+      {/if}
     </summary>
 
     <div class="search-bar">
@@ -425,37 +678,116 @@
         <table>
           <thead>
             <tr>
-              <th scope="col">{t('会议', 'Meeting')}</th>
-              <th scope="col">{t('开始时间', 'Started At')}</th>
-              <th scope="col">{t('结束时间', 'Ended At')}</th>
-              <th scope="col">{t('考勤记录模式', 'Attendance Mode')}</th>
-              <th scope="col">{t('状态', 'Status')}</th>
+              {#if isSelectionMode}
+                <th scope="col" class="checkbox-column sticky-header">
+                  <input
+                    type="checkbox"
+                    aria-label={t('全选', 'Select All')}
+                    checked={selectedSessionIds.size ===
+                      sessionsWithIds.length && sessionsWithIds.length > 0}
+                    onclick={(e) => {
+                      e.stopPropagation();
+                    }}
+                    onchange={(e) => {
+                      const checked = (e.currentTarget as HTMLInputElement)
+                        .checked;
+                      if (checked) {
+                        selectAllSessions();
+                      } else {
+                        clearSelection();
+                      }
+                    }}
+                  />
+                </th>
+              {/if}
+              <th scope="col" class="sticky-header">{t('会议', 'Meeting')}</th>
+              <th scope="col" class="sticky-header"
+                >{t('开始时间', 'Started At')}</th
+              >
+              <th scope="col" class="sticky-header"
+                >{t('结束时间', 'Ended At')}</th
+              >
+              <th scope="col" class="sticky-header"
+                >{t('考勤记录模式', 'Attendance Mode')}</th
+              >
+              <th scope="col" class="sticky-header">{t('状态', 'Status')}</th>
+              {#if !isSelectionMode}
+                <th scope="col" class="action-column sticky-header"
+                  >{t('操作', 'Actions')}</th
+                >
+              {/if}
             </tr>
           </thead>
           <tbody>
             {#each recentSessions as session}
-              <tr class="clickable" onclick={() => openSessionDetail(session)}>
-                <td>
-                  <strong>{session.meetingTopic ?? session.sessionId}</strong>
-                  <div class="cell-note">{session.sessionId}</div>
-                </td>
-                <td>{formatDateTime(session.startedAt)}</td>
-                <td>{formatDateTime(session.endedAt)}</td>
-                <td
-                  >{session.mode === 'roster'
-                    ? t('花名册模式', 'Roster Mode')
-                    : t('通用模式', 'Generic Mode')}</td
+              {#if session.id}
+                {@const sessionId = session.id}
+                <tr
+                  class="clickable {selectedSessionIds.has(sessionId)
+                    ? 'selected'
+                    : ''}"
+                  onclick={(event) => {
+                    if (isSelectionMode) {
+                      toggleSessionSelection(sessionId, event);
+                    } else {
+                      openSessionDetail(session);
+                    }
+                  }}
                 >
-                <td>
-                  {#if session.isActive}
-                    {t('正在进行', 'Active')}
-                  {:else if session.needsExport}
-                    {t('未下载', 'Not Downloaded')}
-                  {:else}
-                    {t('已下载', 'Downloaded')}
+                  {#if isSelectionMode}
+                    <td class="checkbox-column">
+                      <input
+                        type="checkbox"
+                        aria-label={t('选择', 'Select')}
+                        checked={selectedSessionIds.has(sessionId)}
+                        onclick={(e) => {
+                          e.stopPropagation();
+                        }}
+                        readonly
+                      />
+                    </td>
                   {/if}
-                </td>
-              </tr>
+                  <td>
+                    <strong>{session.meetingTopic ?? session.sessionId}</strong>
+                    <div class="cell-note">{session.sessionId}</div>
+                  </td>
+                  <td>{formatDateTime(session.startedAt)}</td>
+                  <td>{formatDateTime(session.endedAt)}</td>
+                  <td
+                    >{session.mode === 'roster'
+                      ? t('花名册模式', 'Roster Mode')
+                      : t('通用模式', 'Generic Mode')}</td
+                  >
+                  <td>
+                    {#if session.isActive}
+                      {t('正在进行', 'Active')}
+                    {:else if session.needsExport}
+                      {t('未下载', 'Not Downloaded')}
+                    {:else}
+                      {t('已下载', 'Downloaded')}
+                    {/if}
+                  </td>
+                  {#if !isSelectionMode}
+                    <td class="action-column">
+                      <button
+                        type="button"
+                        class="btn-delete-small"
+                        onclick={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          void handleDeleteSession(session);
+                        }}
+                        title={t(
+                          '删除此会议记录',
+                          'Delete this meeting record'
+                        )}
+                      >
+                        {t('删除', 'Delete')}
+                      </button>
+                    </td>
+                  {/if}
+                </tr>
+              {/if}
             {/each}
           </tbody>
         </table>
@@ -475,9 +807,39 @@
     onClose={closePanel}
   >
     {#if selectedSession}
-      <SessionRecordDisplay session={selectedSession} />
+      <SessionRecordDisplay session={selectedSession} onDeleted={closePanel} />
     {/if}
   </SlideOverPanel>
+
+  <!-- Single delete confirmation dialog -->
+  <ConfirmDialog
+    isOpen={isDeleteDialogOpen}
+    title={t('删除会议记录', 'Delete Meeting Record')}
+    message={t(
+      `确定要删除会议记录 "${pendingDeleteSession?.meetingTopic || pendingDeleteSession?.sessionId || '未知会议'}" 吗？此操作无法撤销。`,
+      `Are you sure you want to delete the meeting record "${pendingDeleteSession?.meetingTopic || pendingDeleteSession?.sessionId || 'Unknown Meeting'}"? This action cannot be undone.`
+    )}
+    confirmText={t('删除', 'Delete')}
+    cancelText={t('取消', 'Cancel')}
+    isDestructive={true}
+    onConfirm={confirmDeleteSession}
+    onCancel={cancelDeleteSession}
+  />
+
+  <!-- Bulk delete confirmation dialog -->
+  <ConfirmDialog
+    isOpen={isBulkDeleteDialogOpen}
+    title={t('批量删除会议记录', 'Bulk Delete Meeting Records')}
+    message={t(
+      `确定要删除选中的 ${pendingBulkDeleteCount} 份会议记录吗？此操作无法撤销。`,
+      `Are you sure you want to delete the selected ${pendingBulkDeleteCount} meeting record(s)? This action cannot be undone.`
+    )}
+    confirmText={t('删除', 'Delete')}
+    cancelText={t('取消', 'Cancel')}
+    isDestructive={true}
+    onConfirm={confirmBulkDelete}
+    onCancel={cancelBulkDelete}
+  />
 </section>
 
 <RecordsRouter />
@@ -690,6 +1052,14 @@
     color: #1f2937;
   }
 
+  th.sticky-header {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    background: #f8fafc;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+  }
+
   th,
   td {
     border: 1px solid #e5e7eb;
@@ -722,6 +1092,11 @@
     color: #0b5cab;
   }
 
+  .delete-status {
+    color: #059669;
+    font-weight: 500;
+  }
+
   .sync-success {
     color: #059669;
     font-weight: 500;
@@ -736,6 +1111,110 @@
     color: #1f2937;
     background: #ffffff;
     border: 1px solid #cbd5e1;
+  }
+
+  .btn-bulk-actions {
+    padding: 0.4rem 0.9rem;
+    border-radius: 999px;
+    border: 1px solid #0b5cab;
+    background: #0b5cab;
+    color: #ffffff;
+    font-size: 0.85rem;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    flex-shrink: 0;
+  }
+
+  .btn-bulk-actions:hover {
+    background: #0a4a8a;
+    border-color: #0a4a8a;
+  }
+
+  .selection-actions {
+    display: flex;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+  }
+
+  .btn-select-all,
+  .btn-clear,
+  .btn-cancel {
+    padding: 0.4rem 0.8rem;
+    border-radius: 6px;
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    color: #1f2937;
+    font-size: 0.85rem;
+    cursor: pointer;
+    transition: all 0.2s ease;
+  }
+
+  .btn-select-all:hover,
+  .btn-clear:hover,
+  .btn-cancel:hover {
+    background: #f3f4f6;
+    border-color: #9ca3af;
+  }
+
+  .btn-delete {
+    padding: 0.4rem 0.8rem;
+    border-radius: 6px;
+    border: 1px solid #dc2626;
+    background: #dc2626;
+    color: #ffffff;
+    font-size: 0.85rem;
+    cursor: pointer;
+    transition: all 0.2s ease;
+  }
+
+  .btn-delete:hover:not(:disabled) {
+    background: #b91c1c;
+    border-color: #b91c1c;
+  }
+
+  .btn-delete:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  .btn-delete-small {
+    padding: 0.25rem 0.6rem;
+    border-radius: 4px;
+    border: 1px solid #dc2626;
+    background: #ffffff;
+    color: #dc2626;
+    font-size: 0.8rem;
+    cursor: pointer;
+    transition: all 0.2s ease;
+  }
+
+  .btn-delete-small:hover {
+    background: #dc2626;
+    color: #ffffff;
+  }
+
+  .action-column {
+    width: 80px;
+    text-align: center;
+  }
+
+  .checkbox-column {
+    width: 40px;
+    text-align: center;
+  }
+
+  .checkbox-column input[type='checkbox'] {
+    cursor: pointer;
+    width: 16px;
+    height: 16px;
+  }
+
+  tbody tr.selected {
+    background: #dbe7ff !important;
+  }
+
+  tbody tr.selected:hover {
+    background: #c5d5ff !important;
   }
 
   .hidden-input {

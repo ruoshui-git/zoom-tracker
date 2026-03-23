@@ -100,6 +100,7 @@
       import: 0,
       manual: 0,
       provisional: 0,
+      'session-reconciliation': 0,
     };
 
     for (const alias of $aliasMappings ?? []) {

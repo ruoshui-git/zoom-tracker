@@ -12,6 +12,7 @@
     aliasMappingsQuery,
     clearSessionReconciliation,
     createProvisionalPersonAndMatch,
+    deleteSessionById,
     exportSessionArtifacts,
     markSessionZoomNameAsGuest,
     matchSessionZoomName,
@@ -26,6 +27,7 @@
   } from '../../lib/session-labels';
   import { eventTypeLabels } from '../../lib/event-type-labels';
   import SessionReconciliationPanel from './SessionReconciliationPanel.svelte';
+  import ConfirmDialog from './ConfirmDialog.svelte';
 
   interface SnapshotParticipantChange {
     before: SnapshotParticipant;
@@ -41,9 +43,13 @@
     rematched: SnapshotParticipantChange[];
   }
 
-  let { session }: { session: SessionRecord } = $props();
+  let { session, onDeleted }: { session: SessionRecord; onDeleted?: () => void } = $props();
   let exportMessage = $state('');
+  let deleteMessage = $state('');
   let isBusy = $state(false);
+  
+  // Delete confirmation dialog state
+  let isDeleteDialogOpen = $state(false);
 
   function t(zh: string, en: string) {
     return pickText($uiLanguage, zh, en);
@@ -212,6 +218,42 @@
       }`;
     }
   }
+  
+  async function handleDelete() {
+    isDeleteDialogOpen = true;
+  }
+  
+  async function confirmDelete() {
+    if (!session.id) {
+      deleteMessage = t('删除失败：会话 ID 无效', 'Delete failed: Invalid session ID');
+      return;
+    }
+    
+    try {
+      await deleteSessionById(session.id);
+      deleteMessage = t(
+        `已成功删除会议记录。`,
+        `Meeting record deleted successfully.`
+      );
+      isDeleteDialogOpen = false;
+      
+      // Notify parent to close panel
+      onDeleted?.();
+      
+      setTimeout(() => {
+        deleteMessage = '';
+      }, 5000);
+    } catch (error) {
+      console.error(error);
+      deleteMessage = `${t('删除失败：', 'Delete failed: ')}${
+        error instanceof Error ? error.message : String(error)
+      }`;
+    }
+  }
+  
+  function cancelDelete() {
+    isDeleteDialogOpen = false;
+  }
 
   function requireSessionId() {
     if (!session.id) {
@@ -333,6 +375,7 @@
       <button type="button" onclick={handleExportJson}>{t('导出 JSON', 'Export JSON')}</button>
       <button type="button" onclick={handleExportSummary}>{t('导出汇总 CSV', 'Export Summary CSV')}</button>
       <button type="button" onclick={handleExportSnapshots}>{t('导出手动记录名单 CSV', 'Export Manual Records CSV')}</button>
+      <button type="button" class="btn-delete" onclick={handleDelete}>{t('删除', 'Delete')}</button>
     </div>
   </div>
 
@@ -593,6 +636,21 @@
   </section>
 </section>
 
+<!-- Delete confirmation dialog -->
+<ConfirmDialog
+  isOpen={isDeleteDialogOpen}
+  title={t('删除会议记录', 'Delete Meeting Record')}
+  message={t(
+    `确定要删除会议记录 "${session.meetingTopic || session.sessionId || '未知会议'}" 吗？此操作无法撤销。`,
+    `Are you sure you want to delete the meeting record "${session.meetingTopic || session.sessionId || 'Unknown Meeting'}"? This action cannot be undone.`
+  )}
+  confirmText={t('删除', 'Delete')}
+  cancelText={t('取消', 'Cancel')}
+  isDestructive={true}
+  onConfirm={confirmDelete}
+  onCancel={cancelDelete}
+/>
+
 <style>
   .session-detail {
     margin-top: 1rem;
@@ -769,6 +827,17 @@
     color: #1f2937;
     background: #ffffff;
     border: 1px solid #cbd5e1;
+  }
+
+  .export-buttons .btn-delete {
+    border-color: #dc2626;
+    background: #dc2626;
+    color: #ffffff;
+  }
+
+  .export-buttons .btn-delete:hover {
+    background: #b91c1c;
+    border-color: #b91c1c;
   }
 
   button {

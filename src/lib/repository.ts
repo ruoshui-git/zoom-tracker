@@ -248,7 +248,10 @@ export const activeSessionQuery = liveQuery(async () => {
 
 export const sessionListQuery = liveQuery(async () => {
   const sessions = await db.sessions.toArray();
-  return sessions.sort((left, right) => right.startedAt.localeCompare(left.startedAt));
+  // Ensure each session has its numeric id (Dexie should include it, but be explicit)
+  return sessions
+    .filter((s) => s.id !== undefined && s.id !== null)
+    .sort((left, right) => right.startedAt.localeCompare(left.startedAt));
 });
 
 export async function previewConfigImportText(args: {
@@ -1797,4 +1800,85 @@ export async function uploadAndImportAllAppData(file: File): Promise<{
 }> {
   const text = await readTextFile(file);
   return importAllAppData(text);
+}
+
+/**
+ * Delete a single session by ID.
+ * Also cleans up session-managed alias mappings created during reconciliation.
+ */
+export async function deleteSessionById(sessionId: number): Promise<void> {
+  // Get the session to find all zoomNames that have reconciliation decisions
+  const session = await db.sessions.get(sessionId);
+  if (!session) {
+    console.error('[repository] Session not found:', sessionId);
+    throw new Error(`Session ${sessionId} not found`);
+  }
+
+  // Delete session-managed aliases (aliases created during reconciliation for this session)
+  if (session.reconciliationDecisions) {
+    const zoomNamesWithDecisions = session.reconciliationDecisions.map(
+      (decision) => decision.zoomName
+    );
+    for (const zoomName of zoomNamesWithDecisions) {
+      // Delete aliases where source indicates it was created during session reconciliation
+      const aliasesToDelete = await db.aliasMappings
+        .where('zoomName')
+        .equals(zoomName)
+        .filter((alias) => alias.source === 'session-reconciliation')
+        .toArray();
+
+      if (aliasesToDelete.length > 0) {
+        await db.aliasMappings.bulkDelete(aliasesToDelete.map((a) => a.id!));
+      }
+    }
+  }
+
+  // Delete the session
+  await db.sessions.delete(sessionId);
+}
+
+/**
+ * Delete multiple sessions by IDs.
+ * Returns the count of successfully deleted sessions.
+ */
+export async function deleteSessionsByIds(
+  sessionIds: number[]
+): Promise<{ deleted: number; failed: number; errors: string[] }> {
+  const result = {
+    deleted: 0,
+    failed: 0,
+    errors: [] as string[],
+  };
+
+  for (const sessionId of sessionIds) {
+    try {
+      await deleteSessionById(sessionId);
+      result.deleted++;
+    } catch (error) {
+      result.failed++;
+      result.errors.push(
+        `Failed to delete session ${sessionId}: ${error instanceof Error ? error.message : String(error)}`
+      );
+    }
+  }
+
+  return result;
+}
+
+/**
+ * Delete all completed (non-active) sessions.
+ * Returns the count of successfully deleted sessions.
+ */
+export async function deleteAllCompletedSessions(): Promise<{
+  deleted: number;
+  failed: number;
+  errors: string[];
+}> {
+  const completedSessions = await db.sessions
+    .where('isActive')
+    .equals(0 as any) // Dexie uses 0/1 for boolean
+    .toArray();
+
+  const sessionIds = completedSessions.map((s) => s.id).filter((id): id is number => id !== undefined);
+  return deleteSessionsByIds(sessionIds);
 }
