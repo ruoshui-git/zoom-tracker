@@ -4,7 +4,6 @@ export type NewAppWorkspaceId =
   | 'meeting-operations'
   | 'config-management'
   | 'alias-batch-review'
-  | 'archive-history'
   | 'archive-analytics';
 
 export interface NewAppViewRegistration {
@@ -202,19 +201,6 @@ export const NEW_APP_VIEW_REGISTRY: NewAppViewRegistration[] = [
       'exportAliasReviewResult',
     ],
     requiredState: ['aliasSelection', 'aliasFilters', 'aliasUsageHistory', 'batchActionDraft'],
-  },
-  {
-    id: 'archive-history',
-    title: '档案历史工作台',
-    route: '/client/workspaces/archive',
-    surface: 'client',
-    summary: '新的档案历史骨架，预留给高级筛选、批量导出和档案导航。',
-    requiredFunctions: [
-      'loadArchiveHistory',
-      'filterArchiveHistory',
-      'openArchiveRecord',
-    ],
-    requiredState: ['archiveList', 'archiveFilters', 'selectedArchiveIds'],
   },
   {
     id: 'archive-analytics',

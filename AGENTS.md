@@ -354,6 +354,80 @@ Comprehensive pass to reduce technical jargon and improve clarity:
 - Test backup/restore with full data export/import
 - Verify all UI strings display correctly in both Chinese and English
 
+## Session: Sliding Panels, Archive Redesign, and Animation Improvements
+
+### SlideOverPanel Component (NEW)
+- Created reusable sliding panel component in `src/components/common/SlideOverPanel.svelte`
+- Features:
+  - Slides in from right with smooth animation (slide + fade transitions)
+  - Resizable width (drag left edge, 450-1200px range)
+  - Keyboard support (ESC to close, arrow keys to resize)
+  - Configurable z-index for layering control
+  - Accessible (ARIA roles, keyboard navigation)
+
+### Archive History Redesign
+- Removed `ArchiveHistoryWorkspace.svelte` (deleted file)
+- Integrated full archive history into Main Client's "All Meeting Records" panel
+- **New features:**
+  - Month-based search (ISO YYYY-MM format, defaults to current month)
+  - Instant filtering on input change
+  - Fixed-height scrollable table (max 24rem, prevents page spam)
+  - Result count display
+  - All sessions visible (removed 8-session limit)
+- Removed archive-history from workspace routes and i18n
+
+### LiveSessionDashboard Collapsible
+- Dashboard now collapsible via `<details>` element
+- Header row serves as clickable summary
+- Collapse/expand arrow indicator (▸) rotates when open
+- Reduces clutter when operator needs to focus on other panels
+
+### ExportTray Improvements
+- Converted to use SlideOverPanel (slides from right)
+- **Z-index hierarchy fixed:**
+  - ExportTray panel: 2000
+  - ExportTray floating button: 2100
+  - Other panels: 1000-1001
+- Floating button always visible when tray closed (removed `hasAnyItems` condition)
+- Panel auto-closes when download initiated (shows browser download page)
+- Always mounted in App.svelte (removed conditional wrapper)
+
+### Animation Improvements
+- Replaced `fly` transition with `slide` + `fade` for smooth panel animations
+- Backdrop: fade 200ms
+- Panel: slide in 400ms, slide out 300ms (cubicOut easing)
+- Removed conflicting CSS keyframe animations
+
+### Meeting Operations Workspace Cleanup
+- Removed "Recent Events" section (redundant with LiveSessionDashboard event log)
+- Removed description text under title
+- Kept only: Quick Actions + Operator Alerts
+
+### UI String Refinements
+- SessionRecordDisplay: 导出快照 CSV → 导出手动记录名单 CSV
+- SessionRecordDisplay: Hide "待处理" and "人工判定" cards when count is 0
+- LiveSessionDashboard: 考勤面板 as title
+
+### Files Modified
+- `src/components/common/SlideOverPanel.svelte` (NEW) - Sliding panel component
+- `src/components/common/ExportTray.svelte` - Converted to SlideOverPanel, z-index fixes
+- `src/components/mainClient/Client.svelte` - Archive search, session detail panel
+- `src/components/mainClient/ArchiveHistoryWorkspace.svelte` (DELETED)
+- `src/components/mainClient/ClientWorkspacesRouter.svelte` - Removed archive route
+- `src/components/meeting/LiveSessionDashboard.svelte` - Collapsible dashboard
+- `src/components/meeting/MeetingOperationsWorkspace.svelte` - Removed redundant sections
+- `src/components/common/SessionRecordDisplay.svelte` - Conditional stat cards
+- `src/lib/new-app/contracts.ts` - Removed archive-history workspace
+- `src/lib/i18n.ts` - Removed archive-history translations
+
+### Testing Notes
+- Test sliding panel animation (should slide smoothly from right)
+- Verify ExportTray appears on top of session detail panel
+- Test month search in archive (should filter instantly)
+- Test dashboard collapse/expand in Meeting
+- Verify floating ExportTray button reappears after closing panel
+- Test panel resize with mouse drag and keyboard (arrow keys)
+
 Not done yet:
 
 - Reconciliation UI now supports unresolved names and reviewing/editing current session decisions, but it is still limited

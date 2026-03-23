@@ -2,13 +2,11 @@
   import Router from 'svelte-spa-router';
   import AliasBatchWorkspace from './AliasBatchWorkspace.svelte';
   import ArchiveAnalyticsWorkspace from './ArchiveAnalyticsWorkspace.svelte';
-  import ArchiveHistoryWorkspace from './ArchiveHistoryWorkspace.svelte';
   import ConfigWorkspace from './ConfigWorkspace.svelte';
 
   const routes = {
     '/config': ConfigWorkspace,
     '/aliases': AliasBatchWorkspace,
-    '/archive': ArchiveHistoryWorkspace,
     '/analytics': ArchiveAnalyticsWorkspace,
   };
 </script>

@@ -67,6 +67,7 @@
   }: LiveSessionDashboardProps = $props();
 
   let exportMessage = $state('');
+  let isDashboardOpen = $state(true);
   let isReconciliationOpen = $state(true);
   let isLiveStatusOpen = $state(true);
   let isSnapshotsOpen = $state(false);
@@ -74,7 +75,7 @@
   let expandedSnapshotId = $state<string | null>(null);
   let previousSnapshotCount = $state(0);
   let previousLatestSnapshotId = $state<string | null>(null);
-  
+
   // Event log search/filter state
   let eventLogSearch = $state('');
   let eventLogFilter = $state<SessionEvent['type'] | 'all'>('all');
@@ -266,34 +267,22 @@
   });
 </script>
 
-<section class="dashboard-shell">
-  <div class="header-row">
-    <div>
-      <h2>{t('会议面板', 'Meeting Panel')}</h2>
-      <p>{t('会议编号：', 'Meeting ID: ')}{session.sessionId}</p>
-      <p>
-        {getSessionModeLabel(session.mode, $uiLanguage)} · {startTime.toFormat('yyyy-LL-dd HH:mm:ss')}
-        {#if endTime}
-          {t('至', 'to')} {endTime.toFormat('yyyy-LL-dd HH:mm:ss')}
-        {/if}
-      </p>
+<details class="dashboard-shell" bind:open={isDashboardOpen}>
+  <summary class="dashboard-summary">
+    <div class="header-row">
+      <div>
+        <h2>{t('考勤面板', 'Attendance Panel')}</h2>
+        <p>{t('会议编号：', 'Meeting ID: ')}{session.sessionId}</p>
+        <p>
+          {getSessionModeLabel(session.mode, $uiLanguage)} · {startTime.toFormat('yyyy-LL-dd HH:mm:ss')}
+          {#if endTime}
+            {t('至', 'to')} {endTime.toFormat('yyyy-LL-dd HH:mm:ss')}
+          {/if}
+        </p>
+      </div>
+      <button type="button" onclick={handleExport}>{t('导出 JSON / CSV', 'Export JSON / CSV')}</button>
     </div>
-    <button type="button" onclick={handleExport}>{t('导出 JSON / CSV', 'Export JSON / CSV')}</button>
-  </div>
-
-  {#if exportMessage}
-    <p class="status-message">{exportMessage}</p>
-  {/if}
-
-  {#if simultaneousDuplicates.length > 0}
-    <div class="duplicate-warning">
-      <strong>⚠️ {t('检测到重名警告：', 'Duplicate Name Warning: ')}</strong>
-      <span>
-        {simultaneousDuplicates.map(d => `${d.name} (${d.count}人)`).join('、')}
-      </span>
-    </div>
-  {/if}
-
+    
   <div class="summary-grid">
     <article class="summary-card">
       <strong>{t('总人数', 'Total People')}</strong>
@@ -318,6 +307,21 @@
       <span>{summary.snapshots}</span>
     </article>
   </div>
+  </summary>
+
+  {#if exportMessage}
+    <p class="status-message">{exportMessage}</p>
+  {/if}
+
+  {#if simultaneousDuplicates.length > 0}
+    <div class="duplicate-warning">
+      <strong>⚠️ {t('会议中有重名用户：', 'Duplicate Name Warning: ')}</strong>
+      <span>
+        {simultaneousDuplicates.map(d => `${d.name} (${d.count}人)`).join('、')}
+      </span>
+    </div>
+  {/if}
+
 
   {#if isRosterMode}
     <details class="subpanel" bind:open={isReconciliationOpen}>
@@ -528,17 +532,51 @@
       {/if}
     </div>
   </details>
-</section>
+</details>
 
 <style>
   .dashboard-shell {
     margin-top: 1rem;
-    padding: 1rem;
     border: 1px solid #d1d9e6;
+    padding: 10px;
     border-radius: 18px;
     background: #fffdf7;
     color: #1f2937;
     text-align: left;
+    overflow: hidden;
+  }
+
+  .dashboard-shell summary {
+    cursor: pointer;
+    list-style: none;
+  }
+
+  .dashboard-shell summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .dashboard-shell > summary::after {
+    content: '▸';
+    color: #667085;
+    font-size: 1.5rem;
+    line-height: 1;
+    position: absolute;
+    right: 1rem;
+    top: 1rem;
+    transition: transform 0.2s ease;
+  }
+
+  .dashboard-shell[open] > summary::after {
+    transform: rotate(90deg);
+  }
+
+  .dashboard-summary {
+    padding: 1rem 2.5rem 1rem 1rem;
+    position: relative;
+  }
+
+  .dashboard-shell[open] .dashboard-summary {
+    border-bottom: 1px solid #d1d9e6;
   }
 
   .header-row,
@@ -818,6 +856,7 @@
     padding: 0.5rem 0.75rem;
     border-bottom: 1px solid #f0f0f0;
     font-size: 0.9rem;
+    /* overflow: hidden; */
   }
 
   .event-item:last-child {
@@ -827,19 +866,26 @@
   .event-time {
     color: #667085;
     font-family: monospace;
+    /* overflow: hidden;
+    text-overflow: ellipsis; */
   }
 
   .event-name {
     font-weight: 500;
+    /* overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap; */
   }
 
   .event-type {
     color: #475467;
+    /* white-space: nowrap; */
   }
 
   .event-location {
     color: #667085;
     font-size: 0.85rem;
+    /* white-space: nowrap; */
   }
 
   .empty-message {

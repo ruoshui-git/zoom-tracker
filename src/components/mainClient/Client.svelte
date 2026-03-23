@@ -7,6 +7,8 @@
   import { NEW_APP_VIEW_REGISTRY } from '../../lib/new-app/contracts';
   import { importSessionBundles, sessionListQuery } from '../../lib/repository';
   import ConfigManager from '../common/ConfigManager.svelte';
+  import SlideOverPanel from '../common/SlideOverPanel.svelte';
+  import SessionRecordDisplay from '../common/SessionRecordDisplay.svelte';
   import ClientWorkspacesRouter from './ClientWorkspacesRouter.svelte';
   import RecordsRouter from './RecordsRouter.svelte';
   import {
@@ -22,6 +24,9 @@
   let isWorkspaceOpen = $state(true);
   let isActiveSessionOpen = $state(true);
   let isRecentArchivesOpen = $state(true);
+  let selectedSessionId = $state<number | null>(null);
+  let isPanelOpen = $state(false);
+  let sessionSearchDate = $state(new Date().toISOString().slice(0, 7)); // YYYY-MM format
 
   // Sync status from Meeting
   let syncStatus: SyncStatus = $state({ state: 'idle' });
@@ -38,7 +43,32 @@
   let completedSessions = $derived.by(() =>
     ($sessionRecords ?? []).filter((session) => !session.isActive)
   );
-  let recentSessions = $derived.by(() => ($sessionRecords ?? []).slice(0, 8));
+  let recentSessions = $derived.by(() => {
+    const sessions = ($sessionRecords ?? []).filter((session) => !session.isActive);
+    // Filter by year-month if search date is provided
+    if (sessionSearchDate) {
+      return sessions.filter((session) =>
+        (session.startedAt ?? '').startsWith(sessionSearchDate)
+      );
+    }
+    return sessions;
+  });
+
+  let selectedSession = $derived.by(() => {
+    if (!selectedSessionId) return null;
+    return $sessionRecords?.find((s) => s.id === selectedSessionId) ?? null;
+  });
+
+  function openSessionDetail(session: { id?: number }) {
+    selectedSessionId = session.id ?? null;
+    isPanelOpen = true;
+  }
+
+  function closePanel() {
+    isPanelOpen = false;
+    selectedSessionId = null;
+  }
+
   const workspaceViews = NEW_APP_VIEW_REGISTRY.filter(
     (view) => view.surface === 'client'
   );
@@ -306,7 +336,18 @@
     </summary>
 
     {#if activeSession}
-      <article class="active-session-card">
+      <div
+        class="active-session-card clickable"
+        onclick={() => openSessionDetail(activeSession)}
+        onkeydown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            openSessionDetail(activeSession);
+          }
+        }}
+        role="button"
+        tabindex="0"
+      >
         <div class="session-meta">
           <strong
             >{activeSession.meetingTopic ??
@@ -332,15 +373,7 @@
             {t('次', '')}
           </span>
         </div>
-        <a
-          href={`/client/records/${activeSession.id}`}
-          class="action-link"
-          use:link
-          use:active
-        >
-          {t('查看详情', 'View Detail')}
-        </a>
-      </article>
+      </div>
     {:else}
       <p class="empty-state">
         {t('当前没有正在进行的会议。', 'No meeting in progress right now.')}
@@ -351,7 +384,7 @@
   <details class="panel archive-panel" bind:open={isRecentArchivesOpen}>
     <summary class="panel-summary">
       <div>
-        <h2>{t('近期会议记录', 'Recent Meetings')}</h2>
+        <h2>{t('全部会议记录', 'All Meeting Records')}</h2>
         <p>
           {t(
             '查看和导出历史会议记录。',
@@ -361,8 +394,24 @@
       </div>
     </summary>
 
+    <div class="search-bar">
+      <label>
+        {t('按月份搜索', 'Search by month')}
+        <input
+          type="month"
+          value={sessionSearchDate}
+          oninput={(e) => {
+            sessionSearchDate = (e.currentTarget as HTMLInputElement).value;
+          }}
+        />
+      </label>
+      <span class="result-count">
+        {recentSessions.length} {t('条记录', 'records')}
+      </span>
+    </div>
+
     {#if recentSessions.length > 0}
-      <div class="table-wrap">
+      <div class="scrollable-table-wrap">
         <table>
           <thead>
             <tr>
@@ -371,12 +420,11 @@
               <th scope="col">{t('结束时间', 'Ended At')}</th>
               <th scope="col">{t('考勤记录模式', 'Attendance Mode')}</th>
               <th scope="col">{t('状态', 'Status')}</th>
-              <th scope="col">{t('操作', 'Action')}</th>
             </tr>
           </thead>
           <tbody>
             {#each recentSessions as session}
-              <tr>
+              <tr class="clickable" onclick={() => openSessionDetail(session)}>
                 <td>
                   <strong>{session.meetingTopic ?? session.sessionId}</strong>
                   <div class="cell-note">{session.sessionId}</div>
@@ -397,11 +445,6 @@
                     {t('已归档', 'Archived')}
                   {/if}
                 </td>
-                <td>
-                  <a href={`/client/records/${session.id}`} use:link use:active
-                    >{t('查看详情', 'View Detail')}</a
-                  >
-                </td>
               </tr>
             {/each}
           </tbody>
@@ -409,10 +452,22 @@
       </div>
     {:else}
       <p class="empty-state">
-        {t('暂无会议记录。', 'No meeting records yet.')}
+        {sessionSearchDate
+          ? t('该月份暂无会议记录。', 'No meeting records for this month.')
+          : t('暂无会议记录。', 'No meeting records yet.')}
       </p>
     {/if}
   </details>
+
+  <SlideOverPanel
+    isOpen={isPanelOpen}
+    title={t('会议记录详情', 'Meeting Record Detail')}
+    onClose={closePanel}
+  >
+    {#if selectedSession}
+      <SessionRecordDisplay session={selectedSession} />
+    {/if}
+  </SlideOverPanel>
 </section>
 
 <RecordsRouter />
@@ -477,9 +532,11 @@
     transform: rotate(90deg);
   }
 
-  .panel-summary h1,
-  .panel-summary p,
   .panel-summary h2 {
+    margin: 0;
+  }
+
+  .panel-summary p {
     margin: 0;
   }
 
@@ -546,14 +603,58 @@
     color: #1f2937;
   }
 
+  .active-session-card.clickable {
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+
+  .active-session-card.clickable:hover {
+    background: #eef4ff;
+    border-color: #0b5cab;
+    transform: translateX(3px);
+    box-shadow: 3px 0 0 #0b5cab inset;
+  }
+
   .session-meta {
     flex-direction: column;
     gap: 0.25rem;
   }
 
-  .table-wrap {
-    overflow-x: auto;
+  .search-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+    margin: 0.75rem 0;
+    flex-wrap: wrap;
+  }
+
+  .search-bar label {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+  }
+
+  .search-bar input[type="month"] {
+    padding: 0.4rem 0.6rem;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    font-size: 0.9rem;
+  }
+
+  .result-count {
+    color: #667085;
+    font-size: 0.9rem;
+    white-space: nowrap;
+  }
+
+  .scrollable-table-wrap {
+    max-height: 40rem;
+    overflow-y: auto;
+    overflow-x: hidden;
     margin-top: 0.75rem;
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
   }
 
   table {
@@ -572,6 +673,17 @@
 
   th {
     background: #f8fafc;
+  }
+
+  tbody tr.clickable {
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+
+  tbody tr.clickable:hover {
+    background: #eef4ff;
+    transform: translateX(2px);
+    box-shadow: 2px 0 0 #0b5cab inset;
   }
 
   .cell-note {
@@ -604,7 +716,6 @@
     display: none;
   }
 
-  .action-link,
   :global(a.active) {
     color: #0b5cab;
   }

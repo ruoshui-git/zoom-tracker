@@ -51,10 +51,6 @@ const workspaceTitles: Record<NewAppWorkspaceId, { zh: string; en: string }> = {
     zh: '别名批处理工作台',
     en: 'Alias Batch Workspace',
   },
-  'archive-history': {
-    zh: '档案历史工作台',
-    en: 'Archive History Workspace',
-  },
   'archive-analytics': {
     zh: '档案分析工作台',
     en: 'Archive Analytics Workspace',
@@ -73,10 +69,6 @@ const workspaceSummaries: Record<NewAppWorkspaceId, { zh: string; en: string }> 
   'alias-batch-review': {
     zh: '新的别名批量处理骨架，预留给批量改绑、合并、标注和导入审查。',
     en: 'An alias batch workspace shell for retargeting, merging, notes, and import review.',
-  },
-  'archive-history': {
-    zh: '新的档案历史骨架，预留给高级筛选、批量导出和档案导航。',
-    en: 'An archive history workspace shell for advanced filters, bulk export, and archive navigation.',
   },
   'archive-analytics': {
     zh: '新的档案分析骨架，预留给统计指标、趋势图和会次对比。',

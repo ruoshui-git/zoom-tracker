@@ -3,6 +3,7 @@
   import { onDestroy, tick } from 'svelte';
   import { pickText, uiLanguage } from '../../lib/i18n';
   import { openDownloadUrl } from '../../lib/file-transfer';
+  import SlideOverPanel from './SlideOverPanel.svelte';
   import {
     clearCompletedExportFiles,
     clearFailedExportAttempts,
@@ -20,7 +21,6 @@
   let copyMessage = $state('');
   let isTrayOpen = $state(false);
   let highlightedEntryIds = $state<string[]>([]);
-  let trayElement = $state<HTMLDetailsElement | null>(null);
   let previousItemCount = 0;
   let previousKnownEntryIds: string[] = [];
   const highlightTimeouts = new Map<string, ReturnType<typeof setTimeout>>();
@@ -91,6 +91,8 @@
         '已开始下载，请到浏览器查看。',
         'download started. Please check your browser.'
       )}`;
+      // Close the tray so the download page is visible
+      closeTray();
     } catch (error) {
       console.error(error);
       const message = error instanceof Error ? error.message : String(error);
@@ -129,13 +131,12 @@
     event.stopPropagation();
   }
 
-  async function openTray() {
+  function openTray() {
     isTrayOpen = true;
-    await tick();
-    trayElement?.scrollIntoView({
-      behavior: 'smooth',
-      block: 'start',
-    });
+  }
+
+  function closeTray() {
+    isTrayOpen = false;
   }
 
   function highlightEntry(entryId: string) {
@@ -184,69 +185,58 @@
   });
 </script>
 
-{#if !hasAnyItems && !isTrayOpen}
+{#if !isTrayOpen}
   <button type="button" class="floating-open-button" onclick={openTray}>
     {t('下载中心', 'Download Center')}
   </button>
 {/if}
 
-{#if hasAnyItems || isTrayOpen}
-  <details bind:this={trayElement} class="export-tray" bind:open={isTrayOpen}>
-    <summary class="tray-summary">
-      <div class="header-row">
-        <div class="header-copy">
-          <h2>{t('下载中心', 'Download Center')}</h2>
+<SlideOverPanel
+  isOpen={isTrayOpen}
+  title={t('下载中心', 'Download Center')}
+  onClose={closeTray}
+  initialWidth={550}
+  minWidth={400}
+  maxWidth={900}
+  zIndex={2000}
+>
+  <div class="export-tray-content">
+    <div class="help-callout">
+      <strong>{t('导出提示', 'Export tip')}</strong>
+      <p>
+        {t(
+          '文件会通过系统浏览器开始下载；如果浏览器未自动下载，可以"再次下载"或直接"复制文件内容"。',
+          'Files are downloaded through your system browser; if the download does not start automatically, you can "Download again" or directly "Copy file content".'
+        )}
+      </p>
+    </div>
 
-          <div class="help-callout">
-            <strong>{t('导出提示', 'Export tip')}</strong>
-            <p>
-              {t(
-                '文件会通过系统浏览器开始下载；如果浏览器未自动下载，可以“再次下载”或直接“复制文件内容”。',
-                'Files are downloaded through your system browser; if the download does not start automatically, you can "Download again" or directly "Copy file content".'
-              )}
-            </p>
-          </div>
-        </div>
-        <span class="tray-count">{totalItemCount} {t('项', 'items')}</span>
-      </div>
-    </summary>
-
-    <div class="header-actions">
+    <div class="tray-actions">
+      <span class="item-count">{totalItemCount} {t('项', 'items')}</span>
       <div class="button-row">
         <button
           type="button"
           disabled={$pendingExportFiles.length === 0}
-          onclick={(event) => {
-            stopSummaryToggle(event);
-            clearPendingExportFiles();
-          }}
+          onclick={clearPendingExportFiles}
         >
           {t('清空未下载记录', 'Clear pending downloads')}
         </button>
         <button
           type="button"
           disabled={$completedExportFiles.length === 0}
-          onclick={(event) => {
-            stopSummaryToggle(event);
-            clearCompletedExportFiles();
-          }}
+          onclick={clearCompletedExportFiles}
         >
           {t('清空已下载记录', 'Clear downloaded')}
         </button>
         <button
           type="button"
           disabled={$failedExportAttempts.length === 0}
-          onclick={(event) => {
-            stopSummaryToggle(event);
-            clearFailedExportAttempts();
-          }}
+          onclick={clearFailedExportAttempts}
         >
           {t('清空失败记录', 'Clear failures')}
         </button>
       </div>
     </div>
-
-    <hr />
 
     {#if copyMessage}
       <p class="copy-message">{copyMessage}</p>
@@ -447,15 +437,15 @@
         {/each}
       </ul>
     {/if}
-  </details>
-{/if}
+  </div>
+</SlideOverPanel>
 
 <style>
   .floating-open-button {
     position: fixed;
     right: 1rem;
     bottom: 1rem;
-    z-index: 40;
+    z-index: 2100;
     min-height: 2.75rem;
     padding: 0.6rem 1rem;
     border-radius: 999px;
@@ -475,106 +465,60 @@
     outline-offset: 3px;
   }
 
-  .export-tray {
-    margin: 1rem 0 1.5rem;
-    padding: 1rem;
-    border: 1px solid #c7d7ef;
-    border-radius: 14px;
-    background: #f5f9ff;
-    text-align: left;
-    color: #1f2937;
-  }
-
-  .export-tray summary {
-    cursor: pointer;
-    list-style: none;
-  }
-
-  .export-tray summary::-webkit-details-marker {
-    display: none;
-  }
-
-  .export-tray > summary::after {
-    content: '▸';
-    color: #667085;
-    font-size: 1.5rem;
-    line-height: 1;
-    flex-shrink: 0;
-    transition: transform 0.16s ease;
-  }
-
-  .export-tray[open] > summary::after {
-    transform: rotate(90deg);
-  }
-
-  .tray-summary {
+  .export-tray-content {
     display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
-    gap: 0.75rem;
-  }
-
-  .header-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
-    gap: 0.75rem;
-    flex: 1;
-    margin-bottom: 0.75rem;
-  }
-
-  .header-copy h2,
-  .header-copy p {
-    margin: 0;
-  }
-
-  .tray-count {
-    color: #4a5f7b;
-    white-space: nowrap;
-  }
-
-  .header-actions {
-    margin-bottom: 0.75rem;
-  }
-
-  .header-actions .button-row {
-    flex-wrap: nowrap;
-  }
-
-  .copy-message {
-    color: #0b5cab;
-    margin: 0.75rem 0 0;
-  }
-
-  .empty-state {
-    margin: 0.75rem 0 0;
-    color: #4a5f7b;
+    flex-direction: column;
+    gap: 1rem;
   }
 
   .help-callout {
-    margin-top: 0.75rem;
-    padding: 0.8rem 0.9rem;
-    border: 1px solid #b8d3f2;
-    border-radius: 12px;
-    background: linear-gradient(180deg, #ffffff 0%, #eef6ff 100%);
-    color: #0f172a;
-    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.45);
-  }
-
-  .help-callout strong,
-  .help-callout p {
-    margin: 0;
+    padding: 0.75rem;
+    border-radius: 8px;
+    background: #fff9eb;
+    border: 1px solid #fcd34d;
   }
 
   .help-callout strong {
     display: block;
-    color: #0b5cab;
+    margin-bottom: 0.25rem;
+    color: #92400e;
+    font-size: 0.9rem;
   }
 
   .help-callout p {
-    margin-top: 0.3rem;
-    color: #36506b;
-    line-height: 1.45;
+    margin: 0;
+    color: #78350f;
+    font-size: 0.85rem;
+    line-height: 1.4;
+  }
+
+  .tray-actions {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+  }
+
+  .item-count {
+    color: #4a5f7b;
+    font-size: 0.9rem;
+    white-space: nowrap;
+  }
+
+  .button-row {
+    display: flex;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+  }
+
+  .copy-message {
+    color: #0b5cab;
+    margin: 0;
+  }
+
+  .empty-state {
+    color: #4a5f7b;
   }
 
   .section-header {
@@ -650,24 +594,18 @@
     align-items: center;
   }
 
-  .button-row button,
-  .button-row a,
-  .header-actions button {
+  .button-row button {
     color: #1f2937;
     background-color: #e8f0f8;
     border: 1px solid #c7d7ef;
   }
 
-  .button-row button:hover,
-  .button-row a:hover,
-  .header-actions button:hover {
+  .button-row button:hover {
     background-color: #d4e4f1;
     border-color: #a8c5e0;
   }
 
-  .button-row button:focus-visible,
-  .button-row a:focus-visible,
-  .header-actions button:focus-visible {
+  .button-row button:focus-visible {
     outline: 2px solid #0b5cab;
     outline-offset: 2px;
   }
@@ -701,17 +639,8 @@
       bottom: 0.75rem;
     }
 
-    .header-row,
-    .tray-summary {
-      flex-direction: column;
-    }
-
     .file-item {
       flex-direction: column;
-    }
-
-    .header-actions .button-row {
-      flex-wrap: wrap;
     }
   }
 </style>

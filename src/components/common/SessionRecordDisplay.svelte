@@ -368,10 +368,14 @@
       <div class="summary-card"><strong>{t('当前在会', 'Currently Present')}</strong><span>{summary.present}</span></div>
       <div class="summary-card"><strong>{t('缺席', 'Missing')}</strong><span>{summary.missing}</span></div>
       <div class="summary-card"><strong>{t('迟到', 'Late')}</strong><span>{summary.late}</span></div>
-      <div class="summary-card"><strong>{t('待处理', 'To Process')}</strong><span>{summary.unresolved}</span></div>
+      {#if summary.unresolved > 0}
+        <div class="summary-card"><strong>{t('待处理', 'To Process')}</strong><span>{summary.unresolved}</span></div>
+      {/if}
       <div class="summary-card"><strong>{t('来宾', 'Guests')}</strong><span>{summary.guests}</span></div>
       <div class="summary-card"><strong>{t('手动名单记录', 'Manual Attendance Records')}</strong><span>{summary.snapshots}</span></div>
-      <div class="summary-card"><strong>{t('人工判定', 'Manual Decisions')}</strong><span>{summary.decisions}</span></div>
+      {#if summary.decisions > 0}
+        <div class="summary-card"><strong>{t('人工判定', 'Manual Decisions')}</strong><span>{summary.decisions}</span></div>
+      {/if}
       <div class="summary-card"><strong>{t('进出记录', 'Entry/Exit Records')}</strong><span>{summary.events}</span></div>
     </div>
   </section>
