@@ -337,7 +337,7 @@
         <span>{analytics.totals.leftEarlyCount}</span>
       </article>
       <article class="summary-card">
-        <strong>{t('手动快照', 'Manual Snapshots')}</strong>
+        <strong>{t('手动考勤', 'Manual Attendance')}</strong>
         <span>{analytics.totals.snapshotCount}</span>
       </article>
       <article class="summary-card">
@@ -350,14 +350,14 @@
       <table>
         <thead>
           <tr>
-            <th scope="col">{t('会话', 'Session')}</th>
+            <th scope="col">{t('会议', 'Meeting')}</th>
             <th scope="col">{t('模式', 'Mode')}</th>
             <th scope="col">{t('统计行', 'Rows')}</th>
             <th scope="col">{t('缺席', 'Missing')}</th>
             <th scope="col">{t('迟到', 'Late')}</th>
             <th scope="col">{t('未匹配', 'Unmatched')}</th>
             <th scope="col">{t('来宾', 'Guests')}</th>
-            <th scope="col">{t('快照', 'Snapshots')}</th>
+            <th scope="col">{t('手动考勤', 'Manual Attendance')}</th>
             <th scope="col">{t('判定', 'Decisions')}</th>
             <th scope="col">{t('导出', 'Export')}</th>
           </tr>

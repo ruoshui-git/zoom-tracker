@@ -1454,7 +1454,7 @@ function buildSessionSummaryRows(rows: AttendanceRow[]) {
 function buildSnapshotRows(snapshots: ManualSnapshot[]) {
   return snapshots.flatMap((snapshot) =>
     snapshot.participants.map((participant) => ({
-      快照时间: formatDateTimeForExport(snapshot.timestamp),
+      手动考勤时间: formatDateTimeForExport(snapshot.timestamp),
       Zoom名称: participant.screenName,
       参与者标识: participant.participantUUID,
       位置: getParticipantLocationLabel(participant.location),
@@ -1515,7 +1515,7 @@ function buildSessionExportArtifacts(
     artifacts.push({
       filename: `session-snapshots-${timestamp}-${session.sessionId}.csv`,
       content: serializeCsv(buildSnapshotRows(session.manualSnapshots), [
-        { key: '快照时间', label: '快照时间' },
+        { key: '手动考勤时间', label: '手动考勤时间' },
         { key: 'Zoom名称', label: 'Zoom名称' },
         { key: '参与者标识', label: '参与者标识' },
         { key: '位置', label: '位置' },

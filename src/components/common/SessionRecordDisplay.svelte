@@ -213,7 +213,7 @@
   async function handleExportSnapshots() {
     try {
       await exportSessionArtifacts(Number(session.id), { includeJson: false, includeSummaryCsv: false, includeSnapshotCsv: true });
-      exportMessage = t('快照 CSV 文件已导出。', 'Snapshot CSV file exported.');
+      exportMessage = t('手动考勤 CSV 文件已导出。', 'Manual Attendance CSV file exported.');
     } catch (error) {
       console.error(error);
       exportMessage = `${t('导出失败：', 'Export failed: ')}${

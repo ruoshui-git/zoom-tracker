@@ -506,13 +506,13 @@
         participants
       );
       statusMessage = t(
-        `已记录手动快照：${snapshot.timestamp}，共 ${snapshot.participants.length} 人。`,
-        `Manual snapshot saved at ${snapshot.timestamp} with ${snapshot.participants.length} participant(s).`
+        `已记录手动考勤名单：${snapshot.timestamp}，共 ${snapshot.participants.length} 人。`,
+        `Manual attendance saved at ${snapshot.timestamp} with ${snapshot.participants.length} participant(s).`
       );
       errorMessage = '';
     } catch (error) {
       console.error(error);
-      errorMessage = `${t('记录手动快照失败：', 'Failed to save manual snapshot: ')}${
+      errorMessage = `${t('记录手动考勤名单失败：', 'Failed to save manual attendance: ')}${
         error instanceof Error ? error.message : String(error)
       }`;
     } finally {
