@@ -34,7 +34,7 @@
   import InsufficientPrivilege from './InsufficientPrivilege.svelte';
   import LiveSessionDashboard from './LiveSessionDashboard.svelte';
   import Loading from './Loading.svelte';
-  import MeetingWorkspacesRouter from './MeetingWorkspacesRouter.svelte';
+  import MeetingOperationsWorkspace from './MeetingOperationsWorkspace.svelte';
 
   type MeetingContextLike = {
     meetingID?: string;
@@ -802,7 +802,7 @@
     {/if}
 
     {#if meetingWorkspaceView}
-      <details class="secondary-panel" open={isRosterMode}>
+      <details class="secondary-panel" open={true}>
         <summary>
           <div>
             <strong
@@ -818,22 +818,11 @@
         </summary>
 
         <div class="secondary-body">
-          <div class="secondary-actions">
-            <a
-              href={meetingWorkspaceView.route}
-              class="workspace-link"
-              use:link
-              use:active
-            >
-              {t('打开独立页面', 'Open Full Page')}
-            </a>
-          </div>
-
-          <MeetingWorkspacesRouter
+          <MeetingOperationsWorkspace
             session={$activeSession}
             meetingProfiles={$meetingProfiles ?? []}
             hasRosterLoaded={hasRosterLoaded()}
-            {isBusy}
+            isBusy={isBusy}
             summary={liveSummary}
             recentEvents={workspaceRecentEvents}
             onChangeMode={changeMode}
@@ -899,12 +888,6 @@
     color: #b42318;
   }
 
-  .secondary-actions {
-    display: flex;
-    gap: 1rem;
-    flex-wrap: wrap;
-  }
-
   .secondary-panel {
     overflow: hidden;
   }
@@ -951,38 +934,12 @@
     background: #ffffff;
   }
 
-  .secondary-actions {
-    justify-content: flex-end;
-    padding: 1rem 1rem 0;
-    display: flex;
-    gap: 0.75rem;
-    flex-wrap: wrap;
-  }
-
   .secondary-body :global(.workspace-card),
   .secondary-body :global(.config-panel) {
     margin: 0;
     border: 0;
     border-radius: 0;
     background: #ffffff;
-  }
-
-  .workspace-link {
-    display: inline-flex;
-    align-items: center;
-    min-height: 2.25rem;
-    padding: 0.35rem 0.8rem;
-    border-radius: 999px;
-    border: 1px solid #d6dfeb;
-    background: #ffffff;
-    color: #0b5cab;
-    text-decoration: none;
-  }
-
-  :global(.workspace-link.active) {
-    background: #0b5cab;
-    border-color: #0b5cab;
-    color: #ffffff;
   }
 
   .empty-state {

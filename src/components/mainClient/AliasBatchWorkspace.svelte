@@ -231,11 +231,11 @@
         notes: aliasDraftNotes,
         source: editingAliasId !== null ? undefined : 'manual',
       });
-      statusMessage = editingAliasId !== null ? t('别名映射已更新。', 'Alias mapping updated.') : t('已新增手动别名映射。', 'Manual alias mapping added.');
+      statusMessage = editingAliasId !== null ? t('用户名匹配已更新。', 'Name match updated.') : t('已新增用户名匹配。', 'Manual name match added.');
       resetAliasEditor();
     } catch (error) {
       console.error(error);
-      errorMessage = `${t('保存别名失败：', 'Failed to save alias: ')}${
+      errorMessage = `${t('保存用户名匹配失败：', 'Failed to save name match: ')}${
         error instanceof Error ? error.message : String(error)
       }`;
     } finally {
@@ -254,14 +254,14 @@
 
     try {
       await deleteAliasMappingEntry(id);
-      statusMessage = t('别名映射已删除。', 'Alias mapping deleted.');
+      statusMessage = t('用户名匹配已删除。', 'Name match deleted.');
       if (editingAliasId === id) {
         resetAliasEditor();
       }
       selectedAliasIds = selectedAliasIds.filter((value) => value !== id);
     } catch (error) {
       console.error(error);
-      errorMessage = `${t('删除别名失败：', 'Failed to delete alias: ')}${
+      errorMessage = `${t('删除用户名匹配失败：', 'Failed to delete name match: ')}${
         error instanceof Error ? error.message : String(error)
       }`;
     } finally {
@@ -369,7 +369,7 @@
     <div class="subpanel-header">
       <div>
         <h3>{t('单条编辑', 'Single Edit')}</h3>
-        <p>{t('支持新增手动别名、修改目标人员和备注，减少回到旧配置面板的需要。', 'Add manual aliases and update target people or notes without going back to the older config panel.')}</p>
+        <p>{t('支持新增用户名匹配、修改目标人员和备注。', 'Add name matches and update target people or notes.')}</p>
       </div>
       {#if editingAliasId !== null}
         <button type="button" onclick={resetAliasEditor} disabled={isBusy}>{t('取消编辑', 'Cancel Edit')}</button>
@@ -408,7 +408,7 @@
         onclick={saveAliasDraft}
         disabled={isBusy || !aliasDraftZoomName.trim() || !aliasDraftPersonId}
       >
-        {editingAliasId !== null ? t('保存修改', 'Save Changes') : t('新增别名', 'Add Alias')}
+        {editingAliasId !== null ? t('保存修改', 'Save Changes') : t('新增用户名匹配', 'Add Name Match')}
       </button>
     </div>
   </section>
@@ -565,7 +565,7 @@
             {/each}
           {:else}
             <tr>
-              <td colspan="9" class="empty-cell">{t('当前筛选条件下没有别名记录。', 'No alias records match the current filters.')}</td>
+              <td colspan="9" class="empty-cell">{t('当前筛选条件下没有用户名匹配记录。', 'No name match records match the current filters.')}</td>
             </tr>
           {/if}
         </tbody>

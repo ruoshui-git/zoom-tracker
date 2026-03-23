@@ -269,8 +269,8 @@
 <section class="dashboard-shell">
   <div class="header-row">
     <div>
-      <h2>{t('实时会务面板', 'Live Attendance Dashboard')}</h2>
-      <p>{t('会话编号：', 'Session ID: ')}{session.sessionId}</p>
+      <h2>{t('会议面板', 'Meeting Panel')}</h2>
+      <p>{t('会议编号：', 'Meeting ID: ')}{session.sessionId}</p>
       <p>
         {getSessionModeLabel(session.mode, $uiLanguage)} · {startTime.toFormat('yyyy-LL-dd HH:mm:ss')}
         {#if endTime}
@@ -296,7 +296,7 @@
 
   <div class="summary-grid">
     <article class="summary-card">
-      <strong>{t('系统名单行', 'System Attendance Rows')}</strong>
+      <strong>{t('总人数', 'Total People')}</strong>
       <span>{summary.total}</span>
     </article>
     <article class="summary-card good">
@@ -304,17 +304,17 @@
       <span>{summary.present}</span>
     </article>
     <article class="summary-card warn">
-      <strong>{isRosterMode ? t('需要关注', 'Needs Attention') : t('离开 / 返回异常', 'Leave / Return Issues')}</strong>
+      <strong>{isRosterMode ? t('需注意', 'Needs Attention') : t('离开 / 返回', 'Left / Returned')}</strong>
       <span>{summary.attention}</span>
     </article>
     {#if isRosterMode}
       <article class="summary-card alert">
-        <strong>{t('待对照', 'Needs Reconciliation')}</strong>
+        <strong>{t('待处理', 'To Process')}</strong>
         <span>{summary.unresolved}</span>
       </article>
     {/if}
     <article class="summary-card">
-      <strong>{t('手动快照', 'Manual Snapshots')}</strong>
+      <strong>{t('手动考勤记录', 'Manual Attendance Records')}</strong>
       <span>{summary.snapshots}</span>
     </article>
   </div>
@@ -323,7 +323,7 @@
     <details class="subpanel" bind:open={isReconciliationOpen}>
       <summary class="generic-summary">
         <div>
-          <h3>{t('花名册对照', 'Roster Reconciliation')}</h3>
+          <h3>{t('用户名/实名匹配', 'Name Matching')}</h3>
           <span>{summary.unresolved} {t('条待处理', 'pending item(s)')}</span>
         </div>
       </summary>
@@ -345,7 +345,7 @@
   <details class="subpanel" bind:open={isLiveStatusOpen}>
     <summary class="generic-summary">
       <div>
-        <h3>{t('实时状态', 'Live Status')}</h3>
+        <h3>{t('当前状态', 'Current Status')}</h3>
         <span>
           {t('会议号：', 'Meeting ID: ')}{session.meetingId ?? t('未知', 'Unknown')} ·
           {t('标题：', 'Topic: ')}{session.meetingTopic ?? t('未知', 'Unknown')}
@@ -361,7 +361,7 @@
         }}
         disabled={isBusy}
       >
-        {t('记录手动快照', 'Capture Manual Snapshot')}
+        {t('手动考勤', 'Capture Manual Attendance')}
       </button>
     </summary>
 
@@ -382,7 +382,7 @@
               <th scope="col">{t('组别', 'Group')}</th>
             {/if}
             <th scope="col">{t('首次进入', 'First Join')}</th>
-            <th scope="col">{t('最后出现', 'Last Seen')}</th>
+            <th scope="col">{t('最后进入/退出', 'Last Entry/Exit')}</th>
             <th scope="col">{t('在线分钟', 'Minutes Present')}</th>
           </tr>
         </thead>
@@ -423,7 +423,7 @@
   <details class="subpanel" bind:open={isSnapshotsOpen}>
     <summary class="generic-summary">
       <div>
-        <h3>{t('手动快照', 'Manual Snapshots')}</h3>
+        <h3>{t('手动考勤记录', 'Manual Attendance Records')}</h3>
         <span>{session.manualSnapshots.length} {t('次', 'items')}</span>
       </div>
     </summary>
@@ -449,10 +449,10 @@
                 <table>
                   <thead>
                     <tr>
-                      <th scope="col">{t('姓名/Zoom 名称', 'Name / Zoom Name')}</th>
+                      <th scope="col">{t('姓名', 'Name')}</th>
                       <th scope="col">{t('位置', 'Location')}</th>
                       <th scope="col">{t('匹配状态', 'Match Status')}</th>
-                      <th scope="col">{t('参与者标识', 'Participant Identifier')}</th>
+                      <th scope="col">{t('参与者 ID', 'Participant ID')}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -472,16 +472,16 @@
         {/each}
       </div>
     {:else}
-      <p>{t('暂无手动快照。', 'No manual snapshots yet.')}</p>
+      <p>{t('暂无手动考勤记录。', 'No manual attendance records yet.')}</p>
     {/if}
   </details>
 
   <details class="subpanel" bind:open={isEventLogOpen}>
     <summary class="generic-summary">
       <div>
-        <h3>{t('事件日志', 'Event Log')}</h3>
+        <h3>{t('进出记录', 'Entry/Exit Log')}</h3>
         <span>
-          {session.rawEvents.length} {t('条事件', 'events')}
+          {session.rawEvents.length} {t('条记录', 'records')}
           {#if filteredEvents.length !== session.rawEvents.length}
             （{filteredEvents.length} {t('筛选后', 'filtered')}）
           {/if}
@@ -522,7 +522,7 @@
       {:else}
         <p class="empty-message">
           {eventLogSearch || eventLogFilter !== 'all'
-            ? t('没有匹配的事件。', 'No matching events.')
+            ? t('没有符合筛选条件的事件。', 'No matching events.')
             : t('暂无事件记录。', 'No events recorded yet.')}
         </p>
       {/if}

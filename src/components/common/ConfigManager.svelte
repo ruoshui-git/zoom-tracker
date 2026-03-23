@@ -296,12 +296,12 @@
         source: editingAliasId ? undefined : 'manual',
       });
       statusMessage = editingAliasId
-        ? t('别名映射已更新。', 'Alias mapping updated.')
-        : t('已新增手动别名映射。', 'Manual alias mapping added.');
+        ? t('用户名匹配已更新。', 'Name match updated.')
+        : t('已新增用户名匹配。', 'Manual name match added.');
       resetAliasEditor();
     } catch (error) {
       console.error(error);
-      statusMessage = `${t('保存别名失败：', 'Failed to save alias: ')}${
+      statusMessage = `${t('保存用户名匹配失败：', 'Failed to save name match: ')}${
         error instanceof Error ? error.message : String(error)
       }`;
     } finally {
@@ -317,13 +317,13 @@
     isBusy = true;
     try {
       await deleteAliasMappingEntry(id);
-      statusMessage = t('别名映射已删除。', 'Alias mapping deleted.');
+      statusMessage = t('用户名匹配已删除。', 'Name match deleted.');
       if (editingAliasId === id) {
         resetAliasEditor();
       }
     } catch (error) {
       console.error(error);
-      statusMessage = `${t('删除别名失败：', 'Failed to delete alias: ')}${
+      statusMessage = `${t('删除用户名匹配失败：', 'Failed to delete name match: ')}${
         error instanceof Error ? error.message : String(error)
       }`;
     } finally {
@@ -340,8 +340,8 @@
     try {
       const deleted = await deleteAliasMappingEntries(selectedVisibleAliasIds);
       statusMessage = t(
-        `已批量删除 ${deleted} 条别名映射。`,
-        `Deleted ${deleted} alias mapping(s) in bulk.`
+        `已批量删除 ${deleted} 条用户名匹配。`,
+        `Deleted ${deleted} name match(es) in bulk.`
       );
       if (
         editingAliasId !== null &&
@@ -352,7 +352,7 @@
       clearAliasSelection();
     } catch (error) {
       console.error(error);
-      statusMessage = `${t('批量删除别名失败：', 'Bulk delete failed: ')}${
+      statusMessage = `${t('批量删除用户名匹配失败：', 'Bulk delete failed: ')}${
         error instanceof Error ? error.message : String(error)
       }`;
     } finally {
@@ -365,7 +365,7 @@
   <div class="panel-header">
     <div>
       <h3>{t('配置管理', 'Config Manager')}</h3>
-      <p>{t('可在主客户端或会议中导入/导出花名册、别名表和会议配置。', 'Import or export roster, alias map, and meeting profiles from either the main client or the meeting view.')}</p>
+      <p>{t('可在主客户端或会议中导入/导出名单、用户名匹配表和会议配置。', 'Import or export roster, name match table, and meeting profiles from either the main client or the meeting view.')}</p>
     </div>
     {#if isBusy}
       <p class="busy">{t('正在处理文件，请稍等…', 'Processing files, please wait...')}</p>
@@ -374,14 +374,14 @@
 
   <div class="stats-grid">
     <div class="stat-card">
-      <strong>{t('花名册', 'Roster')}</strong>
+      <strong>{t('名单', 'Roster')}</strong>
       <span>{$rosterPeople?.length ?? 0} {t('人', 'people')}</span>
       {#if $dirtyState?.roster}
         <em>{t('有未导出的本地修改', 'Local changes need export')}</em>
       {/if}
     </div>
     <div class="stat-card">
-      <strong>{t('别名表', 'Alias Map')}</strong>
+      <strong>{t('用户名匹配表', 'Name Match Table')}</strong>
       <span>{$aliasMappings?.length ?? 0} {t('条', 'rows')}</span>
       {#if $dirtyState?.aliases}
         <em>{t('有未导出的本地修改', 'Local changes need export')}</em>
@@ -398,10 +398,10 @@
 
   <div class="action-grid">
     <div class="action-card">
-      <h4>{t('花名册 CSV', 'Roster CSV')}</h4>
+      <h4>{t('名单 CSV', 'Roster CSV')}</h4>
       <div class="button-row">
         <button type="button" onclick={() => rosterInput?.click()}>{t('导入', 'Import')}</button>
-        <button type="button" onclick={() => handleExport(exportRosterCsv, t('花名册', 'Roster'))}>
+        <button type="button" onclick={() => handleExport(exportRosterCsv, t('名单', 'Roster'))}>
           {t('导出', 'Export')}
         </button>
       </div>
@@ -411,15 +411,15 @@
         type="file"
         accept=".csv,text/csv"
         onchange={(event) =>
-          handleImport((event.currentTarget as HTMLInputElement).files, importRosterFile, t('花名册', 'Roster'))}
+          handleImport((event.currentTarget as HTMLInputElement).files, importRosterFile, t('名单', 'Roster'))}
       />
     </div>
 
     <div class="action-card">
-      <h4>{t('别名表 CSV', 'Alias Map CSV')}</h4>
+      <h4>{t('用户名匹配表 CSV', 'Name Match Table CSV')}</h4>
       <div class="button-row">
         <button type="button" onclick={() => aliasInput?.click()}>{t('导入', 'Import')}</button>
-        <button type="button" onclick={() => handleExport(exportAliasCsv, t('别名表', 'Alias Map'))}>
+        <button type="button" onclick={() => handleExport(exportAliasCsv, t('用户名匹配表', 'Name Match Table'))}>
           {t('导出', 'Export')}
         </button>
       </div>
@@ -429,7 +429,7 @@
         type="file"
         accept=".csv,text/csv"
         onchange={(event) =>
-          handleImport((event.currentTarget as HTMLInputElement).files, importAliasFile, t('别名表', 'Alias Map'))}
+          handleImport((event.currentTarget as HTMLInputElement).files, importAliasFile, t('用户名匹配表', 'Name Match Table'))}
       />
     </div>
 
@@ -459,8 +459,8 @@
   <section class="alias-section">
     <div class="alias-header">
       <div>
-        <h4>{t('别名管理', 'Alias Management')}</h4>
-        <p>{t('集中查看最近使用的别名，并可按来源、命中情况和关键字批量筛查。', 'Review recent aliases in one place and filter them by source, usage, and keywords.')}</p>
+        <h4>{t('用户名匹配管理', 'Name Match Management')}</h4>
+        <p>{t('集中查看最近使用的用户名匹配，并可按来源、命中情况和关键字批量筛查。', 'Review recent name matches in one place and filter them by source, usage, and keywords.')}</p>
       </div>
       {#if editingAliasId !== null}
         <button type="button" onclick={resetAliasEditor} disabled={isBusy}>{t('取消编辑', 'Cancel Edit')}</button>
@@ -650,10 +650,10 @@
         </table>
       </div>
       {#if filteredAliasRows.length === 0}
-        <p class="alias-empty">{t('当前筛选条件下没有匹配的别名映射。', 'No alias mappings match the current filters.')}</p>
+        <p class="alias-empty">{t('当前筛选条件下没有用户名匹配。', 'No name matches match the current filters.')}</p>
       {/if}
     {:else}
-      <p class="alias-empty">{t('当前还没有别名映射。', 'There are no alias mappings yet.')}</p>
+      <p class="alias-empty">{t('当前还没有用户名匹配。', 'There are no name matches yet.')}</p>
     {/if}
   </section>
 

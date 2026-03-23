@@ -335,13 +335,13 @@
 <section class="session-detail">
   <div class="header-row">
     <div>
-      <h2>{t('当前会话详情', 'Session Detail')}</h2>
-      <p>{t('会话编号：', 'Session ID: ')}{session.sessionId}</p>
+      <h2>{t('会议记录详情', 'Meeting Record Detail')}</h2>
+      <p>{t('会议编号：', 'Meeting ID: ')}{session.sessionId}</p>
     </div>
     <div class="export-buttons">
       <button type="button" onclick={handleExportJson}>{t('导出 JSON', 'Export JSON')}</button>
       <button type="button" onclick={handleExportSummary}>{t('导出汇总 CSV', 'Export Summary CSV')}</button>
-      <button type="button" onclick={handleExportSnapshots}>{t('导出快照 CSV', 'Export Snapshot CSV')}</button>
+      <button type="button" onclick={handleExportSnapshots}>{t('导出手动记录名单 CSV', 'Export Manual Records CSV')}</button>
     </div>
   </div>
 
@@ -353,26 +353,26 @@
     <div><strong>{t('模式：', 'Mode: ')}</strong>{getSessionModeLabel(session.mode, $uiLanguage)}</div>
     <div><strong>{t('开始时间：', 'Started At: ')}</strong>{startTime.toFormat('yyyy-LL-dd HH:mm:ss')}</div>
     <div><strong>{t('结束时间：', 'Ended At: ')}</strong>{endTime?.toFormat('yyyy-LL-dd HH:mm:ss') ?? t('尚未结束', 'Not Ended')}</div>
-    <div><strong>{t('需要导出：', 'Needs Export: ')}</strong>{session.needsExport ? t('是', 'Yes') : t('否', 'No')}</div>
+    <div><strong>{t('待导出：', 'To Export: ')}</strong>{session.needsExport ? t('是', 'Yes') : t('否', 'No')}</div>
     <div><strong>{t('会议号：', 'Meeting ID: ')}</strong>{session.meetingId ?? t('未知', 'Unknown')}</div>
     <div><strong>{t('会议标题：', 'Meeting Topic: ')}</strong>{session.meetingTopic ?? t('未知', 'Unknown')}</div>
   </div>
 
   <section class="subpanel">
     <div class="subpanel-header">
-      <h3>{t('会话概况', 'Session Summary')}</h3>
-      <span>{t('导出前快速核对', 'Quick pre-export review')}</span>
+      <h3>{t('会议概况', 'Meeting Summary')}</h3>
+      <span>{t('导出前核对', 'Pre-export review')}</span>
     </div>
     <div class="summary-grid compact">
-      <div class="summary-card"><strong>{t('统计行', 'Tracked Rows')}</strong><span>{summary.totalRows}</span></div>
+      <div class="summary-card"><strong>{t('总人数(包含早退)', 'Total People (Including Early Departures)')}</strong><span>{summary.totalRows}</span></div>
       <div class="summary-card"><strong>{t('当前在会', 'Currently Present')}</strong><span>{summary.present}</span></div>
       <div class="summary-card"><strong>{t('缺席', 'Missing')}</strong><span>{summary.missing}</span></div>
       <div class="summary-card"><strong>{t('迟到', 'Late')}</strong><span>{summary.late}</span></div>
-      <div class="summary-card"><strong>{t('未解决匹配', 'Unresolved Matches')}</strong><span>{summary.unresolved}</span></div>
+      <div class="summary-card"><strong>{t('待处理', 'To Process')}</strong><span>{summary.unresolved}</span></div>
       <div class="summary-card"><strong>{t('来宾', 'Guests')}</strong><span>{summary.guests}</span></div>
-      <div class="summary-card"><strong>{t('手动快照', 'Manual Snapshots')}</strong><span>{summary.snapshots}</span></div>
+      <div class="summary-card"><strong>{t('手动名单记录', 'Manual Attendance Records')}</strong><span>{summary.snapshots}</span></div>
       <div class="summary-card"><strong>{t('人工判定', 'Manual Decisions')}</strong><span>{summary.decisions}</span></div>
-      <div class="summary-card"><strong>{t('原始事件', 'Raw Events')}</strong><span>{summary.events}</span></div>
+      <div class="summary-card"><strong>{t('进出记录', 'Entry/Exit Records')}</strong><span>{summary.events}</span></div>
     </div>
   </section>
 
@@ -390,7 +390,7 @@
 
   <section class="subpanel">
     <div class="subpanel-header">
-      <h3>{t('原始事件统计', 'Raw Event Breakdown')}</h3>
+      <h3>{t('进出统计', 'Entry/Exit Statistics')}</h3>
       <span>{session.rawEvents.length} {t('条', 'items')}</span>
     </div>
 
@@ -405,7 +405,7 @@
         </div>
 
       <details class="detail-box">
-        <summary>{t('查看最近事件', 'View Recent Events')}</summary>
+        <summary>{t('查看全部记录', 'View All Records')}</summary>
         <ul class="event-list">
           {#each [...session.rawEvents].slice(-20).reverse() as event}
             <li>
@@ -416,14 +416,14 @@
         </ul>
       </details>
     {:else}
-      <p>{t('当前没有原始事件记录。', 'There are no raw events in this session.')}</p>
+      <p>{t('此次会议没有进出记录。', 'There are no entry/exit records in this meeting.')}</p>
     {/if}
   </section>
 
   <section class="subpanel">
     <div class="subpanel-header">
-      <h3>{t('出席状态', 'Attendance Rows')}</h3>
-      <span>{session.derivedRows.length} {t('行', 'rows')}</span>
+      <h3>{t('出席情况', 'Attendance Status')}</h3>
+      <span>{session.derivedRows.length} {t('人', 'people')}</span>
     </div>
     <div class="table-wrap">
       <table>
@@ -435,7 +435,7 @@
             <th scope="col">{t('角色', 'Role')}</th>
             <th scope="col">{t('首次进入', 'First Join')}</th>
             <th scope="col">{t('状态', 'Status')}</th>
-            <th scope="col">{t('匹配', 'Match')}</th>
+            <th scope="col">{t('用户名匹配状态', 'Alias Match Status')}</th>
             <th scope="col">{t('组别', 'Group')}</th>
             <th scope="col">{t('在线分钟', 'Minutes Present')}</th>
           </tr>
@@ -461,13 +461,13 @@
 
   <section class="subpanel">
     <div class="subpanel-header">
-      <h3>{t('手动快照', 'Manual Snapshots')}</h3>
+      <h3>{t('手动名单记录', 'Manual Attendance Records')}</h3>
       <span>{session.manualSnapshots.length} {t('次', 'items')}</span>
     </div>
 
     {#if snapshotComparisons.length > 0}
       <details class="detail-box">
-        <summary>{t('查看相邻快照变化对比', 'Compare Adjacent Snapshots')}</summary>
+        <summary>{t('查看手动记录对比', 'Compare Manual Records')}</summary>
         <div class="comparison-stack">
           {#each snapshotComparisons as comparison}
             <article class="comparison-entry">
@@ -479,13 +479,13 @@
                 </h4>
                 <span>
                   {t('新增', 'Joined')} {comparison.joined.length} · {t('离开', 'Left')} {comparison.left.length} ·
-                  {t('位置变化', 'Moves')} {comparison.moved.length} · {t('匹配变化', 'Match Changes')} {comparison.rematched.length}
+                  {t('位置变化', 'Moves')} {comparison.moved.length} · {t('匹配状态变化', 'Match Status Changes')} {comparison.rematched.length}
                 </span>
               </div>
 
               <div class="comparison-grid">
                 <section class="comparison-card">
-                  <strong>{t('新增出现', 'New Arrivals')}</strong>
+                  <strong>{t('新增', 'New Arrivals')}</strong>
                   {#if comparison.joined.length > 0}
                     <ul>
                       {#each comparison.joined as participant}
@@ -498,7 +498,7 @@
                 </section>
 
                 <section class="comparison-card">
-                  <strong>{t('离开快照', 'Missing From Current Snapshot')}</strong>
+                  <strong>{t('减少', 'Missing From Current Snapshot')}</strong>
                   {#if comparison.left.length > 0}
                     <ul>
                       {#each comparison.left as participant}
@@ -529,7 +529,7 @@
                 </section>
 
                 <section class="comparison-card">
-                  <strong>{t('匹配变化', 'Match Changes')}</strong>
+                  <strong>{t('匹配状态变化', 'Match Status Changes')}</strong>
                   {#if comparison.rematched.length > 0}
                     <ul>
                       {#each comparison.rematched as change}
@@ -556,7 +556,7 @@
         </div>
       </details>
     {:else if sortedSnapshots.length === 1}
-      <p class="comparison-empty">{t('至少需要两次手动快照才能进行对比。', 'At least two manual snapshots are required for comparison.')}</p>
+      <p class="comparison-empty">{t('至少需要两次手动考勤名单才能进行对比。', 'At least two manual snapshots are required for comparison.')}</p>
     {/if}
 
     {#if sortedSnapshots.length > 0}
@@ -573,7 +573,7 @@
                   <tr>
                     <th scope="col">{t('姓名/Zoom 名称', 'Name / Zoom Name')}</th>
                     <th scope="col">{t('位置', 'Location')}</th>
-                    <th scope="col">{t('匹配状态', 'Match Status')}</th>
+                    <th scope="col">{t('用户名匹配状态', 'Alias Match Status')}</th>
                     <th scope="col">{t('参与者标识', 'Participant Identifier')}</th>
                   </tr>
                 </thead>
@@ -593,7 +593,7 @@
         {/each}
       </div>
     {:else}
-      <p>{t('暂无手动快照。', 'No manual snapshots yet.')}</p>
+      <p>{t('暂无手动考勤名单。', 'No manual attendance records yet.')}</p>
     {/if}
   </section>
 </section>

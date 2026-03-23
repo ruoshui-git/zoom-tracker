@@ -50,8 +50,8 @@
   const importKinds = $derived.by(
     () =>
       [
-        { value: 'roster', label: t('花名册 CSV', 'Roster CSV') },
-        { value: 'aliases', label: t('别名 CSV', 'Alias Map CSV') },
+        { value: 'roster', label: t('名单 CSV', 'Roster CSV') },
+        { value: 'aliases', label: t('用户名匹配表 CSV', 'Name Match Table CSV') },
         { value: 'profiles', label: t('会议配置 JSON', 'Meeting Profiles JSON') },
       ] as Array<{ value: ConfigImportPreviewRequest['kind']; label: string }>
   );
@@ -186,9 +186,9 @@
   function getKindLabel(kind: ConfigImportPreviewRequest['kind']) {
     switch (kind) {
       case 'roster':
-        return t('花名册', 'Roster');
+        return t('名单', 'Roster');
       case 'aliases':
-        return t('别名表', 'Alias Map');
+        return t('用户名匹配表', 'Name Match Table');
       case 'profiles':
         return t('会议配置', 'Meeting Profiles');
       default:
@@ -208,12 +208,12 @@
 
   <div class="summary-grid">
     <article class="summary-card">
-      <strong>{t('花名册', 'Roster')}</strong>
+      <strong>{t('名单', 'Roster')}</strong>
       <span>{$rosterPeople?.length ?? 0}</span>
       <small>{$dirtyState?.roster ? t('有未导出的本地修改', 'Local changes need export') : t('当前已同步', 'Currently synced')}</small>
     </article>
     <article class="summary-card">
-      <strong>{t('别名表', 'Alias Map')}</strong>
+      <strong>{t('用户名匹配表', 'Name Match Table')}</strong>
       <span>{$aliasMappings?.length ?? 0}</span>
       <small>{$dirtyState?.aliases ? t('有未导出的本地修改', 'Local changes need export') : t('当前已同步', 'Currently synced')}</small>
     </article>
@@ -306,18 +306,18 @@
     <div class="subpanel-header">
       <div>
         <h3>{t('配置导出包', 'Config Export Bundle')}</h3>
-        <p>{t('统一导出花名册、别名表和会议配置，减少依赖旧面板的手工操作。', 'Export roster, alias map, and meeting profiles together to reduce manual work in the older panel.')}</p>
+        <p>{t('统一导出名单、用户名匹配表和会议配置。', 'Export roster, name match table, and meeting profiles together.')}</p>
       </div>
     </div>
 
     <div class="bundle-row">
       <label class="checkbox-row">
         <input bind:checked={includeRoster} type="checkbox" />
-        <span>{t('花名册 CSV', 'Roster CSV')}</span>
+        <span>{t('名单 CSV', 'Roster CSV')}</span>
       </label>
       <label class="checkbox-row">
         <input bind:checked={includeAliases} type="checkbox" />
-        <span>{t('别名表 CSV', 'Alias Map CSV')}</span>
+        <span>{t('用户名匹配表 CSV', 'Name Match Table CSV')}</span>
       </label>
       <label class="checkbox-row">
         <input bind:checked={includeProfiles} type="checkbox" />
