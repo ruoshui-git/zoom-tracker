@@ -22,8 +22,8 @@
 
 <h2 class="error">
   {t(
-    '需要 Host 或 Co-Host 权限才能使用此功能。获得权限后请刷新重试。（权限更改时，此页面会自动刷新）',
-    'Host or Co-Host privileges are required for this screen. Refresh after privileges are granted. This page will also refresh automatically when your role changes.'
+    '需要 Host 或 Co-Host 权限才能使用此功能。获得权限后请刷新重试。权限更改时，此页面会自动刷新。',
+    'Host or Co-Host privileges are required for this app. Refresh after privileges are granted. This page will refresh automatically when your role changes.'
   )}
 </h2>
 
