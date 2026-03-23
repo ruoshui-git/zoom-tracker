@@ -245,8 +245,8 @@
     {#if !hasAnyItems}
       <p class="empty-state">
         {t(
-          '当前还没有导出任务。生成会话或配置导出后，这里会显示下载状态、失败记录和重新打开入口。',
-          'There are no export jobs yet. After generating a session or config export, this tray will show download status, failures, and reopen actions.'
+          '当前没有下载任务。',
+          'There are no download jobs yet.'
         )}
       </p>
     {/if}
@@ -419,7 +419,7 @@
             <div class="file-meta">
               <strong>
                 {failed.kind === 'session-package'
-                  ? t('会话文件准备失败', 'Session file preparation failed')
+                  ? t('会议记录文件准备失败', 'Meeting record file preparation failed')
                   : t('配置文件准备失败', 'Config file preparation failed')}
               </strong>
               <p>{formatTimestamp(failed.createdAt)}</p>

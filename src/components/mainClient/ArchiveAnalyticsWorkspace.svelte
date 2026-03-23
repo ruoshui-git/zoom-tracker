@@ -93,7 +93,7 @@
   async function runAnalytics() {
     if (selectedSessionIds.length === 0) {
       analytics = null;
-      errorMessage = t('请先选择至少一份会话档案。', 'Select at least one session archive first.');
+      errorMessage = t('请先选择至少一份会议记录。', 'Select at least one meeting record first.');
       return;
     }
 
@@ -209,7 +209,7 @@
   <div class="toolbar">
     <label>
       {t('搜索', 'Search')}
-      <input bind:value={searchText} type="text" placeholder={t('会议主题 / 会议号 / 会话编号', 'Meeting topic / meeting ID / session ID')} />
+      <input bind:value={searchText} type="text" placeholder={t('会议主题 / 会议号', 'Meeting topic / meeting ID')} />
     </label>
 
     <label>
@@ -249,7 +249,7 @@
       <thead>
         <tr>
           <th scope="col">{t('选择', 'Select')}</th>
-          <th scope="col">{t('会话', 'Session')}</th>
+          <th scope="col">{t('会议', 'Meeting')}</th>
           <th scope="col">{t('开始', 'Started')}</th>
           <th scope="col">{t('模式', 'Mode')}</th>
           <th scope="col">{t('导出状态', 'Export Status')}</th>
@@ -280,7 +280,7 @@
           {/each}
         {:else}
           <tr>
-            <td colspan="6" class="empty-cell">{t('当前筛选条件下没有会话档案。', 'No session archives match the current filters.')}</td>
+            <td colspan="6" class="empty-cell">{t('当前筛选条件下没有会议记录。', 'No meeting records match the current filters.')}</td>
           </tr>
         {/if}
       </tbody>
@@ -290,7 +290,7 @@
   {#if analytics}
     <div class="summary-grid">
       <article class="summary-card">
-        <strong>{t('统计会话数', 'Sessions Counted')}</strong>
+        <strong>{t('统计会议数', 'Meetings Counted')}</strong>
         <span>{analytics.sessionCount}</span>
       </article>
       <article class="summary-card">
@@ -314,7 +314,7 @@
         <span>{analytics.totals.guestCount}</span>
       </article>
       <article class="summary-card">
-        <strong>{t('待导出会话', 'Sessions Pending Export')}</strong>
+        <strong>{t('待导出会议', 'Meetings Pending Export')}</strong>
         <span>{analytics.totals.needsExportCount}</span>
       </article>
     </div>

@@ -16,9 +16,9 @@
 </script>
 
 {#if $newSessionRecord}
-  <h3>{t('会话档案详情', 'Session Archive Detail')} `ID = {params.id}`</h3>
+  <h3>{t('会议记录详情', 'Meeting Records Detail')} `ID = {params.id}`</h3>
   <SessionRecordDisplay session={$newSessionRecord} />
 {:else}
   <h3>{t('记录详情', 'Record Detail')} `ID = {params.id}`</h3>
-  <p>{t('未找到该会话档案。', 'This session archive could not be found.')}</p>
+  <p>{t('未找到该会议记录。', 'This meeting record could not be found.')}</p>
 {/if}

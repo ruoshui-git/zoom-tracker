@@ -435,12 +435,12 @@
       await bootstrapNewSession();
       registerListeners();
       statusMessage = t(
-        '已开始新的实时会议追踪。',
-        'Started a new live meeting tracking session.'
+        '已开始记录会议信息。',
+        'Started meeting information tracking.'
       );
     } catch (error) {
       console.error(error);
-      errorMessage = `${t('初始化会话失败：', 'Failed to initialize session: ')}${
+      errorMessage = `${t('初始化失败：', 'Failed to initialize: ')}${
         error instanceof Error ? error.message : String(error)
       }`;
       hasStartedSession = false;
@@ -582,15 +582,15 @@
     try {
       await finalizeSession(currentSessionId);
       statusMessage = t(
-        '已结束当前会话，并标记为待导出。',
-        'Ended the current session and marked it for export.'
+        '已结束当前会议记录，并标记为待下载。',
+        'Ended the current meeting record and marked for download.'
       );
       errorMessage = '';
       currentSessionId = null;
       hasStartedSession = false;
     } catch (error) {
       console.error(error);
-      errorMessage = `${t('结束会话失败：', 'Failed to end session: ')}${
+      errorMessage = `${t('结束会议记录失败：', 'Failed to end meeting record: ')}${
         error instanceof Error ? error.message : String(error)
       }`;
     } finally {
@@ -795,8 +795,8 @@
       <div class="empty-state">
         <p>
           {t(
-            '当前还没有活动会话。开始追踪后，实时会议面板会显示在这里。',
-            'There is no active session yet. The live meeting dashboard will appear here after tracking starts.'
+            '当前还没有正在进行的会议记录。',
+            'There is no active meeting record yet.'
           )}
         </p>
       </div>

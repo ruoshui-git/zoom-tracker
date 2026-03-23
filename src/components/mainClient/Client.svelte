@@ -44,7 +44,9 @@
     ($sessionRecords ?? []).filter((session) => !session.isActive)
   );
   let recentSessions = $derived.by(() => {
-    const sessions = ($sessionRecords ?? []).filter((session) => !session.isActive);
+    const sessions = ($sessionRecords ?? []).filter(
+      (session) => !session.isActive
+    );
     // Filter by year-month if search date is provided
     if (sessionSearchDate) {
       return sessions.filter((session) =>
@@ -86,8 +88,8 @@
     try {
       const imported = await importSessionBundles(selectedFiles);
       archiveStatusMessage = t(
-        `成功导入 ${imported} 份会话档案。`,
-        `Imported ${imported} session archive(s).`
+        `成功导入 ${imported} 份会议记录。`,
+        `Imported ${imported} meeting record(s).`
       );
     } catch (error) {
       console.error(error);
@@ -253,7 +255,7 @@
           archiveImportInput?.click();
         }}
       >
-        {t('导入会话 JSON', 'Import Session JSON')}
+        {t('导入会议记录 JSON', 'Import Meeting Records JSON')}
       </button>
       <input
         bind:this={archiveImportInput}
@@ -272,26 +274,28 @@
 
     <div class="summary-grid">
       <article class="summary-card">
-        <strong>{t('正在进行的会议', 'In Progress')}</strong>
+        <strong>{t('正在进行的会议', 'Meetings In Progress')}</strong>
         <span>{activeSession ? '1' : '0'}</span>
       </article>
-      <article class="summary-card warn">
-        <strong>{t('待导出', 'To Export')}</strong>
-        <span>{sessionsNeedingExport.length}</span>
-      </article>
       <article class="summary-card">
-        <strong>{t('已完成', 'Completed')}</strong>
+        <strong>{t('已结束的会议', 'Meetings Completed')}</strong>
         <span>{completedSessions.length}</span>
+      </article>
+      <article class="summary-card warn">
+        <strong
+          >{t('未下载信息的会议', 'Meetings with Info Not Downloaded')}</strong
+        >
+        <span>{sessionsNeedingExport.length}</span>
       </article>
     </div>
 
     {#if sessionsNeedingExport.length > 0}
       <div class="export-banner">
-        <strong>{t('导出提醒', 'Export Reminder')}</strong>
+        <strong>{t('下载提醒', 'Download Reminder')}</strong>
         <span>
           {t(
-            `有 ${sessionsNeedingExport.length} 份会议记录待导出，请尽快导出备份。`,
-            `${sessionsNeedingExport.length} meeting record(s) need to be exported. Please export them for backup.`
+            `有 ${sessionsNeedingExport.length} 份会议信息未下载，请尽快下载以备份数据。`,
+            `${sessionsNeedingExport.length} meeting record(s) need to be downloaded for backup.`
           )}
         </span>
       </div>
@@ -400,7 +404,10 @@
         <input
           type="text"
           class="date-text-input"
-          placeholder={t('例如：2024-03, 2024-03-15, 2024-03-15T14:30', 'e.g. 2024-03, 2024-03-15, 2024-03-15T14:30')}
+          placeholder={t(
+            '例如：2024-03, 2024-03-15, 2024-03-15T14:30',
+            'e.g. 2024-03, 2024-03-15, 2024-03-15T14:30'
+          )}
           value={sessionSearchDate}
           oninput={(e) => {
             sessionSearchDate = (e.currentTarget as HTMLInputElement).value;
@@ -408,7 +415,8 @@
         />
       </label>
       <span class="result-count">
-        {recentSessions.length} {t('条记录', 'records')}
+        {recentSessions.length}
+        {t('条记录', 'records')}
       </span>
     </div>
 

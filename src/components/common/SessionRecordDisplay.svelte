@@ -217,8 +217,8 @@
     if (!session.id) {
       throw new Error(
         t(
-          '当前会话缺少档案 ID，无法保存对照修改。',
-          'The current session is missing an archive ID, so reconciliation changes cannot be saved.'
+          '当前会议缺少档案 ID，无法保存对照修改。',
+          'The current meeting is missing an archive ID, so reconciliation changes cannot be saved.'
         )
       );
     }

@@ -81,8 +81,8 @@
     if (!session) {
       return [
         t(
-          '当前还没有活动会话，暂时无法使用会议工作台。',
-          'There is no active session yet, so the meeting workspace is not available right now.'
+          '当前还没有正在进行的会议，暂时无法使用会议工作台。',
+          'There is no active meeting yet, so the meeting workspace is not available.'
         ),
       ];
     }
@@ -91,8 +91,8 @@
     if (session.needsExport) {
       alerts.push(
         t(
-          '当前会话已标记待导出，结束后请尽快生成 JSON/CSV 档案。',
-          'This session is marked for export. Generate the JSON/CSV archive soon after the meeting.'
+          '当前会议记录已标记待下载，结束后请尽快下载 JSON/CSV 记录。',
+          'This meeting record is marked for download. Download the JSON/CSV record soon after the meeting.'
         )
       );
     }

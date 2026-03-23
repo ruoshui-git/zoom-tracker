@@ -85,12 +85,12 @@ export const NEW_APP_BACKEND_JOB_REGISTRY: BackendJobRegistration[] = [
   },
   {
     id: "compute-archive-analytics",
-    summary: "按会话档案计算导出前统计，用于分析工作台和报表测试。",
+    summary: "按会议记录统计信息，用于分析工作台和报表测试。",
     requiredEnvironment: [],
   },
   {
     id: "prepare-session-export-package",
-    summary: "准备统一会话导出包，供前端导出中心和队列重试使用。",
+    summary: "准备统一会议记录导出包，供前端导出中心和队列重试使用。",
     requiredEnvironment: [],
   },
   {
