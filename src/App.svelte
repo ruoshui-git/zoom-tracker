@@ -458,7 +458,7 @@
     padding: 10px;
     /* Width based on viewport, constrained by max */
     width: 80vw;
-    max-width: 85rem;
+    max-width: 1024px;
     box-sizing: border-box;
     margin: 0 auto;
   }
