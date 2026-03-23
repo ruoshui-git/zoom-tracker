@@ -59,10 +59,6 @@ const workspaceTitles: Record<NewAppWorkspaceId, { zh: string; en: string }> = {
     zh: '档案分析工作台',
     en: 'Archive Analytics Workspace',
   },
-  'export-center': {
-    zh: '导出中心',
-    en: 'Export Center',
-  },
 };
 
 const workspaceSummaries: Record<NewAppWorkspaceId, { zh: string; en: string }> = {
@@ -85,10 +81,6 @@ const workspaceSummaries: Record<NewAppWorkspaceId, { zh: string; en: string }> 
   'archive-analytics': {
     zh: '新的档案分析骨架，预留给统计指标、趋势图和会次对比。',
     en: 'An archive analytics workspace shell for metrics, trend views, and session comparisons.',
-  },
-  'export-center': {
-    zh: '新的导出中心骨架，预留给统一导出打包、导出历史和失败重试。',
-    en: 'An export center shell for unified export packaging, export history, and retry flows.',
   },
 };
 

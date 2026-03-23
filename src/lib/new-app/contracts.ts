@@ -5,8 +5,7 @@ export type NewAppWorkspaceId =
   | 'config-management'
   | 'alias-batch-review'
   | 'archive-history'
-  | 'archive-analytics'
-  | 'export-center';
+  | 'archive-analytics';
 
 export interface NewAppViewRegistration {
   id: NewAppWorkspaceId;
@@ -229,18 +228,5 @@ export const NEW_APP_VIEW_REGISTRY: NewAppViewRegistration[] = [
       'exportAnalyticsReport',
     ],
     requiredState: ['analyticsFilters', 'analyticsSummary', 'comparisonSelection'],
-  },
-  {
-    id: 'export-center',
-    title: '导出中心',
-    route: '/client/workspaces/export',
-    surface: 'client',
-    summary: '新的导出中心骨架，预留给统一导出打包、导出历史和失败重试。',
-    requiredFunctions: [
-      'prepareExportPackage',
-      'queueExportArtifact',
-      'retryFailedExport',
-    ],
-    requiredState: ['pendingExports', 'completedExports', 'failedExports'],
   },
 ];

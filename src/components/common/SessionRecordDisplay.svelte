@@ -186,6 +186,42 @@
     }
   }
 
+  async function handleExportJson() {
+    try {
+      await exportSessionArtifacts(Number(session.id), { includeJson: true, includeSummaryCsv: false, includeSnapshotCsv: false });
+      exportMessage = t('JSON 文件已导出。', 'JSON file exported.');
+    } catch (error) {
+      console.error(error);
+      exportMessage = `${t('导出失败：', 'Export failed: ')}${
+        error instanceof Error ? error.message : String(error)
+      }`;
+    }
+  }
+
+  async function handleExportSummary() {
+    try {
+      await exportSessionArtifacts(Number(session.id), { includeJson: false, includeSummaryCsv: true, includeSnapshotCsv: false });
+      exportMessage = t('汇总 CSV 文件已导出。', 'Summary CSV file exported.');
+    } catch (error) {
+      console.error(error);
+      exportMessage = `${t('导出失败：', 'Export failed: ')}${
+        error instanceof Error ? error.message : String(error)
+      }`;
+    }
+  }
+
+  async function handleExportSnapshots() {
+    try {
+      await exportSessionArtifacts(Number(session.id), { includeJson: false, includeSummaryCsv: false, includeSnapshotCsv: true });
+      exportMessage = t('快照 CSV 文件已导出。', 'Snapshot CSV file exported.');
+    } catch (error) {
+      console.error(error);
+      exportMessage = `${t('导出失败：', 'Export failed: ')}${
+        error instanceof Error ? error.message : String(error)
+      }`;
+    }
+  }
+
   function requireSessionId() {
     if (!session.id) {
       throw new Error(
@@ -302,7 +338,11 @@
       <h2>{t('当前会话详情', 'Session Detail')}</h2>
       <p>{t('会话编号：', 'Session ID: ')}{session.sessionId}</p>
     </div>
-    <button type="button" onclick={handleExport}>{t('导出 JSON / CSV', 'Export JSON / CSV')}</button>
+    <div class="export-buttons">
+      <button type="button" onclick={handleExportJson}>{t('导出 JSON', 'Export JSON')}</button>
+      <button type="button" onclick={handleExportSummary}>{t('导出汇总 CSV', 'Export Summary CSV')}</button>
+      <button type="button" onclick={handleExportSnapshots}>{t('导出快照 CSV', 'Export Snapshot CSV')}</button>
+    </div>
   </div>
 
   {#if exportMessage}
@@ -722,6 +762,18 @@
 
   .status {
     color: #0b5cab;
+  }
+
+  .export-buttons {
+    display: flex;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+  }
+
+  .export-buttons button {
+    color: #1f2937;
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
   }
 
   button {
