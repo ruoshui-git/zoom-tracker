@@ -6,6 +6,7 @@
     configDirtyStateQuery,
     deleteAliasMappingEntries,
     deleteAliasMappingEntry,
+    downloadAllAppDataBackup,
     exportAliasCsv,
     exportProfilesJson,
     exportRosterCsv,
@@ -16,6 +17,7 @@
     rosterPeopleQuery,
     saveAliasMappingEntry,
     sessionListQuery,
+    uploadAndImportAllAppData,
   } from '../../lib/repository';
   import type { AliasMapping } from '../../lib/models';
   import { normalizeName } from '../../lib/name-utils';
@@ -23,6 +25,7 @@
   let rosterInput: HTMLInputElement | null = null;
   let aliasInput: HTMLInputElement | null = null;
   let profilesInput: HTMLInputElement | null = null;
+  let backupInput: HTMLInputElement | null = null;
   let statusMessage = $state('');
   let isBusy = $state(false);
   let editingAliasId = $state<number | null>(null);
@@ -359,6 +362,42 @@
       isBusy = false;
     }
   }
+
+  async function handleBackupExport() {
+    isBusy = true;
+    try {
+      const filename = await downloadAllAppDataBackup();
+      statusMessage = `${t('已导出完整备份：', 'Full backup exported: ')}${filename}`;
+    } catch (error) {
+      console.error(error);
+      statusMessage = `${t('导出备份失败：', 'Backup export failed: ')}${
+        error instanceof Error ? error.message : String(error)
+      }`;
+    } finally {
+      isBusy = false;
+    }
+  }
+
+  async function handleBackupImport(files: FileList | null) {
+    const file = files?.[0];
+    if (!file) return;
+
+    isBusy = true;
+    try {
+      const counts = await uploadAndImportAllAppData(file);
+      statusMessage = t(
+        `已恢复备份：${counts.sessions} 份会议、${counts.rosterPeople} 人名单、${counts.aliasMappings} 条用户名匹配、${counts.meetingProfiles} 个会议配置。`,
+        `Backup restored: ${counts.sessions} session(s), ${counts.rosterPeople} roster people, ${counts.aliasMappings} name matches, ${counts.meetingProfiles} meeting profiles.`
+      );
+    } catch (error) {
+      console.error(error);
+      statusMessage = `${t('恢复备份失败：', 'Backup restore failed: ')}${
+        error instanceof Error ? error.message : String(error)
+      }`;
+    } finally {
+      isBusy = false;
+    }
+  }
 </script>
 
 <section class="config-panel">
@@ -657,6 +696,31 @@
     {/if}
   </section>
 
+  <section class="backup-section">
+    <div class="backup-header">
+      <h3>{t('完整数据备份', 'Full Data Backup')}</h3>
+      <p>{t('导出或恢复所有应用数据，包括会议记录、名单、用户名匹配表和会议配置。', 'Export or restore all app data including meeting records, roster, name matches, and meeting profiles.')}</p>
+    </div>
+    <div class="backup-actions">
+      <button type="button" onclick={handleBackupExport} disabled={isBusy}>
+        {t('导出完整备份', 'Export Full Backup')}
+      </button>
+      <button type="button" onclick={() => backupInput?.click()} disabled={isBusy}>
+        {t('恢复备份', 'Restore Backup')}
+      </button>
+      <input
+        bind:this={backupInput}
+        class="hidden-input"
+        type="file"
+        accept=".json,application/json"
+        onchange={(event) => handleBackupImport((event.currentTarget as HTMLInputElement).files)}
+      />
+    </div>
+    <p class="backup-note">
+      {t('注意：恢复备份将覆盖当前所有数据。建议先导出当前数据作为备份。', 'Note: Restoring a backup will overwrite all current data. Consider exporting current data first as a backup.')}
+    </p>
+  </section>
+
   {#if statusMessage}
     <p class="status-message">{statusMessage}</p>
   {/if}
@@ -890,5 +954,38 @@
 
   .hidden-input {
     display: none;
+  }
+
+  .backup-section {
+    margin-top: 1.5rem;
+    padding: 1.25rem;
+    border-radius: 12px;
+    background: #fff9eb;
+    border: 1px solid #fcd34d;
+  }
+
+  .backup-header h3 {
+    margin: 0 0 0.5rem;
+    color: #92400e;
+  }
+
+  .backup-header p {
+    margin: 0 0 1rem;
+    color: #78350f;
+    font-size: 0.9rem;
+  }
+
+  .backup-actions {
+    display: flex;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+
+  .backup-note {
+    margin: 0.75rem 0 0;
+    color: #92400e;
+    font-size: 0.85rem;
+    font-style: italic;
   }
 </style>

@@ -1663,3 +1663,138 @@ export async function importSessionBundles(files: File[]) {
 
   return imported;
 }
+
+// ============ Full App Data Backup/Restore ============
+
+export interface AppDataBackup {
+  version: number;
+  backedUpAt: string;
+  sessions: SessionRecord[];
+  rosterPeople: RosterPerson[];
+  aliasMappings: AliasMapping[];
+  meetingProfiles: MeetingProfile[];
+  appMeta: Array<{ key: string; value: unknown; updatedAt: string }>;
+}
+
+export async function exportAllAppData(): Promise<string> {
+  const [sessions, rosterPeople, aliasMappings, meetingProfiles, appMeta] =
+    await Promise.all([
+      db.sessions.toArray(),
+      db.rosterPeople.toArray(),
+      db.aliasMappings.toArray(),
+      db.meetingProfiles.toArray(),
+      db.appMeta.toArray(),
+    ]);
+
+  const backup: AppDataBackup = {
+    version: 1,
+    backedUpAt: new Date().toISOString(),
+    sessions: JSON.parse(JSON.stringify(sessions)),
+    rosterPeople: JSON.parse(JSON.stringify(rosterPeople)),
+    aliasMappings: JSON.parse(JSON.stringify(aliasMappings)),
+    meetingProfiles: JSON.parse(JSON.stringify(meetingProfiles)),
+    appMeta: JSON.parse(JSON.stringify(appMeta)),
+  };
+
+  return JSON.stringify(backup, null, 2);
+}
+
+export async function downloadAllAppDataBackup(): Promise<string> {
+  const json = await exportAllAppData();
+  const filename = `zoom-tracker-backup-${DateTime.now().toFormat('yyyyLLdd-HHmmss')}.json`;
+  await downloadTextFile(filename, json, 'application/json;charset=utf-8');
+  return filename;
+}
+
+export async function importAllAppData(json: string): Promise<{
+  sessions: number;
+  rosterPeople: number;
+  aliasMappings: number;
+  meetingProfiles: number;
+  appMeta: number;
+}> {
+  let backup: AppDataBackup;
+  
+  try {
+    backup = JSON.parse(json);
+  } catch (error) {
+    throw new Error(`Invalid JSON: ${error instanceof Error ? error.message : String(error)}`);
+  }
+  
+  // Validate structure
+  if (!backup.version || backup.version !== 1) {
+    throw new Error(`Unsupported backup version: ${backup.version}. Expected version 1.`);
+  }
+  if (!backup.backedUpAt) {
+    throw new Error('Missing backedUpAt field');
+  }
+  if (!Array.isArray(backup.sessions)) {
+    throw new Error('Missing or invalid sessions array');
+  }
+  if (!Array.isArray(backup.rosterPeople)) {
+    throw new Error('Missing or invalid rosterPeople array');
+  }
+  if (!Array.isArray(backup.aliasMappings)) {
+    throw new Error('Missing or invalid aliasMappings array');
+  }
+  if (!Array.isArray(backup.meetingProfiles)) {
+    throw new Error('Missing or invalid meetingProfiles array');
+  }
+
+  // Clear existing data
+  await Promise.all([
+    db.sessions.clear(),
+    db.rosterPeople.clear(),
+    db.aliasMappings.clear(),
+    db.meetingProfiles.clear(),
+    db.appMeta.clear(),
+  ]);
+
+  // Import new data
+  const counts = {
+    sessions: 0,
+    rosterPeople: 0,
+    aliasMappings: 0,
+    meetingProfiles: 0,
+    appMeta: 0,
+  };
+
+  if (backup.sessions.length > 0) {
+    await db.sessions.bulkAdd(backup.sessions);
+    counts.sessions = backup.sessions.length;
+  }
+  if (backup.rosterPeople.length > 0) {
+    await db.rosterPeople.bulkAdd(backup.rosterPeople);
+    counts.rosterPeople = backup.rosterPeople.length;
+  }
+  if (backup.aliasMappings.length > 0) {
+    await db.aliasMappings.bulkAdd(backup.aliasMappings);
+    counts.aliasMappings = backup.aliasMappings.length;
+  }
+  if (backup.meetingProfiles.length > 0) {
+    await db.meetingProfiles.bulkAdd(backup.meetingProfiles);
+    counts.meetingProfiles = backup.meetingProfiles.length;
+  }
+  if (backup.appMeta.length > 0) {
+    await db.appMeta.bulkAdd(backup.appMeta);
+    counts.appMeta = backup.appMeta.length;
+  }
+
+  // Mark config as dirty if roster/aliases/profiles were imported
+  if (counts.rosterPeople > 0 || counts.aliasMappings > 0 || counts.meetingProfiles > 0) {
+    await setDirtyState({ roster: true, aliases: true, profiles: true });
+  }
+
+  return counts;
+}
+
+export async function uploadAndImportAllAppData(file: File): Promise<{
+  sessions: number;
+  rosterPeople: number;
+  aliasMappings: number;
+  meetingProfiles: number;
+  appMeta: number;
+}> {
+  const text = await readTextFile(file);
+  return importAllAppData(text);
+}
