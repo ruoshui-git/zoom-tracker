@@ -24,11 +24,13 @@ The app has been migrated from a legacy localStorage-based tracker to a modern D
 - Session lifecycle management (start, append events, finalize, mark for export)
 
 ### Main Client Features
-- Archive browsing with month-based search and session detail views
+- Archive browsing with ISO date/time search and session detail views
 - Config management workspaces for roster, aliases, and profiles (import/export/preview)
 - Multi-session analytics with participant drilldown
 - Session JSON import and export (JSON, summary CSV, snapshot CSV)
 - Full app backup/restore functionality
+- **Session deletion**: Single delete, bulk delete with selection mode, and delete from detail view
+- **Bulk management**: Selection mode with select all/clear selection, persistent until manually cancelled
 
 ### Export & Sync System
 - Worker-backed export system uploading to Cloudflare worker for download links

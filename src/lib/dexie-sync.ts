@@ -63,6 +63,7 @@ export async function serializeDexieData(): Promise<DexieSyncData> {
 /**
  * Deserialize sync data into Dexie tables
  * Uses upsert (bulkPut) instead of insert (bulkAdd) to handle existing records
+ * Filters out sessions that have been deleted locally
  */
 export async function deserializeDexieData(data: DexieSyncData): Promise<void> {
   console.log('[dexie-sync] Deserializing sync data:', {
@@ -75,11 +76,46 @@ export async function deserializeDexieData(data: DexieSyncData): Promise<void> {
 
   const errors: string[] = [];
 
+  // Import deleted session IDs from sync (merge with local list)
+  try {
+    const deletedSessionsMeta = data.appMeta.find(m => m.key === 'deletedSessionIds');
+    if (deletedSessionsMeta) {
+      const remoteDeletedIds = deletedSessionsMeta.value as string[];
+      const { getDeletedSessionIds } = await import('./repository');
+      const localDeletedIds = await getDeletedSessionIds();
+      
+      // Merge and deduplicate
+      const mergedIds = [...new Set([...localDeletedIds, ...remoteDeletedIds])];
+      
+      await db.appMeta.put({
+        key: 'deletedSessionIds',
+        value: mergedIds,
+        updatedAt: new Date().toISOString(),
+      });
+      console.log('[dexie-sync] Merged deleted session IDs:', mergedIds.length);
+    }
+  } catch (error) {
+    console.error('[dexie-sync] Deleted sessions merge failed:', error);
+  }
+
+  // Filter out deleted sessions before importing
+  let sessionsToImport = data.sessions;
+  try {
+    const { filterDeletedSessions } = await import('./repository');
+    sessionsToImport = await filterDeletedSessions(data.sessions);
+    if (sessionsToImport.length !== data.sessions.length) {
+      console.log('[dexie-sync] Filtered out', data.sessions.length - sessionsToImport.length, 'deleted sessions');
+    }
+  } catch (error) {
+    console.error('[dexie-sync] Session filter failed:', error);
+    // Continue with unfiltered sessions if filter fails
+  }
+
   // Upsert data using bulkPut (handles both new and existing records)
   try {
-    if (data.sessions.length > 0) {
-      await db.sessions.bulkPut(data.sessions);
-      console.log('[dexie-sync] Imported', data.sessions.length, 'sessions');
+    if (sessionsToImport.length > 0) {
+      await db.sessions.bulkPut(sessionsToImport);
+      console.log('[dexie-sync] Imported', sessionsToImport.length, 'sessions');
     }
   } catch (error) {
     console.error('[dexie-sync] Session import failed:', error);

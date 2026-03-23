@@ -248,8 +248,9 @@ export const activeSessionQuery = liveQuery(async () => {
 
 export const sessionListQuery = liveQuery(async () => {
   const sessions = await db.sessions.toArray();
-  // Ensure each session has its numeric id (Dexie should include it, but be explicit)
-  return sessions
+  // Filter out deleted sessions and ensure each session has its numeric id
+  const filteredSessions = await filterDeletedSessions(sessions);
+  return filteredSessions
     .filter((s) => s.id !== undefined && s.id !== null)
     .sort((left, right) => right.startedAt.localeCompare(left.startedAt));
 });
@@ -1805,6 +1806,7 @@ export async function uploadAndImportAllAppData(file: File): Promise<{
 /**
  * Delete a single session by ID.
  * Also cleans up session-managed alias mappings created during reconciliation.
+ * Tracks the deleted session ID to prevent it from coming back via sync.
  */
 export async function deleteSessionById(sessionId: number): Promise<void> {
   // Get the session to find all zoomNames that have reconciliation decisions
@@ -1835,6 +1837,72 @@ export async function deleteSessionById(sessionId: number): Promise<void> {
 
   // Delete the session
   await db.sessions.delete(sessionId);
+  
+  // Track the deleted session ID to prevent it from coming back via sync
+  await trackDeletedSessionId(sessionId);
+}
+
+/**
+ * Track a deleted session ID in appMeta to prevent it from being re-imported via sync
+ */
+async function trackDeletedSessionId(sessionDbId: number): Promise<void> {
+  // Get the session to find its sessionId string
+  const session = await db.sessions.get(sessionDbId);
+  if (!session) {
+    // Session already deleted, use the db id as string
+    await addDeletedSessionId(String(sessionDbId));
+    return;
+  }
+  
+  // Track by both sessionId string and db id
+  await addDeletedSessionId(session.sessionId);
+  await addDeletedSessionId(String(sessionDbId));
+}
+
+/**
+ * Add a session ID to the deleted sessions list in appMeta
+ */
+async function addDeletedSessionId(sessionId: string): Promise<void> {
+  const DELETED_SESSIONS_KEY = 'deletedSessionIds';
+  
+  // Get existing deleted IDs
+  const existingMeta = await db.appMeta.get(DELETED_SESSIONS_KEY);
+  const deletedIds: string[] = existingMeta?.value as string[] ?? [];
+  
+  // Add new ID if not already tracked
+  if (!deletedIds.includes(sessionId)) {
+    deletedIds.push(sessionId);
+    await db.appMeta.put({
+      key: DELETED_SESSIONS_KEY,
+      value: deletedIds,
+      updatedAt: new Date().toISOString(),
+    });
+  }
+}
+
+/**
+ * Get all tracked deleted session IDs
+ */
+export async function getDeletedSessionIds(): Promise<string[]> {
+  const DELETED_SESSIONS_KEY = 'deletedSessionIds';
+  const meta = await db.appMeta.get(DELETED_SESSIONS_KEY);
+  return (meta?.value as string[]) ?? [];
+}
+
+/**
+ * Filter out deleted sessions from a sessions array
+ */
+export async function filterDeletedSessions(sessions: SessionRecord[]): Promise<SessionRecord[]> {
+  const deletedIds = await getDeletedSessionIds();
+  if (deletedIds.length === 0) {
+    return sessions;
+  }
+  
+  return sessions.filter((session) => {
+    // Filter by both sessionId string and numeric id
+    return !deletedIds.includes(session.sessionId) && 
+           !deletedIds.includes(String(session.id ?? ''));
+  });
 }
 
 /**
