@@ -13,6 +13,7 @@
     pickText,
     uiLanguage,
   } from '../../lib/i18n';
+  import { buildPinyin } from '../../lib/name-utils';
   import { registerFailedExportAttempt } from '../../lib/export-queue';
   import { NEW_APP_VIEW_REGISTRY } from '../../lib/new-app/contracts';
   import { frontendArchitecture } from '../../lib/new-app/frontend-architecture';
@@ -80,6 +81,12 @@
   let bulkEditAttendanceLevel = $state('');
   let bulkEditActive = $state<boolean | null>(null);
 
+  // Import panel state
+  let isRosterImportOpen = $state(false);
+  let rosterFormError = $state('');
+  let rosterFieldErrors = $state<Record<string, string>>({});
+  let rosterTriedToSave = $state(false);
+
   function t(zh: string, en: string) {
     return pickText($uiLanguage, zh, en);
   }
@@ -89,6 +96,18 @@
     errorMessage = '';
     statusMessage = '';
   }
+
+  // Auto-generate pinyin when canonical name changes (only in create mode or when pinyin is empty)
+  $effect(() => {
+    if (rosterDraftCanonicalName.trim()) {
+      // Only auto-generate if:
+      // 1. We're in create mode (no editingRosterPerson), OR
+      // 2. The pinyin field is empty
+      if (!editingRosterPerson || !rosterDraftPinyin) {
+        rosterDraftPinyin = buildPinyin(rosterDraftCanonicalName);
+      }
+    }
+  });
 
   const aliasCountsByPersonId = $derived.by(() => {
     const counts = new Map<number, number>();
@@ -349,6 +368,9 @@
     rosterDraftGroup = '';
     rosterDraftAttendanceLevel = '';
     rosterDraftActive = true;
+    rosterFormError = '';
+    rosterFieldErrors = {};
+    rosterTriedToSave = false;
   }
 
   function startEditingRoster(person: RosterPerson) {
@@ -362,30 +384,42 @@
   }
 
   async function saveRosterDraft() {
-    if (editingRosterPerson === null) {
+    rosterTriedToSave = true;
+    rosterFormError = '';
+    rosterFieldErrors = {};
+
+    // Validate required fields
+    const errors: Record<string, string> = {};
+    if (!rosterDraftCanonicalName.trim()) {
+      errors.canonicalName = t('姓名不能为空。', 'Canonical name cannot be empty.');
+    }
+
+    if (Object.keys(errors).length > 0) {
+      rosterFieldErrors = errors;
+      rosterFormError = t('请修正以下错误后再保存。', 'Please fix the following errors before saving.');
       return;
     }
 
     isBusy = true;
-    errorMessage = '';
-    statusMessage = '';
 
     try {
       await saveRosterPersonEntry({
-        personId: editingRosterPerson.personId,
+        personId: editingRosterPerson?.personId ?? undefined,
         canonicalName: rosterDraftCanonicalName,
         pinyin: rosterDraftPinyin,
         group: rosterDraftGroup,
         attendanceLevel: rosterDraftAttendanceLevel,
         active: rosterDraftActive,
       });
-      toast.success(t('花名册已更新。', 'Roster row updated.'));
+      toast.success(editingRosterPerson
+        ? t('花名册已更新。', 'Roster row updated.')
+        : t('花名册已添加。', 'Roster row added.'));
       resetRosterEditor();
     } catch (error) {
       console.error(error);
-      toast.error(`${t('保存失败：', 'Save failed: ')}${
+      rosterFormError = `${t('保存失败：', 'Save failed: ')}${
         error instanceof Error ? error.message : String(error)
-      }`);
+      }`;
     } finally {
       isBusy = false;
     }
@@ -720,23 +754,308 @@
           '当前筛选条件下没有花名册记录。若系统为空，导出时仍会生成只有表头的 CSV。',
           'No roster rows match the current filters. If the system is empty, export will still generate a CSV with headers only.'
         )}
-        showActions={false}
+        showAddButton={true}
+        onAdd={() => {
+          editingRosterPerson = null;
+          rosterDraftCanonicalName = '';
+          rosterDraftPinyin = '';
+          rosterDraftGroup = '';
+          rosterDraftAttendanceLevel = '';
+          rosterDraftActive = true;
+          isRosterEditorOpen = true;
+        }}
+        addButtonText={t('添加人员', 'Add Person')}
+        actions={(person) => {
+          return `<button type="button" onclick={() => startEditingRoster(person)} disabled={isBusy}>${t('编辑', 'Edit')}</button><button type="button" class="danger-button" onclick={() => openSingleDeleteDialog(person)} disabled={isBusy}>${t('删除', 'Delete')}</button>`;
+        }}
       >
       </DataTable>
+
+      <div class="action-button-row">
+        <button
+          type="button"
+          onclick={() => { isRosterImportOpen = true; }}
+          disabled={isBusy}
+        >
+          {t('导入花名册', 'Import Roster')}
+        </button>
+      </div>
     </details>
   </section>
 
   <section class="subpanel">
     <div class="subpanel-header">
       <div>
-        <h3>{t('roster.csv 导入', 'roster.csv Import')}</h3>
+        <h3>{t('配置导出包', 'Config Export Bundle')}</h3>
         <p>
           {t(
-            '支持文件上传和原始文本粘贴，但都必须先预览，再确认导入。',
-            'Supports file upload and raw-text paste, but both must go through preview before confirm.'
+            '统一导出花名册、Zoom 名称与实名匹配和会议配置。',
+            'Export roster, Zoom Name Matching, and meeting profiles together.'
           )}
         </p>
       </div>
+    </div>
+
+    <div class="bundle-row">
+      <label class="checkbox-row">
+        <input bind:checked={includeRoster} type="checkbox" />
+        <span>{t('花名册 CSV', 'Roster CSV')}</span>
+      </label>
+      <label class="checkbox-row">
+        <input bind:checked={includeAliases} type="checkbox" />
+        <span>{t('Zoom 名称与实名匹配 CSV', 'Zoom Name Matching CSV')}</span>
+      </label>
+      <label class="checkbox-row">
+        <input bind:checked={includeProfiles} type="checkbox" />
+        <span>{t('会议配置 JSON', 'Meeting Profiles JSON')}</span>
+      </label>
+      <button
+        type="button"
+        onclick={exportBundle}
+        disabled={isBusy ||
+          (!includeRoster && !includeAliases && !includeProfiles)}
+      >
+        {t('导出当前配置包', 'Export Current Bundle')}
+      </button>
+    </div>
+
+    {#if exportedFilenames.length > 0}
+      <ul class="file-list">
+        {#each exportedFilenames as exportFilename}
+          <li>{exportFilename}</li>
+        {/each}
+      </ul>
+    {/if}
+  </section>
+</section>
+
+<SlideOverPanel
+  isOpen={isRosterEditorOpen}
+  title={editingRosterPerson ? t('编辑花名册人员', 'Edit Roster Person') : t('添加花名册人员', 'Add Roster Person')}
+  onClose={resetRosterEditor}
+>
+  <div class="editor-form">
+    <div class="form-header">
+      <h3>{editingRosterPerson ? t('基本信息', 'Basic Information') : t('新增人员', 'Add Person')}</h3>
+      <p class="form-note">
+        {editingRosterPerson
+          ? t('修改花名册人员的详细信息。', 'Edit detailed information for roster person.')
+          : t('创建新的花名册人员。', 'Create a new roster person.')}
+      </p>
+    </div>
+
+    <div class="form-grid">
+      {#if editingRosterPerson}
+        <div class="form-field">
+          <label>
+            <span class="field-label">{t('ID', 'ID')}</span>
+            <input
+              type="text"
+              value={editingRosterPerson.personId}
+              disabled
+              class="disabled-input"
+            />
+          </label>
+        </div>
+      {/if}
+
+      <div class="form-field full-width">
+        <label>
+          <span class="field-label">{t('姓名', 'Canonical Name')} *</span>
+          <input
+            bind:value={rosterDraftCanonicalName}
+            type="text"
+            disabled={isBusy}
+            placeholder={t('姓名', 'Canonical Name')}
+            required
+            class:error={rosterTriedToSave && rosterFieldErrors.canonicalName}
+          />
+        </label>
+        {#if rosterTriedToSave && rosterFieldErrors.canonicalName}
+          <p class="field-error">{rosterFieldErrors.canonicalName}</p>
+        {/if}
+      </div>
+
+      <div class="form-field">
+        <label>
+          <span class="field-label">{t('拼音', 'Pinyin')}</span>
+          <input
+            bind:value={rosterDraftPinyin}
+            type="text"
+            disabled={isBusy}
+            placeholder={t('空白时自动生成', 'Auto-generate if blank')}
+          />
+        </label>
+      </div>
+
+      <div class="form-field">
+        <label>
+          <span class="field-label">{t('分组', 'Group')}</span>
+          <input
+            bind:value={rosterDraftGroup}
+            type="text"
+            disabled={isBusy}
+            placeholder={t('分组', 'Group')}
+          />
+        </label>
+      </div>
+
+      <div class="form-field">
+        <label>
+          <span class="field-label">{t('出席层级', 'Attendance Level')}</span>
+          <input
+            bind:value={rosterDraftAttendanceLevel}
+            type="text"
+            disabled={isBusy}
+            placeholder={t('例如：1, 2, 3', 'e.g., 1, 2, 3')}
+          />
+          <span class="field-hint">
+            {t('1 = 例行，2 = 不常来，3 = 极少来。会议配置可设定包含哪些层级。', '1 = Regular, 2 = Infrequent, 3 = Super infrequent. Meeting profiles define which levels to include.')}
+          </span>
+        </label>
+      </div>
+
+      <div class="form-field full-width">
+        <label class="checkbox-field">
+          <input
+            bind:checked={rosterDraftActive}
+            type="checkbox"
+            disabled={isBusy}
+          />
+          <span class="checkbox-label">{rosterDraftActive ? t('启用', 'Active') : t('停用', 'Inactive')}</span>
+        </label>
+      </div>
+    </div>
+
+    {#if rosterFormError}
+      <p class="form-error">{rosterFormError}</p>
+    {/if}
+
+    <div class="form-actions">
+        <button
+          type="button"
+          class="btn-delete"
+          onclick={() => {
+            if (editingRosterPerson) {
+              openSingleDeleteDialog(editingRosterPerson);
+              resetRosterEditor();
+            }
+          }}
+          disabled={isBusy}
+        >
+          {t('删除', 'Delete')}
+        </button>
+        <button
+          type="button"
+          class="btn-cancel"
+          onclick={resetRosterEditor}
+          disabled={isBusy}
+        >
+          {t('取消', 'Cancel')}
+        </button>
+        <button
+          type="button"
+          class="btn-primary"
+          onclick={saveRosterDraft}
+          disabled={isBusy}
+        >
+          {t('保存', 'Save')}
+        </button>
+      </div>
+    </div>
+</SlideOverPanel>
+
+<SlideOverPanel
+  isOpen={isBulkEditOpen}
+  title={t('批量编辑花名册', 'Bulk Edit Roster')}
+  onClose={closeBulkEditPanel}
+>
+  <div class="editor-form">
+    <div class="form-header">
+      <h3>{t('批量更新字段', 'Bulk Update Fields')}</h3>
+      <p class="form-note">
+        {t('留空的字段将保持原值不变。', 'Leave fields blank to keep original values.')}
+      </p>
+    </div>
+
+    <div class="form-grid">
+      <div class="form-field">
+        <label>
+          <span class="field-label">{t('分组', 'Group')}</span>
+          <input
+            bind:value={bulkEditGroup}
+            type="text"
+            disabled={isBusy}
+            placeholder={t('留空保持原值', 'Leave blank to keep original')}
+          />
+        </label>
+      </div>
+
+      <div class="form-field">
+        <label>
+          <span class="field-label">{t('出席层级', 'Attendance Level')}</span>
+          <input
+            bind:value={bulkEditAttendanceLevel}
+            type="text"
+            disabled={isBusy}
+            placeholder={t('留空保持原值', 'Leave blank to keep original')}
+          />
+          <span class="field-hint">
+            {t('1 = 例行，2 = 不常来，3 = 极少来', '1 = Regular, 2 = Infrequent, 3 = Super infrequent')}
+          </span>
+        </label>
+      </div>
+
+      <div class="form-field full-width">
+        <label>
+          <span class="field-label">{t('启用状态', 'Active Status')}</span>
+          <select
+            bind:value={bulkEditActive}
+            disabled={isBusy}
+          >
+            <option value="">{t('留空保持原值', 'Leave blank to keep original')}</option>
+            <option value="true">{t('启用', 'Active')}</option>
+            <option value="false">{t('停用', 'Inactive')}</option>
+          </select>
+        </label>
+      </div>
+    </div>
+
+    <div class="form-actions">
+      <button
+        type="button"
+        class="btn-cancel"
+        onclick={closeBulkEditPanel}
+        disabled={isBusy}
+      >
+        {t('取消', 'Cancel')}
+      </button>
+      <button
+        type="button"
+        class="btn-primary"
+        onclick={confirmBulkEdit}
+        disabled={isBusy}
+      >
+        {t('确认更新', 'Confirm Update')}
+      </button>
+    </div>
+  </div>
+</SlideOverPanel>
+
+<SlideOverPanel
+  isOpen={isRosterImportOpen}
+  title={t('roster.csv 导入', 'roster.csv Import')}
+  onClose={() => { isRosterImportOpen = false; }}
+>
+  <div class="import-form">
+    <div class="form-header">
+      <h3>{t('导入说明', 'Import Instructions')}</h3>
+      <p class="form-note">
+        {t(
+          '支持文件上传和原始文本粘贴，但都必须先预览，再确认导入。',
+          'Supports file upload and raw-text paste, but both must go through preview before confirm.'
+        )}
+      </p>
     </div>
 
     <ul class="rule-list">
@@ -748,8 +1067,8 @@
       </li>
       <li>
         {t(
-          '更新时空白的可选列表表示“保持原值”。没有 id 时必须提供 canonicalName/姓名。',
-          'For updates, blank optional cells mean “keep existing value.” canonicalName/姓名 is required when id is missing.'
+          '更新时空白的可选列表表示"保持原值"。没有 id 时必须提供 canonicalName/姓名。',
+          'For updates, blank optional cells mean "keep existing value." canonicalName/姓名 is required when id is missing.'
         )}
       </li>
       <li>
@@ -789,7 +1108,7 @@
       {t('CSV 原始文本', 'Raw CSV Text')}
       <textarea
         bind:value={rawText}
-        rows="12"
+        rows="10"
         placeholder={t(
           '把 roster.csv 内容粘贴到这里，或从上方选择文件。',
           'Paste roster.csv contents here, or choose a file above.'
@@ -927,254 +1246,13 @@
         </table>
       </div>
     {/if}
-  </section>
 
-  <section class="subpanel">
-    <div class="subpanel-header">
-      <div>
-        <h3>{t('配置导出包', 'Config Export Bundle')}</h3>
-        <p>
-          {t(
-            '统一导出花名册、Zoom 名称与实名匹配和会议配置。',
-            'Export roster, Zoom Name Matching, and meeting profiles together.'
-          )}
-        </p>
-      </div>
-    </div>
-
-    <div class="bundle-row">
-      <label class="checkbox-row">
-        <input bind:checked={includeRoster} type="checkbox" />
-        <span>{t('花名册 CSV', 'Roster CSV')}</span>
-      </label>
-      <label class="checkbox-row">
-        <input bind:checked={includeAliases} type="checkbox" />
-        <span>{t('Zoom 名称与实名匹配 CSV', 'Zoom Name Matching CSV')}</span>
-      </label>
-      <label class="checkbox-row">
-        <input bind:checked={includeProfiles} type="checkbox" />
-        <span>{t('会议配置 JSON', 'Meeting Profiles JSON')}</span>
-      </label>
-      <button
-        type="button"
-        onclick={exportBundle}
-        disabled={isBusy ||
-          (!includeRoster && !includeAliases && !includeProfiles)}
-      >
-        {t('导出当前配置包', 'Export Current Bundle')}
-      </button>
-    </div>
-
-    {#if exportedFilenames.length > 0}
-      <ul class="file-list">
-        {#each exportedFilenames as exportFilename}
-          <li>{exportFilename}</li>
-        {/each}
-      </ul>
+    {#if statusMessage}
+      <p class="status-message">{statusMessage}</p>
     {/if}
-  </section>
-</section>
-
-<SlideOverPanel
-  isOpen={isRosterEditorOpen}
-  title={t('编辑花名册人员', 'Edit Roster Person')}
-  onClose={resetRosterEditor}
->
-  {#if editingRosterPerson}
-    <div class="editor-form">
-      <div class="form-header">
-        <h3>{t('基本信息', 'Basic Information')}</h3>
-        <p class="form-note">
-          {t('修改花名册人员的详细信息。', 'Edit detailed information for roster person.')}
-        </p>
-      </div>
-
-      <div class="form-grid">
-        <div class="form-field">
-          <label>
-            <span class="field-label">{t('ID', 'ID')}</span>
-            <input
-              type="text"
-              value={editingRosterPerson.personId}
-              disabled
-              class="disabled-input"
-            />
-          </label>
-        </div>
-
-        <div class="form-field full-width">
-          <label>
-            <span class="field-label">{t('姓名', 'Canonical Name')} *</span>
-            <input
-              bind:value={rosterDraftCanonicalName}
-              type="text"
-              disabled={isBusy}
-              placeholder={t('姓名', 'Canonical Name')}
-              required
-            />
-          </label>
-        </div>
-
-        <div class="form-field">
-          <label>
-            <span class="field-label">{t('拼音', 'Pinyin')}</span>
-            <input
-              bind:value={rosterDraftPinyin}
-              type="text"
-              disabled={isBusy}
-              placeholder={t('空白时自动生成', 'Auto-generate if blank')}
-            />
-          </label>
-        </div>
-
-        <div class="form-field">
-          <label>
-            <span class="field-label">{t('分组', 'Group')}</span>
-            <input
-              bind:value={rosterDraftGroup}
-              type="text"
-              disabled={isBusy}
-              placeholder={t('分组', 'Group')}
-            />
-          </label>
-        </div>
-
-        <div class="form-field">
-          <label>
-            <span class="field-label">{t('出席层级', 'Attendance Level')}</span>
-            <input
-              bind:value={rosterDraftAttendanceLevel}
-              type="text"
-              disabled={isBusy}
-              placeholder={t('例如：1, 2, 3', 'e.g., 1, 2, 3')}
-            />
-            <span class="field-hint">
-              {t('1 = 例行，2 = 不常来，3 = 极少来。会议配置可设定包含哪些层级。', '1 = Regular, 2 = Infrequent, 3 = Super infrequent. Meeting profiles define which levels to include.')}
-            </span>
-          </label>
-        </div>
-
-        <div class="form-field full-width">
-          <label class="checkbox-field">
-            <input
-              bind:checked={rosterDraftActive}
-              type="checkbox"
-              disabled={isBusy}
-            />
-            <span class="checkbox-label">{rosterDraftActive ? t('启用', 'Active') : t('停用', 'Inactive')}</span>
-          </label>
-        </div>
-      </div>
-
-      <div class="form-actions">
-        <button
-          type="button"
-          class="btn-delete"
-          onclick={() => {
-            if (editingRosterPerson) {
-              openSingleDeleteDialog(editingRosterPerson);
-              resetRosterEditor();
-            }
-          }}
-          disabled={isBusy}
-        >
-          {t('删除', 'Delete')}
-        </button>
-        <button
-          type="button"
-          class="btn-cancel"
-          onclick={resetRosterEditor}
-          disabled={isBusy}
-        >
-          {t('取消', 'Cancel')}
-        </button>
-        <button
-          type="button"
-          class="btn-primary"
-          onclick={saveRosterDraft}
-          disabled={isBusy || !rosterDraftCanonicalName.trim()}
-        >
-          {t('保存', 'Save')}
-        </button>
-      </div>
-    </div>
-  {/if}
-</SlideOverPanel>
-
-<SlideOverPanel
-  isOpen={isBulkEditOpen}
-  title={t('批量编辑花名册', 'Bulk Edit Roster')}
-  onClose={closeBulkEditPanel}
->
-  <div class="editor-form">
-    <div class="form-header">
-      <h3>{t('批量更新字段', 'Bulk Update Fields')}</h3>
-      <p class="form-note">
-        {t('留空的字段将保持原值不变。', 'Leave fields blank to keep original values.')}
-      </p>
-    </div>
-
-    <div class="form-grid">
-      <div class="form-field">
-        <label>
-          <span class="field-label">{t('分组', 'Group')}</span>
-          <input
-            bind:value={bulkEditGroup}
-            type="text"
-            disabled={isBusy}
-            placeholder={t('留空保持原值', 'Leave blank to keep original')}
-          />
-        </label>
-      </div>
-
-      <div class="form-field">
-        <label>
-          <span class="field-label">{t('出席层级', 'Attendance Level')}</span>
-          <input
-            bind:value={bulkEditAttendanceLevel}
-            type="text"
-            disabled={isBusy}
-            placeholder={t('留空保持原值', 'Leave blank to keep original')}
-          />
-          <span class="field-hint">
-            {t('1 = 例行，2 = 不常来，3 = 极少来', '1 = Regular, 2 = Infrequent, 3 = Super infrequent')}
-          </span>
-        </label>
-      </div>
-
-      <div class="form-field full-width">
-        <label>
-          <span class="field-label">{t('启用状态', 'Active Status')}</span>
-          <select
-            bind:value={bulkEditActive}
-            disabled={isBusy}
-          >
-            <option value="">{t('留空保持原值', 'Leave blank to keep original')}</option>
-            <option value="true">{t('启用', 'Active')}</option>
-            <option value="false">{t('停用', 'Inactive')}</option>
-          </select>
-        </label>
-      </div>
-    </div>
-
-    <div class="form-actions">
-      <button
-        type="button"
-        class="btn-cancel"
-        onclick={closeBulkEditPanel}
-        disabled={isBusy}
-      >
-        {t('取消', 'Cancel')}
-      </button>
-      <button
-        type="button"
-        class="btn-primary"
-        onclick={confirmBulkEdit}
-        disabled={isBusy}
-      >
-        {t('确认更新', 'Confirm Update')}
-      </button>
-    </div>
+    {#if errorMessage}
+      <p class="error-message">{errorMessage}</p>
+    {/if}
   </div>
 </SlideOverPanel>
 
@@ -1416,17 +1494,6 @@
     z-index: 1;
   }
 
-  .filter-row th {
-    top: 43px;
-    background: #ffffff;
-    padding-top: 0.45rem;
-    padding-bottom: 0.45rem;
-  }
-
-  .filter-row th input {
-    width: 60px;
-  }
-
   tbody tr:last-child td {
     border-bottom: none;
   }
@@ -1569,6 +1636,17 @@
     margin-top: 0.25rem;
   }
 
+  .form-error {
+    margin: 0.5rem 0;
+    padding: 0.75rem;
+    background: #fef3f2;
+    border: 1px solid #f0b6b2;
+    border-radius: 6px;
+    color: #b42318;
+    font-size: 0.875rem;
+    font-weight: 500;
+  }
+
   .disabled-input {
     background: #f3f4f6;
     color: #6b7280;
@@ -1579,6 +1657,11 @@
   .form-field input {
     font-size: 1rem;
     padding: 0.5rem 0.625rem;
+  }
+
+  .form-field input.error {
+    border-color: #b42318;
+    background: #fef3f2;
   }
 
   .checkbox-field {
@@ -1616,9 +1699,16 @@
     transition: all 0.2s ease;
   }
 
-  .btn-primary:hover {
+  .btn-primary:hover:not(:disabled) {
     background: #0a4a8a;
     border-color: #0a4a8a;
+  }
+
+  .btn-primary:disabled {
+    background: #9ca3af;
+    border-color: #6b7280;
+    cursor: not-allowed;
+    opacity: 0.6;
   }
 
   .btn-cancel {
@@ -1686,5 +1776,51 @@
   .error-message {
     margin-top: 0.75rem;
     color: #b42318;
+  }
+
+  .import-button-row {
+    margin-top: 1rem;
+    display: flex;
+    justify-content: flex-end;
+  }
+
+  .action-button-row {
+    margin-top: 0.5rem;
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.5rem;
+  }
+
+  .action-button-row button {
+    padding: 0.5rem 1rem;
+    background: #0b5cab;
+    color: #ffffff;
+    border: 1px solid #0b5cab;
+    border-radius: 6px;
+    font-size: 0.875rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s ease;
+  }
+
+  .action-button-row button:hover:not(:disabled) {
+    background: #0a4a8a;
+    border-color: #0a4a8a;
+  }
+
+  .import-form {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+  }
+
+  .import-form .rule-list {
+    margin: 0;
+    padding-left: 1.2rem;
+    color: #475467;
+  }
+
+  .import-form .preview-table-wrap {
+    max-height: 32rem;
   }
 </style>

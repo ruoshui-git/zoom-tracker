@@ -1,6 +1,7 @@
 <script lang="ts">
   import ConfirmDialog from '../common/ConfirmDialog.svelte';
   import SlideOverPanel from '../common/SlideOverPanel.svelte';
+  import DataTable from '../common/DataTable.svelte';
   import type { MeetingProfile } from '../../lib/models';
   import {
     getWorkspaceSummary,
@@ -10,6 +11,7 @@
   } from '../../lib/i18n';
   import { readTextFile } from '../../lib/file-transfer';
   import { NEW_APP_VIEW_REGISTRY } from '../../lib/new-app/contracts';
+  import { toast } from '../../stores/toast';
   import {
     meetingProfilesQuery,
     configDirtyStateQuery,
@@ -46,6 +48,19 @@
   let pendingDeleteProfile = $state<MeetingProfile | null>(null);
   let isSingleDeleteDialogOpen = $state(false);
   let isBulkDeleteDialogOpen = $state(false);
+
+  // Bulk edit state
+  let isBulkEditMode = $state(false);
+  let isBulkEditOpen = $state(false);
+  let bulkEditActive = $state<boolean | null>(null);
+  let bulkEditLateAfterMinutes = $state('');
+  let bulkEditReturnWindowMinutes = $state('');
+
+  // Import panel state
+  let isProfileImportOpen = $state(false);
+  let profileFormError = $state('');
+  let profileFieldErrors = $state<Record<string, string>>({});
+  let profileTriedToSave = $state(false);
 
   // Editor draft state
   let draftName = $state('');
@@ -96,6 +111,9 @@
     draftSpecialParticipants = '';
     draftBlacklist = '';
     draftActive = true;
+    profileFormError = '';
+    profileFieldErrors = {};
+    profileTriedToSave = false;
   }
 
   function startEditing(profile: MeetingProfile) {
@@ -138,21 +156,36 @@
   }
 
   async function saveProfile() {
+    profileTriedToSave = true;
+    profileFormError = '';
+    profileFieldErrors = {};
+
+    // Validate required fields
+    const errors: Record<string, string> = {};
+    if (!draftName.trim()) {
+      errors.name = t('配置名称不能为空。', 'Profile name cannot be empty.');
+    }
+
+    const lateAfter = parseInt(draftLateAfterMinutes, 10);
+    const returnWindow = parseInt(draftReturnWindowMinutes, 10);
+
+    if (isNaN(lateAfter) || lateAfter <= 0) {
+      errors.lateAfterMinutes = t('迟到分钟数必须是正整数。', 'Late minutes must be a positive integer.');
+    }
+
+    if (isNaN(returnWindow) || returnWindow <= 0) {
+      errors.returnWindowMinutes = t('返回窗口分钟数必须是正整数。', 'Return window minutes must be a positive integer.');
+    }
+
+    if (Object.keys(errors).length > 0) {
+      profileFieldErrors = errors;
+      profileFormError = t('请修正以下错误后再保存。', 'Please fix the following errors before saving.');
+      return;
+    }
+
     isBusy = true;
-    errorMessage = '';
-    statusMessage = '';
 
     try {
-      const lateAfter = parseInt(draftLateAfterMinutes, 10);
-      const returnWindow = parseInt(draftReturnWindowMinutes, 10);
-
-      if (isNaN(lateAfter) || lateAfter <= 0) {
-        throw new Error(t('迟到分钟数必须是正整数。', 'Late minutes must be a positive integer.'));
-      }
-
-      if (isNaN(returnWindow) || returnWindow <= 0) {
-        throw new Error(t('返回窗口分钟数必须是正整数。', 'Return window minutes must be a positive integer.'));
-      }
 
       await saveMeetingProfileEntry({
         id: editingProfile?.id,
@@ -169,13 +202,13 @@
         active: draftActive,
       });
 
-      statusMessage = editingProfile
+      toast.success(editingProfile
         ? t('会议配置已更新。', 'Meeting profile updated.')
-        : t('已新增会议配置。', 'Meeting profile added.');
+        : t('已新增会议配置。', 'Meeting profile added.'));
       resetEditor();
     } catch (error) {
       console.error(error);
-      errorMessage = `${t('保存失败：', 'Save failed: ')}${
+      profileFormError = `${t('保存失败：', 'Save failed: ')}${
         error instanceof Error ? error.message : String(error)
       }`;
     } finally {
@@ -352,6 +385,69 @@
     errorMessage = '';
     statusMessage = '';
   }
+
+  function openBulkEditPanel() {
+    if (selectedProfileIds.length === 0) {
+      return;
+    }
+    bulkEditActive = null;
+    bulkEditLateAfterMinutes = '';
+    bulkEditReturnWindowMinutes = '';
+    isBulkEditOpen = true;
+  }
+
+  function closeBulkEditPanel() {
+    isBulkEditOpen = false;
+    bulkEditActive = null;
+    bulkEditLateAfterMinutes = '';
+    bulkEditReturnWindowMinutes = '';
+  }
+
+  async function confirmBulkEdit() {
+    isBusy = true;
+    errorMessage = '';
+    statusMessage = '';
+
+    try {
+      let updatedCount = 0;
+      for (const profileId of selectedProfileIds) {
+        const profile = $meetingProfiles?.find((p) => p.id === profileId);
+        if (!profile) continue;
+
+        const updates: any = {
+          id: profile.id,
+          name: profile.name,
+          description: profile.description,
+          includedSubgroups: profile.includedSubgroups,
+          includedAttendanceTiers: profile.includedAttendanceTiers,
+          lateAfterMinutes: bulkEditLateAfterMinutes ? parseInt(bulkEditLateAfterMinutes, 10) : profile.lateAfterMinutes,
+          returnWindowMinutes: bulkEditReturnWindowMinutes ? parseInt(bulkEditReturnWindowMinutes, 10) : profile.returnWindowMinutes,
+          meetingIds: profile.meetingIds,
+          topicKeywords: profile.topicKeywords,
+          specialParticipants: profile.specialParticipants,
+          blacklist: profile.blacklist,
+          active: bulkEditActive !== null ? bulkEditActive : profile.active,
+        };
+
+        await saveMeetingProfileEntry(updates);
+        updatedCount++;
+      }
+
+      statusMessage = t(
+        `已批量更新 ${updatedCount} 个会议配置。`,
+        `Bulk updated ${updatedCount} meeting profile(s).`
+      );
+      closeBulkEditPanel();
+      clearSelection();
+    } catch (error) {
+      console.error(error);
+      errorMessage = `${t('批量更新失败：', 'Bulk update failed: ')}${
+        error instanceof Error ? error.message : String(error)
+      }`;
+    } finally {
+      isBusy = false;
+    }
+  }
 </script>
 
 <section class="workspace-card">
@@ -388,147 +484,139 @@
       </summary>
 
       <div class="selection-row">
-        <button
-          type="button"
-          onclick={selectFilteredProfiles}
-          disabled={isBusy || filteredProfiles.length === 0}
-        >
-          {t('选择当前筛选结果', 'Select Filtered')}
-        </button>
-        <button
-          type="button"
-          onclick={clearSelection}
-          disabled={isBusy || selectedProfileIds.length === 0}
-        >
-          {t('清空选择', 'Clear Selection')}
-        </button>
-        <button
-          type="button"
-          class="danger-button"
-          onclick={openBulkDeleteDialog}
-          disabled={isBusy || selectedProfileIds.length === 0}
-        >
-          {t('批量删除', 'Bulk Delete')} ({selectedProfileIds.length})
-        </button>
+        {#if isBulkEditMode || selectedProfileIds.length > 0}
+          <button
+            type="button"
+            class="btn-cancel"
+            onclick={() => {
+              clearSelection();
+              isBulkEditMode = false;
+            }}
+          >
+            {t('退出批量模式', 'Exit Bulk Mode')}
+          </button>
+          <span class="selection-count">
+            {selectedProfileIds.length} {t('项已选择', 'selected')}
+          </span>
+          <button
+            type="button"
+            class="primary-button"
+            onclick={openBulkEditPanel}
+            disabled={isBusy || selectedProfileIds.length === 0}
+          >
+            {t('批量编辑', 'Bulk Edit')}
+          </button>
+          <button
+            type="button"
+            class="danger-button"
+            onclick={openBulkDeleteDialog}
+            disabled={isBusy || selectedProfileIds.length === 0}
+          >
+            {t('批量删除', 'Bulk Delete')}
+          </button>
+        {:else}
+          <button
+            type="button"
+            onclick={() => { isBulkEditMode = true; }}
+            disabled={isBusy || filteredProfiles.length === 0}
+          >
+            {t('批量管理', 'Bulk Select')}
+          </button>
+        {/if}
       </div>
 
-      <div class="table-wrap data-table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th scope="col">{t('选择', 'Select')}</th>
-              <th scope="col">{t('名称', 'Name')}</th>
-              <th scope="col">{t('描述', 'Description')}</th>
-              <th scope="col">{t('包含分组', 'Subgroups')}</th>
-              <th scope="col">{t('出席层级', 'Attendance Levels')}</th>
-              <th scope="col">{t('迟到 (分钟)', 'Late (min)')}</th>
-              <th scope="col">{t('返回 (分钟)', 'Return (min)')}</th>
-              <th scope="col">{t('特殊参与者', 'Special Participants')}</th>
-              <th scope="col">{t('启用', 'Active')}</th>
-              <th scope="col">{t('操作', 'Actions')}</th>
-            </tr>
-            <tr class="filter-row">
-              <th></th>
-              <th>
-                <input
-                  bind:value={nameFilter}
-                  type="text"
-                  placeholder={t('筛选名称', 'Filter name')}
-                />
-              </th>
-              <th></th>
-              <th></th>
-              <th></th>
-              <th></th>
-              <th></th>
-              <th></th>
-              <th>
-                <input
-                  bind:value={activeFilter}
-                  type="text"
-                  placeholder={t('是/否', 'yes/no')}
-                />
-              </th>
-              <th></th>
-            </tr>
-          </thead>
-          <tbody>
-            {#if filteredProfiles.length > 0}
-              {#each filteredProfiles as profile}
-                <tr>
-                  <td>
-                    <input
-                      type="checkbox"
-                      checked={isSelected(profile.id)}
-                      onchange={(event) =>
-                        toggleSelection(
-                          profile.id,
-                          (event.currentTarget as HTMLInputElement).checked
-                        )}
-                    />
-                  </td>
-                  <td><strong>{profile.name}</strong></td>
-                  <td>{profile.description || '—'}</td>
-                  <td>{profile.includedSubgroups.join(', ') || '—'}</td>
-                  <td>{profile.includedAttendanceTiers.join(', ') || '—'}</td>
-                  <td>{profile.lateAfterMinutes}</td>
-                  <td>{profile.returnWindowMinutes}</td>
-                  <td>{profile.specialParticipants.join(', ') || '—'}</td>
-                  <td>{profile.active ? t('是', 'Yes') : t('否', 'No')}</td>
-                  <td class="action-cell">
-                    <button
-                      type="button"
-                      onclick={() => startEditing(profile)}
-                      disabled={isBusy}
-                    >
-                      {t('编辑', 'Edit')}
-                    </button>
-                    <button
-                      type="button"
-                      class="danger-button"
-                      onclick={() => openSingleDeleteDialog(profile)}
-                      disabled={isBusy}
-                    >
-                      {t('删除', 'Delete')}
-                    </button>
-                  </td>
-                </tr>
-              {/each}
-            {:else}
-              <tr>
-                <td colspan="10" class="empty-cell">
-                  {t(
-                    '当前筛选条件下没有会议配置记录。',
-                    'No meeting profiles found for the current filters.'
-                  )}
-                </td>
-              </tr>
-            {/if}
-          </tbody>
-        </table>
+      <DataTable
+        items={filteredProfiles}
+        itemIdKey="id"
+        maxHeight="30rem"
+        bulkMode={isBulkEditMode || selectedProfileIds.length > 0}
+        selectedIds={new Set(selectedProfileIds)}
+        clickableRows={true}
+        onRowClick={(profile) => startEditing(profile)}
+        columns={[
+          {
+            key: 'name',
+            title: t('名称', 'Name'),
+            filterable: true,
+            filterPlaceholder: t('筛选名称', 'Filter name'),
+            render: (profile) => profile.name,
+          },
+          {
+            key: 'description',
+            title: t('描述', 'Description'),
+            filterable: false,
+          },
+          {
+            key: 'includedSubgroups',
+            title: t('包含分组', 'Subgroups'),
+            filterable: false,
+            render: (profile) => profile.includedSubgroups.join(', ') || '—',
+          },
+          {
+            key: 'includedAttendanceTiers',
+            title: t('出席层级', 'Attendance Levels'),
+            filterable: false,
+            render: (profile) => profile.includedAttendanceTiers.join(', ') || '—',
+          },
+          {
+            key: 'lateAfterMinutes',
+            title: t('迟到 (分钟)', 'Late (min)'),
+            width: '90px',
+            filterable: false,
+          },
+          {
+            key: 'returnWindowMinutes',
+            title: t('返回 (分钟)', 'Return (min)'),
+            width: '90px',
+            filterable: false,
+          },
+          {
+            key: 'specialParticipants',
+            title: t('特殊参与者', 'Special Participants'),
+            filterable: false,
+            render: (profile) => profile.specialParticipants.join(', ') || '—',
+          },
+          {
+            key: 'active',
+            title: t('启用', 'Active'),
+            width: '80px',
+            filterable: true,
+            filterPlaceholder: t('是/否', 'yes/no'),
+            render: (profile) => profile.active ? t('是', 'Yes') : t('否', 'No'),
+          },
+        ]}
+        onBulkSelect={(profile, checked) => toggleSelection(profile.id, checked)}
+        onSelectAll={(checked) => {
+          if (checked) {
+            selectFilteredProfiles();
+          } else {
+            clearSelection();
+          }
+        }}
+        onFilterChange={(key, value) => {
+          if (key === 'name') nameFilter = value;
+          else if (key === 'active') activeFilter = value;
+        }}
+        emptyMessage={t(
+          '当前筛选条件下没有会议配置记录。',
+          'No meeting profiles found for the current filters.'
+        )}
+        showAddButton={true}
+        onAdd={openNewProfileEditor}
+        addButtonText={t('添加配置', 'Add Profile')}
+      >
+      </DataTable>
+
+      <div class="action-button-row">
+        <button
+          type="button"
+          onclick={() => { isProfileImportOpen = true; }}
+          disabled={isBusy}
+        >
+          {t('导入配置', 'Import Profiles')}
+        </button>
       </div>
     </details>
-  </section>
-
-  <section class="subpanel">
-    <div class="subpanel-header">
-      <div>
-        <h3>{t('新增会议配置', 'Add Meeting Profile')}</h3>
-        <p>
-          {t(
-            '创建新的会议配置，用于定义哪些人员需要考勤。',
-            'Create a new meeting profile to define which people need attendance tracking.'
-          )}
-        </p>
-      </div>
-      <button
-        type="button"
-        onclick={openNewProfileEditor}
-        disabled={isBusy}
-      >
-        {t('新增配置', 'Add Profile')}
-      </button>
-    </div>
   </section>
 
   <section class="subpanel">
@@ -542,70 +630,7 @@
           )}
         </p>
       </div>
-      <button
-        type="button"
-        onclick={() => { isImportOpen = !isImportOpen; }}
-        disabled={isBusy}
-      >
-        {isImportOpen ? t('关闭导入', 'Close Import') : t('打开导入', 'Open Import')}
-      </button>
     </div>
-
-    {#if isImportOpen}
-      <div class="import-section">
-        <div class="control-grid">
-          <label>
-            {t('选择 JSON 文件', 'Choose JSON File')}
-            <input
-              type="file"
-              accept=".json,application/json"
-              onchange={(event) =>
-                handleFileChange((event.currentTarget as HTMLInputElement).files)}
-            />
-          </label>
-
-          <label>
-            {t('文件名', 'Filename')}
-            <input
-              bind:value={filename}
-              type="text"
-              placeholder={t('可选', 'Optional')}
-            />
-          </label>
-        </div>
-
-        <label class="text-block">
-          {t('JSON 原始文本', 'Raw JSON Text')}
-          <textarea
-            bind:value={rawText}
-            rows="10"
-            placeholder={t(
-              '把 meeting-profiles.json 内容粘贴到这里，或从上方选择文件。',
-              'Paste meeting-profiles.json contents here, or choose a file above.'
-            )}
-          ></textarea>
-        </label>
-
-        <div class="button-row">
-          <button
-            type="button"
-            class="primary-button"
-            onclick={importProfiles}
-            disabled={isBusy || !rawText.trim()}
-          >
-            {t('导入配置', 'Import Profiles')}
-          </button>
-          <button
-            type="button"
-            class="secondary-button"
-            onclick={clearImportInput}
-            disabled={isBusy || (!rawText && !filename)}
-          >
-            {t('清空输入', 'Clear Input')}
-          </button>
-        </div>
-      </div>
-    {/if}
   </section>
 
   {#if statusMessage}
@@ -641,8 +666,12 @@
             disabled={isBusy}
             placeholder={t('例如：大群学习（例行）', 'e.g., Large Group Study (Regular)')}
             required
+            class:error={profileTriedToSave && profileFieldErrors.name}
           />
         </label>
+        {#if profileTriedToSave && profileFieldErrors.name}
+          <p class="field-error">{profileFieldErrors.name}</p>
+        {/if}
       </div>
 
       <div class="form-field full-width">
@@ -780,9 +809,170 @@
         type="button"
         class="btn-primary"
         onclick={saveProfile}
-        disabled={isBusy || !draftName.trim()}
+        disabled={isBusy}
       >
         {editingProfile ? t('保存', 'Save') : t('新增', 'Add')}
+      </button>
+    </div>
+
+    {#if profileFormError}
+      <p class="form-error">{profileFormError}</p>
+    {/if}
+
+    {#if statusMessage}
+      <p class="status-message">{statusMessage}</p>
+    {/if}
+    {#if errorMessage}
+      <p class="error-message">{errorMessage}</p>
+    {/if}
+  </div>
+</SlideOverPanel>
+
+<SlideOverPanel
+  isOpen={isBulkEditOpen}
+  title={t('批量编辑会议配置', 'Bulk Edit Meeting Profiles')}
+  onClose={closeBulkEditPanel}
+>
+  <div class="editor-form">
+    <div class="form-header">
+      <h3>{t('批量更新字段', 'Bulk Update Fields')}</h3>
+      <p class="form-note">
+        {t(
+          '留空的字段将保持原值。',
+          'Fields left blank will keep their original values.'
+        )}
+      </p>
+    </div>
+
+    <div class="form-grid">
+      <div class="form-field full-width">
+        <label>
+          <span class="field-label">{t('启用状态', 'Active Status')}</span>
+          <select bind:value={bulkEditActive} disabled={isBusy}>
+            <option value="">{t('保持原值', 'Keep original')}</option>
+            <option value="true">{t('启用', 'Active')}</option>
+            <option value="false">{t('停用', 'Inactive')}</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="form-field">
+        <label>
+          <span class="field-label">{t('迟到阈值 (分钟)', 'Late Threshold (min)')}</span>
+          <input
+            bind:value={bulkEditLateAfterMinutes}
+            type="number"
+            disabled={isBusy}
+            min="1"
+            placeholder={t('留空表示保持原值', 'Leave blank to keep original')}
+          />
+        </label>
+      </div>
+
+      <div class="form-field">
+        <label>
+          <span class="field-label">{t('返回窗口 (分钟)', 'Return Window (min)')}</span>
+          <input
+            bind:value={bulkEditReturnWindowMinutes}
+            type="number"
+            disabled={isBusy}
+            min="1"
+            placeholder={t('留空表示保持原值', 'Leave blank to keep original')}
+          />
+        </label>
+      </div>
+    </div>
+
+    <div class="form-actions">
+      <button
+        type="button"
+        class="btn-cancel"
+        onclick={closeBulkEditPanel}
+        disabled={isBusy}
+      >
+        {t('取消', 'Cancel')}
+      </button>
+      <button
+        type="button"
+        class="btn-primary"
+        onclick={confirmBulkEdit}
+        disabled={isBusy}
+      >
+        {t('确认批量更新', 'Confirm Bulk Update')}
+      </button>
+    </div>
+
+    {#if errorMessage}
+      <p class="error-message">{errorMessage}</p>
+    {/if}
+  </div>
+</SlideOverPanel>
+
+<SlideOverPanel
+  isOpen={isProfileImportOpen}
+  title={t('导入会议配置', 'Import Meeting Profiles')}
+  onClose={() => { isProfileImportOpen = false; }}
+>
+  <div class="import-form">
+    <div class="form-header">
+      <h3>{t('导入说明', 'Import Instructions')}</h3>
+      <p class="form-note">
+        {t(
+          '支持 JSON 格式导入会议配置。',
+          'Import meeting profiles in JSON format.'
+        )}
+      </p>
+    </div>
+
+    <div class="control-grid">
+      <label>
+        {t('选择 JSON 文件', 'Choose JSON File')}
+        <input
+          type="file"
+          accept=".json,application/json"
+          onchange={(event) =>
+            handleFileChange((event.currentTarget as HTMLInputElement).files)}
+        />
+      </label>
+
+      <label>
+        {t('文件名', 'Filename')}
+        <input
+          bind:value={filename}
+          type="text"
+          placeholder={t('可选', 'Optional')}
+        />
+      </label>
+    </div>
+
+    <label class="text-block">
+      {t('JSON 原始文本', 'Raw JSON Text')}
+      <textarea
+        bind:value={rawText}
+        rows="10"
+        placeholder={t(
+          '把 meeting-profiles.json 内容粘贴到这里，或从上方选择文件。',
+          'Paste meeting-profiles.json contents here, or choose a file above.'
+        )}
+      ></textarea>
+    </label>
+
+    <div class="button-row">
+      <button
+        type="button"
+        class="primary-button"
+        onclick={importProfiles}
+        disabled={isBusy || !rawText.trim()}
+      >
+        {t('导入配置', 'Import Profiles')}
+      </button>
+      <button
+        type="button"
+        class="secondary-button"
+        onclick={clearImportInput}
+        disabled={isBusy || (!rawText && !filename)}
+      >
+        {t('清空输入', 'Clear Input')}
       </button>
     </div>
 
@@ -906,12 +1096,6 @@
     margin-top: 0.9rem;
   }
 
-  .import-section {
-    margin-top: 1rem;
-    padding-top: 1rem;
-    border-top: 1px solid #e5e7eb;
-  }
-
   .button-row {
     margin-top: 0.9rem;
     align-items: center;
@@ -931,59 +1115,6 @@
     border-color: #b42318;
     color: #b42318;
     background: #fff5f5;
-  }
-
-  .table-wrap {
-    margin-top: 1rem;
-    overflow: auto;
-    border: 1px solid #d6dfeb;
-    border-radius: 12px;
-  }
-
-  .data-table-wrap {
-    max-height: 30rem;
-  }
-
-  table {
-    width: 100%;
-    min-width: 900px;
-    border-collapse: collapse;
-  }
-
-  th,
-  td {
-    padding: 0.75rem;
-    border-bottom: 1px solid #e5e7eb;
-    text-align: left;
-    vertical-align: top;
-  }
-
-  th {
-    position: sticky;
-    top: 0;
-    background: #f8fbff;
-    z-index: 1;
-  }
-
-  .filter-row th {
-    top: 43px;
-    background: #ffffff;
-    padding-top: 0.45rem;
-    padding-bottom: 0.45rem;
-  }
-
-  .filter-row th input {
-    width: 80px;
-  }
-
-  tbody tr:last-child td {
-    border-bottom: none;
-  }
-
-  .action-cell {
-    display: flex;
-    gap: 0.5rem;
-    flex-wrap: wrap;
   }
 
   .panel-summary {
@@ -1009,13 +1140,20 @@
     display: none;
   }
 
-  .empty-cell {
-    color: #667085;
-  }
-
   .status-message {
     margin-top: 1rem;
     color: #0b5cab;
+  }
+
+  .form-error {
+    margin: 0.5rem 0;
+    padding: 0.75rem;
+    background: #fef3f2;
+    border: 1px solid #f0b6b2;
+    border-radius: 6px;
+    color: #b42318;
+    font-size: 0.875rem;
+    font-weight: 500;
   }
 
   .error-message {
@@ -1037,7 +1175,7 @@
 
   .form-header h3 {
     margin: 0 0 0.5rem;
-    font-size: 1.125rem;
+    font-size: 1.25rem;
     font-weight: 600;
     color: #1f2937;
   }
@@ -1045,7 +1183,7 @@
   .form-note {
     margin: 0;
     color: #667085;
-    font-size: 0.875rem;
+    font-size: 0.95rem;
   }
 
   .form-grid {
@@ -1065,9 +1203,15 @@
   }
 
   .field-label {
-    font-size: 0.875rem;
+    font-size: 0.95rem;
     font-weight: 500;
     color: #374151;
+  }
+
+  .form-field input,
+  .form-field select {
+    font-size: 0.95rem;
+    padding: 0.5rem 0.75rem;
   }
 
   .checkbox-field {
@@ -1105,9 +1249,16 @@
     transition: all 0.2s ease;
   }
 
-  .btn-primary:hover {
+  .btn-primary:hover:not(:disabled) {
     background: #0a4a8a;
     border-color: #0a4a8a;
+  }
+
+  .btn-primary:disabled {
+    background: #9ca3af;
+    border-color: #6b7280;
+    cursor: not-allowed;
+    opacity: 0.6;
   }
 
   .btn-cancel {
@@ -1125,5 +1276,35 @@
   .btn-cancel:hover {
     background: #f3f4f6;
     border-color: #9ca3af;
+  }
+
+  .action-button-row {
+    margin-top: 0.5rem;
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.5rem;
+  }
+
+  .action-button-row button {
+    padding: 0.5rem 1rem;
+    background: #0b5cab;
+    color: #ffffff;
+    border: 1px solid #0b5cab;
+    border-radius: 6px;
+    font-size: 0.875rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s ease;
+  }
+
+  .action-button-row button:hover:not(:disabled) {
+    background: #0a4a8a;
+    border-color: #0a4a8a;
+  }
+
+  .import-form {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
   }
 </style>

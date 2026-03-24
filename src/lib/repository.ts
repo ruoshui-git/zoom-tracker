@@ -613,35 +613,58 @@ async function validateZoomNameForAlias(args: {
 }
 
 export async function saveRosterPersonEntry(args: {
-  personId: number;
+  personId?: number;
   canonicalName: string;
   pinyin?: string;
   group?: string;
   attendanceLevel?: string;
   active: boolean;
 }) {
-  const existing = await db.rosterPeople.get(args.personId);
-  if (!existing) {
-    throw new Error('Roster person not found.');
-  }
-
   const canonicalName = args.canonicalName.trim();
-  await validateCanonicalNameForRoster({
-    canonicalName,
-    ignorePersonId: existing.personId,
-  });
+  
+  if (args.personId) {
+    // Update existing
+    const existing = await db.rosterPeople.get(args.personId);
+    if (!existing) {
+      throw new Error('Roster person not found.');
+    }
 
-  await db.rosterPeople.put({
-    ...existing,
-    canonicalName,
-    pinyin:
-      args.pinyin?.trim() ||
-      (canonicalName !== existing.canonicalName ? buildPinyin(canonicalName) : existing.pinyin),
-    group: args.group?.trim() ?? '',
-    attendanceLevel: args.attendanceLevel?.trim() ?? '',
-    active: args.active,
-    updatedAt: new Date().toISOString(),
-  });
+    await validateCanonicalNameForRoster({
+      canonicalName,
+      ignorePersonId: existing.personId,
+    });
+
+    await db.rosterPeople.put({
+      ...existing,
+      canonicalName,
+      pinyin:
+        args.pinyin?.trim() ||
+        (canonicalName !== existing.canonicalName ? buildPinyin(canonicalName) : existing.pinyin),
+      group: args.group?.trim() ?? '',
+      attendanceLevel: args.attendanceLevel?.trim() ?? '',
+      active: args.active,
+      updatedAt: new Date().toISOString(),
+    });
+  } else {
+    // Create new
+    await validateCanonicalNameForRoster({
+      canonicalName,
+    });
+
+    const now = new Date().toISOString();
+    const newPerson: RosterPerson = {
+      personId: (await db.rosterPeople.count()) + 1,
+      canonicalName,
+      pinyin: args.pinyin?.trim() || buildPinyin(canonicalName),
+      group: args.group?.trim() ?? '',
+      attendanceLevel: args.attendanceLevel?.trim() ?? '',
+      active: args.active,
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    await db.rosterPeople.add(newPerson);
+  }
 
   await setDirtyState({ roster: true });
 }

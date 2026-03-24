@@ -2,6 +2,7 @@
   import { DateTime } from 'luxon';
   import ConfirmDialog from '../common/ConfirmDialog.svelte';
   import SlideOverPanel from '../common/SlideOverPanel.svelte';
+  import DataTable from '../common/DataTable.svelte';
   import type {
     AliasImportCommitPlan,
     AliasImportPreviewChange,
@@ -18,6 +19,7 @@
   import { readTextFile } from '../../lib/file-transfer';
   import { NEW_APP_VIEW_REGISTRY } from '../../lib/new-app/contracts';
   import { frontendArchitecture } from '../../lib/new-app/frontend-architecture';
+  import { toast } from '../../stores/toast';
   import {
     aliasMappingsQuery,
     configDirtyStateQuery,
@@ -68,6 +70,21 @@
   let aliasDraftZoomName = $state('');
   let aliasDraftPersonId = $state('');
   let aliasDraftNotes = $state('');
+  let aliasDraftPersonSearch = $state('');
+  let showPersonSuggestions = $state(false);
+  let personSelectionError = $state('');
+  let aliasFormError = $state('');
+  let aliasFieldErrors = $state<Record<string, string>>({});
+  let aliasTriedToSave = $state(false);
+
+  // Bulk edit state
+  let isBulkEditMode = $state(false);
+  let isBulkEditOpen = $state(false);
+  let bulkEditPersonId = $state('');
+  let bulkEditNotes = $state('');
+
+  // Import panel state
+  let isAliasImportOpen = $state(false);
 
   function t(zh: string, en: string) {
     return pickText($uiLanguage, zh, en);
@@ -85,6 +102,20 @@
       map.set(person.personId, person.canonicalName);
     }
     return map;
+  });
+
+  const personSuggestions = $derived.by(() => {
+    if (!aliasDraftPersonSearch.trim()) {
+      return $rosterPeople ?? [];
+    }
+    const search = aliasDraftPersonSearch.toLowerCase();
+    return ($rosterPeople ?? []).filter((person) => {
+      return (
+        String(person.personId).includes(search) ||
+        person.canonicalName.toLowerCase().includes(search) ||
+        person.pinyin.toLowerCase().includes(search)
+      );
+    });
   });
 
   const filteredAliases = $derived.by(() => {
@@ -161,6 +192,11 @@
     aliasDraftZoomName = '';
     aliasDraftPersonId = '';
     aliasDraftNotes = '';
+    aliasDraftPersonSearch = '';
+    showPersonSuggestions = false;
+    aliasFormError = '';
+    aliasFieldErrors = {};
+    aliasTriedToSave = false;
   }
 
   function startEditingAlias(alias: AliasMapping) {
@@ -168,13 +204,34 @@
     aliasDraftZoomName = alias.zoomName;
     aliasDraftPersonId = String(alias.personId);
     aliasDraftNotes = alias.notes;
+    const person = $rosterPeople?.find((p) => p.personId === alias.personId);
+    aliasDraftPersonSearch = person ? `${person.personId} · ${person.canonicalName}` : '';
     isAliasEditorOpen = true;
   }
 
   async function saveAliasDraft() {
+    aliasTriedToSave = true;
+    aliasFormError = '';
+    aliasFieldErrors = {};
+    personSelectionError = '';
+
+    // Validate required fields
+    const errors: Record<string, string> = {};
+    if (!aliasDraftZoomName.trim()) {
+      errors.zoomName = t('Zoom 用户名不能为空。', 'Zoom nickname cannot be empty.');
+    }
+
+    if (!aliasDraftPersonId) {
+      errors.personId = t('请选择对应人员。', 'Please select a roster person.');
+    }
+
+    if (Object.keys(errors).length > 0) {
+      aliasFieldErrors = errors;
+      aliasFormError = t('请修正以下错误后再保存。', 'Please fix the following errors before saving.');
+      return;
+    }
+
     isBusy = true;
-    statusMessage = '';
-    errorMessage = '';
 
     try {
       await saveAliasMappingEntry({
@@ -183,19 +240,72 @@
         personId: Number(aliasDraftPersonId),
         notes: aliasDraftNotes,
       });
-      statusMessage =
+      toast.success(
         editingAlias === null
           ? t('已新增 Zoom 名称与实名匹配。', 'Zoom Name Matching row added.')
           : t(
               '已更新 Zoom 名称与实名匹配。',
               'Zoom Name Matching row updated.'
-            );
+            )
+      );
       resetAliasEditor();
     } catch (error) {
       console.error(error);
-      errorMessage = `${t('保存失败：', 'Save failed: ')}${
+      aliasFormError = `${t('保存失败：', 'Save failed: ')}${
         error instanceof Error ? error.message : String(error)
       }`;
+    } finally {
+      isBusy = false;
+    }
+  }
+
+  function openBulkEditPanel() {
+    if (selectedAliasIds.length === 0) {
+      return;
+    }
+    bulkEditPersonId = '';
+    bulkEditNotes = '';
+    isBulkEditOpen = true;
+  }
+
+  function closeBulkEditPanel() {
+    isBulkEditOpen = false;
+    bulkEditPersonId = '';
+    bulkEditNotes = '';
+  }
+
+  async function confirmBulkEdit() {
+    isBusy = true;
+    errorMessage = '';
+
+    try {
+      let updatedCount = 0;
+      for (const aliasId of selectedAliasIds) {
+        const alias = $aliasMappings?.find((a) => a.id === aliasId);
+        if (!alias) continue;
+
+        const updates: any = {
+          id: alias.id,
+          zoomName: alias.zoomName,
+          personId: bulkEditPersonId ? Number(bulkEditPersonId) : alias.personId,
+          notes: bulkEditNotes || alias.notes,
+        };
+
+        await saveAliasMappingEntry(updates);
+        updatedCount++;
+      }
+
+      toast.success(t(
+        `已批量更新 ${updatedCount} 条 Zoom 名称与实名匹配。`,
+        `Bulk updated ${updatedCount} Zoom Name Matching row(s).`
+      ));
+      closeBulkEditPanel();
+      clearSelection();
+    } catch (error) {
+      console.error(error);
+      toast.error(`${t('批量更新失败：', 'Bulk update failed: ')}${
+        error instanceof Error ? error.message : String(error)
+      }`);
     } finally {
       isBusy = false;
     }
@@ -210,21 +320,20 @@
 
     isBusy = true;
     errorMessage = '';
-    statusMessage = '';
 
     try {
       filename = file.name;
       rawText = await readTextFile(file);
       preview = null;
-      statusMessage = t(
+      toast.info(t(
         '文件已载入，请先预览再确认导入。',
         'File loaded. Preview the changes before confirming the import.'
-      );
+      ));
     } catch (error) {
       console.error(error);
-      errorMessage = `${t('读取文件失败：', 'Failed to read file: ')}${
+      toast.error(`${t('读取文件失败：', 'Failed to read file: ')}${
         error instanceof Error ? error.message : String(error)
-      }`;
+      }`);
     } finally {
       isBusy = false;
     }
@@ -233,17 +342,15 @@
   async function runPreview() {
     if (!rawText.trim()) {
       preview = null;
-      errorMessage = t(
+      toast.error(t(
         '请先粘贴 zoom-name-matching.csv 内容或选择一个文件。',
         'Paste zoom-name-matching.csv content or choose a file first.'
-      );
-      statusMessage = '';
+      ));
       return;
     }
 
     isBusy = true;
     errorMessage = '';
-    statusMessage = '';
 
     try {
       const result = await frontendArchitecture.previewConfigImport({
@@ -255,16 +362,16 @@
         throw new Error('Unexpected preview result type.');
       }
       preview = result as typeof preview;
-      statusMessage = t(
+      toast.success(t(
         '预览已生成。请核对变更，再确认导入。',
         'Preview generated. Review the changes, then confirm the import.'
-      );
+      ));
     } catch (error) {
       console.error(error);
       preview = null;
-      errorMessage = `${t('预览失败：', 'Preview failed: ')}${
+      toast.error(`${t('预览失败：', 'Preview failed: ')}${
         error instanceof Error ? error.message : String(error)
-      }`;
+      }`);
     } finally {
       isBusy = false;
     }
@@ -272,16 +379,15 @@
 
   async function commitImport() {
     if (!preview?.commitPlan) {
-      errorMessage = t(
+      toast.error(t(
         '当前没有可确认提交的变更，请先运行预览。',
         'There are no reviewed changes to commit yet. Run preview first.'
-      );
+      ));
       return;
     }
 
     isBusy = true;
     errorMessage = '';
-    statusMessage = '';
 
     try {
       const result = await frontendArchitecture.commitConfigImport({
@@ -290,18 +396,18 @@
         rawText,
         commitPlan: preview.commitPlan,
       });
-      statusMessage = t(
+      toast.success(t(
         `已确认导入，共应用 ${result.importedCount} 条变更。`,
         `Import confirmed. Applied ${result.importedCount} change(s).`
-      );
+      ));
       preview = null;
       rawText = '';
       filename = '';
     } catch (error) {
       console.error(error);
-      errorMessage = `${t('导入失败：', 'Import failed: ')}${
+      toast.error(`${t('导入失败：', 'Import failed: ')}${
         error instanceof Error ? error.message : String(error)
-      }`;
+      }`);
     } finally {
       isBusy = false;
     }
@@ -331,25 +437,24 @@
 
     isBusy = true;
     errorMessage = '';
-    statusMessage = '';
 
     try {
       await deleteAliasMappingEntry(pendingDeleteAlias.id);
       selectedAliasIds = selectedAliasIds.filter(
         (id) => id !== pendingDeleteAlias?.id
       );
-      statusMessage = t(
+      toast.success(t(
         '已删除 Zoom 名称与实名匹配。',
         'Zoom Name Matching row deleted.'
-      );
+      ));
       if (editingAlias?.id === pendingDeleteAlias.id) {
         resetAliasEditor();
       }
     } catch (error) {
       console.error(error);
-      errorMessage = `${t('删除失败：', 'Delete failed: ')}${
+      toast.error(`${t('删除失败：', 'Delete failed: ')}${
         error instanceof Error ? error.message : String(error)
-      }`;
+      }`);
     } finally {
       isBusy = false;
       cancelSingleDelete();
@@ -370,14 +475,13 @@
   async function confirmBulkDelete() {
     isBusy = true;
     errorMessage = '';
-    statusMessage = '';
 
     try {
       const deletedCount = await deleteAliasMappingEntries(selectedAliasIds);
-      statusMessage = t(
+      toast.success(t(
         `已删除 ${deletedCount} 条 Zoom 名称与实名匹配。`,
         `Deleted ${deletedCount} Zoom Name Matching row(s).`
-      );
+      ));
       if (
         editingAlias !== null &&
         editingAlias.id !== undefined &&
@@ -388,9 +492,9 @@
       clearSelection();
     } catch (error) {
       console.error(error);
-      errorMessage = `${t('批量删除失败：', 'Bulk delete failed: ')}${
+      toast.error(`${t('批量删除失败：', 'Bulk delete failed: ')}${
         error instanceof Error ? error.message : String(error)
-      }`;
+      }`);
     } finally {
       isBusy = false;
       cancelBulkDelete();
@@ -473,171 +577,353 @@
       </summary>
 
       <div class="selection-row">
-        <button
-          type="button"
-          onclick={selectFilteredRows}
-          disabled={isBusy || filteredAliases.length === 0}
-        >
-          {t('选择当前筛选结果', 'Select Filtered')}
-        </button>
-        <button
-          type="button"
-          onclick={clearSelection}
-          disabled={isBusy || selectedAliasIds.length === 0}
-        >
-          {t('清空选择', 'Clear Selection')}
-        </button>
-        <button
-          type="button"
-          class="danger-button"
-          onclick={openBulkDeleteDialog}
-          disabled={isBusy || selectedAliasIds.length === 0}
-        >
-          {t('批量删除', 'Bulk Delete')} ({selectedAliasIds.length})
-        </button>
+        {#if isBulkEditMode || selectedAliasIds.length > 0}
+          <button
+            type="button"
+            class="btn-cancel"
+            onclick={() => {
+              clearSelection();
+              isBulkEditMode = false;
+            }}
+          >
+            {t('退出批量模式', 'Exit Bulk Mode')}
+          </button>
+          <span class="selection-count">
+            {selectedAliasIds.length} {t('项已选择', 'selected')}
+          </span>
+          <button
+            type="button"
+            class="primary-button"
+            onclick={openBulkEditPanel}
+            disabled={isBusy || selectedAliasIds.length === 0}
+          >
+            {t('批量编辑', 'Bulk Edit')}
+          </button>
+          <button
+            type="button"
+            class="danger-button"
+            onclick={openBulkDeleteDialog}
+            disabled={isBusy || selectedAliasIds.length === 0}
+          >
+            {t('批量删除', 'Bulk Delete')}
+          </button>
+        {:else}
+          <button
+            type="button"
+            onclick={() => { isBulkEditMode = true; }}
+            disabled={isBusy || filteredAliases.length === 0}
+          >
+            {t('批量管理', 'Bulk Select')}
+          </button>
+        {/if}
       </div>
 
-      <div class="table-wrap data-table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th scope="col">{t('选择', 'Select')}</th>
-              <th scope="col">{t('用户名', 'Nickname')}</th>
-              <th scope="col">{t('ID', 'ID')}</th>
-              <th scope="col">{t('姓名', 'Canonical Name')}</th>
-              <th scope="col">{t('备注', 'Notes')}</th>
-              <th scope="col">{t('最后使用时间', 'Last Used')}</th>
-              <th scope="col">{t('操作', 'Actions')}</th>
-            </tr>
-            <tr class="filter-row">
-              <th></th>
-              <th
-                ><input
-                  bind:value={zoomNameFilter}
-                  type="text"
-                  placeholder={t('筛选用户名', 'Filter nickname')}
-                /></th
-              >
-              <th
-                ><input
-                  bind:value={personIdFilter}
-                  type="text"
-                  placeholder={t('筛选 ID', 'Filter ID')}
-                /></th
-              >
-              <th
-                ><input
-                  bind:value={canonicalNameFilter}
-                  type="text"
-                  placeholder={t('筛选姓名', 'Filter name')}
-                /></th
-              >
-              <th
-                ><input
-                  bind:value={notesFilter}
-                  type="text"
-                  placeholder={t('筛选备注/时间', 'Filter notes/time')}
-                /></th
-              >
-              <th></th>
-              <th></th>
-            </tr>
-          </thead>
-          <tbody>
-            {#if filteredAliases.length > 0}
-              {#each filteredAliases as alias}
-                <tr>
-                  <td>
-                    <input
-                      type="checkbox"
-                      checked={isSelected(alias.id)}
-                      onchange={(event) =>
-                        toggleSelection(
-                          alias.id,
-                          (event.currentTarget as HTMLInputElement).checked
-                        )}
-                    />
-                  </td>
-                  <td>{alias.zoomName}</td>
-                  <td>{alias.personId}</td>
-                  <td>{getRosterName(alias.personId)}</td>
-                  <td>{alias.notes || '—'}</td>
-                  <td>{formatTime(alias.lastUsedAt)}</td>
-                  <td class="action-cell">
-                    <button
-                      type="button"
-                      onclick={() => startEditingAlias(alias)}
-                      disabled={isBusy}
-                    >
-                      {t('编辑', 'Edit')}
-                    </button>
-                    <button
-                      type="button"
-                      class="danger-button"
-                      onclick={() => openSingleDeleteDialog(alias)}
-                      disabled={isBusy}
-                    >
-                      {t('删除', 'Delete')}
-                    </button>
-                  </td>
-                </tr>
-              {/each}
-            {:else}
-              <tr>
-                <td colspan="7" class="empty-cell">
-                  {t(
-                    '当前筛选条件下没有匹配记录。',
-                    'No matching rows found for the current filters.'
-                  )}
-                </td>
-              </tr>
-            {/if}
-          </tbody>
-        </table>
-      </div>
-    </details>
-  </section>
-
-  <section class="subpanel">
-    <div class="subpanel-header">
-      <div>
-        <h3>{t('单条编辑', 'Single Edit')}</h3>
-        <p>
-          {t(
-            '保留简单的手动维护入口，用于补充或修改单条匹配。',
-            'Keep a simple manual editor for adding or updating one matching row at a time.'
-          )}
-        </p>
-      </div>
-      <button
-        type="button"
-        onclick={() => {
+      <DataTable
+        items={filteredAliases}
+        itemIdKey="id"
+        maxHeight="30rem"
+        bulkMode={isBulkEditMode || selectedAliasIds.length > 0}
+        selectedIds={new Set(selectedAliasIds)}
+        clickableRows={true}
+        onRowClick={(alias) => startEditingAlias(alias)}
+        columns={[
+          {
+            key: 'zoomName',
+            title: t('用户名', 'Nickname'),
+            filterable: true,
+            filterPlaceholder: t('筛选用户名', 'Filter nickname'),
+          },
+          {
+            key: 'personId',
+            title: t('ID', 'ID'),
+            width: '80px',
+            filterable: true,
+            filterPlaceholder: t('筛选 ID', 'Filter ID'),
+          },
+          {
+            key: 'canonicalName',
+            title: t('姓名', 'Canonical Name'),
+            filterable: true,
+            filterPlaceholder: t('筛选姓名', 'Filter name'),
+            render: (alias) => getRosterName(alias.personId),
+          },
+          {
+            key: 'notes',
+            title: t('备注', 'Notes'),
+            filterable: true,
+            filterPlaceholder: t('筛选备注', 'Filter notes'),
+          },
+          {
+            key: 'lastUsedAt',
+            title: t('最后使用时间', 'Last Used'),
+            filterable: true,
+            filterPlaceholder: t('筛选时间', 'Filter time'),
+            render: (alias) => formatTime(alias.lastUsedAt),
+          },
+        ]}
+        onBulkSelect={(alias, checked) => toggleSelection(alias.id, checked)}
+        onSelectAll={(checked) => {
+          if (checked) {
+            selectFilteredRows();
+          } else {
+            clearSelection();
+          }
+        }}
+        onFilterChange={(key, value) => {
+          if (key === 'zoomName') zoomNameFilter = value;
+          else if (key === 'personId') personIdFilter = value;
+          else if (key === 'canonicalName') canonicalNameFilter = value;
+          else if (key === 'notes') notesFilter = value;
+        }}
+        emptyMessage={t(
+          '当前筛选条件下没有匹配记录。',
+          'No matching rows found for the current filters.'
+        )}
+        showAddButton={true}
+        onAdd={() => {
           editingAlias = null;
           aliasDraftZoomName = '';
           aliasDraftPersonId = '';
           aliasDraftNotes = '';
           isAliasEditorOpen = true;
         }}
-        disabled={isBusy}
+        addButtonText={t('添加匹配', 'Add Matching')}
       >
-        {t('新增匹配', 'Add Matching')}
-      </button>
-    </div>
+      </DataTable>
+
+      <div class="action-button-row">
+        <button
+          type="button"
+          onclick={() => { isAliasImportOpen = true; }}
+          disabled={isBusy}
+        >
+          {t('导入匹配', 'Import Matching')}
+        </button>
+      </div>
+    </details>
   </section>
 
-  <section class="subpanel">
-    <div class="subpanel-header">
-      <div>
-        <h3>
-          {t('zoom-name-matching.csv 导入', 'zoom-name-matching.csv Import')}
-        </h3>
-        <p>
-          {t(
-            '支持文件上传和原始文本粘贴，但都必须先预览，再确认导入。',
-            'Supports file upload and raw-text paste, but both must go through preview before confirm.'
-          )}
-        </p>
+  {#if errorMessage}
+    <p class="error-message">{errorMessage}</p>
+  {/if}
+</section>
+
+<SlideOverPanel
+  isOpen={isAliasEditorOpen}
+  title={editingAlias ? t('编辑 Zoom 名称与实名匹配', 'Edit Zoom Name Matching') : t('新增 Zoom 名称与实名匹配', 'Add Zoom Name Matching')}
+  onClose={resetAliasEditor}
+>
+  <div class="editor-form">
+    <div class="form-header">
+      <h3>{editingAlias ? t('基本信息', 'Basic Information') : t('新增匹配', 'Add Matching')}</h3>
+      <p class="form-note">
+        {editingAlias
+          ? t('修改 Zoom 名称与实名的匹配关系。', 'Edit the Zoom name to canonical name matching.')
+          : t('创建新的 Zoom 名称与实名匹配。', 'Create a new Zoom name to canonical name matching.')}
+      </p>
+    </div>
+
+    <div class="form-grid">
+      <div class="form-field full-width">
+        <label>
+          <span class="field-label">{t('Zoom 用户名', 'Zoom Nickname')} *</span>
+          <input
+            bind:value={aliasDraftZoomName}
+            type="text"
+            disabled={isBusy}
+            placeholder={t('Zoom 用户名', 'Zoom nickname')}
+            required
+            class:error={aliasTriedToSave && aliasFieldErrors.zoomName}
+          />
+        </label>
+        {#if aliasTriedToSave && aliasFieldErrors.zoomName}
+          <p class="field-error">{aliasFieldErrors.zoomName}</p>
+        {/if}
       </div>
+
+      <div class="form-field full-width">
+        <label>
+          <span class="field-label">{t('对应人员', 'Roster Person')} *</span>
+          <div class="autocomplete-container">
+            <input
+              bind:value={aliasDraftPersonSearch}
+              type="text"
+              disabled={isBusy}
+              placeholder={t('搜索 ID 或姓名', 'Search ID or name')}
+              onfocus={() => { showPersonSuggestions = true; }}
+              onblur={() => { setTimeout(() => { showPersonSuggestions = false; }, 200); }}
+              oninput={(e) => {
+                const searchText = (e.currentTarget as HTMLInputElement).value;
+                const person = $rosterPeople?.find((p) => `${p.personId} · ${p.canonicalName}` === searchText);
+                if (person) {
+                  aliasDraftPersonId = String(person.personId);
+                } else {
+                  aliasDraftPersonId = '';
+                }
+              }}
+            />
+            {#if showPersonSuggestions && personSuggestions.length > 0}
+              <ul class="suggestions-list" role="listbox">
+                {#each personSuggestions as person}
+                  <li
+                    role="option"
+                    tabindex="0"
+                    aria-selected={String(person.personId) === aliasDraftPersonId}
+                    onclick={() => {
+                      aliasDraftPersonId = String(person.personId);
+                      aliasDraftPersonSearch = `${person.personId} · ${person.canonicalName}`;
+                      personSelectionError = '';
+                      showPersonSuggestions = false;
+                    }}
+                    onkeydown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        aliasDraftPersonId = String(person.personId);
+                        aliasDraftPersonSearch = `${person.personId} · ${person.canonicalName}`;
+                        showPersonSuggestions = false;
+                      }
+                    }}
+                  >
+                    {person.personId} · {person.canonicalName}
+                  </li>
+                {/each}
+              </ul>
+            {/if}
+          </div>
+        </label>
+        {#if aliasTriedToSave && aliasFieldErrors.personId}
+          <p class="field-error">{aliasFieldErrors.personId}</p>
+        {/if}
+        {#if personSelectionError}
+          <p class="field-error">{personSelectionError}</p>
+        {/if}
+      </div>
+
+      <div class="form-field full-width">
+        <label>
+          <span class="field-label">{t('备注', 'Notes')}</span>
+          <input
+            bind:value={aliasDraftNotes}
+            type="text"
+            disabled={isBusy}
+            placeholder={t('备注（可选）', 'Notes (optional)')}
+          />
+        </label>
+      </div>
+    </div>
+
+    <div class="form-actions">
+      <button
+        type="button"
+        class="btn-cancel"
+        onclick={resetAliasEditor}
+        disabled={isBusy}
+      >
+        {t('取消', 'Cancel')}
+      </button>
+      <button
+        type="button"
+        class="btn-primary"
+        onclick={saveAliasDraft}
+        disabled={isBusy}
+      >
+        {editingAlias ? t('保存', 'Save') : t('新增', 'Add')}
+      </button>
+    </div>
+
+    {#if aliasFormError}
+      <p class="form-error">{aliasFormError}</p>
+    {/if}
+
+    {#if errorMessage}
+      <p class="error-message">{errorMessage}</p>
+    {/if}
+  </div>
+</SlideOverPanel>
+
+<SlideOverPanel
+  isOpen={isBulkEditOpen}
+  title={t('批量编辑 Zoom 名称与实名匹配', 'Bulk Edit Zoom Name Matching')}
+  onClose={closeBulkEditPanel}
+>
+  <div class="editor-form">
+    <div class="form-header">
+      <h3>{t('批量更新字段', 'Bulk Update Fields')}</h3>
+      <p class="form-note">
+        {t(
+          '留空的字段将保持原值。',
+          'Fields left blank will keep their original values.'
+        )}
+      </p>
+    </div>
+
+    <div class="form-grid">
+      <div class="form-field full-width">
+        <label>
+          <span class="field-label">{t('对应人员', 'Roster Person')}</span>
+          <select bind:value={bulkEditPersonId} disabled={isBusy}>
+            <option value="">{t('保持原值', 'Keep original')}</option>
+            {#each $rosterPeople ?? [] as person}
+              <option value={person.personId}
+                >{person.personId} · {person.canonicalName}</option
+              >
+            {/each}
+          </select>
+        </label>
+      </div>
+
+      <div class="form-field full-width">
+        <label>
+          <span class="field-label">{t('备注', 'Notes')}</span>
+          <input
+            bind:value={bulkEditNotes}
+            type="text"
+            disabled={isBusy}
+            placeholder={t('留空表示保持原值', 'Leave blank to keep original')}
+          />
+        </label>
+      </div>
+    </div>
+
+    <div class="form-actions">
+      <button
+        type="button"
+        class="btn-cancel"
+        onclick={closeBulkEditPanel}
+        disabled={isBusy}
+      >
+        {t('取消', 'Cancel')}
+      </button>
+      <button
+        type="button"
+        class="btn-primary"
+        onclick={confirmBulkEdit}
+        disabled={isBusy}
+      >
+        {t('确认批量更新', 'Confirm Bulk Update')}
+      </button>
+    </div>
+
+    {#if errorMessage}
+      <p class="error-message">{errorMessage}</p>
+    {/if}
+  </div>
+</SlideOverPanel>
+
+<SlideOverPanel
+  isOpen={isAliasImportOpen}
+  title={t('zoom-name-matching.csv 导入', 'zoom-name-matching.csv Import')}
+  onClose={() => { isAliasImportOpen = false; }}
+>
+  <div class="import-form">
+    <div class="form-header">
+      <h3>{t('导入说明', 'Import Instructions')}</h3>
+      <p class="form-note">
+        {t(
+          '支持文件上传和原始文本粘贴，但都必须先预览，再确认导入。',
+          'Supports file upload and raw-text paste, but both must go through preview before confirm.'
+        )}
+      </p>
     </div>
 
     <ul class="rule-list">
@@ -810,94 +1096,7 @@
         </table>
       </div>
     {/if}
-  </section>
 
-  {#if statusMessage}
-    <p class="status-message">{statusMessage}</p>
-  {/if}
-  {#if errorMessage}
-    <p class="error-message">{errorMessage}</p>
-  {/if}
-</section>
-
-<SlideOverPanel
-  isOpen={isAliasEditorOpen}
-  title={editingAlias ? t('编辑 Zoom 名称与实名匹配', 'Edit Zoom Name Matching') : t('新增 Zoom 名称与实名匹配', 'Add Zoom Name Matching')}
-  onClose={resetAliasEditor}
->
-  <div class="editor-form">
-    <div class="form-header">
-      <h3>{editingAlias ? t('基本信息', 'Basic Information') : t('新增匹配', 'Add Matching')}</h3>
-      <p class="form-note">
-        {editingAlias
-          ? t('修改 Zoom 名称与实名的匹配关系。', 'Edit the Zoom name to canonical name matching.')
-          : t('创建新的 Zoom 名称与实名匹配。', 'Create a new Zoom name to canonical name matching.')}
-      </p>
-    </div>
-
-    <div class="form-grid">
-      <div class="form-field full-width">
-        <label>
-          <span class="field-label">{t('Zoom 用户名', 'Zoom Nickname')} *</span>
-          <input
-            bind:value={aliasDraftZoomName}
-            type="text"
-            disabled={isBusy}
-            placeholder={t('Zoom 用户名', 'Zoom nickname')}
-            required
-          />
-        </label>
-      </div>
-
-      <div class="form-field full-width">
-        <label>
-          <span class="field-label">{t('对应人员', 'Roster Person')} *</span>
-          <select bind:value={aliasDraftPersonId} disabled={isBusy}>
-            <option value="">{t('选择对应人员', 'Select roster person')}</option>
-            {#each $rosterPeople ?? [] as person}
-              <option value={person.personId}
-                >{person.personId} · {person.canonicalName}</option
-              >
-            {/each}
-          </select>
-        </label>
-      </div>
-
-      <div class="form-field full-width">
-        <label>
-          <span class="field-label">{t('备注', 'Notes')}</span>
-          <input
-            bind:value={aliasDraftNotes}
-            type="text"
-            disabled={isBusy}
-            placeholder={t('备注（可选）', 'Notes (optional)')}
-          />
-        </label>
-      </div>
-    </div>
-
-    <div class="form-actions">
-      <button
-        type="button"
-        class="btn-cancel"
-        onclick={resetAliasEditor}
-        disabled={isBusy}
-      >
-        {t('取消', 'Cancel')}
-      </button>
-      <button
-        type="button"
-        class="btn-primary"
-        onclick={saveAliasDraft}
-        disabled={isBusy || !aliasDraftZoomName.trim() || !aliasDraftPersonId}
-      >
-        {editingAlias ? t('保存', 'Save') : t('新增', 'Add')}
-      </button>
-    </div>
-
-    {#if statusMessage}
-      <p class="status-message">{statusMessage}</p>
-    {/if}
     {#if errorMessage}
       <p class="error-message">{errorMessage}</p>
     {/if}
@@ -955,9 +1154,7 @@
   }
 
   .workspace-header h2,
-  .workspace-header p,
-  .subpanel-header h3,
-  .subpanel-header p {
+  .workspace-header p {
     margin: 0;
   }
 
@@ -1147,17 +1344,6 @@
     z-index: 1;
   }
 
-  .filter-row th {
-    top: 43px;
-    background: #ffffff;
-    padding-top: 0.45rem;
-    padding-bottom: 0.45rem;
-  }
-
-  .filter-row input {
-    width: 85px;
-  }
-
   .editing-row {
     background: #f8fbff;
   }
@@ -1246,7 +1432,7 @@
 
   .form-header h3 {
     margin: 0 0 0.5rem;
-    font-size: 1.125rem;
+    font-size: 1.25rem;
     font-weight: 600;
     color: #1f2937;
   }
@@ -1254,7 +1440,7 @@
   .form-note {
     margin: 0;
     color: #667085;
-    font-size: 0.875rem;
+    font-size: 0.95rem;
   }
 
   .form-grid {
@@ -1274,9 +1460,34 @@
   }
 
   .field-label {
-    font-size: 0.875rem;
+    font-size: 0.95rem;
     font-weight: 500;
     color: #374151;
+  }
+
+  .field-error {
+    margin: 0.25rem 0 0;
+    padding: 0;
+    color: #b42318;
+    font-size: 0.8125rem;
+    font-weight: 500;
+  }
+
+  .form-error {
+    margin: 0.5rem 0;
+    padding: 0.75rem;
+    background: #fef3f2;
+    border: 1px solid #f0b6b2;
+    border-radius: 6px;
+    color: #b42318;
+    font-size: 0.875rem;
+    font-weight: 500;
+  }
+
+  .form-field input,
+  .form-field select {
+    font-size: 0.95rem;
+    padding: 0.5rem 0.75rem;
   }
 
   .form-actions {
@@ -1285,6 +1496,63 @@
     justify-content: flex-end;
     padding-top: 1rem;
     border-top: 1px solid #e5e7eb;
+  }
+
+  .autocomplete-container {
+    position: relative;
+  }
+
+  .autocomplete-container input {
+    width: 100%;
+    padding: 0.5rem 0.75rem;
+    font-size: 0.95rem;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    background: #ffffff;
+    color: #1f2937;
+  }
+
+  .autocomplete-container input:focus {
+    outline: none;
+    border-color: #0b5cab;
+    box-shadow: 0 0 0 2px rgba(11, 92, 171, 0.15);
+  }
+
+  .suggestions-list {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    max-height: 15rem;
+    overflow-y: auto;
+    margin: 0.25rem 0 0;
+    padding: 0;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    background: #ffffff;
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+    z-index: 100;
+    list-style: none;
+  }
+
+  .suggestions-list li {
+    padding: 0.5rem 0.75rem;
+    cursor: pointer;
+    transition: background 0.15s ease;
+  }
+
+  .suggestions-list li:hover {
+    background: #eef4ff;
+  }
+
+  .suggestions-list li:first-child {
+    border-top-left-radius: 6px;
+    border-top-right-radius: 6px;
+  }
+
+  .suggestions-list li:last-child {
+    border-bottom-left-radius: 6px;
+    border-bottom-right-radius: 6px;
   }
 
   .btn-primary {
@@ -1299,9 +1567,16 @@
     transition: all 0.2s ease;
   }
 
-  .btn-primary:hover {
+  .btn-primary:hover:not(:disabled) {
     background: #0a4a8a;
     border-color: #0a4a8a;
+  }
+
+  .btn-primary:disabled {
+    background: #9ca3af;
+    border-color: #6b7280;
+    cursor: not-allowed;
+    opacity: 0.6;
   }
 
   .btn-cancel {
@@ -1333,5 +1608,51 @@
   .error-message {
     margin-top: 0.75rem;
     color: #b42318;
+  }
+
+  .import-button-row {
+    margin-top: 1rem;
+    display: flex;
+    justify-content: flex-end;
+  }
+
+  .action-button-row {
+    margin-top: 0.5rem;
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.5rem;
+  }
+
+  .action-button-row button {
+    padding: 0.5rem 1rem;
+    background: #0b5cab;
+    color: #ffffff;
+    border: 1px solid #0b5cab;
+    border-radius: 6px;
+    font-size: 0.875rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s ease;
+  }
+
+  .action-button-row button:hover:not(:disabled) {
+    background: #0a4a8a;
+    border-color: #0a4a8a;
+  }
+
+  .import-form {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+  }
+
+  .import-form .rule-list {
+    margin: 0;
+    padding-left: 1.2rem;
+    color: #475467;
+  }
+
+  .import-form .preview-table-wrap {
+    max-height: 32rem;
   }
 </style>

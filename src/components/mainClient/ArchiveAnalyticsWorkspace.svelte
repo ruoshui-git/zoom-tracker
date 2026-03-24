@@ -1,6 +1,9 @@
 <script lang="ts">
   import { DateTime } from 'luxon';
   import { link } from 'svelte-spa-router';
+  import ConfirmDialog from '../common/ConfirmDialog.svelte';
+  import SlideOverPanel from '../common/SlideOverPanel.svelte';
+  import DataTable from '../common/DataTable.svelte';
   import type { ArchiveAnalyticsResult } from '../../lib/new-app/contracts';
   import {
     getWorkspaceSummary,
@@ -246,48 +249,61 @@
     <p class="error-message">{errorMessage}</p>
   {/if}
 
-  <div class="table-wrap">
-    <table>
-      <thead>
-        <tr>
-          <th scope="col">{t('选择', 'Select')}</th>
-          <th scope="col">{t('会议', 'Meeting')}</th>
-          <th scope="col">{t('开始', 'Started')}</th>
-          <th scope="col">{t('模式', 'Mode')}</th>
-          <th scope="col">{t('导出状态', 'Export Status')}</th>
-          <th scope="col">{t('统计行', 'Rows')}</th>
-        </tr>
-      </thead>
-      <tbody>
-        {#if filteredSessions.length > 0}
-          {#each filteredSessions as session}
-            <tr>
-              <td>
-                <input
-                  type="checkbox"
-                  checked={isSelected(session.id)}
-                  onchange={(event) =>
-                    toggleSelection(session.id, (event.currentTarget as HTMLInputElement).checked)}
-                />
-              </td>
-              <td>
-                <strong>{session.meetingTopic ?? t('未命名会议', 'Untitled Meeting')}</strong>
-                <div class="cell-note">{session.sessionId}</div>
-              </td>
-              <td>{formatDateTime(session.startedAt)}</td>
-              <td>{session.mode === 'roster' ? t('花名册模式', 'Roster Mode') : t('通用模式', 'Generic Mode')}</td>
-              <td>{session.needsExport ? t('未下载', 'Not Downloaded') : t('已下载', 'Downloaded')}</td>
-              <td>{session.derivedRows.length}</td>
-            </tr>
-          {/each}
-        {:else}
-          <tr>
-            <td colspan="6" class="empty-cell">{t('当前筛选条件下没有会议记录。', 'No meeting records match the current filters.')}</td>
-          </tr>
-        {/if}
-      </tbody>
-    </table>
-  </div>
+  <DataTable
+    items={filteredSessions}
+    itemIdKey="id"
+    maxHeight="24rem"
+    bulkMode={true}
+    selectedIds={new Set(selectedSessionIds)}
+    columns={[
+      {
+        key: 'meetingTopic',
+        title: t('会议', 'Meeting'),
+        filterable: true,
+        filterPlaceholder: t('筛选会议', 'Filter meeting'),
+        render: (session) => {
+          const topic = session.meetingTopic ?? t('未命名会议', 'Untitled Meeting');
+          return `<strong>${topic}</strong><div class="cell-note">${session.sessionId}</div>`;
+        },
+      },
+      {
+        key: 'startedAt',
+        title: t('开始', 'Started'),
+        filterable: false,
+        render: (session) => formatDateTime(session.startedAt),
+      },
+      {
+        key: 'mode',
+        title: t('模式', 'Mode'),
+        filterable: true,
+        filterPlaceholder: t('筛选模式', 'Filter mode'),
+        render: (session) => session.mode === 'roster' ? t('花名册模式', 'Roster Mode') : t('通用模式', 'Generic Mode'),
+      },
+      {
+        key: 'needsExport',
+        title: t('导出状态', 'Export Status'),
+        filterable: true,
+        filterPlaceholder: t('筛选状态', 'Filter status'),
+        render: (session) => session.needsExport ? t('未下载', 'Not Downloaded') : t('已下载', 'Downloaded'),
+      },
+      {
+        key: 'derivedRows',
+        title: t('统计行', 'Rows'),
+        filterable: false,
+        render: (session) => session.derivedRows.length,
+      },
+    ]}
+    onBulkSelect={(session, checked) => toggleSelection(session.id, checked)}
+    onSelectAll={(checked) => {
+      if (checked) {
+        selectFilteredSessions();
+      } else {
+        clearSelection();
+      }
+    }}
+    emptyMessage={t('当前筛选条件下没有会议记录。', 'No meeting records match the current filters.')}
+  >
+  </DataTable>
 
   {#if analytics}
     <div class="summary-grid">
@@ -348,43 +364,72 @@
       </article>
     </div>
 
-    <div class="table-wrap analytics-table">
-      <table>
-        <thead>
-          <tr>
-            <th scope="col">{t('会议', 'Meeting')}</th>
-            <th scope="col">{t('模式', 'Mode')}</th>
-            <th scope="col">{t('统计行', 'Rows')}</th>
-            <th scope="col">{t('缺席', 'Missing')}</th>
-            <th scope="col">{t('迟到', 'Late')}</th>
-            <th scope="col">{t('未匹配', 'Unmatched')}</th>
-            <th scope="col">{t('来宾', 'Guests')}</th>
-            <th scope="col">{t('手动考勤', 'Manual Attendance')}</th>
-            <th scope="col">{t('判定', 'Decisions')}</th>
-            <th scope="col">{t('导出', 'Export')}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {#each analytics.summaries as summary}
-            <tr>
-              <td>
-                <strong>{summary.meetingLabel}</strong>
-                <div class="cell-note">{summary.sessionKey}</div>
-              </td>
-              <td>{summary.mode === 'roster' ? t('花名册模式', 'Roster Mode') : t('通用模式', 'Generic Mode')}</td>
-              <td>{summary.totalRows}</td>
-              <td>{summary.missingCount}</td>
-              <td>{summary.lateCount}</td>
-              <td>{summary.unmatchedCount}</td>
-              <td>{summary.guestCount}</td>
-              <td>{summary.snapshotCount}</td>
-              <td>{summary.decisionCount}</td>
-              <td>{summary.needsExport ? t('未下载', 'Not Downloaded') : t('已下载', 'Downloaded')}</td>
-            </tr>
-          {/each}
-        </tbody>
-      </table>
-    </div>
+    <DataTable
+      items={analytics.summaries}
+      itemIdKey="sessionKey"
+      maxHeight="24rem"
+      columns={[
+        {
+          key: 'meetingLabel',
+          title: t('会议', 'Meeting'),
+          filterable: true,
+          filterPlaceholder: t('筛选会议', 'Filter meeting'),
+          render: (summary) => {
+            return `<strong>${summary.meetingLabel}</strong><div class="cell-note">${summary.sessionKey}</div>`;
+          },
+        },
+        {
+          key: 'mode',
+          title: t('模式', 'Mode'),
+          filterable: true,
+          filterPlaceholder: t('筛选模式', 'Filter mode'),
+          render: (summary) => summary.mode === 'roster' ? t('花名册模式', 'Roster Mode') : t('通用模式', 'Generic Mode'),
+        },
+        {
+          key: 'totalRows',
+          title: t('统计行', 'Rows'),
+          filterable: false,
+        },
+        {
+          key: 'missingCount',
+          title: t('缺席', 'Missing'),
+          filterable: false,
+        },
+        {
+          key: 'lateCount',
+          title: t('迟到', 'Late'),
+          filterable: false,
+        },
+        {
+          key: 'unmatchedCount',
+          title: t('未匹配', 'Unmatched'),
+          filterable: false,
+        },
+        {
+          key: 'guestCount',
+          title: t('来宾', 'Guests'),
+          filterable: false,
+        },
+        {
+          key: 'snapshotCount',
+          title: t('手动考勤', 'Manual Attendance'),
+          filterable: false,
+        },
+        {
+          key: 'decisionCount',
+          title: t('判定', 'Decisions'),
+          filterable: false,
+        },
+        {
+          key: 'needsExport',
+          title: t('导出', 'Export'),
+          filterable: false,
+          render: (summary) => summary.needsExport ? t('未下载', 'Not Downloaded') : t('已下载', 'Downloaded'),
+        },
+      ]}
+      emptyMessage={t('当前没有分析数据。', 'No analytics data available.')}
+    >
+    </DataTable>
 
     <section class="participant-panel">
       <div class="participant-header">
@@ -398,60 +443,78 @@
         </label>
       </div>
 
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th scope="col">{t('参与者', 'Participant')}</th>
-              <th scope="col">{t('固定编号', 'Person ID')}</th>
-              <th scope="col">{t('组别', 'Group')}</th>
-              <th scope="col">{t('出现会次', 'Sessions')}</th>
-              <th scope="col">{t('缺席', 'Missing')}</th>
-              <th scope="col">{t('迟到', 'Late')}</th>
-              <th scope="col">{t('未匹配', 'Unmatched')}</th>
-              <th scope="col">{t('来宾', 'Guests')}</th>
-              <th scope="col">{t('共名提示', 'Shared-Name Hints')}</th>
-              <th scope="col">{t('累计在线分钟', 'Total Minutes Present')}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {#if filteredParticipantSummaries.length > 0}
-              {#each filteredParticipantSummaries as summary}
-                <tr>
-                  <td>
-                    <button
-                      type="button"
-                      class:selected-row={summary.participantKey === selectedParticipantKey}
-                      class="participant-link"
-                      onclick={() =>
-                        (selectedParticipantKey =
-                          summary.participantKey === selectedParticipantKey
-                            ? ''
-                            : summary.participantKey)}
-                    >
-                      {summary.displayName}
-                    </button>
-                    <div class="cell-note">{summary.zoomNames.join(' / ')}</div>
-                  </td>
-                  <td>{summary.personId ?? t('无', 'None')}</td>
-                  <td>{summary.group ?? ''}</td>
-                  <td>{summary.sessionCount}</td>
-                  <td>{summary.missingCount}</td>
-                  <td>{summary.lateCount}</td>
-                  <td>{summary.unmatchedCount}</td>
-                  <td>{summary.guestCount}</td>
-                  <td>{summary.sharedNameCount}</td>
-                  <td>{summary.totalPresenceMinutes}</td>
-                </tr>
-              {/each}
-            {:else}
-              <tr>
-                <td colspan="10" class="empty-cell">{t('当前筛选条件下没有参与者摘要。', 'No participant summaries match the current filters.')}</td>
-              </tr>
-            {/if}
-          </tbody>
-        </table>
-      </div>
+      <DataTable
+        items={filteredParticipantSummaries}
+        itemIdKey="participantKey"
+        maxHeight="24rem"
+        clickableRows={true}
+        onRowClick={(summary) => {
+          selectedParticipantKey = summary.participantKey === selectedParticipantKey ? '' : summary.participantKey;
+        }}
+        columns={[
+          {
+            key: 'displayName',
+            title: t('参与者', 'Participant'),
+            filterable: true,
+            filterPlaceholder: t('筛选参与者', 'Filter participant'),
+            render: (summary) => {
+              const zoomNames = summary.zoomNames.join(' / ');
+              const selectedClass = summary.participantKey === selectedParticipantKey ? 'selected-row' : '';
+              return `<button type="button" class="${selectedClass} participant-link">${summary.displayName}</button><div class="cell-note">${zoomNames}</div>`;
+            },
+          },
+          {
+            key: 'personId',
+            title: t('固定编号', 'Person ID'),
+            filterable: true,
+            filterPlaceholder: t('筛选编号', 'Filter ID'),
+            render: (summary) => summary.personId ?? t('无', 'None'),
+          },
+          {
+            key: 'group',
+            title: t('组别', 'Group'),
+            filterable: true,
+            filterPlaceholder: t('筛选组别', 'Filter group'),
+          },
+          {
+            key: 'sessionCount',
+            title: t('出现会次', 'Sessions'),
+            filterable: false,
+          },
+          {
+            key: 'missingCount',
+            title: t('缺席', 'Missing'),
+            filterable: false,
+          },
+          {
+            key: 'lateCount',
+            title: t('迟到', 'Late'),
+            filterable: false,
+          },
+          {
+            key: 'unmatchedCount',
+            title: t('未匹配', 'Unmatched'),
+            filterable: false,
+          },
+          {
+            key: 'guestCount',
+            title: t('来宾', 'Guests'),
+            filterable: false,
+          },
+          {
+            key: 'sharedNameCount',
+            title: t('共名提示', 'Shared-Name Hints'),
+            filterable: false,
+          },
+          {
+            key: 'totalPresenceMinutes',
+            title: t('累计在线分钟', 'Total Minutes Present'),
+            filterable: false,
+          },
+        ]}
+        emptyMessage={t('当前筛选条件下没有参与者摘要。', 'No participant summaries match the current filters.')}
+      >
+      </DataTable>
 
       {#if selectedParticipantSummary}
         <section class="drilldown-panel">
@@ -491,50 +554,87 @@
             </article>
           </div>
 
-          <div class="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th scope="col">{t('会次', 'Session')}</th>
-                  <th scope="col">{t('模式', 'Mode')}</th>
-                  <th scope="col">{t('状态', 'Status')}</th>
-                  <th scope="col">{t('匹配', 'Match')}</th>
-                  <th scope="col">{t('Zoom 名称', 'Zoom Name')}</th>
-                  <th scope="col">{t('首次进入', 'First Join')}</th>
-                  <th scope="col">{t('最后出现', 'Last Seen')}</th>
-                  <th scope="col">{t('在线分钟', 'Minutes Present')}</th>
-                  <th scope="col">{t('离开次数', 'Absence Count')}</th>
-                  <th scope="col">{t('操作', 'Action')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {#each participantDrilldownRows as row}
-                  <tr>
-                    <td>
-                      <strong>{row.meetingLabel}</strong>
-                      <div class="cell-note">{formatDateTime(row.startedAt)}</div>
-                    </td>
-                    <td>{row.mode === 'roster' ? t('花名册模式', 'Roster Mode') : t('通用模式', 'Generic Mode')}</td>
-                    <td>{getLiveStatusLabel(row.currentStatus, $uiLanguage)}</td>
-                    <td>{getMatchStatusLabel(row.matchStatus, $uiLanguage)}</td>
-                    <td>
-                      {row.zoomNames}
-                      {#if row.sharedName}
-                        <div class="cell-note">{t('疑似共用名', 'Possible Shared Name')}</div>
-                      {/if}
-                    </td>
-                    <td>{row.firstJoinAt ? formatDateTime(row.firstJoinAt) : t('无', 'None')}</td>
-                    <td>{row.lastSeenAt ? formatDateTime(row.lastSeenAt) : t('无', 'None')}</td>
-                    <td>{row.totalPresenceMinutes}</td>
-                    <td>{row.absenceCount}</td>
-                    <td>
-                      <a href={`/client/records/${row.sessionId}`} use:link>{t('打开档案', 'Open Archive')}</a>
-                    </td>
-                  </tr>
-                {/each}
-              </tbody>
-            </table>
-          </div>
+          <DataTable
+            items={participantDrilldownRows}
+            itemIdKey="sessionId"
+            maxHeight="24rem"
+            columns={[
+              {
+                key: 'meetingLabel',
+                title: t('会次', 'Session'),
+                filterable: true,
+                filterPlaceholder: t('筛选会次', 'Filter session'),
+                render: (row) => {
+                  const label = row.meetingLabel;
+                  const time = formatDateTime(row.startedAt);
+                  return `<strong>${label}</strong><div class="cell-note">${time}</div>`;
+                },
+              },
+              {
+                key: 'mode',
+                title: t('模式', 'Mode'),
+                filterable: false,
+                render: (row) => row.mode === 'roster' ? t('花名册模式', 'Roster Mode') : t('通用模式', 'Generic Mode'),
+              },
+              {
+                key: 'currentStatus',
+                title: t('状态', 'Status'),
+                filterable: true,
+                filterPlaceholder: t('筛选状态', 'Filter status'),
+                render: (row) => getLiveStatusLabel(row.currentStatus, $uiLanguage),
+              },
+              {
+                key: 'matchStatus',
+                title: t('匹配', 'Match'),
+                filterable: true,
+                filterPlaceholder: t('筛选匹配', 'Filter match'),
+                render: (row) => getMatchStatusLabel(row.matchStatus, $uiLanguage),
+              },
+              {
+                key: 'zoomNames',
+                title: t('Zoom 名称', 'Zoom Name'),
+                filterable: true,
+                filterPlaceholder: t('筛选名称', 'Filter name'),
+                render: (row) => {
+                  const names = row.zoomNames;
+                  const shared = row.sharedName ? `<div class="cell-note">${t('疑似共用名', 'Possible Shared Name')}</div>` : '';
+                  return `${names}${shared}`;
+                },
+              },
+              {
+                key: 'firstJoinAt',
+                title: t('首次进入', 'First Join'),
+                filterable: false,
+                render: (row) => row.firstJoinAt ? formatDateTime(row.firstJoinAt) : t('无', 'None'),
+              },
+              {
+                key: 'lastSeenAt',
+                title: t('最后出现', 'Last Seen'),
+                filterable: false,
+                render: (row) => row.lastSeenAt ? formatDateTime(row.lastSeenAt) : t('无', 'None'),
+              },
+              {
+                key: 'totalPresenceMinutes',
+                title: t('在线分钟', 'Minutes Present'),
+                filterable: false,
+              },
+              {
+                key: 'absenceCount',
+                title: t('离开次数', 'Absence Count'),
+                filterable: false,
+              },
+              {
+                key: 'action',
+                title: t('操作', 'Action'),
+                filterable: false,
+                render: (row) => {
+                  return `<a href="/client/records/${row.sessionId}" use:link>${t('打开档案', 'Open Archive')}</a>`;
+                },
+              },
+            ]}
+            emptyMessage={t('当前没有参与者会次明细。', 'No participant session details available.')}
+          >
+          </DataTable>
         </section>
       {/if}
     </section>
@@ -613,40 +713,6 @@
     color: #b42318;
   }
 
-  .table-wrap {
-    margin-top: 1rem;
-    overflow-x: auto;
-  }
-
-  table {
-    width: 100%;
-    border-collapse: collapse;
-    background: #ffffff;
-    color: #1f2937;
-  }
-
-  th,
-  td {
-    padding: 0.55rem;
-    border: 1px solid #e5e7eb;
-    vertical-align: top;
-  }
-
-  th {
-    background: #f8fafc;
-  }
-
-  .cell-note {
-    margin-top: 0.2rem;
-    color: #667085;
-    font-size: 0.86rem;
-  }
-
-  .empty-cell {
-    text-align: center;
-    color: #667085;
-  }
-
   .summary-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
@@ -676,21 +742,6 @@
   .participant-panel {
     margin-top: 1rem;
     padding-top: 0.25rem;
-  }
-
-  .participant-link {
-    padding: 0;
-    border: 0;
-    background: transparent;
-    color: #0b5cab;
-    font: inherit;
-    text-align: left;
-    cursor: pointer;
-  }
-
-  .participant-link.selected-row {
-    color: #7a2e0b;
-    font-weight: 700;
   }
 
   .drilldown-panel {

@@ -1,6 +1,4 @@
 <script module lang="ts">
-  import type { Snippet } from 'svelte';
-
   export interface Column<T> {
     key: string;
     title: string;
@@ -8,7 +6,7 @@
     sortable?: boolean;
     filterable?: boolean;
     filterPlaceholder?: string;
-    render?: Snippet<[item: T, index: number]>;
+    render?: (item: T, index: number) => any;
     cellClass?: string;
     headerClass?: string;
   }
@@ -27,6 +25,9 @@
     emptyMessage?: string;
     showActions?: boolean;
     actionsLabel?: string;
+    showAddButton?: boolean;
+    onAdd?: () => void;
+    addButtonText?: string;
   }
 </script>
 
@@ -38,7 +39,7 @@
     onBulkSelect?: (item: T, checked: boolean) => void;
     onSelectAll?: (checked: boolean) => void;
     onFilterChange?: (columnKey: string, value: string) => void;
-    actions?: Snippet<[item: T]>;
+    actions?: (item: T) => any;
   };
 
   let {
@@ -55,6 +56,9 @@
     emptyMessage,
     showActions = false,
     actionsLabel,
+    showAddButton = false,
+    onAdd,
+    addButtonText,
     onRowClick,
     onBulkSelect,
     onSelectAll,
@@ -81,6 +85,13 @@
     return item[column.key];
   }
 
+  function renderBooleanAsCheckbox(value: any): any {
+    if (typeof value === 'boolean') {
+      return `<input type="checkbox" ${value ? 'checked' : ''} disabled class="boolean-checkbox" />`;
+    }
+    return value;
+  }
+
   function handleFilterChange(columnKey: string, value: string) {
     filters[columnKey] = value;
     onFilterChange?.(columnKey, value);
@@ -104,6 +115,20 @@
     event.stopPropagation();
     const checked = (event.currentTarget as HTMLInputElement).checked;
     onBulkSelect?.(item, checked);
+  }
+
+  function renderColumn(column: any, item: any, index: number): any {
+    if (typeof column.render === 'function') {
+      return column.render(item, index);
+    }
+    return null;
+  }
+
+  function renderActions(actionsFn: any, item: any): any {
+    if (typeof actionsFn === 'function') {
+      return actionsFn(item);
+    }
+    return null;
   }
 </script>
 
@@ -197,16 +222,37 @@
                 {#each columns as column}
                   <td class={column.cellClass || ''}>
                     {#if column.render}
-                      {@render column.render(item, index)}
+                      {@const rendered = renderColumn(column, item, index)}
+                      {#if typeof rendered === 'string'}
+                        {@html rendered}
+                      {:else}
+                        {@const withCheckbox = renderBooleanAsCheckbox(rendered)}
+                        {#if typeof withCheckbox === 'string'}
+                          {@html withCheckbox}
+                        {:else}
+                          {withCheckbox}
+                        {/if}
+                      {/if}
                     {:else}
-                      {getCellValue(item, column)}
+                      {@const value = getCellValue(item, column)}
+                      {@const withCheckbox = renderBooleanAsCheckbox(value)}
+                      {#if typeof withCheckbox === 'string'}
+                        {@html withCheckbox}
+                      {:else}
+                        {withCheckbox}
+                      {/if}
                     {/if}
                   </td>
                 {/each}
                 {#if showActions}
                   <td class="action-cell">
                     {#if actions}
-                      {@render actions(item)}
+                      {@const renderedActions = renderActions(actions, item)}
+                      {#if typeof renderedActions === 'string'}
+                        {@html renderedActions}
+                      {:else}
+                        {renderedActions}
+                      {/if}
                     {/if}
                   </td>
                 {/if}
@@ -224,6 +270,19 @@
           {/if}
         </tbody>
       </table>
+    </div>
+  {/if}
+  {#if showAddButton}
+    <div class="table-footer">
+      <button
+        type="button"
+        class="add-text-button"
+        onclick={onAdd}
+        title={addButtonText || t('添加', 'Add')}
+      >
+        <span class="add-icon">+</span>
+        <span class="add-label">{addButtonText || t('添加', 'Add')}</span>
+      </button>
     </div>
   {/if}
 </div>
@@ -381,5 +440,51 @@
     display: flex;
     gap: 0.5rem;
     flex-wrap: wrap;
+  }
+
+  .boolean-checkbox {
+    width: 1.25rem;
+    height: 1.25rem;
+    cursor: not-allowed;
+    accent-color: #146c2e;
+  }
+
+  .table-footer {
+    margin-top: 1rem;
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+  }
+
+  .add-text-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem 1rem;
+    background: #146c2e;
+    color: #ffffff;
+    border: none;
+    border-radius: 8px;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+  }
+
+  .add-icon {
+    font-size: 1.25rem;
+    font-weight: 700;
+    line-height: 1;
+  }
+
+  .add-text-button:hover:not(:disabled) {
+    background: #0f5a24;
+    transform: translateY(-2px);
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.15);
+  }
+
+  .add-text-button:active {
+    transform: translateY(0);
   }
 </style>

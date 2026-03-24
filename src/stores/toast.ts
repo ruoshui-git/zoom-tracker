@@ -1,7 +1,11 @@
 import { writable, get } from 'svelte/store';
-import type { ToastMessage } from '../components/common/Toast.svelte';
+import type { ToastMessage, ToastType } from '../components/common/Toast.svelte';
 
-interface ToastWithTimer extends ToastMessage {
+interface ToastWithTimer {
+  id: string;
+  type: ToastType;
+  message: string;
+  duration: number;
   remainingTime: number;
   paused: boolean;
   timerId: ReturnType<typeof setTimeout> | null;

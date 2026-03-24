@@ -395,22 +395,28 @@ The product should be organized around four surfaces:
 - ✅ One-way sync model (config: Client→Meeting, sessions: Meeting→Client)
 - ✅ Session cleanup after successful sync
 - ✅ Heartbeat-based session end detection
+- ✅ **All tables migrated to DataTable** (Alias, Meeting Profile, Archive Analytics)
+- ✅ **Import flows moved to SlideOverPanel** (Roster, Alias, Profile)
+- ✅ **Form validation with field-level errors** for all creation forms
+- ✅ **Autocomplete for Alias person selection** (search by ID, name, or pinyin)
+- ✅ **Auto-generate pinyin** when editing Roster canonical name
+- ✅ **Boolean checkbox display** in DataTable (green, disabled, 1.25rem)
+- ✅ **Built-in "+" Add button** in DataTable component
+- ✅ **Enhanced disabled button styling** (gray, opacity 0.6, not-allowed cursor)
+- ✅ **Analytics panel HTML rendering** fixed (no more svelte code showing)
+- ✅ **Removed action columns** from Alias and Profile tables
+- ✅ **Increased form font sizes** (0.95rem labels, 1rem inputs)
+- ✅ **Increased import preview height** (24rem → 32rem)
+- ✅ **Type errors fixed** (Toast exports, DataTable render functions, repository types)
+- ✅ **CSS cleanup** (removed unused .filter-row and table styles)
 
 ### In Progress / TODO
 - 🔄 **Untested features requiring manual testing:**
-  - Roster editor SlideOverPanel (save/cancel flows)
-  - Alias editor SlideOverPanel (add/edit flows)
-  - Meeting Profile workspace (full CRUD operations)
-  - Meeting profile JSON import
   - Special Participants bulk actions (mute, video, waiting room, remove)
   - Raise Hand tracking and save functionality
   - Blacklist auto-removal
-  - DataTable component (all workspaces)
-  - Toast notifications (all workspaces)
 - 🔄 Meeting profile selection in Meeting Client
 - 🔄 Profile-based attendance filtering (by group and attendance level)
-- 🔄 Migrate remaining tables to DataTable (Alias, Profile, Analytics)
-- 🔄 Move import UI to SlideOverPanel (reduce clutter)
 
 ### Future Work (Live Meeting Admin Features)
 - 📋 **Sleepy participant detection** (consideration)
@@ -446,14 +452,24 @@ This repo has a Dexie-centered live dashboard + archive workflow for Chinese-spe
 - Meeting profiles determine attendance scope (groups + attendance levels)
 
 **Reusable Components:**
-- **DataTable** (`src/components/common/DataTable.svelte`): Reusable table with bulk selection, filtering, clickable rows, height-limited scrolling. Use for all data tables.
+- **DataTable** (`src/components/common/DataTable.svelte`): Reusable table with bulk selection, multi-column filtering, clickable rows, height-limited scrolling, built-in "+" Add button, and auto-checkbox display for booleans. Use for all data tables.
 - **Toast** (`src/components/common/Toast.svelte` + `src/stores/toast.ts`): Global notification system. Use `toast.success()`, `toast.error()`, `toast.info()`, `toast.warning()` for all user feedback. Auto-dismisses after 5s, pauses on hover, shows progress bar.
 - **SlideOverPanel** (`src/components/common/SlideOverPanel.svelte`): Slide-in panel for forms and details. Use for edit forms, import flows, and detail views.
 - **ConfirmDialog** (`src/components/common/ConfirmDialog.svelte`): Confirmation dialog for destructive actions.
 
 **Key Files:**
 - `src/lib/models.ts`: TypeScript interfaces for all data models
-- `src/lib/repository.ts`: Database operations and queries
+- `src/lib/repository.ts`: Database operations and queries (includes `saveRosterPersonEntry` with create/update support)
 - `src/lib/dexie-sync.ts`: Sync serialization/deserialization helpers
+- `src/lib/name-utils.ts`: Name utilities including `buildPinyin` for auto-generating pinyin
 - `src/components/meeting/SpecialParticipantsPanel.svelte`: Live meeting admin controls
 - `src/stores/toast.ts`: Global toast notification store
+
+**Form Validation Pattern:**
+Creation forms (Roster, Alias, Profile) use a consistent validation pattern:
+- `fieldErrors: Record<string, string>` - Stores errors for individual fields
+- `triedToSave: boolean` - Tracks if user attempted to save (triggers error display)
+- Save buttons always enabled (except when `isBusy`) to allow validation trigger
+- Field errors shown with red borders and messages below inputs
+- Form-level error summary in pink box above action buttons
+- All errors cleared on form reset

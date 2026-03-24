@@ -1,8 +1,4 @@
-<script lang="ts">
-  import { fade, slide } from 'svelte/transition';
-  import { pickText, uiLanguage } from '../../lib/i18n';
-  import { toast } from '../../stores/toast';
-
+<script module lang="ts">
   export type ToastType = 'success' | 'error' | 'info' | 'warning';
 
   export interface ToastMessage {
@@ -11,6 +7,12 @@
     message: string;
     duration?: number;
   }
+</script>
+
+<script lang="ts">
+  import { fade, slide } from 'svelte/transition';
+  import { pickText, uiLanguage } from '../../lib/i18n';
+  import { toast } from '../../stores/toast';
 
   let { toasts = [], onDismiss }: { toasts: ToastMessage[]; onDismiss: (id: string) => void } = $props();
 
