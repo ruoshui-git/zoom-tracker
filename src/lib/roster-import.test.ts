@@ -24,9 +24,8 @@ function makeAlias(overrides: Partial<AliasMapping> = {}): AliasMapping {
     id: 1,
     zoomName: '张三',
     personId: 1,
-    source: 'manual',
     notes: '',
-    createdAt: '2026-03-23T00:00:00.000Z',
+    lastUsedAt: '2026-03-23T00:00:00.000Z',
     ...overrides,
   };
 }
@@ -117,7 +116,7 @@ describe('previewRosterImport', () => {
     expect(preview.changes[0].after?.pinyin).toBe(buildPinyin('新名字'));
   });
 
-  it('deletes by id and warns when aliases still reference the person', () => {
+  it('deletes by id and warns when zoom name matching rows still reference the person', () => {
     const preview = previewRosterImport({
       rawText: 'id,delete\n1,true',
       existingRoster: [makePerson({ personId: 1 })],
@@ -131,7 +130,7 @@ describe('previewRosterImport', () => {
       personId: 1,
       aliasImpactCount: 2,
     });
-    expect(preview.warnings[0]).toContain('别名映射');
+    expect(preview.warnings[0]).toContain('Zoom');
   });
 
   it('rejects duplicate explicit ids inside the same import', () => {

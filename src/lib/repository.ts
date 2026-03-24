@@ -1,9 +1,13 @@
 import { liveQuery } from 'dexie';
 import { DateTime } from 'luxon';
 import { db } from '../database/db';
-import { parseCsvToObjects, serializeCsv } from './csv';
+import { serializeCsv } from './csv';
 import { downloadTextFile, readTextFile } from './file-transfer';
-import type { ConfigImportPreviewResult } from './new-app/contracts';
+import type {
+  AliasImportCommitPlan,
+  ConfigImportPreviewResult,
+  RosterImportCommitPlan,
+} from './new-app/contracts';
 import {
   type AttendanceRow,
   DEFAULT_PROFILE,
@@ -33,26 +37,11 @@ import {
   getProfileById,
   guessMeetingProfile,
 } from './session-engine';
+import { ALIAS_EXPORT_COLUMNS, previewAliasImport } from './alias-import';
 import { previewRosterImport, ROSTER_EXPORT_COLUMNS } from './roster-import';
 
 const META_DIRTY_KEY = 'config-dirty-state';
 const META_NEXT_ROSTER_PERSON_ID_KEY = 'next-roster-person-id';
-
-const ALIAS_HEADER_ALIASES: Record<string, keyof AliasMapping> = {
-  zoomname: 'zoomName',
-  zoom名称: 'zoomName',
-  id: 'personId',
-  固定编号: 'personId',
-  personid: 'personId',
-  source: 'source',
-  来源: 'source',
-  notes: 'notes',
-  备注: 'notes',
-  createdat: 'createdAt',
-  创建时间: 'createdAt',
-  lastusedat: 'lastUsedAt',
-  最近使用时间: 'lastUsedAt',
-};
 
 function normalizeHeader(value: string): string {
   return value.trim().toLowerCase().replace(/\s+/g, '');
@@ -63,13 +52,6 @@ function boolFromCell(value: string): boolean {
     value.trim().toLowerCase()
   );
 }
-
-type PartialAliasMappingRow = Partial<
-  Pick<
-    AliasMapping,
-    'zoomName' | 'personId' | 'source' | 'notes' | 'createdAt' | 'lastUsedAt'
-  >
->;
 
 export interface ConfigImportCommitSummary {
   importedCount: number;
@@ -321,66 +303,11 @@ export async function previewConfigImportText(args: {
     });
   }
 
-  const parsedRows = parseCsvToObjects<Record<string, string>>(args.rawText);
-  const rosterPeopleById =
-    args.kind === 'aliases'
-      ? new Set((await db.rosterPeople.toArray()).map((person) => person.personId))
-      : undefined;
-
-  let acceptedRows = 0;
-  let rejectedRows = 0;
-  const duplicateKeys = new Set<string>();
-  const seenKeys = new Set<string>();
-
-  for (const row of parsedRows) {
-    const mapped = remapRow<AliasMapping>(row, ALIAS_HEADER_ALIASES);
-    const zoomName = String(mapped.zoomName ?? '').trim();
-    const personId = Number(mapped.personId);
-
-    if (!zoomName || !Number.isSafeInteger(personId) || personId <= 0) {
-      rejectedRows += 1;
-      continue;
-    }
-
-    acceptedRows += 1;
-    const compositeKey = `${normalizeName(zoomName)}::${personId}`;
-    if (seenKeys.has(compositeKey)) {
-      duplicateKeys.add(`${zoomName} -> ${personId}`);
-    }
-    seenKeys.add(compositeKey);
-
-    if (rosterPeopleById && !rosterPeopleById.has(personId)) {
-      appendWarning(
-        warnings,
-        `检测到别名指向当前花名册中不存在的固定编号：${personId}。`
-      );
-    }
-  }
-
-  if (duplicateKeys.size > 0) {
-    appendWarning(
-      warnings,
-      `检测到重复别名映射：${Array.from(duplicateKeys).slice(0, 5).join('、')}${
-        duplicateKeys.size > 5 ? ' 等' : ''
-      }。`
-    );
-  }
-
-  return {
-    kind: 'aliases',
-    summary: {
-      totalRows: parsedRows.length,
-      addCount: acceptedRows,
-      updateCount: 0,
-      deleteCount: 0,
-      rejectCount: rejectedRows,
-      warningCount: warnings.length,
-      applicableCount: acceptedRows,
-    },
-    changes: [],
-    warnings,
-    commitPlan: undefined,
-  };
+  return previewAliasImport({
+    rawText: args.rawText,
+    existingAliases: await db.aliasMappings.toArray(),
+    existingRoster: await db.rosterPeople.orderBy('canonicalName').toArray(),
+  });
 }
 
 async function commitRosterImportPlan(
@@ -392,12 +319,23 @@ async function commitRosterImportPlan(
 
   const normalizedCommitPlan = JSON.parse(
     JSON.stringify(commitPlan)
-  ) as NonNullable<ConfigImportPreviewResult['commitPlan']>;
+  ) as RosterImportCommitPlan;
 
-  await db.transaction('rw', db.rosterPeople, db.appMeta, async () => {
+  await db.transaction('rw', db.rosterPeople, db.aliasMappings, db.appMeta, async () => {
     for (const operation of normalizedCommitPlan.operations) {
       if (operation.action === 'delete') {
         await db.rosterPeople.delete(operation.personId);
+        const aliasesToDelete = await db.aliasMappings
+          .where('personId')
+          .equals(operation.personId)
+          .toArray();
+        if (aliasesToDelete.length > 0) {
+          await db.aliasMappings.bulkDelete(
+            aliasesToDelete
+              .map((alias) => alias.id)
+              .filter((id): id is number => typeof id === 'number')
+          );
+        }
         continue;
       }
 
@@ -408,6 +346,32 @@ async function commitRosterImportPlan(
   });
 
   await setDirtyState({ roster: false });
+  return normalizedCommitPlan.importedCount;
+}
+
+async function commitAliasImportPlan(
+  commitPlan: ConfigImportPreviewResult['commitPlan']
+) {
+  if (!commitPlan || commitPlan.kind !== 'aliases') {
+    throw new Error('Zoom Name Matching import is missing a reviewed commit plan.');
+  }
+
+  const normalizedCommitPlan = JSON.parse(
+    JSON.stringify(commitPlan)
+  ) as AliasImportCommitPlan;
+
+  await db.transaction('rw', db.aliasMappings, async () => {
+    for (const operation of normalizedCommitPlan.operations) {
+      if (operation.action === 'delete') {
+        await db.aliasMappings.delete(operation.id);
+        continue;
+      }
+
+      await db.aliasMappings.put({ ...operation.record });
+    }
+  });
+
+  await setDirtyState({ aliases: false });
   return normalizedCommitPlan.importedCount;
 }
 
@@ -425,34 +389,12 @@ export async function importRosterFile(file: File) {
 }
 
 export async function importAliasText(rawText: string) {
-  const parsedRows = parseCsvToObjects<Record<string, string>>(rawText);
-  const aliasMappings: AliasMapping[] = parsedRows
-    .map((row: Record<string, string>) =>
-      remapRow<AliasMapping>(row, ALIAS_HEADER_ALIASES)
-    )
-    .flatMap((row: PartialAliasMappingRow) => {
-      const zoomName = String(row.zoomName ?? '').trim();
-      const personId = Number(row.personId);
-      if (!zoomName || !Number.isSafeInteger(personId) || personId <= 0) {
-        return [];
-      }
+  const preview = await previewConfigImportText({
+    kind: 'aliases',
+    rawText,
+  });
 
-      return [
-        {
-          zoomName,
-          personId,
-          source: (row.source as AliasMapping['source']) ?? 'import',
-          notes: String(row.notes ?? ''),
-          createdAt: String(row.createdAt ?? new Date().toISOString()),
-          lastUsedAt: row.lastUsedAt ? String(row.lastUsedAt) : undefined,
-        },
-      ];
-    });
-
-  await db.aliasMappings.clear();
-  await db.aliasMappings.bulkAdd(aliasMappings);
-  await setDirtyState({ aliases: false });
-  return aliasMappings.length;
+  return commitAliasImportPlan(preview.commitPlan);
 }
 
 export async function importAliasFile(file: File) {
@@ -502,15 +444,24 @@ export async function exportRosterCsv() {
 
 export async function exportAliasCsv() {
   const aliasMappings = await db.aliasMappings.toArray();
-  const filename = `alias-map-${DateTime.now().toFormat('yyyyLLdd-HHmmss')}.csv`;
-  const csv = serializeCsv(aliasMappings, [
-    { key: 'zoomName', label: 'Zoom名称' },
-    { key: 'personId', label: '固定编号' },
-    { key: 'source', label: '来源' },
-    { key: 'notes', label: '备注' },
-    { key: 'createdAt', label: '创建时间' },
-    { key: 'lastUsedAt', label: '最近使用时间' },
-  ]);
+  const rosterPeopleById = new Map(
+    (await db.rosterPeople.toArray()).map((person) => [person.personId, person])
+  );
+  const filename = `zoom-name-matching-${DateTime.now().toFormat('yyyyLLdd-HHmmss')}.csv`;
+  const exportRows = aliasMappings.map((alias) => ({
+    personId: alias.personId,
+    canonicalName: rosterPeopleById.get(alias.personId)?.canonicalName ?? '',
+    zoomName: alias.zoomName,
+    delete: '',
+    lastUsedAt: alias.lastUsedAt ?? '',
+  }));
+  const csv = serializeCsv(
+    exportRows,
+    ALIAS_EXPORT_COLUMNS as Array<{
+      key: keyof (typeof exportRows)[number];
+      label: string;
+    }>
+  );
 
   await downloadTextFile(filename, csv, 'text/csv;charset=utf-8');
   await setDirtyState({ aliases: false });
@@ -545,7 +496,10 @@ export async function commitConfigImportText(args: {
     case 'aliases':
       return {
         kind: args.kind,
-        importedCount: await importAliasText(String(args.rawText ?? '')),
+        importedCount:
+          args.commitPlan && args.commitPlan.kind === 'aliases'
+            ? await commitAliasImportPlan(args.commitPlan)
+            : await importAliasText(String(args.rawText ?? '')),
       };
     case 'profiles':
       return {
@@ -593,7 +547,7 @@ export async function saveAliasMappingEntry(args: {
   zoomName: string;
   personId: number;
   notes?: string;
-  source?: AliasMapping['source'];
+  lastUsedAt?: string;
 }) {
   const zoomName = args.zoomName.trim();
   const personId = args.personId;
@@ -606,7 +560,6 @@ export async function saveAliasMappingEntry(args: {
     throw new Error('未找到对应的花名册人员。');
   }
 
-  const now = new Date().toISOString();
   const existing =
     args.id !== undefined ? await db.aliasMappings.get(args.id) : undefined;
 
@@ -614,10 +567,8 @@ export async function saveAliasMappingEntry(args: {
     id: existing?.id ?? args.id,
     zoomName,
     personId,
-    source: args.source ?? existing?.source ?? 'manual',
     notes: args.notes?.trim() ?? existing?.notes ?? '',
-    createdAt: existing?.createdAt ?? now,
-    lastUsedAt: existing?.lastUsedAt,
+    lastUsedAt: args.lastUsedAt ?? existing?.lastUsedAt,
   });
 
   await setDirtyState({ aliases: true });
@@ -637,6 +588,43 @@ export async function deleteAliasMappingEntries(ids: number[]) {
   await db.aliasMappings.bulkDelete(uniqueIds);
   await setDirtyState({ aliases: true });
   return uniqueIds.length;
+}
+
+export async function deleteRosterPeopleByIds(personIds: number[]) {
+  const uniquePersonIds = [...new Set(personIds)].filter((id) => Number.isInteger(id));
+  if (uniquePersonIds.length === 0) {
+    return {
+      deletedRosterCount: 0,
+      deletedAliasCount: 0,
+    };
+  }
+
+  let deletedAliasCount = 0;
+  await db.transaction('rw', db.rosterPeople, db.aliasMappings, async () => {
+    for (const personId of uniquePersonIds) {
+      await db.rosterPeople.delete(personId);
+      const aliasesToDelete = await db.aliasMappings
+        .where('personId')
+        .equals(personId)
+        .toArray();
+      if (aliasesToDelete.length > 0) {
+        deletedAliasCount += aliasesToDelete.length;
+        await db.aliasMappings.bulkDelete(
+          aliasesToDelete
+            .map((alias) => alias.id)
+            .filter((id): id is number => typeof id === 'number')
+        );
+      }
+    }
+  });
+
+  await setDirtyState(
+    deletedAliasCount > 0 ? { roster: true, aliases: true } : { roster: true }
+  );
+  return {
+    deletedRosterCount: uniquePersonIds.length,
+    deletedAliasCount,
+  };
 }
 
 export async function applyAliasBatchMutation(args: {
@@ -683,7 +671,7 @@ export async function applyAliasBatchMutation(args: {
         zoomName: alias.zoomName,
         personId,
         notes: alias.notes,
-        source: alias.source,
+        lastUsedAt: alias.lastUsedAt,
       });
     }
 
@@ -705,7 +693,7 @@ export async function applyAliasBatchMutation(args: {
       zoomName: alias.zoomName,
       personId: alias.personId,
       notes: nextNotes,
-      source: alias.source,
+      lastUsedAt: alias.lastUsedAt,
     });
   }
 
@@ -761,59 +749,27 @@ function upsertDecision(
 async function upsertAliasMapping(args: {
   zoomName: string;
   personId: number;
-  source: AliasMapping['source'];
   notes?: string;
 }) {
   const now = new Date().toISOString();
   const normalizedZoomName = normalizeName(args.zoomName);
   const existingAliases = await db.aliasMappings.toArray();
-  const replaceableAliases = existingAliases.filter(
-    (alias) =>
-      normalizeName(alias.zoomName) === normalizedZoomName &&
-      (alias.source === 'manual' || alias.source === 'provisional')
-  );
-  if (replaceableAliases.length > 0) {
-    await db.aliasMappings.bulkDelete(
-      replaceableAliases
-        .map((alias) => alias.id)
-        .filter((id): id is number => typeof id === 'number')
-    );
-  }
-
   const existing = existingAliases.find(
-    (alias) =>
-      alias.personId === args.personId &&
-      normalizeName(alias.zoomName) === normalizedZoomName
+    (alias) => normalizeName(alias.zoomName) === normalizedZoomName
   );
 
   await db.aliasMappings.put({
     id: existing?.id,
     zoomName: args.zoomName,
     personId: args.personId,
-    source: args.source,
     notes: args.notes ?? existing?.notes ?? '',
-    createdAt: existing?.createdAt ?? now,
     lastUsedAt: now,
   });
 }
 
 async function removeSessionManagedAliasesForZoomName(zoomName: string) {
-  const normalizedZoomName = normalizeName(zoomName);
-  const removableAliases = (await db.aliasMappings.toArray()).filter(
-    (alias) =>
-      normalizeName(alias.zoomName) === normalizedZoomName &&
-      (alias.source === 'manual' || alias.source === 'provisional')
-  );
-
-  if (removableAliases.length > 0) {
-    await db.aliasMappings.bulkDelete(
-      removableAliases
-        .map((alias) => alias.id)
-        .filter((id): id is number => typeof id === 'number')
-    );
-  }
-
-  return removableAliases.length;
+  void zoomName;
+  return 0;
 }
 
 export async function getSessionById(id: number) {
@@ -1297,7 +1253,6 @@ export async function matchSessionZoomName(args: {
   zoomName: string;
   personId: number;
   notes?: string;
-  source?: AliasMapping['source'];
 }) {
   const session = await db.sessions.get(args.sessionId);
   if (!session) {
@@ -1327,7 +1282,6 @@ export async function matchSessionZoomName(args: {
   await upsertAliasMapping({
     zoomName: args.zoomName,
     personId: person.personId,
-    source: args.source ?? 'manual',
     notes: args.notes,
   });
   await setDirtyState({ aliases: true });
@@ -1404,7 +1358,6 @@ export async function createProvisionalPersonAndMatch(args: {
   await upsertAliasMapping({
     zoomName: args.zoomName,
     personId: provisionalPerson.personId,
-    source: 'provisional',
     notes: args.notes,
   });
   await setDirtyState({ roster: true, aliases: true });
@@ -1851,7 +1804,6 @@ export async function uploadAndImportAllAppData(file: File): Promise<{
 
 /**
  * Delete a single session by ID.
- * Also cleans up session-managed alias mappings created during reconciliation.
  * Tracks the deleted session ID to prevent it from coming back via sync.
  */
 export async function deleteSessionById(sessionId: number): Promise<void> {
@@ -1860,25 +1812,6 @@ export async function deleteSessionById(sessionId: number): Promise<void> {
   if (!session) {
     console.error('[repository] Session not found:', sessionId);
     throw new Error(`Session ${sessionId} not found`);
-  }
-
-  // Delete session-managed aliases (aliases created during reconciliation for this session)
-  if (session.reconciliationDecisions) {
-    const zoomNamesWithDecisions = session.reconciliationDecisions.map(
-      (decision) => decision.zoomName
-    );
-    for (const zoomName of zoomNamesWithDecisions) {
-      // Delete aliases where source indicates it was created during session reconciliation
-      const aliasesToDelete = await db.aliasMappings
-        .where('zoomName')
-        .equals(zoomName)
-        .filter((alias) => alias.source === 'session-reconciliation')
-        .toArray();
-
-      if (aliasesToDelete.length > 0) {
-        await db.aliasMappings.bulkDelete(aliasesToDelete.map((a) => a.id!));
-      }
-    }
   }
 
   // Delete the session

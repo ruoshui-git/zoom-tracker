@@ -1,4 +1,8 @@
-import type { ConfigImportPreviewResult } from './new-app/contracts';
+import type {
+  ConfigImportPreviewResult,
+  RosterImportCommitPlan,
+  RosterImportPreviewChange,
+} from './new-app/contracts';
 import { parseCsvToObjects } from './csv';
 import type { AliasMapping, RosterPerson } from './models';
 import { buildPinyin, normalizeName } from './name-utils';
@@ -113,7 +117,7 @@ function countAliasesByPersonId(aliasMappings: AliasMapping[]): Map<number, numb
   return counts;
 }
 
-function createSummary(changes: ConfigImportPreviewResult['changes'], warningCount: number) {
+function createSummary(changes: RosterImportPreviewChange[], warningCount: number) {
   return {
     totalRows: changes.length,
     addCount: changes.filter((change) => change.action === 'add').length,
@@ -130,12 +134,16 @@ export function previewRosterImport(args: {
   existingRoster: RosterPerson[];
   aliasMappings: AliasMapping[];
   nextRosterPersonId: number;
-}): ConfigImportPreviewResult {
+}): ConfigImportPreviewResult & {
+  kind: 'roster';
+  changes: RosterImportPreviewChange[];
+  commitPlan?: RosterImportCommitPlan;
+} {
   const parsedRows = parseCsvToObjects<Record<string, string>>(args.rawText);
   const now = new Date().toISOString();
   const warnings: string[] = [];
-  const changes: ConfigImportPreviewResult['changes'] = [];
-  const operations: NonNullable<ConfigImportPreviewResult['commitPlan']>['operations'] = [];
+  const changes: RosterImportPreviewChange[] = [];
+  const operations: RosterImportCommitPlan['operations'] = [];
   const existingById = new Map(args.existingRoster.map((person) => [person.personId, person]));
   const resultingRoster = new Map(args.existingRoster.map((person) => [person.personId, person]));
   const aliasCountsByPersonId = countAliasesByPersonId(args.aliasMappings);
@@ -221,9 +229,10 @@ export function previewRosterImport(args: {
 
       const aliasImpactCount = aliasCountsByPersonId.get(explicitId) ?? 0;
       if (aliasImpactCount > 0) {
-        const warning = `第 ${rowIndex} 行将删除 ID ${explicitId}，但仍有 ${aliasImpactCount} 条别名映射指向该 ID。当前实现不会自动修复这些别名。`;
-        warnings.push(warning);
-        notes.push(`会留下 ${aliasImpactCount} 条待后续处理的别名映射。`);
+        warnings.push(
+          `第 ${rowIndex} 行将删除 ID ${explicitId}，并同时删除 ${aliasImpactCount} 条关联的 Zoom 名称匹配记录。`
+        );
+        notes.push(`会级联删除 ${aliasImpactCount} 条关联的 Zoom 名称匹配记录。`);
       }
 
       changes.push({
@@ -356,10 +365,10 @@ export function previewRosterImport(args: {
     );
   }
 
-  const commitPlan =
+  const commitPlan: RosterImportCommitPlan | undefined =
     operations.length > 0
       ? {
-          kind: 'roster' as const,
+          kind: 'roster',
           operations,
           nextRosterPersonId,
           importedCount: operations.length,

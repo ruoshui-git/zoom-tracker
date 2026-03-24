@@ -125,9 +125,7 @@ export interface AliasMapping {
   id?: number;
   zoomName: string;
   personId: number;
-  source: 'import' | 'manual' | 'provisional' | 'session-reconciliation';
   notes: string;
-  createdAt: string;
   lastUsedAt?: string;
 }
 

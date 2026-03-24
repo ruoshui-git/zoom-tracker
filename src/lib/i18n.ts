@@ -48,8 +48,8 @@ const workspaceTitles: Record<NewAppWorkspaceId, { zh: string; en: string }> = {
     en: 'Config Workspace',
   },
   'alias-batch-review': {
-    zh: '别名批处理工作台',
-    en: 'Alias Batch Workspace',
+    zh: 'Zoom 名称与实名匹配',
+    en: 'Zoom Name Matching',
   },
   'archive-analytics': {
     zh: '档案分析工作台',
@@ -67,8 +67,8 @@ const workspaceSummaries: Record<NewAppWorkspaceId, { zh: string; en: string }> 
     en: 'A config workspace shell for import preview, diff review, and config publishing flows.',
   },
   'alias-batch-review': {
-    zh: '新的别名批量处理骨架，预留给批量改绑、合并、标注和导入审查。',
-    en: 'An alias batch workspace shell for retargeting, merging, notes, and import review.',
+    zh: '管理 Zoom 用户名与实名之间的匹配关系，支持导入预览、筛选查看和批量清理。',
+    en: 'Manage Zoom Name Matching with import review, filtering, and cleanup tools.',
   },
   'archive-analytics': {
     zh: '新的档案分析骨架，预留给统计指标、趋势图和会次对比。',

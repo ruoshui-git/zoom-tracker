@@ -19,12 +19,12 @@ export class MySubClassedDexie extends Dexie {
   appMeta!: Table<{ key: string; value: unknown; updatedAt: string }>;
 
   constructor() {
-    super('trackerDatabaseV2');
+    super('trackerDatabaseV3');
     this.version(1).stores({
       sessions:
         '++id, sessionId, isActive, needsExport, startedAt, endedAt, meetingUUID, meetingId, selectedProfileId',
       rosterPeople: '&personId, canonicalName, pinyin, group, attendanceLevel, active',
-      aliasMappings: '++id, zoomName, personId, [zoomName+personId], source',
+      aliasMappings: '++id, zoomName, personId, [zoomName+personId], lastUsedAt',
       meetingProfiles: '&id, name, active',
       appMeta: '&key',
     });

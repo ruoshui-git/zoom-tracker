@@ -1,4 +1,4 @@
-import type { RosterPerson } from '../models';
+import type { AliasMapping, RosterPerson } from '../models';
 
 export type NewAppSurface = 'meeting' | 'client';
 
@@ -24,6 +24,70 @@ export interface ConfigImportPreviewRequest {
   rawText: string;
 }
 
+export interface AliasMappingPreviewRecord
+  extends Pick<AliasMapping, 'zoomName' | 'personId' | 'notes' | 'lastUsedAt'> {
+  canonicalName?: string;
+}
+
+export interface RosterImportCommitPlan {
+  kind: 'roster';
+  operations: Array<
+    | {
+        action: 'put';
+        rowIndex: number;
+        personId: number;
+        record: RosterPerson;
+      }
+    | {
+        action: 'delete';
+        rowIndex: number;
+        personId: number;
+      }
+  >;
+  nextRosterPersonId: number;
+  importedCount: number;
+}
+
+export interface AliasImportCommitPlan {
+  kind: 'aliases';
+  operations: Array<
+    | {
+        action: 'put';
+        rowIndex: number;
+        id?: number;
+        record: AliasMapping;
+      }
+    | {
+        action: 'delete';
+        rowIndex: number;
+        id: number;
+      }
+  >;
+  importedCount: number;
+}
+
+export interface RosterImportPreviewChange {
+  rowIndex: number;
+  action: 'add' | 'update' | 'delete' | 'reject';
+  personId?: number;
+  before?: RosterPerson | null;
+  after?: RosterPerson | null;
+  notes: string[];
+  aliasImpactCount?: number;
+}
+
+export interface AliasImportPreviewChange {
+  rowIndex: number;
+  action: 'add' | 'update' | 'delete' | 'reject';
+  personId?: number;
+  zoomName?: string;
+  before?: AliasMappingPreviewRecord | null;
+  after?: AliasMappingPreviewRecord | null;
+  notes: string[];
+}
+
+export type ConfigImportChange = RosterImportPreviewChange | AliasImportPreviewChange;
+
 export interface ConfigImportPreviewResult {
   kind: 'roster' | 'aliases' | 'profiles';
   summary: {
@@ -35,34 +99,9 @@ export interface ConfigImportPreviewResult {
     warningCount: number;
     applicableCount: number;
   };
-  changes: Array<{
-    rowIndex: number;
-    action: 'add' | 'update' | 'delete' | 'reject';
-    personId?: number;
-    before?: RosterPerson | null;
-    after?: RosterPerson | null;
-    notes: string[];
-    aliasImpactCount?: number;
-  }>;
+  changes: ConfigImportChange[];
   warnings: string[];
-  commitPlan?: {
-    kind: 'roster';
-    operations: Array<
-      | {
-          action: 'put';
-          rowIndex: number;
-          personId: number;
-          record: RosterPerson;
-        }
-      | {
-          action: 'delete';
-          rowIndex: number;
-          personId: number;
-        }
-    >;
-    nextRosterPersonId: number;
-    importedCount: number;
-  };
+  commitPlan?: RosterImportCommitPlan | AliasImportCommitPlan;
 }
 
 export interface ConfigImportCommitRequest {
