@@ -397,6 +397,35 @@ The product should be organized around four surfaces:
 - 🔄 Meeting profile selection in Meeting Client
 - 🔄 Profile-based attendance filtering (by group and attendance level)
 
+### Future Work (Live Meeting Admin Features)
+- 📋 **Special Participants (SP) list**
+  - Preconfigure SP names in meeting profile
+  - Use `toggleParticipantMediaAudio` to mute everyone except SP
+  - Use `toggleParticipantMediaVideo` to request video from everyone except SP
+  - Put everyone in WaitingRoom or remove non-video participants except SP
+- 📋 **Raise Hand tracking**
+  - Use `onReaction` handler to track participants raising hands
+  - Generate timestamped "Raise Hand List" on demand
+  - Save raise hand records with meeting data (similar to Manual Snapshot)
+- 📋 **Blacklist feature** (consideration)
+  - Check participant names against blacklist
+  - Remove/move to WaitingRoom blacklisted participants
+- 📋 **Sleepy participant detection** (consideration)
+  - UI for flagging sleeping participants
+  - Quick remove/waiting room action with photo capture
+  - Disciplinary record keeping
+
+### Future Work (Sync & Session Management)
+- 📋 **Improve data sync model**
+  - One-way config sync: MainClient → Meeting
+  - One-way session sync: Meeting → MainClient
+  - Auto-cleanup: Delete past sessions from Meeting after successful sync
+  - Preserve unsynced active sessions during cleanup
+- 📋 **Session heartbeat detection**
+  - Mark session as ended in MainClient when heartbeat lost
+  - Reopen session if reconnected with same session ID
+  - Handle edge cases: app crash, meeting closed unexpectedly
+
 ## Short Description For Another Agent
 This repo has a Dexie-centered live dashboard + archive workflow for Chinese-speaking Zoom meeting operators. The app supports two modes: generic (no roster) and roster-based. Key features include config import/export (roster CSV, alias CSV, profiles JSON), session export/import, live attendance statuses, reconciliation, and manual participant snapshots. The internal schema uses English keys, while user-facing CSV/UI uses Chinese-first bilingual labels.
 

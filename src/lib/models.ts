@@ -106,6 +106,7 @@ export interface MeetingProfile {
   returnWindowMinutes: number;
   meetingIds: string[];
   topicKeywords: string[];
+  specialParticipants: string[];
   active: boolean;
 }
 
@@ -176,6 +177,7 @@ export const DEFAULT_PROFILE: MeetingProfile = {
   returnWindowMinutes: DEFAULT_RETURN_WINDOW_MINUTES,
   meetingIds: [],
   topicKeywords: [],
+  specialParticipants: [],
   active: true,
 };
 

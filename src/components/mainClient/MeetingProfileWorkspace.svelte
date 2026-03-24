@@ -56,6 +56,7 @@
   let draftReturnWindowMinutes = $state('8');
   let draftMeetingIds = $state('');
   let draftTopicKeywords = $state('');
+  let draftSpecialParticipants = $state('');
   let draftActive = $state(true);
 
   function t(zh: string, en: string) {
@@ -91,6 +92,7 @@
     draftReturnWindowMinutes = '8';
     draftMeetingIds = '';
     draftTopicKeywords = '';
+    draftSpecialParticipants = '';
     draftActive = true;
   }
 
@@ -104,6 +106,7 @@
     draftReturnWindowMinutes = String(profile.returnWindowMinutes);
     draftMeetingIds = profile.meetingIds.join(', ');
     draftTopicKeywords = profile.topicKeywords.join(', ');
+    draftSpecialParticipants = profile.specialParticipants.join(', ');
     draftActive = profile.active;
     isEditorOpen = true;
   }
@@ -118,6 +121,7 @@
     draftReturnWindowMinutes = '8';
     draftMeetingIds = '';
     draftTopicKeywords = '';
+    draftSpecialParticipants = '';
     draftActive = true;
     isEditorOpen = true;
   }
@@ -156,6 +160,7 @@
         returnWindowMinutes: returnWindow,
         meetingIds: parseCommaSeparated(draftMeetingIds),
         topicKeywords: parseCommaSeparated(draftTopicKeywords),
+        specialParticipants: parseCommaSeparated(draftSpecialParticipants),
         active: draftActive,
       });
 
@@ -413,6 +418,7 @@
               <th scope="col">{t('出席层级', 'Attendance Levels')}</th>
               <th scope="col">{t('迟到 (分钟)', 'Late (min)')}</th>
               <th scope="col">{t('返回 (分钟)', 'Return (min)')}</th>
+              <th scope="col">{t('特殊参与者', 'Special Participants')}</th>
               <th scope="col">{t('启用', 'Active')}</th>
               <th scope="col">{t('操作', 'Actions')}</th>
             </tr>
@@ -425,6 +431,7 @@
                   placeholder={t('筛选名称', 'Filter name')}
                 />
               </th>
+              <th></th>
               <th></th>
               <th></th>
               <th></th>
@@ -461,6 +468,7 @@
                   <td>{profile.includedAttendanceTiers.join(', ') || '—'}</td>
                   <td>{profile.lateAfterMinutes}</td>
                   <td>{profile.returnWindowMinutes}</td>
+                  <td>{profile.specialParticipants.join(', ') || '—'}</td>
                   <td>{profile.active ? t('是', 'Yes') : t('否', 'No')}</td>
                   <td class="action-cell">
                     <button
@@ -483,7 +491,7 @@
               {/each}
             {:else}
               <tr>
-                <td colspan="9" class="empty-cell">
+                <td colspan="10" class="empty-cell">
                   {t(
                     '当前筛选条件下没有会议配置记录。',
                     'No meeting profiles found for the current filters.'
@@ -714,6 +722,18 @@
             type="text"
             disabled={isBusy}
             placeholder={t('用逗号分隔的关键词，用于自动匹配会议（可选）', 'Comma-separated keywords for auto-matching meetings (optional)')}
+          />
+        </label>
+      </div>
+
+      <div class="form-field full-width">
+        <label>
+          <span class="field-label">{t('特殊参与者', 'Special Participants')}</span>
+          <input
+            bind:value={draftSpecialParticipants}
+            type="text"
+            disabled={isBusy}
+            placeholder={t('用逗号分隔的姓名，这些人员不受批量操作影响（可选）', 'Comma-separated names exempt from bulk operations (optional)')}
           />
         </label>
       </div>

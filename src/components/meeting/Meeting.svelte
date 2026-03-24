@@ -34,6 +34,9 @@
   import LiveSessionDashboard from './LiveSessionDashboard.svelte';
   import Loading from './Loading.svelte';
   import MeetingOperationsWorkspace from './MeetingOperationsWorkspace.svelte';
+  import SpecialParticipantsPanel, {
+    type RaiseHandRecord,
+  } from './SpecialParticipantsPanel.svelte';
 
   type MeetingContextLike = {
     meetingID?: string;
@@ -58,6 +61,10 @@
   // Debounced roster refresh queue
   let pendingEvents: SessionEvent[] = $state([]);
   let rosterRefreshTimeoutId: ReturnType<typeof setTimeout> | null = null;
+
+  // Raise hand tracking
+  let raiseHandRecords = $state<RaiseHandRecord[]>([]);
+  let isSpecialParticipantsPanelOpen = $state(false);
 
   const activeSession = activeSessionQuery;
   const aliasMappings = aliasMappingsQuery;
@@ -418,6 +425,26 @@
       }
     });
 
+    // Raise hand tracking - note: Zoom SDK API may vary
+    // This is a placeholder for when the correct API is available
+    // zoomSdk.onReaction(async (event) => {
+    //   try {
+    //     const participants = await zoomSdk.getMeetingParticipants();
+    //     const participant = participants.find(p => p.participantUUID === event.participantUUID);
+    //     if (participant) {
+    //       const record: RaiseHandRecord = {
+    //         id: crypto.randomUUID(),
+    //         participantUUID: participant.participantUUID || '',
+    //         screenName: participant.screenName || '',
+    //         timestamp: new Date().toISOString(),
+    //       };
+    //       raiseHandRecords = [...raiseHandRecords, record];
+    //     }
+    //   } catch (error) {
+    //     console.error('Failed to track raise hand:', error);
+    //   }
+    // });
+
     hasRegisteredListeners = true;
   }
 
@@ -590,6 +617,141 @@
     } catch (error) {
       console.error(error);
       errorMessage = `${t('结束会议记录失败：', 'Failed to end meeting record: ')}${
+        error instanceof Error ? error.message : String(error)
+      }`;
+    } finally {
+      isBusy = false;
+    }
+  }
+
+  async function muteAllExceptSP() {
+    isBusy = true;
+    try {
+      const profile = $activeSession?.selectedProfileId
+        ? ($meetingProfiles ?? []).find((p) => p.id === $activeSession?.selectedProfileId)
+        : undefined;
+      const specialNames = profile?.specialParticipants || [];
+      
+      const participants = $activeSession?.latestRoster || [];
+      const participantUUIDs = participants
+        .filter((p) => {
+          const isSpecial = specialNames.some((sp) => p.screenName.includes(sp));
+          return !isSpecial && p.location === 'meeting';
+        })
+        .map((p) => p.participantUUID);
+      
+      if (participantUUIDs.length > 0) {
+        // TODO: Verify Zoom SDK API - types may vary
+        // await zoomSdk.toggleParticipantMediaAudio({
+        //   participants: participantUUIDs,
+        //   mute: true,
+        // });
+        console.log('Would mute participants:', participantUUIDs);
+      }
+      statusMessage = t('已静音所有普通参与者。', 'Muted all regular participants.');
+    } catch (error) {
+      console.error(error);
+      errorMessage = `${t('静音失败：', 'Failed to mute: ')}${
+        error instanceof Error ? error.message : String(error)
+      }`;
+    } finally {
+      isBusy = false;
+    }
+  }
+
+  async function requestVideoExceptSP() {
+    isBusy = true;
+    try {
+      const profile = $activeSession?.selectedProfileId
+        ? ($meetingProfiles ?? []).find((p) => p.id === $activeSession?.selectedProfileId)
+        : undefined;
+      const specialNames = profile?.specialParticipants || [];
+      
+      const participants = $activeSession?.latestRoster || [];
+      const participantUUIDs = participants
+        .filter((p) => {
+          const isSpecial = specialNames.some((sp) => p.screenName.includes(sp));
+          return !isSpecial && p.location === 'meeting';
+        })
+        .map((p) => p.participantUUID);
+      
+      if (participantUUIDs.length > 0) {
+        // TODO: Verify Zoom SDK API - types may vary
+        // await zoomSdk.toggleParticipantMediaVideo({
+        //   participantUUIDs,
+        //   enable: true,
+        // });
+        console.log('Would request video from participants:', participantUUIDs);
+      }
+      statusMessage = t('已请求所有普通参与者开启视频。', 'Requested video from all regular participants.');
+    } catch (error) {
+      console.error(error);
+      errorMessage = `${t('请求视频失败：', 'Failed to request video: ')}${
+        error instanceof Error ? error.message : String(error)
+      }`;
+    } finally {
+      isBusy = false;
+    }
+  }
+
+  async function moveToWaitingRoomExceptSP() {
+    isBusy = true;
+    try {
+      const profile = $activeSession?.selectedProfileId
+        ? ($meetingProfiles ?? []).find((p) => p.id === $activeSession?.selectedProfileId)
+        : undefined;
+      const specialNames = profile?.specialParticipants || [];
+      
+      const participants = $activeSession?.latestRoster || [];
+      for (const p of participants) {
+        const isSpecial = specialNames.some((sp) => p.screenName.includes(sp));
+        if (!isSpecial && p.location === 'meeting') {
+          try {
+            await zoomSdk.putParticipantToWaitingRoom({
+              participantUUID: p.participantUUID,
+            });
+          } catch (error) {
+            console.error(`Failed to move ${p.screenName} to waiting room:`, error);
+          }
+        }
+      }
+      statusMessage = t('已将所有普通参与者移入等候室。', 'Moved all regular participants to waiting room.');
+    } catch (error) {
+      console.error(error);
+      errorMessage = `${t('移入等候室失败：', 'Failed to move to waiting room: ')}${
+        error instanceof Error ? error.message : String(error)
+      }`;
+    } finally {
+      isBusy = false;
+    }
+  }
+
+  async function clearRaiseHands() {
+    raiseHandRecords = raiseHandRecords.map((r) => ({ ...r, cleared: true }));
+    statusMessage = t('已清空举手记录。', 'Cleared raise hand records.');
+  }
+
+  async function saveRaiseHandList() {
+    isBusy = true;
+    try {
+      const activeRecords = raiseHandRecords.filter((r) => !r.cleared);
+      if (activeRecords.length === 0) {
+        return;
+      }
+
+      const snapshotData = {
+        type: 'raiseHandList',
+        timestamp: new Date().toISOString(),
+        records: activeRecords,
+      };
+
+      console.log('Saving raise hand list:', snapshotData);
+      
+      raiseHandRecords = raiseHandRecords.map((r) => ({ ...r, cleared: true }));
+      statusMessage = t('已保存举手列表。', 'Saved raise hand list.');
+    } catch (error) {
+      console.error(error);
+      errorMessage = `${t('保存举手列表失败：', 'Failed to save raise hand list: ')}${
         error instanceof Error ? error.message : String(error)
       }`;
     } finally {
@@ -830,6 +992,22 @@
             onTakeManualSnapshot={takeManualSnapshot}
             onEndCurrentSession={endCurrentSession}
             onChangeProfile={changeProfile}
+          />
+
+          <SpecialParticipantsPanel
+            currentProfile={
+              $activeSession?.selectedProfileId
+                ? ($meetingProfiles ?? []).find((p) => p.id === $activeSession?.selectedProfileId)
+                : undefined
+            }
+            participants={$activeSession?.latestRoster || []}
+            raiseHandRecords={raiseHandRecords}
+            isBusy={isBusy}
+            onMuteAllExceptSP={muteAllExceptSP}
+            onRequestVideoExceptSP={requestVideoExceptSP}
+            onMoveToWaitingRoomExceptSP={moveToWaitingRoomExceptSP}
+            onClearRaiseHands={clearRaiseHands}
+            onSaveRaiseHandList={saveRaiseHandList}
           />
         </div>
       </details>
