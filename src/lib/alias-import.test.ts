@@ -50,7 +50,10 @@ describe('previewAliasImport', () => {
     const preview = previewAliasImport({
       rawText: 'id,nickname\n2,zs',
       existingAliases: [makeAlias({ personId: 1 })],
-      existingRoster: [makePerson({ personId: 1 }), makePerson({ personId: 2, canonicalName: '李四' })],
+      existingRoster: [
+        makePerson({ personId: 1 }),
+        makePerson({ personId: 2, canonicalName: '李四' }),
+      ],
     });
 
     expect(preview.summary.updateCount).toBe(1);
@@ -86,15 +89,21 @@ describe('previewAliasImport', () => {
     expect(preview.summary.rejectCount).toBe(1);
   });
 
-  it('rejects ambiguous canonical names without an id', () => {
+  it('resolves canonical names directly when they are unique', () => {
     const preview = previewAliasImport({
       rawText: 'canonicalName/姓名,nickname\n张三,dup',
       existingAliases: [],
-      existingRoster: [makePerson({ personId: 1 }), makePerson({ personId: 2, canonicalName: '张三' })],
+      existingRoster: [makePerson({ personId: 1 })],
     });
 
-    expect(preview.summary.rejectCount).toBe(1);
-    expect(preview.changes[0].notes[0]).toContain('请改用 ID');
+    expect(preview.summary.addCount).toBe(1);
+    expect(preview.commitPlan?.operations[0]).toMatchObject({
+      action: 'put',
+      record: {
+        personId: 1,
+        zoomName: 'dup',
+      },
+    });
   });
 
   it('rejects mismatched id and canonical name', () => {
@@ -105,7 +114,18 @@ describe('previewAliasImport', () => {
     });
 
     expect(preview.summary.rejectCount).toBe(1);
-    expect(preview.changes[0].notes[0]).toContain('不一致');
+    expect(preview.changes[0].notes[0]).toContain('do not match');
+  });
+
+  it('rejects nicknames that collide with canonical names', () => {
+    const preview = previewAliasImport({
+      rawText: 'id,nickname\n1,张三',
+      existingAliases: [],
+      existingRoster: [makePerson({ personId: 1, canonicalName: '张三' })],
+    });
+
+    expect(preview.summary.rejectCount).toBe(1);
+    expect(preview.changes[0].notes[0]).toContain('conflicts with canonical name');
   });
 
   it('accepts lastUsed for round-trip safety', () => {

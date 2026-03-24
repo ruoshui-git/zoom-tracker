@@ -197,6 +197,7 @@
     }
   }
 
+
   async function handleFileChange(files: FileList | null) {
     const file = files?.[0];
     if (!file) {
@@ -540,7 +541,7 @@
           <tbody>
             {#if filteredAliases.length > 0}
               {#each filteredAliases as alias}
-                <tr>
+                <tr class:editing-row={editingAliasId === alias.id}>
                   <td>
                     <input
                       type="checkbox"
@@ -575,6 +576,51 @@
                     </button>
                   </td>
                 </tr>
+                {#if editingAliasId === alias.id}
+                  <tr class="inline-editor-row">
+                    <td colspan="7">
+                      <div class="inline-editor-grid">
+                        <input
+                          type="text"
+                          bind:value={aliasDraftZoomName}
+                          placeholder={t('Zoom 用户名', 'Zoom nickname')}
+                          disabled={isBusy}
+                        />
+                        <select bind:value={aliasDraftPersonId} disabled={isBusy}>
+                          <option value="">{t('选择对应人员', 'Select roster person')}</option>
+                          {#each $rosterPeople ?? [] as person}
+                            <option value={person.personId}
+                              >{person.personId} · {person.canonicalName}</option
+                            >
+                          {/each}
+                        </select>
+                        <input
+                          type="text"
+                          bind:value={aliasDraftNotes}
+                          placeholder={t('备注（可选）', 'Notes (optional)')}
+                          disabled={isBusy}
+                        />
+                        <div class="action-cell">
+                          <button
+                            type="button"
+                            class="primary-button"
+                            onclick={saveAliasDraft}
+                            disabled={isBusy || !aliasDraftZoomName.trim() || !aliasDraftPersonId}
+                          >
+                            {t('保存', 'Save')}
+                          </button>
+                          <button
+                            type="button"
+                            onclick={resetAliasEditor}
+                            disabled={isBusy}
+                          >
+                            {t('取消', 'Cancel')}
+                          </button>
+                        </div>
+                      </div>
+                    </td>
+                  </tr>
+                {/if}
               {/each}
             {:else}
               <tr>
@@ -1033,6 +1079,21 @@
     font-weight: 600;
   }
 
+  .panel-summary::after {
+    content: '▾';
+    color: #667085;
+    margin-left: auto;
+    transition: transform 0.18s ease;
+  }
+
+  details:not([open]) > .panel-summary::after {
+    transform: rotate(-90deg);
+  }
+
+  .panel-summary::-webkit-details-marker {
+    display: none;
+  }
+
   .table-wrap {
     margin-top: 1rem;
     overflow: auto;
@@ -1075,6 +1136,21 @@
 
   .filter-row input {
     width: 85px;
+  }
+
+  .editing-row {
+    background: #f8fbff;
+  }
+
+  .inline-editor-row td {
+    background: #f8fbff;
+  }
+
+  .inline-editor-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 0.75rem;
+    align-items: center;
   }
 
   tbody tr:last-child td {

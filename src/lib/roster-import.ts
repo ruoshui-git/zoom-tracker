@@ -4,8 +4,12 @@ import type {
   RosterImportPreviewChange,
 } from './new-app/contracts';
 import { parseCsvToObjects } from './csv';
+import {
+  findAliasCollisionWithCanonicalName,
+  findCanonicalNameConflict,
+} from './config-name-rules';
 import type { AliasMapping, RosterPerson } from './models';
-import { buildPinyin, normalizeName } from './name-utils';
+import { buildPinyin } from './name-utils';
 
 type RosterImportColumn =
   | 'id'
@@ -147,6 +151,7 @@ export function previewRosterImport(args: {
   const existingById = new Map(args.existingRoster.map((person) => [person.personId, person]));
   const resultingRoster = new Map(args.existingRoster.map((person) => [person.personId, person]));
   const aliasCountsByPersonId = countAliasesByPersonId(args.aliasMappings);
+  let remainingAliases = [...args.aliasMappings];
   const seenExplicitIds = new Set<number>();
   const usedIds = new Set(args.existingRoster.map((person) => person.personId));
   let nextRosterPersonId = args.nextRosterPersonId;
@@ -246,6 +251,7 @@ export function previewRosterImport(args: {
       });
       operations.push({ action: 'delete', rowIndex, personId: explicitId });
       resultingRoster.delete(explicitId);
+      remainingAliases = remainingAliases.filter((alias) => alias.personId !== explicitId);
       usedIds.delete(explicitId);
       continue;
     }
@@ -264,6 +270,41 @@ export function previewRosterImport(args: {
         active: activeValue ?? existing.active,
         updatedAt: now,
       };
+
+      const conflictingPerson = findCanonicalNameConflict({
+        canonicalName: nextRecord.canonicalName,
+        roster: [...resultingRoster.values()],
+        ignorePersonId: existing.personId,
+      });
+      if (conflictingPerson) {
+        changes.push({
+          rowIndex,
+          action: 'reject',
+          personId: existing.personId,
+          before: existing,
+          after: nextRecord,
+          notes: [`CanonicalName ${nextRecord.canonicalName} must be unique.`],
+        });
+        continue;
+      }
+
+      const conflictingAlias = findAliasCollisionWithCanonicalName({
+        canonicalName: nextRecord.canonicalName,
+        aliases: remainingAliases,
+      });
+      if (conflictingAlias) {
+        changes.push({
+          rowIndex,
+          action: 'reject',
+          personId: existing.personId,
+          before: existing,
+          after: nextRecord,
+          notes: [
+            `CanonicalName ${nextRecord.canonicalName} conflicts with alias ${conflictingAlias.zoomName}.`,
+          ],
+        });
+        continue;
+      }
 
       if (!hasRecordChanges(existing, nextRecord)) {
         changes.push({
@@ -329,6 +370,42 @@ export function previewRosterImport(args: {
       updatedAt: now,
     };
 
+    const conflictingPerson = findCanonicalNameConflict({
+      canonicalName: nextRecord.canonicalName,
+      roster: [...resultingRoster.values()],
+    });
+    if (conflictingPerson) {
+      changes.push({
+        rowIndex,
+        action: 'reject',
+        personId,
+        before: null,
+        after: nextRecord,
+        notes: [`CanonicalName ${nextRecord.canonicalName} must be unique.`],
+      });
+      usedIds.delete(personId);
+      continue;
+    }
+
+    const conflictingAlias = findAliasCollisionWithCanonicalName({
+      canonicalName: nextRecord.canonicalName,
+      aliases: remainingAliases,
+    });
+    if (conflictingAlias) {
+      changes.push({
+        rowIndex,
+        action: 'reject',
+        personId,
+        before: null,
+        after: nextRecord,
+        notes: [
+          `CanonicalName ${nextRecord.canonicalName} conflicts with alias ${conflictingAlias.zoomName}.`,
+        ],
+      });
+      usedIds.delete(personId);
+      continue;
+    }
+
     changes.push({
       rowIndex,
       action: 'add',
@@ -346,17 +423,7 @@ export function previewRosterImport(args: {
     resultingRoster.set(personId, nextRecord);
   }
 
-  const duplicateNames = new Map<string, string[]>();
-  for (const person of resultingRoster.values()) {
-    const key = normalizeName(person.canonicalName);
-    const current = duplicateNames.get(key) ?? [];
-    current.push(person.canonicalName);
-    duplicateNames.set(key, current);
-  }
-
-  const repeatedNames = [...duplicateNames.values()]
-    .filter((names) => names.length > 1)
-    .map((names) => names[0]);
+  const repeatedNames: string[] = [];
   if (repeatedNames.length > 0) {
     warnings.push(
       `导入后的名单中存在重复姓名：${repeatedNames.slice(0, 5).join('、')}${

@@ -180,7 +180,7 @@ describe('previewRosterImport', () => {
     });
   });
 
-  it('warns when the resulting roster contains repeated names', () => {
+  it('rejects duplicate canonical names in the resulting roster', () => {
     const preview = previewRosterImport({
       rawText: 'id,canonicalName\n2,张三',
       existingRoster: [makePerson({ personId: 1, canonicalName: '张三' })],
@@ -188,8 +188,20 @@ describe('previewRosterImport', () => {
       nextRosterPersonId: 2,
     });
 
-    expect(preview.summary.addCount).toBe(1);
-    expect(preview.warnings.some((warning) => warning.includes('重复姓名'))).toBe(true);
+    expect(preview.summary.rejectCount).toBe(1);
+    expect(preview.changes[0].notes[0]).toContain('must be unique');
+  });
+
+  it('rejects canonical names that collide with existing aliases', () => {
+    const preview = previewRosterImport({
+      rawText: 'id,canonicalName\n2,new-zoom-name',
+      existingRoster: [makePerson({ personId: 1, canonicalName: '张三' })],
+      aliasMappings: [makeAlias({ id: 2, zoomName: 'new-zoom-name' })],
+      nextRosterPersonId: 2,
+    });
+
+    expect(preview.summary.rejectCount).toBe(1);
+    expect(preview.changes[0].notes[0]).toContain('conflicts with alias');
   });
 });
 

@@ -2,6 +2,12 @@ import { liveQuery } from 'dexie';
 import { DateTime } from 'luxon';
 import { db } from '../database/db';
 import { serializeCsv } from './csv';
+import {
+  findAliasCollisionWithCanonicalName,
+  findAliasCollisionWithRoster,
+  findAliasDuplicate,
+  findCanonicalNameConflict,
+} from './config-name-rules';
 import { downloadTextFile, readTextFile } from './file-transfer';
 import type {
   AliasImportCommitPlan,
@@ -542,6 +548,104 @@ export async function markConfigDirty(key: keyof ConfigDirtyState) {
   await setDirtyState({ [key]: true });
 }
 
+async function validateCanonicalNameForRoster(args: {
+  canonicalName: string;
+  ignorePersonId?: number;
+}) {
+  const canonicalName = args.canonicalName.trim();
+  if (!canonicalName) {
+    throw new Error('Canonical name cannot be empty.');
+  }
+
+  const [rosterPeople, aliasMappings] = await Promise.all([
+    db.rosterPeople.toArray(),
+    db.aliasMappings.toArray(),
+  ]);
+
+  const conflictingPerson = findCanonicalNameConflict({
+    canonicalName,
+    roster: rosterPeople,
+    ignorePersonId: args.ignorePersonId,
+  });
+  if (conflictingPerson) {
+    throw new Error('Canonical name must be unique.');
+  }
+
+  const conflictingAlias = findAliasCollisionWithCanonicalName({
+    canonicalName,
+    aliases: aliasMappings,
+  });
+  if (conflictingAlias) {
+    throw new Error('Canonical name cannot match an existing Zoom Name Matching nickname.');
+  }
+}
+
+async function validateZoomNameForAlias(args: {
+  zoomName: string;
+  ignoreAliasId?: number;
+}) {
+  const zoomName = args.zoomName.trim();
+  if (!zoomName) {
+    throw new Error('Zoom nickname cannot be empty.');
+  }
+
+  const [rosterPeople, aliasMappings] = await Promise.all([
+    db.rosterPeople.toArray(),
+    db.aliasMappings.toArray(),
+  ]);
+
+  const conflictingPerson = findAliasCollisionWithRoster({
+    zoomName,
+    roster: rosterPeople,
+  });
+  if (conflictingPerson) {
+    throw new Error('Zoom nickname cannot match a canonical name.');
+  }
+
+  const duplicateAlias = findAliasDuplicate({
+    zoomName,
+    aliases: aliasMappings,
+    ignoreAliasId: args.ignoreAliasId,
+  });
+  if (duplicateAlias) {
+    throw new Error('Zoom nickname is already used by another Zoom Name Matching row.');
+  }
+}
+
+export async function saveRosterPersonEntry(args: {
+  personId: number;
+  canonicalName: string;
+  pinyin?: string;
+  group?: string;
+  attendanceLevel?: string;
+  active: boolean;
+}) {
+  const existing = await db.rosterPeople.get(args.personId);
+  if (!existing) {
+    throw new Error('Roster person not found.');
+  }
+
+  const canonicalName = args.canonicalName.trim();
+  await validateCanonicalNameForRoster({
+    canonicalName,
+    ignorePersonId: existing.personId,
+  });
+
+  await db.rosterPeople.put({
+    ...existing,
+    canonicalName,
+    pinyin:
+      args.pinyin?.trim() ||
+      (canonicalName !== existing.canonicalName ? buildPinyin(canonicalName) : existing.pinyin),
+    group: args.group?.trim() ?? '',
+    attendanceLevel: args.attendanceLevel?.trim() ?? '',
+    active: args.active,
+    updatedAt: new Date().toISOString(),
+  });
+
+  await setDirtyState({ roster: true });
+}
+
 export async function saveAliasMappingEntry(args: {
   id?: number;
   zoomName: string;
@@ -559,6 +663,11 @@ export async function saveAliasMappingEntry(args: {
   if (!person) {
     throw new Error('未找到对应的花名册人员。');
   }
+
+  await validateZoomNameForAlias({
+    zoomName,
+    ignoreAliasId: args.id,
+  });
 
   const existing =
     args.id !== undefined ? await db.aliasMappings.get(args.id) : undefined;
@@ -752,7 +861,17 @@ async function upsertAliasMapping(args: {
   notes?: string;
 }) {
   const now = new Date().toISOString();
-  const normalizedZoomName = normalizeName(args.zoomName);
+  const zoomName = args.zoomName.trim();
+  const normalizedZoomName = normalizeName(zoomName);
+  const rosterPeople = await db.rosterPeople.toArray();
+  if (
+    findAliasCollisionWithRoster({
+      zoomName,
+      roster: rosterPeople,
+    })
+  ) {
+    return;
+  }
   const existingAliases = await db.aliasMappings.toArray();
   const existing = existingAliases.find(
     (alias) => normalizeName(alias.zoomName) === normalizedZoomName
@@ -760,7 +879,7 @@ async function upsertAliasMapping(args: {
 
   await db.aliasMappings.put({
     id: existing?.id,
-    zoomName: args.zoomName,
+    zoomName,
     personId: args.personId,
     notes: args.notes ?? existing?.notes ?? '',
     lastUsedAt: now,

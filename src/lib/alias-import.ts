@@ -5,6 +5,10 @@ import type {
   ConfigImportPreviewResult,
 } from './new-app/contracts';
 import { parseCsvToObjects } from './csv';
+import {
+  findAliasCollisionWithRoster,
+  findAliasDuplicate,
+} from './config-name-rules';
 import type { AliasMapping, RosterPerson } from './models';
 import { normalizeName } from './name-utils';
 
@@ -25,7 +29,7 @@ const HEADER_ALIASES: Record<string, AliasImportColumn> = {
   'nickname/用户名': 'nickname',
   用户名: 'nickname',
   zoomname: 'nickname',
-  zoom名称: 'nickname',
+  'zoom名称': 'nickname',
   delete: 'delete',
   'delete/删除': 'delete',
   删除: 'delete',
@@ -68,11 +72,9 @@ function parseOptionalPositiveInteger(value: string | undefined): number | undef
   if (!normalized) {
     return undefined;
   }
-
   if (!/^\d+$/.test(normalized)) {
     return null;
   }
-
   const parsed = Number(normalized);
   return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
 }
@@ -82,15 +84,12 @@ function parseOptionalBoolean(value: string | undefined): boolean | undefined | 
   if (!normalized) {
     return undefined;
   }
-
   if (['1', 'true', 'yes', 'y', '是'].includes(normalized)) {
     return true;
   }
-
   if (['0', 'false', 'no', 'n', '否'].includes(normalized)) {
     return false;
   }
-
   return null;
 }
 
@@ -145,18 +144,13 @@ export function previewAliasImport(args: {
   const changes: AliasImportPreviewChange[] = [];
   const operations: AliasImportCommitPlan['operations'] = [];
   const rosterById = new Map(args.existingRoster.map((person) => [person.personId, person]));
-  const rosterByCanonicalName = new Map<string, RosterPerson[]>();
-  const existingByNickname = new Map(
+  const rosterByCanonicalName = new Map(
+    args.existingRoster.map((person) => [normalizeName(person.canonicalName), person])
+  );
+  const workingAliases = new Map(
     args.existingAliases.map((alias) => [normalizeName(alias.zoomName), alias])
   );
   const seenNicknames = new Set<string>();
-
-  for (const person of args.existingRoster) {
-    const key = normalizeName(person.canonicalName);
-    const current = rosterByCanonicalName.get(key) ?? [];
-    current.push(person);
-    rosterByCanonicalName.set(key, current);
-  }
 
   for (const [index, rawRow] of parsedRows.entries()) {
     const rowIndex = index + 1;
@@ -174,7 +168,7 @@ export function previewAliasImport(args: {
         rowIndex,
         action: 'reject',
         zoomName: nickname || undefined,
-        notes: ['ID 必须是正整数。'],
+        notes: ['ID must be a positive integer.'],
       });
       continue;
     }
@@ -185,7 +179,7 @@ export function previewAliasImport(args: {
         action: 'reject',
         personId: personId ?? undefined,
         zoomName: nickname || undefined,
-        notes: ['delete/删除 只接受 true/false、yes/no、1/0 等布尔值。'],
+        notes: ['delete/删除 only accepts boolean-like values such as true/false and yes/no.'],
       });
       continue;
     }
@@ -195,7 +189,24 @@ export function previewAliasImport(args: {
         rowIndex,
         action: 'reject',
         personId: personId ?? undefined,
-        notes: ['nickname/用户名 为必填项。'],
+        notes: ['nickname/用户名 is required.'],
+      });
+      continue;
+    }
+
+    const conflictingCanonicalName = findAliasCollisionWithRoster({
+      zoomName: nickname,
+      roster: args.existingRoster,
+    });
+    if (conflictingCanonicalName) {
+      changes.push({
+        rowIndex,
+        action: 'reject',
+        personId: personId ?? undefined,
+        zoomName: nickname,
+        notes: [
+          `nickname ${nickname} conflicts with canonical name ${conflictingCanonicalName.canonicalName}.`,
+        ],
       });
       continue;
     }
@@ -206,13 +217,28 @@ export function previewAliasImport(args: {
         action: 'reject',
         personId: personId ?? undefined,
         zoomName: nickname,
-        notes: [`用户名 ${nickname} 在同一次导入中重复出现。`],
+        notes: [`nickname ${nickname} appears multiple times in the same import.`],
       });
       continue;
     }
     seenNicknames.add(normalizedNickname);
 
-    const existing = existingByNickname.get(normalizedNickname);
+    const existing = workingAliases.get(normalizedNickname);
+    const duplicateExistingAlias = findAliasDuplicate({
+      zoomName: nickname,
+      aliases: [...workingAliases.values()],
+      ignoreAliasId: existing?.id,
+    });
+    if (duplicateExistingAlias) {
+      changes.push({
+        rowIndex,
+        action: 'reject',
+        personId: personId ?? undefined,
+        zoomName: nickname,
+        notes: [`nickname ${nickname} is already used by another row.`],
+      });
+      continue;
+    }
 
     if (deleteFlag) {
       if (!existing) {
@@ -221,7 +247,7 @@ export function previewAliasImport(args: {
           action: 'reject',
           personId: personId ?? undefined,
           zoomName: nickname,
-          notes: [`找不到用户名 ${nickname}，无法删除。`],
+          notes: [`nickname ${nickname} was not found, so it cannot be deleted.`],
         });
         continue;
       }
@@ -235,6 +261,7 @@ export function previewAliasImport(args: {
         after: null,
         notes,
       });
+
       if (existing.id !== undefined) {
         operations.push({
           action: 'delete',
@@ -242,7 +269,7 @@ export function previewAliasImport(args: {
           id: existing.id,
         });
       }
-      existingByNickname.delete(normalizedNickname);
+      workingAliases.delete(normalizedNickname);
       continue;
     }
 
@@ -255,7 +282,7 @@ export function previewAliasImport(args: {
           action: 'reject',
           personId,
           zoomName: nickname,
-          notes: [`找不到 ID ${personId} 对应的花名册人员。`],
+          notes: [`Roster person ID ${personId} was not found.`],
         });
         continue;
       }
@@ -269,7 +296,7 @@ export function previewAliasImport(args: {
           action: 'reject',
           personId,
           zoomName: nickname,
-          notes: ['ID 与 canonicalName/姓名 不一致。'],
+          notes: ['ID and canonicalName/姓名 do not match.'],
         });
         continue;
       }
@@ -279,33 +306,21 @@ export function previewAliasImport(args: {
           rowIndex,
           action: 'reject',
           zoomName: nickname,
-          notes: ['新增或更新时必须提供 id 或 canonicalName/姓名。'],
+          notes: ['Adds and updates require id or canonicalName/姓名.'],
         });
         continue;
       }
 
-      const candidates = rosterByCanonicalName.get(normalizeName(canonicalName)) ?? [];
-      if (candidates.length === 0) {
+      resolvedPerson = rosterByCanonicalName.get(normalizeName(canonicalName));
+      if (!resolvedPerson) {
         changes.push({
           rowIndex,
           action: 'reject',
           zoomName: nickname,
-          notes: [`找不到姓名 ${canonicalName} 对应的花名册人员。`],
+          notes: [`Canonical name ${canonicalName} was not found in the roster.`],
         });
         continue;
       }
-
-      if (candidates.length > 1) {
-        changes.push({
-          rowIndex,
-          action: 'reject',
-          zoomName: nickname,
-          notes: [`姓名 ${canonicalName} 匹配到多位花名册人员，请改用 ID。`],
-        });
-        continue;
-      }
-
-      resolvedPerson = candidates[0];
     }
 
     const nextRecord: AliasMapping = {
@@ -325,7 +340,7 @@ export function previewAliasImport(args: {
           zoomName: nickname,
           before: toPreviewRecord(existing, rosterById),
           after: toPreviewRecord(nextRecord, rosterById),
-          notes: ['当前行没有产生任何实际变更。'],
+          notes: ['This row does not produce any actual change.'],
         });
         continue;
       }
@@ -357,13 +372,13 @@ export function previewAliasImport(args: {
       id: existing?.id,
       record: nextRecord,
     });
-    existingByNickname.set(normalizedNickname, nextRecord);
+    workingAliases.set(normalizedNickname, nextRecord);
   }
 
-  const commitPlan =
+  const commitPlan: AliasImportCommitPlan | undefined =
     operations.length > 0
       ? {
-          kind: 'aliases' as const,
+          kind: 'aliases',
           operations,
           importedCount: operations.length,
         }

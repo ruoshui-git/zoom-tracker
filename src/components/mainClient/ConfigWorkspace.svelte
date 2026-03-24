@@ -21,6 +21,7 @@
     deleteRosterPeopleByIds,
     meetingProfilesQuery,
     rosterPeopleQuery,
+    saveRosterPersonEntry,
   } from '../../lib/repository';
 
   type PreviewChange = ConfigImportPreviewResult['changes'][number];
@@ -56,6 +57,12 @@
   let rosterAttendanceLevelFilter = $state('');
   let rosterActiveFilter = $state('');
   let selectedRosterIds = $state<number[]>([]);
+  let editingRosterId = $state<number | null>(null);
+  let rosterDraftCanonicalName = $state('');
+  let rosterDraftPinyin = $state('');
+  let rosterDraftGroup = $state('');
+  let rosterDraftAttendanceLevel = $state('');
+  let rosterDraftActive = $state(true);
   let pendingDeletePerson = $state<RosterPerson | null>(null);
   let pendingDeleteAliasCount = $state(0);
   let pendingBulkDeleteAliasCount = $state(0);
@@ -323,6 +330,54 @@
     return selectedRosterIds.includes(personId);
   }
 
+  function resetRosterEditor() {
+    editingRosterId = null;
+    rosterDraftCanonicalName = '';
+    rosterDraftPinyin = '';
+    rosterDraftGroup = '';
+    rosterDraftAttendanceLevel = '';
+    rosterDraftActive = true;
+  }
+
+  function startEditingRoster(person: RosterPerson) {
+    editingRosterId = person.personId;
+    rosterDraftCanonicalName = person.canonicalName;
+    rosterDraftPinyin = person.pinyin;
+    rosterDraftGroup = person.group;
+    rosterDraftAttendanceLevel = person.attendanceLevel;
+    rosterDraftActive = person.active;
+  }
+
+  async function saveRosterDraft() {
+    if (editingRosterId === null) {
+      return;
+    }
+
+    isBusy = true;
+    errorMessage = '';
+    statusMessage = '';
+
+    try {
+      await saveRosterPersonEntry({
+        personId: editingRosterId,
+        canonicalName: rosterDraftCanonicalName,
+        pinyin: rosterDraftPinyin,
+        group: rosterDraftGroup,
+        attendanceLevel: rosterDraftAttendanceLevel,
+        active: rosterDraftActive,
+      });
+      statusMessage = t('花名册已更新。', 'Roster row updated.');
+      resetRosterEditor();
+    } catch (error) {
+      console.error(error);
+      errorMessage = `${t('保存失败：', 'Save failed: ')}${
+        error instanceof Error ? error.message : String(error)
+      }`;
+    } finally {
+      isBusy = false;
+    }
+  }
+
   function toggleSelection(personId: number, checked = false) {
     if (checked) {
       selectedRosterIds = [...new Set([...selectedRosterIds, personId])];
@@ -366,6 +421,9 @@
       const personId = pendingDeletePerson.personId;
       const result = await deleteRosterPeopleByIds([personId]);
       selectedRosterIds = selectedRosterIds.filter((id) => id !== personId);
+      if (editingRosterId === personId) {
+        resetRosterEditor();
+      }
       statusMessage = t(
         `已删除 ${result.deletedRosterCount} 位花名册人员，并级联删除 ${result.deletedAliasCount} 条 Zoom 名称与实名匹配。`,
         `Deleted ${result.deletedRosterCount} roster person and cascaded ${result.deletedAliasCount} Zoom Name Matching row(s).`
@@ -405,6 +463,12 @@
 
     try {
       const result = await deleteRosterPeopleByIds(selectedRosterIds);
+      if (
+        editingRosterId !== null &&
+        selectedRosterIds.includes(editingRosterId)
+      ) {
+        resetRosterEditor();
+      }
       statusMessage = t(
         `已删除 ${result.deletedRosterCount} 位花名册人员，并级联删除 ${result.deletedAliasCount} 条 Zoom 名称与实名匹配。`,
         `Deleted ${result.deletedRosterCount} roster people and cascaded ${result.deletedAliasCount} Zoom Name Matching row(s).`
@@ -563,7 +627,7 @@
           <tbody>
             {#if filteredRoster.length > 0}
               {#each filteredRoster as person}
-                <tr>
+                <tr class:editing-row={editingRosterId === person.personId}>
                   <td>
                     <input
                       type="checkbox"
@@ -576,12 +640,41 @@
                     />
                   </td>
                   <td>{person.personId}</td>
-                  <td>{person.canonicalName}</td>
-                  <td>{person.pinyin}</td>
+                  <td>
+                    {#if editingRosterId === person.personId}
+                      <input
+                        bind:value={rosterDraftCanonicalName}
+                        type="text"
+                        disabled={isBusy}
+                        placeholder={t('姓名', 'Canonical Name')}
+                      />
+                    {:else}
+                      {person.canonicalName}
+                    {/if}
+                  </td>
+                  <td>
+                    {#if editingRosterId === person.personId}
+                      <input
+                        bind:value={rosterDraftPinyin}
+                        type="text"
+                        disabled={isBusy}
+                        placeholder={t('空白时自动生成', 'Auto-generate if blank')}
+                      />
+                    {:else}
+                      {person.pinyin}
+                    {/if}
+                  </td>
                   <td>{person.group || '—'}</td>
                   <td>{person.attendanceLevel || '—'}</td>
                   <td>{person.active ? t('是', 'Yes') : t('否', 'No')}</td>
                   <td class="action-cell">
+                    <button
+                      type="button"
+                      onclick={() => startEditingRoster(person)}
+                      disabled={isBusy}
+                    >
+                      {t('编辑', 'Edit')}
+                    </button>
                     <button
                       type="button"
                       class="danger-button"
@@ -592,6 +685,63 @@
                     </button>
                   </td>
                 </tr>
+                {#if editingRosterId === person.personId}
+                  <tr class="inline-editor-row">
+                    <td colspan="8">
+                      <div class="inline-editor-grid">
+                        <input
+                          bind:value={rosterDraftCanonicalName}
+                          type="text"
+                          disabled={isBusy}
+                          placeholder={t('姓名', 'Canonical Name')}
+                        />
+                        <input
+                          bind:value={rosterDraftPinyin}
+                          type="text"
+                          disabled={isBusy}
+                          placeholder={t('空白时自动生成', 'Auto-generate if blank')}
+                        />
+                        <input
+                          bind:value={rosterDraftGroup}
+                          type="text"
+                          disabled={isBusy}
+                          placeholder={t('分组', 'Group')}
+                        />
+                        <input
+                          bind:value={rosterDraftAttendanceLevel}
+                          type="text"
+                          disabled={isBusy}
+                          placeholder={t('出席层级', 'Attendance Level')}
+                        />
+                        <label class="inline-toggle">
+                          <input
+                            bind:checked={rosterDraftActive}
+                            type="checkbox"
+                            disabled={isBusy}
+                          />
+                          <span>{rosterDraftActive ? t('启用', 'Active') : t('停用', 'Inactive')}</span>
+                        </label>
+                        <div class="action-cell">
+                          <button
+                            type="button"
+                            class="primary-button"
+                            onclick={saveRosterDraft}
+                            disabled={isBusy || !rosterDraftCanonicalName.trim()}
+                          >
+                            {t('保存', 'Save')}
+                          </button>
+                          <button
+                            type="button"
+                            onclick={resetRosterEditor}
+                            disabled={isBusy}
+                          >
+                            {t('取消', 'Cancel')}
+                          </button>
+                        </div>
+                      </div>
+                    </td>
+                  </tr>
+                {/if}
               {/each}
             {:else}
               <tr>
@@ -1169,10 +1319,47 @@
     font-weight: 600;
   }
 
+  .panel-summary::after {
+    content: '▾';
+    color: #667085;
+    margin-left: auto;
+    transition: transform 0.18s ease;
+  }
+
+  details:not([open]) > .panel-summary::after {
+    transform: rotate(-90deg);
+  }
+
+  .panel-summary::-webkit-details-marker {
+    display: none;
+  }
+
   .action-cell {
     display: flex;
     gap: 0.5rem;
     flex-wrap: wrap;
+  }
+
+  .editing-row {
+    background: #f8fbff;
+  }
+
+  .inline-editor-row td {
+    background: #f8fbff;
+  }
+
+  .inline-editor-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 0.75rem;
+    align-items: center;
+  }
+
+  .inline-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 2.5rem;
   }
 
   .status-message {
