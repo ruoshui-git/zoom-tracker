@@ -7,6 +7,37 @@ The app is **not** intended to be the only permanent source of truth. Dexie/Inde
 
 Current development can optimize for a clean-slate fresh install. The app is not in production yet, so temporary compatibility breaks inside the repo are acceptable as long as the current implementation works correctly from a fresh install and the older code can still serve as reference when needed.
 
+
+## Export / Import Formats
+
+### Config Files
+
+**`roster.csv`**
+- Chinese headers by default (bilingual support)
+- Supported headers: `id`, `canonicalName/姓名`, `pinyin/拼音`, `group/分组`, `attendanceLevel/出席层级`, `active/启用`, `delete/删除`
+- Export columns: `id`, `canonicalName/姓名`, `pinyin/拼音`, `group/分组`, `attendanceLevel/出席层级`, `active/启用`, `delete/删除`
+- Import rules:
+  - `id`: Positive integer. If provided, updates existing person. If omitted, auto-generates new ID
+  - `canonicalName/姓名`: Required when adding new person. Must be unique across roster and aliases
+  - `pinyin/拼音`: Optional, auto-generated from canonical name if blank
+  - `delete/删除`: Boolean (true/false/yes/no/1/0/是/否). If true, deletes person and cascades to aliases
+
+**`zoom-name-matching.csv`** (alias mapping)
+- Chinese headers by default (bilingual support)
+- Supported headers: `id`, `canonicalName/姓名`, `nickname/用户名`, `delete/删除`, `lastUsed/最后使用时间`
+- Export columns: `id`, `canonicalName/姓名`, `nickname/用户名`, `delete/删除`, `lastUsed/最后使用时间`
+- Import rules:
+  - `nickname/用户名`: Required, must be unique across all aliases, cannot conflict with canonical names
+  - `id` or `canonicalName/姓名`: One required to resolve roster person
+  - `delete/删除`: Boolean. If true, deletes the alias mapping
+  - Aliases cannot collide with canonical names (normalized comparison)
+
+**`meeting-profiles.json`**
+- English internal keys
+- Imported/exported as portable config
+- Contains array of `MeetingProfile` objects
+
+
 ## Current Progress
 The app has been migrated from a legacy localStorage-based tracker to a modern Dexie/IndexedDB-centered architecture with live dashboards and comprehensive archive management.
 
@@ -125,48 +156,122 @@ The product should be organized around four surfaces:
   - Once privilege is gained and page reload happens, tracking can start from that moment
 
 ## Current Repo Snapshot
-- Svelte + TypeScript frontend
+- Svelte + TypeScript frontend with Svelte 5 runes (`$state`, `$derived`, `$effect`)
 - Zoom App SDK integration in [src/App.svelte](src/App.svelte)
 - Meeting view in [src/components/meeting/Meeting.svelte](src/components/meeting/Meeting.svelte)
 - Dedicated live meeting dashboard in [src/components/meeting/LiveSessionDashboard.svelte](src/components/meeting/LiveSessionDashboard.svelte)
 - Main client archive view in [src/components/mainClient/Client.svelte](src/components/mainClient/Client.svelte)
-- Dexie DB currently in [src/database/db.ts](src/database/db.ts)
-- Shared session/archive logic currently centered on [src/lib/repository.ts](src/lib/repository.ts) and [src/lib/session-engine.ts](src/lib/session-engine.ts)
-- Shared Chinese session labels now live in [src/lib/session-labels.ts](src/lib/session-labels.ts)
-- [src/stores/zoom.ts](src/stores/zoom.ts) now mainly holds `userRole`
-- Manual snapshots are handled by the new Meeting session controls in [src/components/meeting/Meeting.svelte](src/components/meeting/Meeting.svelte)
-- Active-speaker timeline has been removed from the core product path and no longer gets captured
+- Dexie DB in [src/database/db.ts](src/database/db.ts)
+- Shared session/archive logic in [src/lib/repository.ts](src/lib/repository.ts) and [src/lib/session-engine.ts](src/lib/session-engine.ts)
+- Chinese session labels in [src/lib/session-labels.ts](src/lib/session-labels.ts)
+- [src/stores/zoom.ts](src/stores/zoom.ts) holds `userRole`
+- Manual snapshots handled in [src/components/meeting/Meeting.svelte](src/components/meeting/Meeting.svelte)
+- Active-speaker timeline removed from core product
+- **Config workspaces**:
+  - Roster management: [src/components/mainClient/ConfigWorkspace.svelte](src/components/mainClient/ConfigWorkspace.svelte)
+  - Alias batch review: [src/components/mainClient/AliasBatchWorkspace.svelte](src/components/mainClient/AliasBatchWorkspace.svelte)
+  - Archive analytics: [src/components/mainClient/ArchiveAnalyticsWorkspace.svelte](src/components/mainClient/ArchiveAnalyticsWorkspace.svelte)
+- **Import/Export**:
+  - Roster import: [src/lib/roster-import.ts](src/lib/roster-import.ts)
+  - Alias import: [src/lib/alias-import.ts](src/lib/alias-import.ts)
+  - Name validation rules: [src/lib/config-name-rules.ts](src/lib/config-name-rules.ts)
+- **Frontend architecture**: [src/lib/new-app/contracts.ts](src/lib/new-app/contracts.ts) defines workspace contracts
 
-## Target Data Model
-Introduce a new app-side model roughly like this:
+## Current Data Model (Implemented)
 
-### Config
-- `RosterPerson`
-  - `personId`
-  - `canonicalName`
-  - `canonicalPinyin`
-  - `subgroup`
-  - `attendanceTier`
-  - `active`
-  - optional `provisional`
-- `AliasMapping`
-  - `zoomName`
-  - `personId`
-  - `source`
-  - `notes`
-  - `createdAt`
-  - `lastUsedAt`
-- `MeetingProfile`
-  - `id`
-  - `name`
-  - `description`
-  - `includedSubgroups[]`
-  - `includedAttendanceTiers[]`
-  - `lateAfterMinutes`
-  - `returnWindowMinutes`
-  - `meetingIds[]`
-  - `topicKeywords[]`
-  - `active`
+### Config Models (in [src/lib/models.ts](src/lib/models.ts))
+
+**`RosterPerson`**
+```typescript
+{
+  personId: number;           // Auto-incremented integer ID
+  canonicalName: string;      // Unique canonical name (Chinese)
+  pinyin: string;             // Pinyin (auto-generated or manual)
+  group: string;              // Group/subgroup (e.g., "美国 - 加州")
+  attendanceLevel: string;    // "1" (regular), "2" (infrequent), "3" (super infrequent)
+  active: boolean;            // Whether person is active in roster
+  provisional?: boolean;      // Provisional entry (added during meeting)
+  createdAt: string;          // ISO timestamp
+  updatedAt: string;          // ISO timestamp
+}
+```
+
+**`AliasMapping`**
+```typescript
+{
+  id?: number;                // Auto-incremented ID
+  zoomName: string;           // Unique Zoom display name
+  personId: number;           // FK to RosterPerson.personId
+  notes: string;              // Optional notes
+  lastUsedAt?: string;        // ISO timestamp of last use
+}
+```
+
+**`MeetingProfile`**
+```typescript
+{
+  id: string;                 // String ID (e.g., "default-all")
+  name: string;               // Profile name (Chinese)
+  description?: string;       // Optional description
+  includedSubgroups: string[]; // Group patterns to include (supports wildcards)
+  includedAttendanceTiers: string[]; // Attendance levels to include
+  lateAfterMinutes: number;   // Minutes before marking as late (default: 10)
+  returnWindowMinutes: number; // Minutes to allow return before marking as returned (default: 8)
+  meetingIds: string[];       // Zoom meeting IDs associated with profile
+  topicKeywords: string[];    // Meeting topic keywords for auto-detection
+  active: boolean;            // Whether profile is active
+}
+```
+
+### Session Models
+
+**`SessionRecord`**
+```typescript
+{
+  id?: number;                // Auto-incremented DB ID
+  sessionId: string;          // Zoom meeting session ID
+  startedAt: string;          // ISO timestamp
+  endedAt?: string;           // ISO timestamp
+  isActive: boolean;          // Whether session is currently active
+  needsExport: boolean;       // Whether session needs to be exported
+  mode: 'generic' | 'roster'; // Attendance tracking mode
+  meetingUUID?: string;       // Zoom meeting UUID
+  meetingId?: string;         // Zoom meeting ID
+  meetingTopic?: string;      // Meeting topic/name
+  privilegeAcquiredAt: string; // When host/co-host privilege was acquired
+  guessedProfileId?: string;  // Auto-guessed profile ID
+  selectedProfileId?: string; // User-selected profile ID
+  rawEvents: SessionEvent[];  // Raw participant events
+  latestRoster: ZoomParticipantRecord[]; // Latest participant list
+  manualSnapshots: ManualSnapshot[]; // Manual participant snapshots
+  reconciliationDecisions: ReconciliationDecision[]; // User reconciliation choices
+  derivedRows: AttendanceRow[]; // Computed attendance rows
+  exportedAt?: string;        // ISO timestamp of export
+}
+```
+
+**`ManualSnapshot`**
+```typescript
+{
+  id: string;                 // Snapshot ID
+  timestamp: string;          // ISO timestamp
+  participants: SnapshotParticipant[];
+}
+```
+
+**`SnapshotParticipant`**
+```typescript
+{
+  participantUUID: string;
+  screenName: string;
+  screenNamePinyin: string;
+  role: string;
+  location: 'meeting' | 'waiting-room';
+  matchedPersonId?: number;
+  matchedCanonicalName?: string;
+  matchStatus: MatchStatus;   // 'matched' | 'unmatched' | 'guest' | 'split' | 'ambiguous'
+}
+```
 
 ### Session
 - `SessionRecord`
@@ -204,31 +309,6 @@ Introduce a new app-side model roughly like this:
   - `matchStatus`
 
 ## Export / Import Formats
-### Config Files
-- `roster.csv`
-  - Chinese headers by default
-  - expected columns:
-    - `固定编号`
-    - `姓名`
-    - `拼音`
-    - `组别`
-    - `出席层级`
-    - `启用`
-- `alias-map.csv`
-  - Chinese headers by default
-  - expected columns:
-    - `Zoom名称`
-    - `固定编号`
-    - `来源`
-    - `备注`
-    - `创建时间`
-    - `最近使用时间`
-- `meeting-profiles.json`
-  - English internal keys
-  - imported/exported as portable config
-
-### Session Files
-- `session-<date>-<sessionId>.json`
   - canonical archive / re-import format
   - contains raw events, profile snapshot/id, reconciliation decisions, derived rows, manual snapshots
 - `session-<date>-<sessionId>.csv`
@@ -285,17 +365,45 @@ Introduce a new app-side model roughly like this:
 - The environment has been hitting `EPERM` errors when reading some binaries under `node_modules`, so verification commands may fail even when code changes are otherwise reasonable.
 
 ## Acceptance Checklist
-- Generic mode works with no roster
-- Roster mode shows only current-session guidance
-- Main Client can import roster / aliases / profiles before the meeting
-- Meeting Client sees cached config without new import
-- Manual snapshot button persists snapshots and exports them
-- Session JSON export/import works
-- Session summary CSV export works
-- Snapshot CSV export works
-- Alias decisions are reusable and exportable
-- Pinyin can be stored and corrected manually in roster
-- Active-speaker timeline has been removed from the active product path
+
+### Completed
+- ✅ Generic mode works with no roster
+- ✅ Roster mode shows only current-session guidance
+- ✅ Main Client can import roster / aliases / profiles before the meeting
+- ✅ Meeting Client sees cached config without new import
+- ✅ Manual snapshot button persists snapshots and exports them
+- ✅ Session JSON export/import works
+- ✅ Session summary CSV export works
+- ✅ Snapshot CSV export works
+- ✅ Alias decisions are reusable and exportable
+- ✅ Pinyin can be stored and corrected manually in roster
+- ✅ Active-speaker timeline has been removed from the active product path
+- ✅ Roster CSV import with preview/confirm workflow
+- ✅ Alias (zoom-name-matching) CSV import with preview/confirm workflow
+- ✅ Config bundle export (roster + aliases + profiles)
+- ✅ Multi-column filtering for roster and alias tables
+- ✅ Bulk delete for roster and alias entries
+- ✅ Cascading delete (roster person → aliases)
+- ✅ Name collision detection (canonical names and aliases must be unique)
+- ✅ Meeting Profile workspace (create/edit/import/manage profiles)
+- ✅ SlideOverPanel-based editors for roster, aliases, and profiles (replaced inline editing)
+
+### In Progress / TODO
+- 🔄 **Untested features requiring manual testing:**
+  - Roster editor SlideOverPanel (save/cancel flows)
+  - Alias editor SlideOverPanel (add/edit flows)
+  - Meeting Profile workspace (full CRUD operations)
+  - Meeting profile JSON import
+- 🔄 Meeting profile selection in Meeting Client
+- 🔄 Profile-based attendance filtering (by group and attendance level)
 
 ## Short Description For Another Agent
-This repo needs to move from a single localStorage-backed "tracker dump" into a Dexie-centered live dashboard + archive workflow. The user wants a Chinese-first Zoom host/co-host tool with two modes: generic (no roster) and roster-based. The key deliverables are config import/export, session export/import, live attendance statuses, reconciliation, and manual participant snapshots. Keep internal schema in English, user-facing CSV/UI in both English and Chinese, and do not redesign around Zoom app cross-instance messaging.
+This repo has a Dexie-centered live dashboard + archive workflow for Chinese-speaking Zoom meeting operators. The app supports two modes: generic (no roster) and roster-based. Key features include config import/export (roster CSV, alias CSV, profiles JSON), session export/import, live attendance statuses, reconciliation, and manual participant snapshots. The internal schema uses English keys, while user-facing CSV/UI uses Chinese-first bilingual labels.
+
+**Current Architecture:**
+- Svelte 5 with runes (`$state`, `$derived`, `$effect`)
+- Dexie/IndexedDB for local storage (isolated per webview)
+- Zoom postMessage API for cross-webview sync (Meeting ↔ Main Client)
+- Config workspaces: Roster Management, Alias Batch Review, Archive Analytics
+- Import system with preview/confirm workflow and validation rules
+- Meeting profiles determine attendance scope (groups + attendance levels)

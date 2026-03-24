@@ -47,6 +47,10 @@ const workspaceTitles: Record<NewAppWorkspaceId, { zh: string; en: string }> = {
     zh: '配置工作台',
     en: 'Config Workspace',
   },
+  'meeting-profiles': {
+    zh: '会议配置管理',
+    en: 'Meeting Profiles',
+  },
   'alias-batch-review': {
     zh: 'Zoom 名称与实名匹配',
     en: 'Zoom Name Matching',
@@ -65,6 +69,10 @@ const workspaceSummaries: Record<NewAppWorkspaceId, { zh: string; en: string }> 
   'config-management': {
     zh: '新的配置工作台骨架，预留给导入预览、差异确认和配置发布流程。',
     en: 'A config workspace shell for import preview, diff review, and config publishing flows.',
+  },
+  'meeting-profiles': {
+    zh: '会议配置管理，用于定义哪些分组和出席层级需要考勤。',
+    en: 'Manage meeting profiles to define which groups and attendance levels need tracking.',
   },
   'alias-batch-review': {
     zh: '管理 Zoom 用户名与实名之间的匹配关系，支持导入预览、筛选查看和批量清理。',

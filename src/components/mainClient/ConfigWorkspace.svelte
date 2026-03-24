@@ -1,5 +1,6 @@
 <script lang="ts">
   import ConfirmDialog from '../common/ConfirmDialog.svelte';
+  import SlideOverPanel from '../common/SlideOverPanel.svelte';
   import type {
     AliasMappingPreviewRecord,
     ConfigImportPreviewResult,
@@ -57,7 +58,8 @@
   let rosterAttendanceLevelFilter = $state('');
   let rosterActiveFilter = $state('');
   let selectedRosterIds = $state<number[]>([]);
-  let editingRosterId = $state<number | null>(null);
+  let editingRosterPerson = $state<RosterPerson | null>(null);
+  let isRosterEditorOpen = $state(false);
   let rosterDraftCanonicalName = $state('');
   let rosterDraftPinyin = $state('');
   let rosterDraftGroup = $state('');
@@ -331,7 +333,8 @@
   }
 
   function resetRosterEditor() {
-    editingRosterId = null;
+    editingRosterPerson = null;
+    isRosterEditorOpen = false;
     rosterDraftCanonicalName = '';
     rosterDraftPinyin = '';
     rosterDraftGroup = '';
@@ -340,16 +343,17 @@
   }
 
   function startEditingRoster(person: RosterPerson) {
-    editingRosterId = person.personId;
+    editingRosterPerson = person;
     rosterDraftCanonicalName = person.canonicalName;
     rosterDraftPinyin = person.pinyin;
     rosterDraftGroup = person.group;
     rosterDraftAttendanceLevel = person.attendanceLevel;
     rosterDraftActive = person.active;
+    isRosterEditorOpen = true;
   }
 
   async function saveRosterDraft() {
-    if (editingRosterId === null) {
+    if (editingRosterPerson === null) {
       return;
     }
 
@@ -359,7 +363,7 @@
 
     try {
       await saveRosterPersonEntry({
-        personId: editingRosterId,
+        personId: editingRosterPerson.personId,
         canonicalName: rosterDraftCanonicalName,
         pinyin: rosterDraftPinyin,
         group: rosterDraftGroup,
@@ -421,7 +425,7 @@
       const personId = pendingDeletePerson.personId;
       const result = await deleteRosterPeopleByIds([personId]);
       selectedRosterIds = selectedRosterIds.filter((id) => id !== personId);
-      if (editingRosterId === personId) {
+      if (editingRosterPerson?.personId === personId) {
         resetRosterEditor();
       }
       statusMessage = t(
@@ -464,8 +468,8 @@
     try {
       const result = await deleteRosterPeopleByIds(selectedRosterIds);
       if (
-        editingRosterId !== null &&
-        selectedRosterIds.includes(editingRosterId)
+        editingRosterPerson !== null &&
+        selectedRosterIds.includes(editingRosterPerson.personId)
       ) {
         resetRosterEditor();
       }
@@ -627,7 +631,7 @@
           <tbody>
             {#if filteredRoster.length > 0}
               {#each filteredRoster as person}
-                <tr class:editing-row={editingRosterId === person.personId}>
+                <tr>
                   <td>
                     <input
                       type="checkbox"
@@ -640,30 +644,8 @@
                     />
                   </td>
                   <td>{person.personId}</td>
-                  <td>
-                    {#if editingRosterId === person.personId}
-                      <input
-                        bind:value={rosterDraftCanonicalName}
-                        type="text"
-                        disabled={isBusy}
-                        placeholder={t('姓名', 'Canonical Name')}
-                      />
-                    {:else}
-                      {person.canonicalName}
-                    {/if}
-                  </td>
-                  <td>
-                    {#if editingRosterId === person.personId}
-                      <input
-                        bind:value={rosterDraftPinyin}
-                        type="text"
-                        disabled={isBusy}
-                        placeholder={t('空白时自动生成', 'Auto-generate if blank')}
-                      />
-                    {:else}
-                      {person.pinyin}
-                    {/if}
-                  </td>
+                  <td>{person.canonicalName}</td>
+                  <td>{person.pinyin}</td>
                   <td>{person.group || '—'}</td>
                   <td>{person.attendanceLevel || '—'}</td>
                   <td>{person.active ? t('是', 'Yes') : t('否', 'No')}</td>
@@ -685,63 +667,6 @@
                     </button>
                   </td>
                 </tr>
-                {#if editingRosterId === person.personId}
-                  <tr class="inline-editor-row">
-                    <td colspan="8">
-                      <div class="inline-editor-grid">
-                        <input
-                          bind:value={rosterDraftCanonicalName}
-                          type="text"
-                          disabled={isBusy}
-                          placeholder={t('姓名', 'Canonical Name')}
-                        />
-                        <input
-                          bind:value={rosterDraftPinyin}
-                          type="text"
-                          disabled={isBusy}
-                          placeholder={t('空白时自动生成', 'Auto-generate if blank')}
-                        />
-                        <input
-                          bind:value={rosterDraftGroup}
-                          type="text"
-                          disabled={isBusy}
-                          placeholder={t('分组', 'Group')}
-                        />
-                        <input
-                          bind:value={rosterDraftAttendanceLevel}
-                          type="text"
-                          disabled={isBusy}
-                          placeholder={t('出席层级', 'Attendance Level')}
-                        />
-                        <label class="inline-toggle">
-                          <input
-                            bind:checked={rosterDraftActive}
-                            type="checkbox"
-                            disabled={isBusy}
-                          />
-                          <span>{rosterDraftActive ? t('启用', 'Active') : t('停用', 'Inactive')}</span>
-                        </label>
-                        <div class="action-cell">
-                          <button
-                            type="button"
-                            class="primary-button"
-                            onclick={saveRosterDraft}
-                            disabled={isBusy || !rosterDraftCanonicalName.trim()}
-                          >
-                            {t('保存', 'Save')}
-                          </button>
-                          <button
-                            type="button"
-                            onclick={resetRosterEditor}
-                            disabled={isBusy}
-                          >
-                            {t('取消', 'Cancel')}
-                          </button>
-                        </div>
-                      </div>
-                    </td>
-                  </tr>
-                {/if}
               {/each}
             {:else}
               <tr>
@@ -1014,6 +939,123 @@
     <p class="error-message">{errorMessage}</p>
   {/if}
 </section>
+
+<SlideOverPanel
+  isOpen={isRosterEditorOpen}
+  title={t('编辑花名册人员', 'Edit Roster Person')}
+  onClose={resetRosterEditor}
+>
+  {#if editingRosterPerson}
+    <div class="editor-form">
+      <div class="form-header">
+        <h3>{t('基本信息', 'Basic Information')}</h3>
+        <p class="form-note">
+          {t('修改花名册人员的详细信息。', 'Edit detailed information for roster person.')}
+        </p>
+      </div>
+
+      <div class="form-grid">
+        <div class="form-field">
+          <label>
+            <span class="field-label">{t('ID', 'ID')}</span>
+            <input
+              type="text"
+              value={editingRosterPerson.personId}
+              disabled
+              class="disabled-input"
+            />
+          </label>
+        </div>
+
+        <div class="form-field full-width">
+          <label>
+            <span class="field-label">{t('姓名', 'Canonical Name')} *</span>
+            <input
+              bind:value={rosterDraftCanonicalName}
+              type="text"
+              disabled={isBusy}
+              placeholder={t('姓名', 'Canonical Name')}
+              required
+            />
+          </label>
+        </div>
+
+        <div class="form-field">
+          <label>
+            <span class="field-label">{t('拼音', 'Pinyin')}</span>
+            <input
+              bind:value={rosterDraftPinyin}
+              type="text"
+              disabled={isBusy}
+              placeholder={t('空白时自动生成', 'Auto-generate if blank')}
+            />
+          </label>
+        </div>
+
+        <div class="form-field">
+          <label>
+            <span class="field-label">{t('分组', 'Group')}</span>
+            <input
+              bind:value={rosterDraftGroup}
+              type="text"
+              disabled={isBusy}
+              placeholder={t('分组', 'Group')}
+            />
+          </label>
+        </div>
+
+        <div class="form-field">
+          <label>
+            <span class="field-label">{t('出席层级', 'Attendance Level')}</span>
+            <input
+              bind:value={rosterDraftAttendanceLevel}
+              type="text"
+              disabled={isBusy}
+              placeholder={t('例如：1, 2, 3', 'e.g., 1, 2, 3')}
+            />
+          </label>
+        </div>
+
+        <div class="form-field full-width">
+          <label class="checkbox-field">
+            <input
+              bind:checked={rosterDraftActive}
+              type="checkbox"
+              disabled={isBusy}
+            />
+            <span class="checkbox-label">{rosterDraftActive ? t('启用', 'Active') : t('停用', 'Inactive')}</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="form-actions">
+        <button
+          type="button"
+          class="btn-cancel"
+          onclick={resetRosterEditor}
+          disabled={isBusy}
+        >
+          {t('取消', 'Cancel')}
+        </button>
+        <button
+          type="button"
+          class="btn-primary"
+          onclick={saveRosterDraft}
+          disabled={isBusy || !rosterDraftCanonicalName.trim()}
+        >
+          {t('保存', 'Save')}
+        </button>
+      </div>
+
+      {#if statusMessage}
+        <p class="status-message">{statusMessage}</p>
+      {/if}
+      {#if errorMessage}
+        <p class="error-message">{errorMessage}</p>
+      {/if}
+    </div>
+  {/if}
+</SlideOverPanel>
 
 <ConfirmDialog
   isOpen={isSingleDeleteDialogOpen}
@@ -1338,6 +1380,116 @@
     display: flex;
     gap: 0.5rem;
     flex-wrap: wrap;
+  }
+
+  /* Editor Form Styles */
+  .editor-form {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+  }
+
+  .form-header {
+    padding-bottom: 1rem;
+    border-bottom: 1px solid #e5e7eb;
+  }
+
+  .form-header h3 {
+    margin: 0 0 0.5rem;
+    font-size: 1.125rem;
+    font-weight: 600;
+    color: #1f2937;
+  }
+
+  .form-note {
+    margin: 0;
+    color: #667085;
+    font-size: 0.875rem;
+  }
+
+  .form-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 1rem;
+  }
+
+  .form-field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+  }
+
+  .form-field.full-width {
+    grid-column: 1 / -1;
+  }
+
+  .field-label {
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: #374151;
+  }
+
+  .disabled-input {
+    background: #f3f4f6;
+    color: #6b7280;
+    cursor: not-allowed;
+  }
+
+  .checkbox-field {
+    flex-direction: row;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.75rem;
+    border: 1px solid #e5e7eb;
+    border-radius: 6px;
+    background: #f9fafb;
+  }
+
+  .checkbox-label {
+    font-size: 0.875rem;
+    color: #374151;
+  }
+
+  .form-actions {
+    display: flex;
+    gap: 0.75rem;
+    justify-content: flex-end;
+    padding-top: 1rem;
+    border-top: 1px solid #e5e7eb;
+  }
+
+  .btn-primary {
+    padding: 0.5rem 1rem;
+    border-radius: 6px;
+    border: 1px solid #0b5cab;
+    background: #0b5cab;
+    color: #ffffff;
+    font-size: 0.875rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s ease;
+  }
+
+  .btn-primary:hover {
+    background: #0a4a8a;
+    border-color: #0a4a8a;
+  }
+
+  .btn-cancel {
+    padding: 0.5rem 1rem;
+    border-radius: 6px;
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    color: #1f2937;
+    font-size: 0.875rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s ease;
+  }
+
+  .btn-cancel:hover {
+    background: #f3f4f6;
+    border-color: #9ca3af;
   }
 
   .editing-row {

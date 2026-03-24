@@ -1,6 +1,7 @@
 <script lang="ts">
   import { DateTime } from 'luxon';
   import ConfirmDialog from '../common/ConfirmDialog.svelte';
+  import SlideOverPanel from '../common/SlideOverPanel.svelte';
   import type {
     AliasImportCommitPlan,
     AliasImportPreviewChange,
@@ -62,7 +63,8 @@
   let isSingleDeleteDialogOpen = $state(false);
   let isBulkDeleteDialogOpen = $state(false);
 
-  let editingAliasId = $state<number | null>(null);
+  let editingAlias = $state<AliasMapping | null>(null);
+  let isAliasEditorOpen = $state(false);
   let aliasDraftZoomName = $state('');
   let aliasDraftPersonId = $state('');
   let aliasDraftNotes = $state('');
@@ -154,17 +156,19 @@
   }
 
   function resetAliasEditor() {
-    editingAliasId = null;
+    editingAlias = null;
+    isAliasEditorOpen = false;
     aliasDraftZoomName = '';
     aliasDraftPersonId = '';
     aliasDraftNotes = '';
   }
 
   function startEditingAlias(alias: AliasMapping) {
-    editingAliasId = alias.id ?? null;
+    editingAlias = alias;
     aliasDraftZoomName = alias.zoomName;
     aliasDraftPersonId = String(alias.personId);
     aliasDraftNotes = alias.notes;
+    isAliasEditorOpen = true;
   }
 
   async function saveAliasDraft() {
@@ -174,13 +178,13 @@
 
     try {
       await saveAliasMappingEntry({
-        id: editingAliasId ?? undefined,
+        id: editingAlias?.id ?? undefined,
         zoomName: aliasDraftZoomName,
         personId: Number(aliasDraftPersonId),
         notes: aliasDraftNotes,
       });
       statusMessage =
-        editingAliasId === null
+        editingAlias === null
           ? t('已新增 Zoom 名称与实名匹配。', 'Zoom Name Matching row added.')
           : t(
               '已更新 Zoom 名称与实名匹配。',
@@ -338,7 +342,7 @@
         '已删除 Zoom 名称与实名匹配。',
         'Zoom Name Matching row deleted.'
       );
-      if (editingAliasId === pendingDeleteAlias.id) {
+      if (editingAlias?.id === pendingDeleteAlias.id) {
         resetAliasEditor();
       }
     } catch (error) {
@@ -375,8 +379,9 @@
         `Deleted ${deletedCount} Zoom Name Matching row(s).`
       );
       if (
-        editingAliasId !== null &&
-        selectedAliasIds.includes(editingAliasId)
+        editingAlias !== null &&
+        editingAlias.id !== undefined &&
+        selectedAliasIds.includes(editingAlias.id)
       ) {
         resetAliasEditor();
       }
@@ -541,7 +546,7 @@
           <tbody>
             {#if filteredAliases.length > 0}
               {#each filteredAliases as alias}
-                <tr class:editing-row={editingAliasId === alias.id}>
+                <tr>
                   <td>
                     <input
                       type="checkbox"
@@ -576,51 +581,6 @@
                     </button>
                   </td>
                 </tr>
-                {#if editingAliasId === alias.id}
-                  <tr class="inline-editor-row">
-                    <td colspan="7">
-                      <div class="inline-editor-grid">
-                        <input
-                          type="text"
-                          bind:value={aliasDraftZoomName}
-                          placeholder={t('Zoom 用户名', 'Zoom nickname')}
-                          disabled={isBusy}
-                        />
-                        <select bind:value={aliasDraftPersonId} disabled={isBusy}>
-                          <option value="">{t('选择对应人员', 'Select roster person')}</option>
-                          {#each $rosterPeople ?? [] as person}
-                            <option value={person.personId}
-                              >{person.personId} · {person.canonicalName}</option
-                            >
-                          {/each}
-                        </select>
-                        <input
-                          type="text"
-                          bind:value={aliasDraftNotes}
-                          placeholder={t('备注（可选）', 'Notes (optional)')}
-                          disabled={isBusy}
-                        />
-                        <div class="action-cell">
-                          <button
-                            type="button"
-                            class="primary-button"
-                            onclick={saveAliasDraft}
-                            disabled={isBusy || !aliasDraftZoomName.trim() || !aliasDraftPersonId}
-                          >
-                            {t('保存', 'Save')}
-                          </button>
-                          <button
-                            type="button"
-                            onclick={resetAliasEditor}
-                            disabled={isBusy}
-                          >
-                            {t('取消', 'Cancel')}
-                          </button>
-                        </div>
-                      </div>
-                    </td>
-                  </tr>
-                {/if}
               {/each}
             {:else}
               <tr>
@@ -649,42 +609,18 @@
           )}
         </p>
       </div>
-      {#if editingAliasId !== null}
-        <button type="button" onclick={resetAliasEditor} disabled={isBusy}
-          >{t('取消编辑', 'Cancel Edit')}</button
-        >
-      {/if}
-    </div>
-
-    <div class="editor-row">
-      <input
-        type="text"
-        bind:value={aliasDraftZoomName}
-        placeholder={t('Zoom 用户名', 'Zoom nickname')}
-        disabled={isBusy}
-      />
-      <select bind:value={aliasDraftPersonId} disabled={isBusy}>
-        <option value="">{t('选择对应人员', 'Select roster person')}</option>
-        {#each $rosterPeople ?? [] as person}
-          <option value={person.personId}
-            >{person.personId} · {person.canonicalName}</option
-          >
-        {/each}
-      </select>
-      <input
-        type="text"
-        bind:value={aliasDraftNotes}
-        placeholder={t('备注（可选）', 'Notes (optional)')}
-        disabled={isBusy}
-      />
       <button
         type="button"
-        onclick={saveAliasDraft}
-        disabled={isBusy || !aliasDraftZoomName.trim() || !aliasDraftPersonId}
+        onclick={() => {
+          editingAlias = null;
+          aliasDraftZoomName = '';
+          aliasDraftPersonId = '';
+          aliasDraftNotes = '';
+          isAliasEditorOpen = true;
+        }}
+        disabled={isBusy}
       >
-        {editingAliasId === null
-          ? t('新增匹配', 'Add Matching')
-          : t('保存修改', 'Save Changes')}
+        {t('新增匹配', 'Add Matching')}
       </button>
     </div>
   </section>
@@ -883,6 +819,90 @@
     <p class="error-message">{errorMessage}</p>
   {/if}
 </section>
+
+<SlideOverPanel
+  isOpen={isAliasEditorOpen}
+  title={editingAlias ? t('编辑 Zoom 名称与实名匹配', 'Edit Zoom Name Matching') : t('新增 Zoom 名称与实名匹配', 'Add Zoom Name Matching')}
+  onClose={resetAliasEditor}
+>
+  <div class="editor-form">
+    <div class="form-header">
+      <h3>{editingAlias ? t('基本信息', 'Basic Information') : t('新增匹配', 'Add Matching')}</h3>
+      <p class="form-note">
+        {editingAlias
+          ? t('修改 Zoom 名称与实名的匹配关系。', 'Edit the Zoom name to canonical name matching.')
+          : t('创建新的 Zoom 名称与实名匹配。', 'Create a new Zoom name to canonical name matching.')}
+      </p>
+    </div>
+
+    <div class="form-grid">
+      <div class="form-field full-width">
+        <label>
+          <span class="field-label">{t('Zoom 用户名', 'Zoom Nickname')} *</span>
+          <input
+            bind:value={aliasDraftZoomName}
+            type="text"
+            disabled={isBusy}
+            placeholder={t('Zoom 用户名', 'Zoom nickname')}
+            required
+          />
+        </label>
+      </div>
+
+      <div class="form-field full-width">
+        <label>
+          <span class="field-label">{t('对应人员', 'Roster Person')} *</span>
+          <select bind:value={aliasDraftPersonId} disabled={isBusy}>
+            <option value="">{t('选择对应人员', 'Select roster person')}</option>
+            {#each $rosterPeople ?? [] as person}
+              <option value={person.personId}
+                >{person.personId} · {person.canonicalName}</option
+              >
+            {/each}
+          </select>
+        </label>
+      </div>
+
+      <div class="form-field full-width">
+        <label>
+          <span class="field-label">{t('备注', 'Notes')}</span>
+          <input
+            bind:value={aliasDraftNotes}
+            type="text"
+            disabled={isBusy}
+            placeholder={t('备注（可选）', 'Notes (optional)')}
+          />
+        </label>
+      </div>
+    </div>
+
+    <div class="form-actions">
+      <button
+        type="button"
+        class="btn-cancel"
+        onclick={resetAliasEditor}
+        disabled={isBusy}
+      >
+        {t('取消', 'Cancel')}
+      </button>
+      <button
+        type="button"
+        class="btn-primary"
+        onclick={saveAliasDraft}
+        disabled={isBusy || !aliasDraftZoomName.trim() || !aliasDraftPersonId}
+      >
+        {editingAlias ? t('保存', 'Save') : t('新增', 'Add')}
+      </button>
+    </div>
+
+    {#if statusMessage}
+      <p class="status-message">{statusMessage}</p>
+    {/if}
+    {#if errorMessage}
+      <p class="error-message">{errorMessage}</p>
+    {/if}
+  </div>
+</SlideOverPanel>
 
 <ConfirmDialog
   isOpen={isSingleDeleteDialogOpen}
@@ -1210,6 +1230,95 @@
     display: flex;
     gap: 0.5rem;
     flex-wrap: wrap;
+  }
+
+  /* Editor Form Styles */
+  .editor-form {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+  }
+
+  .form-header {
+    padding-bottom: 1rem;
+    border-bottom: 1px solid #e5e7eb;
+  }
+
+  .form-header h3 {
+    margin: 0 0 0.5rem;
+    font-size: 1.125rem;
+    font-weight: 600;
+    color: #1f2937;
+  }
+
+  .form-note {
+    margin: 0;
+    color: #667085;
+    font-size: 0.875rem;
+  }
+
+  .form-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 1rem;
+  }
+
+  .form-field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+  }
+
+  .form-field.full-width {
+    grid-column: 1 / -1;
+  }
+
+  .field-label {
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: #374151;
+  }
+
+  .form-actions {
+    display: flex;
+    gap: 0.75rem;
+    justify-content: flex-end;
+    padding-top: 1rem;
+    border-top: 1px solid #e5e7eb;
+  }
+
+  .btn-primary {
+    padding: 0.5rem 1rem;
+    border-radius: 6px;
+    border: 1px solid #0b5cab;
+    background: #0b5cab;
+    color: #ffffff;
+    font-size: 0.875rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s ease;
+  }
+
+  .btn-primary:hover {
+    background: #0a4a8a;
+    border-color: #0a4a8a;
+  }
+
+  .btn-cancel {
+    padding: 0.5rem 1rem;
+    border-radius: 6px;
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    color: #1f2937;
+    font-size: 0.875rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s ease;
+  }
+
+  .btn-cancel:hover {
+    background: #f3f4f6;
+    border-color: #9ca3af;
   }
 
   .empty-cell {

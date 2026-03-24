@@ -5,6 +5,7 @@ export type NewAppSurface = 'meeting' | 'client';
 export type NewAppWorkspaceId =
   | 'meeting-operations'
   | 'config-management'
+  | 'meeting-profiles'
   | 'alias-batch-review'
   | 'archive-analytics';
 
@@ -265,6 +266,19 @@ export const NEW_APP_VIEW_REGISTRY: NewAppViewRegistration[] = [
       'exportCurrentConfigBundle',
     ],
     requiredState: ['rosterPeople', 'aliasMappings', 'meetingProfiles', 'dirtyState'],
+  },
+  {
+    id: 'meeting-profiles',
+    title: '会议配置管理',
+    route: '/client/workspaces/profiles',
+    surface: 'client',
+    summary: '会议配置管理，用于定义哪些分组和出席层级需要考勤。',
+    requiredFunctions: [
+      'saveMeetingProfileEntry',
+      'deleteMeetingProfile',
+      'importMeetingProfiles',
+    ],
+    requiredState: ['meetingProfiles', 'dirtyState'],
   },
   {
     id: 'alias-batch-review',

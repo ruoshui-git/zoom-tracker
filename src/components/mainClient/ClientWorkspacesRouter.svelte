@@ -3,9 +3,11 @@
   import AliasBatchWorkspace from './AliasBatchWorkspace.svelte';
   import ArchiveAnalyticsWorkspace from './ArchiveAnalyticsWorkspace.svelte';
   import ConfigWorkspace from './ConfigWorkspace.svelte';
+  import MeetingProfileWorkspace from './MeetingProfileWorkspace.svelte';
 
   const routes = {
     '/config': ConfigWorkspace,
+    '/profiles': MeetingProfileWorkspace,
     '/aliases': AliasBatchWorkspace,
     '/analytics': ArchiveAnalyticsWorkspace,
   };

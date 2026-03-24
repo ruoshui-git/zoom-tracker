@@ -699,6 +699,50 @@ export async function deleteAliasMappingEntries(ids: number[]) {
   return uniqueIds.length;
 }
 
+export async function saveMeetingProfileEntry(args: {
+  id?: string;
+  name: string;
+  description?: string;
+  includedSubgroups: string[];
+  includedAttendanceTiers: string[];
+  lateAfterMinutes: number;
+  returnWindowMinutes: number;
+  meetingIds: string[];
+  topicKeywords: string[];
+  active: boolean;
+}) {
+  await db.meetingProfiles.put({
+    id: args.id || `profile-${Date.now()}`,
+    name: args.name,
+    description: args.description,
+    includedSubgroups: args.includedSubgroups,
+    includedAttendanceTiers: args.includedAttendanceTiers,
+    lateAfterMinutes: args.lateAfterMinutes,
+    returnWindowMinutes: args.returnWindowMinutes,
+    meetingIds: args.meetingIds,
+    topicKeywords: args.topicKeywords,
+    active: args.active,
+  });
+
+  await setDirtyState({ profiles: true });
+}
+
+export async function deleteMeetingProfile(id: string) {
+  await db.meetingProfiles.delete(id);
+  await setDirtyState({ profiles: true });
+}
+
+export async function deleteMeetingProfiles(ids: string[]) {
+  const uniqueIds = [...new Set(ids)].filter((id) => typeof id === 'string');
+  if (uniqueIds.length === 0) {
+    return 0;
+  }
+
+  await db.meetingProfiles.bulkDelete(uniqueIds);
+  await setDirtyState({ profiles: true });
+  return uniqueIds.length;
+}
+
 export async function deleteRosterPeopleByIds(personIds: number[]) {
   const uniquePersonIds = [...new Set(personIds)].filter((id) => Number.isInteger(id));
   if (uniquePersonIds.length === 0) {
