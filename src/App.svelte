@@ -5,7 +5,9 @@
 
   import { onMount } from 'svelte';
   import LanguageToggle from './components/common/LanguageToggle.svelte';
+  import Toast from './components/common/Toast.svelte';
   import { userRole } from './stores/zoom';
+  import { toast } from './stores/toast';
   import { pickText, uiLanguage } from './lib/i18n';
   import Meeting from './components/meeting/Meeting.svelte';
   import Install from './components/Install.svelte';
@@ -536,6 +538,8 @@
 </script>
 
 <main>
+  <Toast toasts={$toast} onDismiss={(id) => toast.dismiss(id)} />
+  
   <div class="app-header">
     <h1>{t('Zoom 考勤', 'Zoom Attendance')}</h1>
     <div class="header-actions">

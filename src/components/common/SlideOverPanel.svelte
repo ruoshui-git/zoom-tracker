@@ -29,6 +29,7 @@
   let isResizing = $state(false);
   let resizeStartX = 0;
   let resizeStartWidth = 0;
+  let justFinishedResizing = $state(false);
 
   // Sync panelWidth with initialWidth prop
   $effect(() => {
@@ -54,13 +55,25 @@
 
   function handleResizeEnd() {
     isResizing = false;
+    justFinishedResizing = true;
+    // Prevent backdrop click from closing panel immediately after resize
+    setTimeout(() => {
+      justFinishedResizing = false;
+    }, 100);
     document.removeEventListener('mousemove', handleResize);
     document.removeEventListener('mouseup', handleResizeEnd);
   }
 
   function handleBackdropClick(event: MouseEvent) {
-    if (isResizing) return;
+    if (isResizing || justFinishedResizing) return;
+    // Only close if clicking directly on backdrop (not panel content)
+    // and not during text selection
     if (event.target === event.currentTarget && onClose) {
+      // Don't close if text is being selected
+      const selection = window.getSelection();
+      if (selection && selection.toString().length > 0) {
+        return;
+      }
       onClose();
     }
   }

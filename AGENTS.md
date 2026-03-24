@@ -387,6 +387,14 @@ The product should be organized around four surfaces:
 - ✅ Name collision detection (canonical names and aliases must be unique)
 - ✅ Meeting Profile workspace (create/edit/import/manage profiles)
 - ✅ SlideOverPanel-based editors for roster, aliases, and profiles (replaced inline editing)
+- ✅ Special Participants list with bulk action controls (mute, video, waiting room, remove)
+- ✅ Raise Hand tracking with onReaction handler and save functionality
+- ✅ Blacklist auto-removal to waiting room
+- ✅ DataTable reusable component with bulk selection mode
+- ✅ Toast notification system with progress indicator and pause-on-hover
+- ✅ One-way sync model (config: Client→Meeting, sessions: Meeting→Client)
+- ✅ Session cleanup after successful sync
+- ✅ Heartbeat-based session end detection
 
 ### In Progress / TODO
 - 🔄 **Untested features requiring manual testing:**
@@ -394,26 +402,26 @@ The product should be organized around four surfaces:
   - Alias editor SlideOverPanel (add/edit flows)
   - Meeting Profile workspace (full CRUD operations)
   - Meeting profile JSON import
+  - Special Participants bulk actions (mute, video, waiting room, remove)
+  - Raise Hand tracking and save functionality
+  - Blacklist auto-removal
+  - DataTable component (all workspaces)
+  - Toast notifications (all workspaces)
 - 🔄 Meeting profile selection in Meeting Client
 - 🔄 Profile-based attendance filtering (by group and attendance level)
+- 🔄 Migrate remaining tables to DataTable (Alias, Profile, Analytics)
+- 🔄 Move import UI to SlideOverPanel (reduce clutter)
 
 ### Future Work (Live Meeting Admin Features)
-- 📋 **Special Participants (SP) list**
-  - Preconfigure SP names in meeting profile
-  - Use `toggleParticipantMediaAudio` to mute everyone except SP
-  - Use `toggleParticipantMediaVideo` to request video from everyone except SP
-  - Put everyone in WaitingRoom or remove non-video participants except SP
-- 📋 **Raise Hand tracking**
-  - Use `onReaction` handler to track participants raising hands
-  - Generate timestamped "Raise Hand List" on demand
-  - Save raise hand records with meeting data (similar to Manual Snapshot)
-- 📋 **Blacklist feature** (consideration)
-  - Check participant names against blacklist
-  - Remove/move to WaitingRoom blacklisted participants
 - 📋 **Sleepy participant detection** (consideration)
   - UI for flagging sleeping participants
   - Quick remove/waiting room action with photo capture
   - Disciplinary record keeping
+
+### Future Work (UX Improvements)
+- 📋 **Table row inline editing** - Re-enable for quick edits without opening panel
+- 📋 **Keyboard shortcuts** - For common bulk actions
+- 📋 **Export raise hand records** - As separate CSV or included in session export
 
 ### Future Work (Sync & Session Management)
 - 📋 **Improve data sync model**
@@ -433,6 +441,19 @@ This repo has a Dexie-centered live dashboard + archive workflow for Chinese-spe
 - Svelte 5 with runes (`$state`, `$derived`, `$effect`)
 - Dexie/IndexedDB for local storage (isolated per webview)
 - Zoom postMessage API for cross-webview sync (Meeting ↔ Main Client)
-- Config workspaces: Roster Management, Alias Batch Review, Archive Analytics
+- Config workspaces: Roster Management, Alias Batch Review, Meeting Profiles, Archive Analytics
 - Import system with preview/confirm workflow and validation rules
 - Meeting profiles determine attendance scope (groups + attendance levels)
+
+**Reusable Components:**
+- **DataTable** (`src/components/common/DataTable.svelte`): Reusable table with bulk selection, filtering, clickable rows, height-limited scrolling. Use for all data tables.
+- **Toast** (`src/components/common/Toast.svelte` + `src/stores/toast.ts`): Global notification system. Use `toast.success()`, `toast.error()`, `toast.info()`, `toast.warning()` for all user feedback. Auto-dismisses after 5s, pauses on hover, shows progress bar.
+- **SlideOverPanel** (`src/components/common/SlideOverPanel.svelte`): Slide-in panel for forms and details. Use for edit forms, import flows, and detail views.
+- **ConfirmDialog** (`src/components/common/ConfirmDialog.svelte`): Confirmation dialog for destructive actions.
+
+**Key Files:**
+- `src/lib/models.ts`: TypeScript interfaces for all data models
+- `src/lib/repository.ts`: Database operations and queries
+- `src/lib/dexie-sync.ts`: Sync serialization/deserialization helpers
+- `src/components/meeting/SpecialParticipantsPanel.svelte`: Live meeting admin controls
+- `src/stores/toast.ts`: Global toast notification store

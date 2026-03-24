@@ -1,6 +1,7 @@
 <script lang="ts">
   import ConfirmDialog from '../common/ConfirmDialog.svelte';
   import SlideOverPanel from '../common/SlideOverPanel.svelte';
+  import DataTable from '../common/DataTable.svelte';
   import type {
     AliasMappingPreviewRecord,
     ConfigImportPreviewResult,
@@ -16,6 +17,7 @@
   import { NEW_APP_VIEW_REGISTRY } from '../../lib/new-app/contracts';
   import { frontendArchitecture } from '../../lib/new-app/frontend-architecture';
   import { readTextFile } from '../../lib/file-transfer';
+  import { toast } from '../../stores/toast';
   import {
     aliasMappingsQuery,
     configDirtyStateQuery,
@@ -70,6 +72,13 @@
   let pendingBulkDeleteAliasCount = $state(0);
   let isSingleDeleteDialogOpen = $state(false);
   let isBulkDeleteDialogOpen = $state(false);
+  
+  // Bulk edit state
+  let isBulkEditMode = $state(false);
+  let isBulkEditOpen = $state(false);
+  let bulkEditGroup = $state('');
+  let bulkEditAttendanceLevel = $state('');
+  let bulkEditActive = $state<boolean | null>(null);
 
   function t(zh: string, en: string) {
     return pickText($uiLanguage, zh, en);
@@ -370,13 +379,13 @@
         attendanceLevel: rosterDraftAttendanceLevel,
         active: rosterDraftActive,
       });
-      statusMessage = t('花名册已更新。', 'Roster row updated.');
+      toast.success(t('花名册已更新。', 'Roster row updated.'));
       resetRosterEditor();
     } catch (error) {
       console.error(error);
-      errorMessage = `${t('保存失败：', 'Save failed: ')}${
+      toast.error(`${t('保存失败：', 'Save failed: ')}${
         error instanceof Error ? error.message : String(error)
-      }`;
+      }`);
     } finally {
       isBusy = false;
     }
@@ -428,15 +437,15 @@
       if (editingRosterPerson?.personId === personId) {
         resetRosterEditor();
       }
-      statusMessage = t(
+      toast.success(t(
         `已删除 ${result.deletedRosterCount} 位花名册人员，并级联删除 ${result.deletedAliasCount} 条 Zoom 名称与实名匹配。`,
         `Deleted ${result.deletedRosterCount} roster person and cascaded ${result.deletedAliasCount} Zoom Name Matching row(s).`
-      );
+      ));
     } catch (error) {
       console.error(error);
-      errorMessage = `${t('删除失败：', 'Delete failed: ')}${
+      toast.error(`${t('删除失败：', 'Delete failed: ')}${
         error instanceof Error ? error.message : String(error)
-      }`;
+      }`);
     } finally {
       isBusy = false;
       cancelSingleDelete();
@@ -473,19 +482,76 @@
       ) {
         resetRosterEditor();
       }
-      statusMessage = t(
+      toast.success(t(
         `已删除 ${result.deletedRosterCount} 位花名册人员，并级联删除 ${result.deletedAliasCount} 条 Zoom 名称与实名匹配。`,
         `Deleted ${result.deletedRosterCount} roster people and cascaded ${result.deletedAliasCount} Zoom Name Matching row(s).`
-      );
+      ));
       clearSelection();
     } catch (error) {
       console.error(error);
-      errorMessage = `${t('批量删除失败：', 'Bulk delete failed: ')}${
+      toast.error(`${t('批量删除失败：', 'Bulk delete failed: ')}${
         error instanceof Error ? error.message : String(error)
-      }`;
+      }`);
     } finally {
       isBusy = false;
       cancelBulkDelete();
+    }
+  }
+
+  function openBulkEditPanel() {
+    if (selectedRosterIds.length === 0) {
+      return;
+    }
+    bulkEditGroup = '';
+    bulkEditAttendanceLevel = '';
+    bulkEditActive = null;
+    isBulkEditOpen = true;
+  }
+
+  function closeBulkEditPanel() {
+    isBulkEditOpen = false;
+    bulkEditGroup = '';
+    bulkEditAttendanceLevel = '';
+    bulkEditActive = null;
+  }
+
+  async function confirmBulkEdit() {
+    isBusy = true;
+    errorMessage = '';
+    statusMessage = '';
+
+    try {
+      let updatedCount = 0;
+      for (const personId of selectedRosterIds) {
+        const person = $rosterPeople?.find((p) => p.personId === personId);
+        if (!person) continue;
+
+        const updates: any = {
+          personId: person.personId,
+          canonicalName: person.canonicalName,
+          pinyin: person.pinyin,
+          group: bulkEditGroup || person.group,
+          attendanceLevel: bulkEditAttendanceLevel || person.attendanceLevel,
+          active: bulkEditActive !== null ? bulkEditActive : person.active,
+        };
+
+        await saveRosterPersonEntry(updates);
+        updatedCount++;
+      }
+
+      toast.success(t(
+        `已批量更新 ${updatedCount} 位花名册人员。`,
+        `Bulk updated ${updatedCount} roster people.`
+      ));
+      closeBulkEditPanel();
+      clearSelection();
+    } catch (error) {
+      console.error(error);
+      toast.error(`${t('批量更新失败：', 'Bulk update failed: ')}${
+        error instanceof Error ? error.message : String(error)
+      }`);
+    } finally {
+      isBusy = false;
     }
   }
 </script>
@@ -544,143 +610,119 @@
       </p>
 
       <div class="selection-row">
-        <button
-          type="button"
-          onclick={selectFilteredRoster}
-          disabled={isBusy || filteredRoster.length === 0}
-        >
-          {t('选择当前筛选结果', 'Select Filtered')}
-        </button>
-        <button
-          type="button"
-          onclick={clearSelection}
-          disabled={isBusy || selectedRosterIds.length === 0}
-        >
-          {t('清空选择', 'Clear Selection')}
-        </button>
-        <button
-          type="button"
-          class="danger-button"
-          onclick={openBulkDeleteDialog}
-          disabled={isBusy || selectedRosterIds.length === 0}
-        >
-          {t('批量删除', 'Bulk Delete')} ({selectedRosterIds.length})
-        </button>
+        {#if isBulkEditMode || selectedRosterIds.length > 0}
+          <button
+            type="button"
+            class="btn-cancel"
+            onclick={() => { 
+              clearSelection();
+              isBulkEditMode = false;
+            }}
+          >
+            {t('退出批量模式', 'Exit Bulk Mode')}
+          </button>
+          <span class="selection-count">
+            {selectedRosterIds.length} {t('项已选择', 'selected')}
+          </span>
+          <button
+            type="button"
+            class="primary-button"
+            onclick={openBulkEditPanel}
+            disabled={isBusy || selectedRosterIds.length === 0}
+          >
+            {t('批量编辑', 'Bulk Edit')}
+          </button>
+          <button
+            type="button"
+            class="danger-button"
+            onclick={openBulkDeleteDialog}
+            disabled={isBusy || selectedRosterIds.length === 0}
+          >
+            {t('批量删除', 'Bulk Delete')}
+          </button>
+        {:else}
+          <button
+            type="button"
+            onclick={() => { isBulkEditMode = true; }}
+            disabled={isBusy || filteredRoster.length === 0}
+          >
+            {t('批量管理', 'Bulk Select')}
+          </button>
+        {/if}
       </div>
 
-      <div class="table-wrap roster-table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th scope="col">{t('选择', 'Select')}</th>
-              <th scope="col">{t('ID', 'ID')}</th>
-              <th scope="col">{t('姓名', 'Canonical Name')}</th>
-              <th scope="col">{t('拼音', 'Pinyin')}</th>
-              <th scope="col">{t('分组', 'Group')}</th>
-              <th scope="col">{t('出席层级', 'Attendance Level')}</th>
-              <th scope="col">{t('启用', 'Active')}</th>
-              <th scope="col">{t('操作', 'Actions')}</th>
-            </tr>
-            <tr class="filter-row">
-              <th></th>
-              <th
-                ><input
-                  bind:value={rosterIdFilter}
-                  type="text"
-                  placeholder={t('筛选 ID', 'Filter ID')}
-                /></th
-              >
-              <th
-                ><input
-                  bind:value={rosterCanonicalNameFilter}
-                  type="text"
-                  placeholder={t('筛选姓名', 'Filter name')}
-                /></th
-              >
-              <th
-                ><input
-                  bind:value={rosterPinyinFilter}
-                  type="text"
-                  placeholder={t('筛选拼音', 'Filter pinyin')}
-                /></th
-              >
-              <th
-                ><input
-                  bind:value={rosterGroupFilter}
-                  type="text"
-                  placeholder={t('筛选分组', 'Filter group')}
-                /></th
-              >
-              <th
-                ><input
-                  bind:value={rosterAttendanceLevelFilter}
-                  type="text"
-                  placeholder={t('筛选层级', 'Filter level')}
-                /></th
-              >
-              <th
-                ><input
-                  bind:value={rosterActiveFilter}
-                  type="text"
-                  placeholder={t('是/否', 'yes/no')}
-                /></th
-              >
-              <th></th>
-            </tr>
-          </thead>
-          <tbody>
-            {#if filteredRoster.length > 0}
-              {#each filteredRoster as person}
-                <tr>
-                  <td>
-                    <input
-                      type="checkbox"
-                      checked={isSelected(person.personId)}
-                      onchange={(event) =>
-                        toggleSelection(
-                          person.personId,
-                          (event.currentTarget as HTMLInputElement).checked
-                        )}
-                    />
-                  </td>
-                  <td>{person.personId}</td>
-                  <td>{person.canonicalName}</td>
-                  <td>{person.pinyin}</td>
-                  <td>{person.group || '—'}</td>
-                  <td>{person.attendanceLevel || '—'}</td>
-                  <td>{person.active ? t('是', 'Yes') : t('否', 'No')}</td>
-                  <td class="action-cell">
-                    <button
-                      type="button"
-                      onclick={() => startEditingRoster(person)}
-                      disabled={isBusy}
-                    >
-                      {t('编辑', 'Edit')}
-                    </button>
-                    <button
-                      type="button"
-                      class="danger-button"
-                      onclick={() => openSingleDeleteDialog(person)}
-                      disabled={isBusy}
-                    >
-                      {t('删除', 'Delete')}
-                    </button>
-                  </td>
-                </tr>
-              {/each}
-            {:else}
-              <tr>
-                <td colspan="8" class="empty-cell">
-                  {t(
-                    '当前筛选条件下没有花名册记录。若系统为空，导出时仍会生成只有表头的 CSV。',
-                    'No roster rows match the current filters. If the system is empty, export will still generate a CSV with headers only.'
-                  )}
-                </td>
-              </tr>
-            {/if}
-          </tbody>
-        </table>
-      </div>
+      <DataTable
+        items={filteredRoster}
+        itemIdKey="personId"
+        maxHeight="30rem"
+        bulkMode={isBulkEditMode || selectedRosterIds.length > 0}
+        selectedIds={new Set(selectedRosterIds)}
+        clickableRows={true}
+        onRowClick={(person) => startEditingRoster(person)}
+        columns={[
+          {
+            key: 'personId',
+            title: t('ID', 'ID'),
+            width: '60px',
+            filterable: true,
+            filterPlaceholder: t('筛选 ID', 'Filter ID'),
+          },
+          {
+            key: 'canonicalName',
+            title: t('姓名', 'Canonical Name'),
+            filterable: true,
+            filterPlaceholder: t('筛选姓名', 'Filter name'),
+          },
+          {
+            key: 'pinyin',
+            title: t('拼音', 'Pinyin'),
+            filterable: true,
+            filterPlaceholder: t('筛选拼音', 'Filter pinyin'),
+          },
+          {
+            key: 'group',
+            title: t('分组', 'Group'),
+            filterable: true,
+            filterPlaceholder: t('筛选分组', 'Filter group'),
+          },
+          {
+            key: 'attendanceLevel',
+            title: t('出席层级', 'Attendance Level'),
+            width: '90px',
+            filterable: true,
+            filterPlaceholder: t('筛选层级', 'Filter level'),
+          },
+          {
+            key: 'active',
+            title: t('启用', 'Active'),
+            width: '80px',
+            filterable: true,
+            filterPlaceholder: t('是/否', 'yes/no'),
+          },
+        ]}
+        onBulkSelect={(person, checked) => toggleSelection(person.personId, checked)}
+        onSelectAll={(checked) => {
+          if (checked) {
+            selectFilteredRoster();
+          } else {
+            clearSelection();
+          }
+        }}
+        onFilterChange={(key, value) => {
+          if (key === 'personId') rosterIdFilter = value;
+          else if (key === 'canonicalName') rosterCanonicalNameFilter = value;
+          else if (key === 'pinyin') rosterPinyinFilter = value;
+          else if (key === 'group') rosterGroupFilter = value;
+          else if (key === 'attendanceLevel') rosterAttendanceLevelFilter = value;
+          else if (key === 'active') rosterActiveFilter = value;
+        }}
+        emptyMessage={t(
+          '当前筛选条件下没有花名册记录。若系统为空，导出时仍会生成只有表头的 CSV。',
+          'No roster rows match the current filters. If the system is empty, export will still generate a CSV with headers only.'
+        )}
+        showActions={false}
+      >
+      </DataTable>
     </details>
   </section>
 
@@ -931,13 +973,6 @@
       </ul>
     {/if}
   </section>
-
-  {#if statusMessage}
-    <p class="status-message">{statusMessage}</p>
-  {/if}
-  {#if errorMessage}
-    <p class="error-message">{errorMessage}</p>
-  {/if}
 </section>
 
 <SlideOverPanel
@@ -1013,6 +1048,9 @@
               disabled={isBusy}
               placeholder={t('例如：1, 2, 3', 'e.g., 1, 2, 3')}
             />
+            <span class="field-hint">
+              {t('1 = 例行，2 = 不常来，3 = 极少来。会议配置可设定包含哪些层级。', '1 = Regular, 2 = Infrequent, 3 = Super infrequent. Meeting profiles define which levels to include.')}
+            </span>
           </label>
         </div>
 
@@ -1031,6 +1069,19 @@
       <div class="form-actions">
         <button
           type="button"
+          class="btn-delete"
+          onclick={() => {
+            if (editingRosterPerson) {
+              openSingleDeleteDialog(editingRosterPerson);
+              resetRosterEditor();
+            }
+          }}
+          disabled={isBusy}
+        >
+          {t('删除', 'Delete')}
+        </button>
+        <button
+          type="button"
           class="btn-cancel"
           onclick={resetRosterEditor}
           disabled={isBusy}
@@ -1046,15 +1097,85 @@
           {t('保存', 'Save')}
         </button>
       </div>
-
-      {#if statusMessage}
-        <p class="status-message">{statusMessage}</p>
-      {/if}
-      {#if errorMessage}
-        <p class="error-message">{errorMessage}</p>
-      {/if}
     </div>
   {/if}
+</SlideOverPanel>
+
+<SlideOverPanel
+  isOpen={isBulkEditOpen}
+  title={t('批量编辑花名册', 'Bulk Edit Roster')}
+  onClose={closeBulkEditPanel}
+>
+  <div class="editor-form">
+    <div class="form-header">
+      <h3>{t('批量更新字段', 'Bulk Update Fields')}</h3>
+      <p class="form-note">
+        {t('留空的字段将保持原值不变。', 'Leave fields blank to keep original values.')}
+      </p>
+    </div>
+
+    <div class="form-grid">
+      <div class="form-field">
+        <label>
+          <span class="field-label">{t('分组', 'Group')}</span>
+          <input
+            bind:value={bulkEditGroup}
+            type="text"
+            disabled={isBusy}
+            placeholder={t('留空保持原值', 'Leave blank to keep original')}
+          />
+        </label>
+      </div>
+
+      <div class="form-field">
+        <label>
+          <span class="field-label">{t('出席层级', 'Attendance Level')}</span>
+          <input
+            bind:value={bulkEditAttendanceLevel}
+            type="text"
+            disabled={isBusy}
+            placeholder={t('留空保持原值', 'Leave blank to keep original')}
+          />
+          <span class="field-hint">
+            {t('1 = 例行，2 = 不常来，3 = 极少来', '1 = Regular, 2 = Infrequent, 3 = Super infrequent')}
+          </span>
+        </label>
+      </div>
+
+      <div class="form-field full-width">
+        <label>
+          <span class="field-label">{t('启用状态', 'Active Status')}</span>
+          <select
+            bind:value={bulkEditActive}
+            disabled={isBusy}
+          >
+            <option value="">{t('留空保持原值', 'Leave blank to keep original')}</option>
+            <option value="true">{t('启用', 'Active')}</option>
+            <option value="false">{t('停用', 'Inactive')}</option>
+          </select>
+        </label>
+      </div>
+    </div>
+
+    <div class="form-actions">
+      <button
+        type="button"
+        class="btn-cancel"
+        onclick={closeBulkEditPanel}
+        disabled={isBusy}
+      >
+        {t('取消', 'Cancel')}
+      </button>
+      <button
+        type="button"
+        class="btn-primary"
+        onclick={confirmBulkEdit}
+        disabled={isBusy}
+      >
+        {t('确认更新', 'Confirm Update')}
+      </button>
+    </div>
+  </div>
 </SlideOverPanel>
 
 <ConfirmDialog
@@ -1105,6 +1226,18 @@
     gap: 1rem;
     align-items: flex-start;
     flex-wrap: wrap;
+  }
+
+  .selection-row {
+    justify-content: flex-start;
+    align-items: center;
+  }
+
+  .selection-count {
+    color: #667085;
+    font-size: 0.875rem;
+    font-weight: 500;
+    padding: 0 0.5rem;
   }
 
   .workspace-header h2,
@@ -1396,7 +1529,7 @@
 
   .form-header h3 {
     margin: 0 0 0.5rem;
-    font-size: 1.125rem;
+    font-size: 1.25rem;
     font-weight: 600;
     color: #1f2937;
   }
@@ -1404,7 +1537,7 @@
   .form-note {
     margin: 0;
     color: #667085;
-    font-size: 0.875rem;
+    font-size: 0.9375rem;
   }
 
   .form-grid {
@@ -1424,15 +1557,28 @@
   }
 
   .field-label {
-    font-size: 0.875rem;
+    font-size: 0.9375rem;
     font-weight: 500;
     color: #374151;
+  }
+
+  .field-hint {
+    font-size: 0.8125rem;
+    color: #6b7280;
+    font-style: italic;
+    margin-top: 0.25rem;
   }
 
   .disabled-input {
     background: #f3f4f6;
     color: #6b7280;
     cursor: not-allowed;
+  }
+
+  /* Increase input font size */
+  .form-field input {
+    font-size: 1rem;
+    padding: 0.5rem 0.625rem;
   }
 
   .checkbox-field {
@@ -1490,6 +1636,24 @@
   .btn-cancel:hover {
     background: #f3f4f6;
     border-color: #9ca3af;
+  }
+
+  .btn-delete {
+    padding: 0.5rem 1rem;
+    border-radius: 6px;
+    border: 1px solid #dc2626;
+    background: #ffffff;
+    color: #dc2626;
+    font-size: 0.875rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s ease;
+  }
+
+  .btn-delete:hover {
+    background: #dc2626;
+    color: #ffffff;
+    border-color: #dc2626;
   }
 
   .editing-row {
