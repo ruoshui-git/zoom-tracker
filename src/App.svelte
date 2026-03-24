@@ -17,7 +17,9 @@
   let isMainClient = $state(false);
   let isConnected = $state(false);
   let peerContext = $state<string | undefined>(undefined);
-  let syncStatus = $state<{ state: string; errorCode?: string }>({ state: 'idle' });
+  let syncStatus = $state<{ state: string; errorCode?: string }>({
+    state: 'idle',
+  });
 
   // Heartbeat-based connection tracking
   let lastHeartbeatAt = $state<Date | undefined>(undefined);
@@ -26,7 +28,7 @@
   const HEARTBEAT_INTERVAL_MS = 15000; // Send heartbeat every 15 seconds
   const HEARTBEAT_TIMEOUT_MS = 45000; // Consider disconnected after 45 seconds without heartbeat
   const SYNC_DEBOUNCE_MS = 3000; // Debounce sync requests
-  
+
   // Sync state tracking
   let isSyncing = $state(false);
   let lastSyncAt = $state<Date | undefined>(undefined);
@@ -34,30 +36,36 @@
   // Meeting is connected if it's sending heartbeats, Main Client is connected if it's receiving them
   // Using $state and manual updates for better reactivity control
   let effectiveConnection = $state(false);
-  
+
   // Update connection status when dependencies change
   $effect(() => {
     // For Main Client, check heartbeat reception
     if (isMainClient) {
-      const hasRecentHeartbeat = lastHeartbeatAt ? (Date.now() - lastHeartbeatAt.getTime() < HEARTBEAT_TIMEOUT_MS) : false;
-      
+      const hasRecentHeartbeat = lastHeartbeatAt
+        ? Date.now() - lastHeartbeatAt.getTime() < HEARTBEAT_TIMEOUT_MS
+        : false;
+
       console.log('[App.svelte] Main Client connection check:', {
-        lastHeartbeatAgo: lastHeartbeatAt ? Math.round((Date.now() - lastHeartbeatAt.getTime()) / 1000) + 's' : 'never',
+        lastHeartbeatAgo: lastHeartbeatAt
+          ? Math.round((Date.now() - lastHeartbeatAt.getTime()) / 1000) + 's'
+          : 'never',
         hasRecentHeartbeat,
       });
-      
+
       effectiveConnection = hasRecentHeartbeat;
     }
     // For Meeting client, connection is handled explicitly in startHeartbeat()
   });
-  
+
   // Log connection state changes
   $effect(() => {
     console.log('[App.svelte] Connection state changed:', {
       isMainClient,
       hasHeartbeat: !!lastHeartbeatAt,
       effectiveConnection,
-      lastHeartbeatAgo: lastHeartbeatAt ? Math.round((Date.now() - lastHeartbeatAt.getTime()) / 1000) + 's' : 'never',
+      lastHeartbeatAgo: lastHeartbeatAt
+        ? Math.round((Date.now() - lastHeartbeatAt.getTime()) / 1000) + 's'
+        : 'never',
     });
   });
 
@@ -134,7 +142,9 @@
         // Mark as disconnected
         if (!isMainClient) {
           effectiveConnection = false;
-          console.log('[App.svelte] Meeting heartbeat stopped, marked as disconnected');
+          console.log(
+            '[App.svelte] Meeting heartbeat stopped, marked as disconnected'
+          );
         }
       }
       if (connectionCheckIntervalId) {
@@ -166,7 +176,7 @@
       // Handle messages in both clients
       const message = event.payload?.message ?? event.message;
       if (!message) return;
-      
+
       if (isMainClient) {
         // Main Client handles heartbeat from Meeting
         handleHeartbeatMessage(message);
@@ -195,7 +205,7 @@
   // Send heartbeat message (called from Meeting client)
   async function sendHeartbeat() {
     if (!isZoom || isMainClient) return;
-    
+
     try {
       await zoomSdk.postMessage({
         message: JSON.stringify({
@@ -214,7 +224,7 @@
       console.warn('[App.svelte] Heartbeat failed:', errorCode);
     }
   }
-  
+
   // Start heartbeat interval (Meeting client only)
   function startHeartbeat() {
     if (!isMainClient && isZoom) {
@@ -225,11 +235,13 @@
         void sendHeartbeat();
       }, HEARTBEAT_INTERVAL_MS);
       console.log('[App.svelte] Heartbeat started (Meeting client)');
-      
+
       // Explicitly update connection status
       effectiveConnection = true;
-      console.log('[App.svelte] Meeting connection status updated to connected');
-      
+      console.log(
+        '[App.svelte] Meeting connection status updated to connected'
+      );
+
       // Also periodically verify connection status (in case of issues)
       connectionCheckIntervalId = setInterval(() => {
         if (heartbeatIntervalId && !isMainClient) {
@@ -238,17 +250,22 @@
       }, 10000);
     }
   }
-  
+
   // Handle incoming heartbeat (Main Client)
   function handleHeartbeatMessage(message: string) {
     try {
       const parsed = JSON.parse(message);
       if (parsed.type === 'HEARTBEAT' && parsed.source === 'meeting') {
         // Check if we were disconnected BEFORE updating the timestamp
-        const wasDisconnected = !lastHeartbeatAt || (Date.now() - lastHeartbeatAt.getTime() > HEARTBEAT_TIMEOUT_MS);
+        const wasDisconnected =
+          !lastHeartbeatAt ||
+          Date.now() - lastHeartbeatAt.getTime() > HEARTBEAT_TIMEOUT_MS;
         lastHeartbeatAt = new Date();
         peerContext = 'inMeeting';
-        console.log('[App.svelte] Heartbeat received from Meeting, wasDisconnected:', wasDisconnected);
+        console.log(
+          '[App.svelte] Heartbeat received from Meeting, wasDisconnected:',
+          wasDisconnected
+        );
 
         // Auto-sync on first connection
         if (wasDisconnected) {
@@ -259,7 +276,7 @@
             void triggerSync();
           }, 1000);
         }
-        
+
         // Start a periodic check to force UI updates for connection timeout
         if (isMainClient && !connectionCheckIntervalId) {
           connectionCheckIntervalId = setInterval(() => {
@@ -275,7 +292,7 @@
       // Not a heartbeat message
     }
   }
-  
+
   // Handle incoming sync request
   async function handleSyncRequest(message: string) {
     try {
@@ -283,7 +300,8 @@
       if (parsed.type === 'SYNC_REQUEST') {
         console.log('[App.svelte] Received sync request from', parsed.source);
         // Respond with our data
-        const { serializeDexieData, sendSyncMessage } = await import('./lib/dexie-sync');
+        const { serializeDexieData, sendSyncMessage } =
+          await import('./lib/dexie-sync');
         const data = await serializeDexieData();
         await sendSyncMessage(data, isMainClient ? 'client' : 'meeting');
         console.log('[App.svelte] Sent sync response');
@@ -292,33 +310,42 @@
       console.warn('[App.svelte] Sync request handling failed:', error);
     }
   }
-  
+
   // Handle incoming sync data
   async function handleSyncData(message: string) {
     // Prevent concurrent sync processing
     if (isSyncing) {
-      console.log('[App.svelte] Sync data received but sync in progress, ignoring...');
+      console.log(
+        '[App.svelte] Sync data received but sync in progress, ignoring...'
+      );
       return;
     }
-    
+
     try {
-      const { parseSyncMessage, deserializeDexieData } = await import('./lib/dexie-sync');
+      const { parseSyncMessage, deserializeDexieData } =
+        await import('./lib/dexie-sync');
       const syncMessage = parseSyncMessage(message);
-      
-      if (!syncMessage || syncMessage.type !== 'DEXIE_SYNC' || !syncMessage.data) {
+
+      if (
+        !syncMessage ||
+        syncMessage.type !== 'DEXIE_SYNC' ||
+        !syncMessage.data
+      ) {
         return;
       }
-      
+
       console.log('[App.svelte] Received sync data from', syncMessage.source);
       isSyncing = true;
-      
+
       // Import the data
       await deserializeDexieData(syncMessage.data);
       console.log('[App.svelte] Sync data imported successfully');
-      
+
       // Show success status
       syncStatus = { state: 'sent' };
-      setTimeout(() => { syncStatus = { state: 'idle' }; }, 3000);
+      setTimeout(() => {
+        syncStatus = { state: 'idle' };
+      }, 3000);
     } catch (error) {
       console.error('[App.svelte] Sync data handling failed:', error);
       syncStatus = { state: 'error', errorCode: 'unknown_error' };
@@ -333,13 +360,13 @@
       console.log('[App.svelte] Sync already in progress, skipping...');
       return;
     }
-    
+
     // Debounce rapid sync requests
-    if (lastSyncAt && (Date.now() - lastSyncAt.getTime() < SYNC_DEBOUNCE_MS)) {
+    if (lastSyncAt && Date.now() - lastSyncAt.getTime() < SYNC_DEBOUNCE_MS) {
       console.log('[App.svelte] Sync debounced, skipping...');
       return;
     }
-    
+
     if (!isZoom || !effectiveConnection) {
       syncStatus = {
         state: 'error',
@@ -353,8 +380,9 @@
     syncStatus = { state: 'sending' };
 
     try {
-      const { serializeDexieData, sendSyncMessage } = await import('./lib/dexie-sync');
-      
+      const { serializeDexieData, sendSyncMessage } =
+        await import('./lib/dexie-sync');
+
       // Step 1: Request data from the other client first
       console.log('[App.svelte] Requesting sync from peer...');
       await zoomSdk.postMessage({
@@ -364,20 +392,20 @@
           source: isMainClient ? 'client' : 'meeting',
         }),
       });
-      
+
       // Small delay to allow peer to prepare
-      await new Promise(resolve => setTimeout(resolve, 500));
-      
+      await new Promise((resolve) => setTimeout(resolve, 500));
+
       // Step 2: Send our data
       console.log('[App.svelte] Sending our data...');
       const data = await serializeDexieData();
       await sendSyncMessage(data, isMainClient ? 'client' : 'meeting');
-      
+
       syncStatus = { state: 'sent' };
       setTimeout(() => {
         syncStatus = { state: 'idle' };
       }, 3000);
-      
+
       console.log('[App.svelte] Two-way sync initiated');
     } catch (error) {
       console.error(error);
@@ -409,15 +437,13 @@
         >
       {:else if syncStatus.state === 'error'}
         <span class="sync-status error">
-          ✗ {
-            syncStatus.errorCode === 'post_message_failed'
-              ? t('无法发送到已连接的应用', 'Failed to send to connected app')
-              : syncStatus.errorCode === 'not_connected'
-                ? t('未连接到 Zoom', 'Not connected to Zoom')
-                : syncStatus.errorCode
-                  ? t('未知错误', 'Unknown error')
-                  : t('未知错误', 'Unknown error')
-          }
+          ✗ {syncStatus.errorCode === 'post_message_failed'
+            ? t('无法发送到已连接的应用', 'Failed to send to connected app')
+            : syncStatus.errorCode === 'not_connected'
+              ? t('未连接到 Zoom', 'Not connected to Zoom')
+              : syncStatus.errorCode
+                ? t('未知错误', 'Unknown error')
+                : t('未知错误', 'Unknown error')}
         </span>
       {/if}
       {#if isZoom && effectiveConnection}
@@ -432,13 +458,17 @@
         </button>
         <span class="sync-status connected">{t('已连接', 'Connected')}</span>
       {:else if isZoom && !effectiveConnection}
-        <span class="sync-status disconnected">{t('未连接', 'Not connected')}</span>
+        <span class="sync-status disconnected"
+          >{t('未连接', 'Not connected')}</span
+        >
       {/if}
       <LanguageToggle />
     </div>
   </div>
 
-  <ExportTray />
+  {#if isZoom}
+    <ExportTray />
+  {/if}
 
   {#if isZoom !== undefined}
     <Router {routes} />
