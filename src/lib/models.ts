@@ -107,6 +107,7 @@ export interface MeetingProfile {
   meetingIds: string[];
   topicKeywords: string[];
   specialParticipants: string[];
+  blacklist: string[];
   active: boolean;
 }
 
@@ -178,6 +179,7 @@ export const DEFAULT_PROFILE: MeetingProfile = {
   meetingIds: [],
   topicKeywords: [],
   specialParticipants: [],
+  blacklist: [],
   active: true,
 };
 

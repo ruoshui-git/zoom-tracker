@@ -188,6 +188,17 @@
       .sort(sortParticipants);
   }
 
+  // Get current user's participant UUID to avoid acting on self
+  async function getCurrentUserUUID(): Promise<string | null> {
+    try {
+      const userContext = await zoomSdk.getUserContext();
+      return userContext.participantUUID || null;
+    } catch (error) {
+      console.error('Failed to get current user UUID:', error);
+      return null;
+    }
+  }
+
   async function getMeetingMetadata() {
     const [meetingContextResult, meetingUuidResult] = await Promise.allSettled([
       zoomSdk.getMeetingContext(),
@@ -425,27 +436,99 @@
       }
     });
 
-    // Raise hand tracking - note: Zoom SDK API may vary
-    // This is a placeholder for when the correct API is available
-    // zoomSdk.onReaction(async (event) => {
-    //   try {
-    //     const participants = await zoomSdk.getMeetingParticipants();
-    //     const participant = participants.find(p => p.participantUUID === event.participantUUID);
-    //     if (participant) {
-    //       const record: RaiseHandRecord = {
-    //         id: crypto.randomUUID(),
-    //         participantUUID: participant.participantUUID || '',
-    //         screenName: participant.screenName || '',
-    //         timestamp: new Date().toISOString(),
-    //       };
-    //       raiseHandRecords = [...raiseHandRecords, record];
-    //     }
-    //   } catch (error) {
-    //     console.error('Failed to track raise hand:', error);
-    //   }
-    // });
+    // Raise hand tracking using onReaction (other participants)
+    // Zoom SDK OnReactionEvent: { participantId, participantUUID, screenName, timestamp, type, unicode }
+    // Note: 'type' is a string like 'clap', 'thumbsUp', etc. Raise hand may be a specific type.
+    zoomSdk.onReaction(async (event) => {
+      try {
+        console.log('[Meeting.svelte] Reaction event received:', event);
+        
+        // Track all reactions as raise hand events
+        // The 'type' field indicates the reaction type (e.g., 'clap', 'thumbsUp', etc.)
+        // For now, we'll track all reactions - can filter by type later if needed
+        const record: RaiseHandRecord = {
+          id: crypto.randomUUID(),
+          participantUUID: event.participantUUID,
+          screenName: event.screenName,
+          timestamp: new Date(event.timestamp * 1000).toISOString(), // timestamp is in seconds
+        };
+        raiseHandRecords = [...raiseHandRecords, record];
+        
+        console.log('[Meeting.svelte] Tracked raise hand:', record.screenName);
+      } catch (error) {
+        console.error('Failed to track reaction:', error);
+      }
+    });
 
+    // Raise hand tracking for current user (myself)
+    // Zoom SDK OnMyReactionEvent: { timestamp, type, unicode }
+    // Need to get current user info separately since this event doesn't include participant details
+    zoomSdk.onMyReaction(async (event) => {
+      try {
+        console.log('[Meeting.svelte] My reaction event received:', event);
+        
+        const userContext = await zoomSdk.getUserContext();
+        const record: RaiseHandRecord = {
+          id: crypto.randomUUID(),
+          participantUUID: userContext.participantUUID || '',
+          screenName: userContext.screenName || 'Me',
+          timestamp: new Date(event.timestamp * 1000).toISOString(), // timestamp is in seconds
+        };
+        raiseHandRecords = [...raiseHandRecords, record];
+        
+        console.log('[Meeting.svelte] Tracked my raise hand:', record.screenName);
+      } catch (error) {
+        console.error('Failed to track my reaction:', error);
+      }
+    });
+
+    // Blacklist checking - check new participants against blacklist
+    // Note: We'll check on roster refresh instead of relying on specific event properties
+    // since Zoom SDK event structure may vary
     hasRegisteredListeners = true;
+  }
+
+  // Check participants against blacklist and handle them
+  // Called periodically when roster is refreshed
+  async function checkAndHandleBlacklist() {
+    try {
+      const profile = $activeSession?.selectedProfileId
+        ? ($meetingProfiles ?? []).find((p) => p.id === $activeSession?.selectedProfileId)
+        : undefined;
+      
+      const blacklist = profile?.blacklist || [];
+      const myUUID = await getCurrentUserUUID();
+      
+      if (blacklist.length === 0) {
+        return;
+      }
+
+      const participants = $activeSession?.latestRoster || [];
+      
+      for (const p of participants) {
+        const isBlacklisted = blacklist.some((name) => p.screenName.includes(name));
+        const isMyself = myUUID && p.participantUUID === myUUID;
+        
+        if (isBlacklisted && !isMyself && p.location === 'meeting') {
+          console.log('[Meeting.svelte] Blacklisted participant detected:', p.screenName);
+          
+          try {
+            // Always move to waiting room for blacklist
+            await zoomSdk.putParticipantToWaitingRoom({
+              participantUUID: p.participantUUID,
+            });
+            console.log('[Meeting.svelte] Moved blacklisted participant to waiting room:', p.screenName);
+            
+            statusMessage = t('已将黑名单人员 {name} 移入等候室。', 'Blacklisted participant {name} has been moved to waiting room.')
+              .replace('{name}', p.screenName);
+          } catch (error) {
+            console.error(`Failed to handle blacklisted participant ${p.screenName}:`, error);
+          }
+        }
+      }
+    } catch (error) {
+      console.error('Blacklist check failed:', error);
+    }
   }
 
   async function startTracking() {
@@ -495,6 +578,10 @@
       
       const participants = await getCurrentParticipants();
       await replaceLatestRoster(currentSessionId, participants);
+      
+      // Check blacklist after roster refresh
+      void checkAndHandleBlacklist();
+      
       statusMessage = t(
         `已刷新当前名单，共 ${participants.length} 人。`,
         `Refreshed the current roster. ${participants.length} participant(s) found.`
@@ -631,22 +718,24 @@
         ? ($meetingProfiles ?? []).find((p) => p.id === $activeSession?.selectedProfileId)
         : undefined;
       const specialNames = profile?.specialParticipants || [];
+      const myUUID = await getCurrentUserUUID();
       
       const participants = $activeSession?.latestRoster || [];
       const participantUUIDs = participants
         .filter((p) => {
           const isSpecial = specialNames.some((sp) => p.screenName.includes(sp));
-          return !isSpecial && p.location === 'meeting';
+          const isMyself = myUUID && p.participantUUID === myUUID;
+          return !isSpecial && !isMyself && p.location === 'meeting';
         })
         .map((p) => p.participantUUID);
       
       if (participantUUIDs.length > 0) {
-        // TODO: Verify Zoom SDK API - types may vary
-        // await zoomSdk.toggleParticipantMediaAudio({
-        //   participants: participantUUIDs,
-        //   mute: true,
-        // });
-        console.log('Would mute participants:', participantUUIDs);
+        // Zoom SDK expects: { participantUUIDs: string[], audio: boolean }
+        // audio: false = mute, true = unmute
+        await zoomSdk.toggleParticipantMediaAudio({
+          participantUUIDs,
+          audio: false,
+        });
       }
       statusMessage = t('已静音所有普通参与者。', 'Muted all regular participants.');
     } catch (error) {
@@ -666,22 +755,24 @@
         ? ($meetingProfiles ?? []).find((p) => p.id === $activeSession?.selectedProfileId)
         : undefined;
       const specialNames = profile?.specialParticipants || [];
+      const myUUID = await getCurrentUserUUID();
       
       const participants = $activeSession?.latestRoster || [];
       const participantUUIDs = participants
         .filter((p) => {
           const isSpecial = specialNames.some((sp) => p.screenName.includes(sp));
-          return !isSpecial && p.location === 'meeting';
+          const isMyself = myUUID && p.participantUUID === myUUID;
+          return !isSpecial && !isMyself && p.location === 'meeting';
         })
         .map((p) => p.participantUUID);
       
       if (participantUUIDs.length > 0) {
-        // TODO: Verify Zoom SDK API - types may vary
-        // await zoomSdk.toggleParticipantMediaVideo({
-        //   participantUUIDs,
-        //   enable: true,
-        // });
-        console.log('Would request video from participants:', participantUUIDs);
+        // Zoom SDK expects: { participantUUIDs: string[], video: boolean }
+        // video: true = enable/turn on, false = disable/turn off
+        await zoomSdk.toggleParticipantMediaVideo({
+          participantUUIDs,
+          video: true,
+        });
       }
       statusMessage = t('已请求所有普通参与者开启视频。', 'Requested video from all regular participants.');
     } catch (error) {
@@ -701,11 +792,13 @@
         ? ($meetingProfiles ?? []).find((p) => p.id === $activeSession?.selectedProfileId)
         : undefined;
       const specialNames = profile?.specialParticipants || [];
+      const myUUID = await getCurrentUserUUID();
       
       const participants = $activeSession?.latestRoster || [];
       for (const p of participants) {
         const isSpecial = specialNames.some((sp) => p.screenName.includes(sp));
-        if (!isSpecial && p.location === 'meeting') {
+        const isMyself = myUUID && p.participantUUID === myUUID;
+        if (!isSpecial && !isMyself && p.location === 'meeting') {
           try {
             await zoomSdk.putParticipantToWaitingRoom({
               participantUUID: p.participantUUID,
@@ -719,6 +812,40 @@
     } catch (error) {
       console.error(error);
       errorMessage = `${t('移入等候室失败：', 'Failed to move to waiting room: ')}${
+        error instanceof Error ? error.message : String(error)
+      }`;
+    } finally {
+      isBusy = false;
+    }
+  }
+
+  async function removeExceptSP() {
+    isBusy = true;
+    try {
+      const profile = $activeSession?.selectedProfileId
+        ? ($meetingProfiles ?? []).find((p) => p.id === $activeSession?.selectedProfileId)
+        : undefined;
+      const specialNames = profile?.specialParticipants || [];
+      const myUUID = await getCurrentUserUUID();
+      
+      const participants = $activeSession?.latestRoster || [];
+      for (const p of participants) {
+        const isSpecial = specialNames.some((sp) => p.screenName.includes(sp));
+        const isMyself = myUUID && p.participantUUID === myUUID;
+        if (!isSpecial && !isMyself && p.location === 'meeting') {
+          try {
+            await zoomSdk.removeParticipant({
+              participantUUID: p.participantUUID,
+            });
+          } catch (error) {
+            console.error(`Failed to remove ${p.screenName}:`, error);
+          }
+        }
+      }
+      statusMessage = t('已将所有普通参与者移除会议。', 'Removed all regular participants from meeting.');
+    } catch (error) {
+      console.error(error);
+      errorMessage = `${t('移除参与者失败：', 'Failed to remove participants: ')}${
         error instanceof Error ? error.message : String(error)
       }`;
     } finally {
@@ -1006,6 +1133,7 @@
             onMuteAllExceptSP={muteAllExceptSP}
             onRequestVideoExceptSP={requestVideoExceptSP}
             onMoveToWaitingRoomExceptSP={moveToWaitingRoomExceptSP}
+            onRemoveExceptSP={removeExceptSP}
             onClearRaiseHands={clearRaiseHands}
             onSaveRaiseHandList={saveRaiseHandList}
           />

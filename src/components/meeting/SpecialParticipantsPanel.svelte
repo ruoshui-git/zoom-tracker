@@ -21,6 +21,7 @@
     onMuteAllExceptSP?: () => Promise<void>;
     onRequestVideoExceptSP?: () => Promise<void>;
     onMoveToWaitingRoomExceptSP?: () => Promise<void>;
+    onRemoveExceptSP?: () => Promise<void>;
     onClearRaiseHands?: () => Promise<void>;
     onSaveRaiseHandList?: () => Promise<void>;
   };
@@ -33,6 +34,7 @@
     onMuteAllExceptSP,
     onRequestVideoExceptSP,
     onMoveToWaitingRoomExceptSP,
+    onRemoveExceptSP,
     onClearRaiseHands,
     onSaveRaiseHandList,
   }: SpecialParticipantsPanelProps = $props();
@@ -57,6 +59,14 @@
         !specialParticipants.some((sp) => p.screenName.includes(sp)) &&
         p.location === 'meeting'
     );
+  });
+
+  // Count excludes current user (handled separately in Meeting.svelte)
+  // and may exclude host/co-host depending on action type
+  const actionableParticipantsCount = $derived.by(() => {
+    // Subtract 1 for current user if they're in the meeting
+    const count = regularParticipantsInMeeting.length;
+    return count > 0 ? count - 1 : 0;
   });
 
   const activeRaiseHands = $derived.by(() => {
@@ -105,40 +115,53 @@
   <div class="section">
     <h4>{t('批量操作', 'Bulk Actions')}</h4>
     <p class="section-note">
-      {t('以下操作将影响所有普通参与者，特殊参与者不受影响。', 'These actions affect all regular participants. Special participants are exempt.')}
+      {t('以下操作将影响所有普通参与者。操作者本人不受影响，主持人/联合主持人可能在某些操作中被排除。', 'These actions affect all regular participants. The operator is excluded. Host/Co-Host may be excluded from certain actions.')}
     </p>
     <div class="action-grid">
       <button
         type="button"
         class="action-button"
         onclick={onMuteAllExceptSP}
-        disabled={isBusy || !onMuteAllExceptSP || regularParticipantsInMeeting.length === 0}
+        disabled={isBusy || !onMuteAllExceptSP || actionableParticipantsCount === 0}
       >
         {t('静音所有人', 'Mute All')}
-        {#if regularParticipantsInMeeting.length > 0}
-          <span class="count-badge">({regularParticipantsInMeeting.length})</span>
+        {#if actionableParticipantsCount > 0}
+          <span class="count-badge">({actionableParticipantsCount})</span>
         {/if}
       </button>
       <button
         type="button"
         class="action-button"
         onclick={onRequestVideoExceptSP}
-        disabled={isBusy || !onRequestVideoExceptSP || regularParticipantsInMeeting.length === 0}
+        disabled={isBusy || !onRequestVideoExceptSP || actionableParticipantsCount === 0}
       >
         {t('请求视频', 'Request Video')}
-        {#if regularParticipantsInMeeting.length > 0}
-          <span class="count-badge">({regularParticipantsInMeeting.length})</span>
+        {#if actionableParticipantsCount > 0}
+          <span class="count-badge">({actionableParticipantsCount})</span>
         {/if}
       </button>
+    </div>
+    <div class="action-grid" style="margin-top: 0.5rem;">
       <button
         type="button"
         class="action-button warning"
         onclick={onMoveToWaitingRoomExceptSP}
-        disabled={isBusy || !onMoveToWaitingRoomExceptSP || regularParticipantsInMeeting.length === 0}
+        disabled={isBusy || !onMoveToWaitingRoomExceptSP || actionableParticipantsCount === 0}
       >
         {t('移入等候室', 'Move to Waiting Room')}
-        {#if regularParticipantsInMeeting.length > 0}
-          <span class="count-badge">({regularParticipantsInMeeting.length})</span>
+        {#if actionableParticipantsCount > 0}
+          <span class="count-badge">({actionableParticipantsCount})</span>
+        {/if}
+      </button>
+      <button
+        type="button"
+        class="action-button danger"
+        onclick={onRemoveExceptSP}
+        disabled={isBusy || !onRemoveExceptSP || actionableParticipantsCount === 0}
+      >
+        {t('移除会议', 'Remove from Meeting')}
+        {#if actionableParticipantsCount > 0}
+          <span class="count-badge">({actionableParticipantsCount})</span>
         {/if}
       </button>
     </div>
@@ -348,6 +371,16 @@
   .action-button.warning:hover:not(:disabled) {
     background: #d97706;
     border-color: #d97706;
+  }
+
+  .action-button.danger {
+    background: #dc2626;
+    border-color: #dc2626;
+  }
+
+  .action-button.danger:hover:not(:disabled) {
+    background: #b91c1c;
+    border-color: #b91c1c;
   }
 
   .count-badge {

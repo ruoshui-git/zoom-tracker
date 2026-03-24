@@ -89,14 +89,26 @@
             'admitParticipantFromWaitingRoom',
             'getWaitingRoomParticipants',
 
+            'toggleParticipantMediaAudio',
+            'toggleParticipantMediaVideo',
+
             'onParticipantChange',
             'onConnect',
             'onMessage',
             'onMyUserContextChange',
+            
+            'onMyReaction',
+            'onReaction',
+
+            'removeParticipant',
+            'putParticipantToWaitingRoom',
+
             'onIncomingParticipantAudioChange',
             'onWaitingRoomParticipantJoin',
             'onWaitingRoomParticipantLeave',
             'onRunningContextChange',
+
+            'getSupportedJsApis',
           ],
         });
         isZoom = true;

@@ -57,6 +57,7 @@
   let draftMeetingIds = $state('');
   let draftTopicKeywords = $state('');
   let draftSpecialParticipants = $state('');
+  let draftBlacklist = $state('');
   let draftActive = $state(true);
 
   function t(zh: string, en: string) {
@@ -93,6 +94,7 @@
     draftMeetingIds = '';
     draftTopicKeywords = '';
     draftSpecialParticipants = '';
+    draftBlacklist = '';
     draftActive = true;
   }
 
@@ -107,6 +109,7 @@
     draftMeetingIds = profile.meetingIds.join(', ');
     draftTopicKeywords = profile.topicKeywords.join(', ');
     draftSpecialParticipants = profile.specialParticipants.join(', ');
+    draftBlacklist = profile.blacklist.join(', ');
     draftActive = profile.active;
     isEditorOpen = true;
   }
@@ -122,6 +125,7 @@
     draftMeetingIds = '';
     draftTopicKeywords = '';
     draftSpecialParticipants = '';
+    draftBlacklist = '';
     draftActive = true;
     isEditorOpen = true;
   }
@@ -161,6 +165,7 @@
         meetingIds: parseCommaSeparated(draftMeetingIds),
         topicKeywords: parseCommaSeparated(draftTopicKeywords),
         specialParticipants: parseCommaSeparated(draftSpecialParticipants),
+        blacklist: parseCommaSeparated(draftBlacklist),
         active: draftActive,
       });
 
@@ -734,6 +739,18 @@
             type="text"
             disabled={isBusy}
             placeholder={t('用逗号分隔的姓名，这些人员不受批量操作影响（可选）', 'Comma-separated names exempt from bulk operations (optional)')}
+          />
+        </label>
+      </div>
+
+      <div class="form-field full-width">
+        <label>
+          <span class="field-label">{t('黑名单', 'Blacklist')}</span>
+          <input
+            bind:value={draftBlacklist}
+            type="text"
+            disabled={isBusy}
+            placeholder={t('用逗号分隔的姓名，这些人将被自动移入等候室（可选）', 'Comma-separated names to auto-move to waiting room (optional)')}
           />
         </label>
       </div>
