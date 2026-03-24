@@ -318,14 +318,14 @@
       console.log(
         '[Client.svelte] Received sync request from Meeting, sending config...'
       );
-      // Meeting will handle receiving our response
+      // Meeting will handle receiving our response via App.svelte
       return;
     }
 
     // Handle DEXIE_SYNC from Meeting (receive session data)
     if (syncMessage.type === 'DEXIE_SYNC' && syncMessage.source === 'meeting') {
       console.log(
-        '[Client.svelte] Received sync data from Meeting, processing...'
+        '[Client.svelte] Received session data from Meeting, processing...'
       );
       syncStatus = { state: 'received' };
 
@@ -339,6 +339,19 @@
           lastSyncAt: new Date().toISOString(),
           peerContext: 'inMeeting',
         };
+
+        // After successful sync, identify sessions that can be cleaned up from Meeting
+        // These are completed sessions that are no longer active and have been synced
+        const syncedSessionIds = (syncMessage.data?.sessions || [])
+          .filter((s) => !s.isActive && s.endedAt)
+          .map((s) => s.sessionId)
+          .filter((id): id is string => !!id);
+
+        if (syncedSessionIds.length > 0) {
+          console.log('[Client.svelte] Requesting cleanup of', syncedSessionIds.length, 'sessions from Meeting');
+          const { sendSessionCleanup } = await import('../../lib/dexie-sync');
+          await sendSessionCleanup(syncedSessionIds, 'client');
+        }
 
         // Verify data was imported
         const { db } = await import('../../database/db');
@@ -354,6 +367,13 @@
           error: error instanceof Error ? error.message : String(error),
         };
       }
+      return;
+    }
+
+    // Handle SESSION_CLEANUP acknowledgment from Meeting
+    if (syncMessage.type === 'SYNC_ACK' && syncMessage.source === 'meeting') {
+      console.log('[Client.svelte] Received cleanup ack from Meeting');
+      // Cleanup was successful, no action needed
       return;
     }
 

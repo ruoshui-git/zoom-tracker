@@ -184,6 +184,7 @@
       // Both clients handle sync requests and sync data
       handleSyncRequest(message);
       handleSyncData(message);
+      handleSessionCleanup(message);
     };
 
     zoomSdk.onConnect(handleConnect);
@@ -260,6 +261,8 @@
         const wasDisconnected =
           !lastHeartbeatAt ||
           Date.now() - lastHeartbeatAt.getTime() > HEARTBEAT_TIMEOUT_MS;
+        
+        const wasConnected = lastHeartbeatAt !== undefined;
         lastHeartbeatAt = new Date();
         peerContext = 'inMeeting';
         console.log(
@@ -277,12 +280,26 @@
           }, 1000);
         }
 
+        // If connection was lost and now restored, check if we need to reopen session
+        if (wasConnected && wasDisconnected) {
+          console.log('[App.svelte] Connection restored after timeout');
+          // Session may have been auto-ended, will be reopened if Meeting sends data
+        }
+
         // Start a periodic check to force UI updates for connection timeout
         if (isMainClient && !connectionCheckIntervalId) {
           connectionCheckIntervalId = setInterval(() => {
             // Force reactivity by touching the state (only if we have a heartbeat)
             if (lastHeartbeatAt) {
               lastHeartbeatAt = new Date(lastHeartbeatAt.getTime());
+              
+              // Check if heartbeat has stopped and auto-end session if needed
+              const heartbeatAge = Date.now() - lastHeartbeatAt.getTime();
+              if (heartbeatAge > HEARTBEAT_TIMEOUT_MS) {
+                console.log('[App.svelte] Heartbeat timeout detected, ending session in MainClient...');
+                // Mark any active sessions as ended since Meeting is no longer sending heartbeats
+                void autoEndActiveSession();
+              }
             }
           }, 5000);
           console.log('[App.svelte] Started connection check interval');
@@ -293,18 +310,52 @@
     }
   }
 
+  // Auto-end active session when heartbeat is lost
+  async function autoEndActiveSession() {
+    try {
+      const { db } = await import('./database/db');
+      const allSessions = await db.sessions.toArray();
+      const activeSessions = allSessions.filter((s) => s.isActive);
+      
+      for (const session of activeSessions) {
+        console.log('[App.svelte] Auto-ending session due to heartbeat loss:', session.sessionId);
+        session.isActive = false;
+        session.endedAt = new Date().toISOString();
+        session.needsExport = true; // Mark for export so it's synced when Meeting reconnects
+        await db.sessions.put(session);
+      }
+      
+      if (activeSessions.length > 0) {
+        console.log('[App.svelte] Auto-ended', activeSessions.length, 'sessions');
+      }
+    } catch (error) {
+      console.error('[App.svelte] Auto-end session failed:', error);
+    }
+  }
+
   // Handle incoming sync request
   async function handleSyncRequest(message: string) {
     try {
       const parsed = JSON.parse(message);
       if (parsed.type === 'SYNC_REQUEST') {
         console.log('[App.svelte] Received sync request from', parsed.source);
-        // Respond with our data
-        const { serializeDexieData, sendSyncMessage } =
+        
+        // Respond with appropriate data based on who we are
+        // MainClient sends config, Meeting sends sessions
+        const { serializeConfigData, serializeSessionData, sendSyncMessage } =
           await import('./lib/dexie-sync');
-        const data = await serializeDexieData();
-        await sendSyncMessage(data, isMainClient ? 'client' : 'meeting');
-        console.log('[App.svelte] Sent sync response');
+        
+        if (isMainClient) {
+          // MainClient sends config data to Meeting
+          const data = await serializeConfigData();
+          await sendSyncMessage(data, 'client');
+          console.log('[App.svelte] Sent config data to Meeting');
+        } else {
+          // Meeting sends session data to MainClient
+          const data = await serializeSessionData();
+          await sendSyncMessage(data, 'meeting');
+          console.log('[App.svelte] Sent session data to MainClient');
+        }
       }
     } catch (error) {
       console.warn('[App.svelte] Sync request handling failed:', error);
@@ -354,6 +405,48 @@
     }
   }
 
+  // Handle session cleanup request (Client tells Meeting which sessions to delete)
+  async function handleSessionCleanup(message: string) {
+    try {
+      const parsed = JSON.parse(message) as { type: string; sessionIds?: string[]; source: string };
+      if (parsed.type !== 'SESSION_CLEANUP' || !parsed.sessionIds) {
+        return;
+      }
+
+      console.log('[App.svelte] Received cleanup request from Client:', parsed.sessionIds.length, 'sessions');
+
+      // Only delete if we're in Meeting (not MainClient)
+      if (!isMainClient) {
+        const { db } = await import('./database/db');
+        const { deleteSessionById } = await import('./lib/repository');
+        
+        let deletedCount = 0;
+        for (const sessionId of parsed.sessionIds) {
+          try {
+            // Don't delete active sessions
+            const session = await db.sessions.where('sessionId').equals(sessionId).first();
+            if (session && !session.isActive) {
+              if (session.id) {
+                await deleteSessionById(session.id);
+                deletedCount++;
+              }
+            }
+          } catch (error) {
+            console.error('[App.svelte] Failed to delete session', sessionId, error);
+          }
+        }
+
+        console.log('[App.svelte] Deleted', deletedCount, 'sessions');
+
+        // Send acknowledgment back to Client
+        const { sendCleanupAck } = await import('./lib/dexie-sync');
+        await sendCleanupAck(parsed.sessionIds, 'meeting');
+      }
+    } catch (error) {
+      console.error('[App.svelte] Session cleanup failed:', error);
+    }
+  }
+
   async function triggerSync() {
     // Prevent concurrent syncs
     if (isSyncing) {
@@ -380,7 +473,7 @@
     syncStatus = { state: 'sending' };
 
     try {
-      const { serializeDexieData, sendSyncMessage } =
+      const { serializeConfigData, serializeSessionData, sendSyncMessage } =
         await import('./lib/dexie-sync');
 
       // Step 1: Request data from the other client first
@@ -396,9 +489,12 @@
       // Small delay to allow peer to prepare
       await new Promise((resolve) => setTimeout(resolve, 500));
 
-      // Step 2: Send our data
+      // Step 2: Send our directional data
+      // MainClient sends config, Meeting sends sessions
       console.log('[App.svelte] Sending our data...');
-      const data = await serializeDexieData();
+      const data = isMainClient
+        ? await serializeConfigData()
+        : await serializeSessionData();
       await sendSyncMessage(data, isMainClient ? 'client' : 'meeting');
 
       syncStatus = { state: 'sent' };
@@ -406,7 +502,7 @@
         syncStatus = { state: 'idle' };
       }, 3000);
 
-      console.log('[App.svelte] Two-way sync initiated');
+      console.log('[App.svelte] One-way sync initiated');
     } catch (error) {
       console.error(error);
       const errorMsg = error instanceof Error ? error.message : String(error);

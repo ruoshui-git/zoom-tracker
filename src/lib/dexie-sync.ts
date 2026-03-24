@@ -10,19 +10,21 @@ import zoomSdk from '@zoom/appssdk';
 export interface DexieSyncData {
   version: number;
   timestamp: string;
-  sessions: SessionRecord[];
-  rosterPeople: RosterPerson[];
-  aliasMappings: AliasMapping[];
-  meetingProfiles: MeetingProfile[];
-  appMeta: Array<{ key: string; value: unknown; updatedAt: string }>;
+  sessions?: SessionRecord[];
+  rosterPeople?: RosterPerson[];
+  aliasMappings?: AliasMapping[];
+  meetingProfiles?: MeetingProfile[];
+  appMeta?: Array<{ key: string; value: unknown; updatedAt: string }>;
+  syncDirection?: 'config-to-meeting' | 'sessions-to-client' | 'full';
 }
 
 export interface SyncMessage {
-  type: 'DEXIE_SYNC' | 'SYNC_REQUEST';
+  type: 'DEXIE_SYNC' | 'SYNC_REQUEST' | 'SYNC_ACK' | 'SESSION_CLEANUP';
   version: 1;
   source: 'meeting' | 'client';
   timestamp: string;
   data?: DexieSyncData; // Optional for SYNC_REQUEST
+  sessionIds?: string[]; // For cleanup acknowledgments
 }
 
 export interface SyncStatus {
@@ -57,6 +59,66 @@ export async function serializeDexieData(): Promise<DexieSyncData> {
     aliasMappings: JSON.parse(JSON.stringify(aliasMappings)),
     meetingProfiles: JSON.parse(JSON.stringify(meetingProfiles)),
     appMeta: JSON.parse(JSON.stringify(appMeta)),
+    syncDirection: 'full',
+  };
+}
+
+/**
+ * Serialize only config data (roster, aliases, profiles) - for MainClient → Meeting
+ */
+export async function serializeConfigData(): Promise<DexieSyncData> {
+  const [rosterPeople, aliasMappings, meetingProfiles, appMeta] =
+    await Promise.all([
+      db.rosterPeople.toArray(),
+      db.aliasMappings.toArray(),
+      db.meetingProfiles.toArray(),
+      db.appMeta.toArray(),
+    ]);
+
+  return {
+    version: 1,
+    timestamp: new Date().toISOString(),
+    rosterPeople: JSON.parse(JSON.stringify(rosterPeople)),
+    aliasMappings: JSON.parse(JSON.stringify(aliasMappings)),
+    meetingProfiles: JSON.parse(JSON.stringify(meetingProfiles)),
+    appMeta: JSON.parse(JSON.stringify(appMeta)),
+    syncDirection: 'config-to-meeting',
+  };
+}
+
+/**
+ * Serialize only session data - for Meeting → MainClient
+ * Excludes already synced past sessions to save bandwidth
+ */
+export async function serializeSessionData(): Promise<DexieSyncData> {
+  const sessions = await db.sessions.toArray();
+  
+  // Filter to only include active sessions and recently completed ones
+  // that haven't been synced yet (marked with needsExport or recently ended)
+  const now = Date.now();
+  const recentWindowMs = 5 * 60 * 1000; // 5 minutes
+  
+  const sessionsToSync = sessions.filter((session) => {
+    // Always include active sessions
+    if (session.isActive) {
+      return true;
+    }
+    
+    // Include recently ended sessions that need export
+    if (session.needsExport && session.endedAt) {
+      const endedTime = new Date(session.endedAt).getTime();
+      return (now - endedTime) < recentWindowMs;
+    }
+    
+    // Include sessions marked for export
+    return session.needsExport;
+  });
+
+  return {
+    version: 1,
+    timestamp: new Date().toISOString(),
+    sessions: JSON.parse(JSON.stringify(sessionsToSync)),
+    syncDirection: 'sessions-to-client',
   };
 }
 
@@ -64,108 +126,138 @@ export async function serializeDexieData(): Promise<DexieSyncData> {
  * Deserialize sync data into Dexie tables
  * Uses upsert (bulkPut) instead of insert (bulkAdd) to handle existing records
  * Filters out sessions that have been deleted locally
+ * Handles directional sync (config-only or sessions-only)
  */
 export async function deserializeDexieData(data: DexieSyncData): Promise<void> {
   const errors: string[] = [];
-
-  // STEP 1: Import deleted session IDs from sync FIRST (before filtering sessions)
-  let localDeletedIds: string[] = [];
-  let remoteDeletedIds: string[] = [];
-  let mergedIds: string[] = [];
+  const syncDirection = data.syncDirection || 'full';
   
-  try {
-    const { getDeletedSessionIds } = await import('./repository');
-    localDeletedIds = await getDeletedSessionIds();
-    
-    const deletedSessionsMeta = data.appMeta.find(m => m.key === 'deletedSessionIds');
-    if (deletedSessionsMeta) {
-      remoteDeletedIds = deletedSessionsMeta.value as string[];
-      
-      // Merge and deduplicate
-      mergedIds = [...new Set([...localDeletedIds, ...remoteDeletedIds])];
-      
-      await db.appMeta.put({
-        key: 'deletedSessionIds',
-        value: mergedIds,
-        updatedAt: new Date().toISOString(),
-      });
-    } else {
-      mergedIds = localDeletedIds;
-    }
-  } catch (error) {
-    console.error('[dexie-sync] Deleted sessions merge failed:', error);
-    // Continue with empty list if merge fails
-    mergedIds = localDeletedIds;
-  }
+  console.log('[dexie-sync] Deserializing data, direction:', syncDirection);
 
-  // STEP 2: Filter out deleted sessions before importing
-  let sessionsToImport = data.sessions;
-  try {
-    const { filterDeletedSessions } = await import('./repository');
-    sessionsToImport = await filterDeletedSessions(data.sessions);
-    if (sessionsToImport.length !== data.sessions.length) {
-      console.log('[dexie-sync] Filtered out', data.sessions.length - sessionsToImport.length, 'deleted sessions');
-    }
-  } catch (error) {
-    console.error('[dexie-sync] Session filter failed:', error);
-    // Continue with unfiltered sessions if filter fails
-  }
+  // Handle config data (from MainClient to Meeting)
+  if (syncDirection === 'config-to-meeting' || syncDirection === 'full') {
+    // Import deleted session IDs first
+    let mergedIds: string[] = [];
+    try {
+      const { getDeletedSessionIds } = await import('./repository');
+      const localDeletedIds = await getDeletedSessionIds();
 
-  // STEP 3: Upsert data using bulkPut
-  try {
+      const deletedSessionsMeta = data.appMeta?.find(m => m.key === 'deletedSessionIds');
+      if (deletedSessionsMeta) {
+        const remoteDeletedIds = deletedSessionsMeta.value as string[];
+        mergedIds = [...new Set([...localDeletedIds, ...remoteDeletedIds])];
+
+        await db.appMeta.put({
+          key: 'deletedSessionIds',
+          value: mergedIds,
+          updatedAt: new Date().toISOString(),
+        });
+      } else {
+        mergedIds = localDeletedIds;
+      }
+    } catch (error) {
+      console.error('[dexie-sync] Deleted session IDs merge failed:', error);
+      mergedIds = [];
+    }
+
+    // Filter out deleted sessions before importing
+    let sessionsToImport = data.sessions || [];
     if (sessionsToImport.length > 0) {
-      await db.sessions.bulkPut(sessionsToImport);
-    }
-  } catch (error) {
-    console.error('[dexie-sync] Session import failed:', error);
-    errors.push(`Sessions: ${error instanceof Error ? error.message : String(error)}`);
-  }
-
-  // STEP 4: Import other data
-  try {
-    if (data.rosterPeople.length > 0) {
-      await db.rosterPeople.bulkPut(data.rosterPeople);
-    }
-  } catch (error) {
-    console.error('[dexie-sync] Roster import failed:', error);
-    errors.push(`Roster: ${error instanceof Error ? error.message : String(error)}`);
-  }
-
-  try {
-    if (data.aliasMappings.length > 0) {
-      await db.aliasMappings.bulkPut(data.aliasMappings);
-    }
-  } catch (error) {
-    console.error('[dexie-sync] Alias import failed:', error);
-    errors.push(`Aliases: ${error instanceof Error ? error.message : String(error)}`);
-  }
-
-  try {
-    if (data.meetingProfiles.length > 0) {
-      await db.meetingProfiles.bulkPut(data.meetingProfiles);
-    }
-  } catch (error) {
-    console.error('[dexie-sync] Profiles import failed:', error);
-    errors.push(`Profiles: ${error instanceof Error ? error.message : String(error)}`);
-  }
-
-  try {
-    if (data.appMeta.length > 0) {
-      // Filter out deletedSessionIds since we already merged it in STEP 1
-      const appMetaToImport = data.appMeta.filter(m => m.key !== 'deletedSessionIds');
-      if (appMetaToImport.length > 0) {
-        await db.appMeta.bulkPut(appMetaToImport);
+      try {
+        const { filterDeletedSessions } = await import('./repository');
+        sessionsToImport = await filterDeletedSessions(sessionsToImport);
+      } catch (error) {
+        console.error('[dexie-sync] Session filter failed:', error);
       }
     }
-  } catch (error) {
-    console.error('[dexie-sync] App meta import failed:', error);
-    errors.push(`AppMeta: ${error instanceof Error ? error.message : String(error)}`);
+
+    // Import sessions if present
+    if (sessionsToImport.length > 0) {
+      try {
+        await db.sessions.bulkPut(sessionsToImport);
+        console.log('[dexie-sync] Imported', sessionsToImport.length, 'sessions');
+      } catch (error) {
+        console.error('[dexie-sync] Session import failed:', error);
+        errors.push(`Sessions: ${error instanceof Error ? error.message : String(error)}`);
+      }
+    }
+
+    // Import roster if present
+    if (data.rosterPeople && data.rosterPeople.length > 0) {
+      try {
+        await db.rosterPeople.bulkPut(data.rosterPeople);
+        console.log('[dexie-sync] Imported', data.rosterPeople.length, 'roster people');
+      } catch (error) {
+        console.error('[dexie-sync] Roster import failed:', error);
+        errors.push(`Roster: ${error instanceof Error ? error.message : String(error)}`);
+      }
+    }
+
+    // Import aliases if present
+    if (data.aliasMappings && data.aliasMappings.length > 0) {
+      try {
+        await db.aliasMappings.bulkPut(data.aliasMappings);
+        console.log('[dexie-sync] Imported', data.aliasMappings.length, 'aliases');
+      } catch (error) {
+        console.error('[dexie-sync] Alias import failed:', error);
+        errors.push(`Aliases: ${error instanceof Error ? error.message : String(error)}`);
+      }
+    }
+
+    // Import profiles if present
+    if (data.meetingProfiles && data.meetingProfiles.length > 0) {
+      try {
+        await db.meetingProfiles.bulkPut(data.meetingProfiles);
+        console.log('[dexie-sync] Imported', data.meetingProfiles.length, 'profiles');
+      } catch (error) {
+        console.error('[dexie-sync] Profiles import failed:', error);
+        errors.push(`Profiles: ${error instanceof Error ? error.message : String(error)}`);
+      }
+    }
+
+    // Import app meta if present (excluding deletedSessionIds which was already merged)
+    if (data.appMeta && data.appMeta.length > 0) {
+      try {
+        const appMetaToImport = data.appMeta.filter(m => m.key !== 'deletedSessionIds');
+        if (appMetaToImport.length > 0) {
+          await db.appMeta.bulkPut(appMetaToImport);
+          console.log('[dexie-sync] Imported', appMetaToImport.length, 'app meta entries');
+        }
+      } catch (error) {
+        console.error('[dexie-sync] App meta import failed:', error);
+        errors.push(`AppMeta: ${error instanceof Error ? error.message : String(error)}`);
+      }
+    }
+  }
+
+  // Handle sessions-only data (from Meeting to MainClient)
+  if (syncDirection === 'sessions-to-client' || syncDirection === 'full') {
+    if (data.sessions && data.sessions.length > 0) {
+      // Filter out deleted sessions
+      let sessionsToImport = data.sessions;
+      try {
+        const { filterDeletedSessions } = await import('./repository');
+        sessionsToImport = await filterDeletedSessions(data.sessions);
+      } catch (error) {
+        console.error('[dexie-sync] Session filter failed:', error);
+      }
+
+      try {
+        await db.sessions.bulkPut(sessionsToImport);
+        console.log('[dexie-sync] Imported', sessionsToImport.length, 'sessions from Meeting');
+      } catch (error) {
+        console.error('[dexie-sync] Session import failed:', error);
+        errors.push(`Sessions: ${error instanceof Error ? error.message : String(error)}`);
+      }
+    }
   }
 
   if (errors.length > 0) {
     console.warn('[dexie-sync] Sync completed with errors:', errors);
     throw new Error(`Sync errors: ${errors.join('; ')}`);
   }
+  
+  console.log('[dexie-sync] Deserialization complete');
 }
 
 /**
@@ -177,7 +269,7 @@ export async function sendSyncMessage(
   source: 'meeting' | 'client'
 ): Promise<void> {
   const MAX_MESSAGE_SIZE = 500 * 1024; // 500KB to be safe
-  
+
   const message: SyncMessage = {
     type: 'DEXIE_SYNC',
     version: 1,
@@ -185,20 +277,20 @@ export async function sendSyncMessage(
     timestamp: new Date().toISOString(),
     data,
   };
-  
+
   const messageStr = JSON.stringify(message);
-  
+
   // If message is small enough, send directly
   if (messageStr.length < MAX_MESSAGE_SIZE) {
     await zoomSdk.postMessage({ message: messageStr });
     return;
   }
-  
+
   // Otherwise, chunk the data
   console.log('[dexie-sync] Message too large, chunking...');
   const dataStr = JSON.stringify(data);
   const chunkCount = Math.ceil(dataStr.length / MAX_MESSAGE_SIZE);
-  
+
   for (let i = 0; i < chunkCount; i++) {
     const chunkData = dataStr.slice(i * MAX_MESSAGE_SIZE, (i + 1) * MAX_MESSAGE_SIZE);
     const chunkMessage: SyncMessage & { chunkIndex: number; chunkCount: number } = {
@@ -211,6 +303,45 @@ export async function sendSyncMessage(
     // Small delay between chunks to avoid overwhelming the channel
     await new Promise(resolve => setTimeout(resolve, 100));
   }
+}
+
+/**
+ * Send session cleanup request from Client to Meeting
+ * Tells Meeting which sessions can be deleted (successfully synced past sessions)
+ */
+export async function sendSessionCleanup(
+  sessionIds: string[],
+  source: 'client'
+): Promise<void> {
+  const message: SyncMessage = {
+    type: 'SESSION_CLEANUP',
+    version: 1,
+    source,
+    timestamp: new Date().toISOString(),
+    sessionIds,
+  };
+
+  await zoomSdk.postMessage({ message: JSON.stringify(message) });
+  console.log('[dexie-sync] Sent cleanup request for', sessionIds.length, 'sessions');
+}
+
+/**
+ * Send cleanup acknowledgment from Meeting to Client
+ */
+export async function sendCleanupAck(
+  sessionIds: string[],
+  source: 'meeting'
+): Promise<void> {
+  const message: SyncMessage = {
+    type: 'SYNC_ACK',
+    version: 1,
+    source,
+    timestamp: new Date().toISOString(),
+    sessionIds,
+  };
+
+  await zoomSdk.postMessage({ message: JSON.stringify(message) });
+  console.log('[dexie-sync] Sent cleanup ack for', sessionIds.length, 'sessions');
 }
 
 /**
