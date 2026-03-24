@@ -30,7 +30,6 @@
     startNewSession,
   } from '../../lib/repository';
   import { userRole } from '../../stores/zoom';
-  import ConfigManager from '../common/ConfigManager.svelte';
   import InsufficientPrivilege from './InsufficientPrivilege.svelte';
   import LiveSessionDashboard from './LiveSessionDashboard.svelte';
   import Loading from './Loading.svelte';
@@ -625,7 +624,7 @@
       : t('等候室', 'Waiting Room');
   }
 
-  async function applyManualMatch(zoomName: string, personId: string) {
+  async function applyManualMatch(zoomName: string, personId: number) {
     if (!currentSessionId) {
       return;
     }
@@ -734,7 +733,7 @@
     }
   }
 
-  async function splitDecision(zoomName: string, personIds: string[]) {
+  async function splitDecision(zoomName: string, personIds: number[]) {
     if (!currentSessionId) {
       return;
     }

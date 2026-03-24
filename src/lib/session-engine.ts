@@ -52,7 +52,7 @@ function getDecisionForName(
 }
 
 function uniquePeopleById(people: RosterPerson[]): RosterPerson[] {
-  const seen = new Set<string>();
+  const seen = new Set<number>();
   return people.filter((person) => {
     if (seen.has(person.personId)) {
       return false;
@@ -74,7 +74,7 @@ function candidatePeople(
 
   const exactMatches = rosterPeople.filter((person) => {
     const canonicalName = normalizeName(person.canonicalName);
-    const canonicalPinyin = normalizeName(person.canonicalPinyin);
+    const canonicalPinyin = normalizeName(person.pinyin);
     return (
       canonicalName === normalizedZoomName || canonicalPinyin === normalizedZoomName
     );
@@ -200,10 +200,10 @@ export function guessMeetingProfile(
 function profileAppliesToPerson(profile: MeetingProfile, person: RosterPerson): boolean {
   const subgroupMatch =
     profile.includedSubgroups.length === 0 ||
-    profile.includedSubgroups.includes(person.subgroup);
+    profile.includedSubgroups.includes(person.group);
   const tierMatch =
     profile.includedAttendanceTiers.length === 0 ||
-    profile.includedAttendanceTiers.includes(person.attendanceTier);
+    profile.includedAttendanceTiers.includes(person.attendanceLevel);
   return subgroupMatch && tierMatch;
 }
 
@@ -397,9 +397,9 @@ function buildRowsForObservedState(args: {
         entityId: `${normalizeName(state.zoomName)}:${person.personId}`,
         personId: person.personId,
         canonicalName: person.canonicalName,
-        canonicalPinyin: person.canonicalPinyin,
-        subgroup: person.subgroup,
-        attendanceTier: person.attendanceTier,
+        pinyin: person.pinyin,
+        group: person.group,
+        attendanceLevel: person.attendanceLevel,
         matchStatus: 'split',
         isExpected,
         hasBeenSeen: true,
@@ -425,9 +425,9 @@ function buildRowsForObservedState(args: {
         entityId: normalizeName(state.zoomName),
         personId: match.person.personId,
         canonicalName: match.person.canonicalName,
-        canonicalPinyin: match.person.canonicalPinyin,
-        subgroup: match.person.subgroup,
-        attendanceTier: match.person.attendanceTier,
+        pinyin: match.person.pinyin,
+        group: match.person.group,
+        attendanceLevel: match.person.attendanceLevel,
         matchStatus: 'matched',
         isExpected,
         hasBeenSeen: true,
@@ -495,7 +495,7 @@ export function deriveAttendanceRows(
   );
 
   const rows = new Map<string, AttendanceRow>();
-  const seenMatchedPersonIds = new Set<string>();
+  const seenMatchedPersonIds = new Set<number>();
   for (const state of states.values()) {
     const derived = buildRowsForObservedState({
       state,
@@ -524,15 +524,15 @@ export function deriveAttendanceRows(
         continue;
       }
 
-      rows.set(person.personId, {
-        entityId: person.personId,
+      rows.set(String(person.personId), {
+        entityId: String(person.personId),
         zoomName: person.canonicalName,
         zoomNames: [],
         personId: person.personId,
         canonicalName: person.canonicalName,
-        canonicalPinyin: person.canonicalPinyin,
-        subgroup: person.subgroup,
-        attendanceTier: person.attendanceTier,
+        pinyin: person.pinyin,
+        group: person.group,
+        attendanceLevel: person.attendanceLevel,
         matchStatus: 'matched',
         isExpected: true,
         hasBeenSeen: false,

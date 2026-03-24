@@ -1,3 +1,5 @@
+import type { RosterPerson } from '../models';
+
 export type NewAppSurface = 'meeting' | 'client';
 
 export type NewAppWorkspaceId =
@@ -23,15 +25,51 @@ export interface ConfigImportPreviewRequest {
 }
 
 export interface ConfigImportPreviewResult {
-  acceptedRows: number;
-  rejectedRows: number;
+  kind: 'roster' | 'aliases' | 'profiles';
+  summary: {
+    totalRows: number;
+    addCount: number;
+    updateCount: number;
+    deleteCount: number;
+    rejectCount: number;
+    warningCount: number;
+    applicableCount: number;
+  };
+  changes: Array<{
+    rowIndex: number;
+    action: 'add' | 'update' | 'delete' | 'reject';
+    personId?: number;
+    before?: RosterPerson | null;
+    after?: RosterPerson | null;
+    notes: string[];
+    aliasImpactCount?: number;
+  }>;
   warnings: string[];
+  commitPlan?: {
+    kind: 'roster';
+    operations: Array<
+      | {
+          action: 'put';
+          rowIndex: number;
+          personId: number;
+          record: RosterPerson;
+        }
+      | {
+          action: 'delete';
+          rowIndex: number;
+          personId: number;
+        }
+    >;
+    nextRosterPersonId: number;
+    importedCount: number;
+  };
 }
 
 export interface ConfigImportCommitRequest {
   kind: 'roster' | 'aliases' | 'profiles';
   filename?: string;
-  rawText: string;
+  rawText?: string;
+  commitPlan?: ConfigImportPreviewResult['commitPlan'];
 }
 
 export interface ConfigImportCommitResult {
@@ -42,7 +80,7 @@ export interface ConfigImportCommitResult {
 export interface AliasBatchActionRequest {
   aliasIds: number[];
   action: 'delete' | 'retarget' | 'append-note';
-  personId?: string;
+  personId?: number;
   noteText?: string;
 }
 
@@ -86,10 +124,10 @@ export interface ArchiveAnalyticsSessionSummary extends SessionAnalyticsResult {
 export interface ArchiveAnalyticsParticipantSummary {
   participantKey: string;
   displayName: string;
-  personId?: string;
+  personId?: number;
   canonicalName?: string;
-  subgroup?: string;
-  attendanceTier?: string;
+  group?: string;
+  attendanceLevel?: string;
   zoomNames: string[];
   sessionCount: number;
   presentCount: number;

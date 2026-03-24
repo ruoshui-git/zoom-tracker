@@ -12,7 +12,6 @@
     sessionListQuery,
   } from '../../lib/repository';
   import { db } from '../../database/db';
-  import ConfigManager from '../common/ConfigManager.svelte';
   import ConfirmDialog from '../common/ConfirmDialog.svelte';
   import SlideOverPanel from '../common/SlideOverPanel.svelte';
   import SessionRecordDisplay from '../common/SessionRecordDisplay.svelte';
@@ -27,7 +26,6 @@
   let archiveImportInput: HTMLInputElement | null = null;
   let archiveStatusMessage = $state('');
   let deleteStatusMessage = $state('');
-  let isConfigOpen = $state(false);
   let isOverviewOpen = $state(true);
   let isWorkspaceOpen = $state(true);
   let isActiveSessionOpen = $state(true);
@@ -413,22 +411,6 @@
       </span>
     {/if}
   </div>
-
-  <details class="panel config-panel" bind:open={isConfigOpen}>
-    <summary class="panel-summary">
-      <div>
-        <h2>{t('配置管理', 'Configuration Management')}</h2>
-        <p>
-          {t(
-            '管理花名册、别名和会议配置。',
-            'Manage roster, aliases, and meeting profiles.'
-          )}
-        </p>
-      </div>
-    </summary>
-
-    <ConfigManager />
-  </details>
 
   <details class="panel overview-panel" bind:open={isOverviewOpen}>
     <summary class="panel-summary">

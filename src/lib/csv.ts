@@ -19,6 +19,13 @@ export function serializeCsv<T extends object>(
   rows: T[],
   columns: Array<{ key: keyof T; label: string }>
 ) {
+  if (rows.length === 0) {
+    return `\uFEFF${Papa.unparse({
+      fields: columns.map((column) => column.label),
+      data: [],
+    })}`;
+  }
+
   const normalizedRows = rows.map((row) => {
     const output: Record<string, string> = {};
     for (const column of columns) {

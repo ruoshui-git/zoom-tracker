@@ -26,11 +26,11 @@
     rosterPeople: RosterPerson[];
     aliasMappings: AliasMapping[];
     isBusy?: boolean;
-    onMatch: (zoomName: string, personId: string) => Promise<void>;
+    onMatch: (zoomName: string, personId: number) => Promise<void>;
     onMarkGuest: (zoomName: string) => Promise<void>;
     onCreateProvisional: (zoomName: string, canonicalName: string) => Promise<void>;
     onClearDecision: (zoomName: string) => Promise<void>;
-    onSplit: (zoomName: string, personIds: string[]) => Promise<void>;
+    onSplit: (zoomName: string, personIds: number[]) => Promise<void>;
   };
 
   let {
@@ -47,8 +47,8 @@
 
   let actionMessage = $state('');
   let pendingZoomName = $state<string | null>(null);
-  let selectedPersonIds = $state<Record<string, string>>({});
-  let selectedSplitPersonIds = $state<Record<string, string[]>>({});
+  let selectedPersonIds = $state<Record<string, number | undefined>>({});
+  let selectedSplitPersonIds = $state<Record<string, number[]>>({});
   let provisionalNames = $state<Record<string, string>>({});
 
   function t(zh: string, en: string) {
@@ -108,32 +108,48 @@
     }
   }
 
-  function setSelectedPersonId(zoomName: string, value: string) {
+  function setSelectedPersonId(zoomName: string, value: number | undefined) {
     selectedPersonIds = {
       ...selectedPersonIds,
       [zoomName]: value,
     };
   }
 
-  function getSelectedSplitIds(zoomName: string, fallback: string[] = []) {
+  function getSelectedPersonId(zoomName: string, fallback?: number) {
+    return Object.prototype.hasOwnProperty.call(selectedPersonIds, zoomName)
+      ? selectedPersonIds[zoomName]
+      : fallback;
+  }
+
+  function getSelectedSplitIds(zoomName: string, fallback: number[] = []) {
     return Object.prototype.hasOwnProperty.call(selectedSplitPersonIds, zoomName)
       ? selectedSplitPersonIds[zoomName]
       : fallback;
   }
 
-  function setSplitPersonIds(zoomName: string, values: string[]) {
+  function setSplitPersonIds(zoomName: string, values: number[]) {
     selectedSplitPersonIds = {
       ...selectedSplitPersonIds,
       [zoomName]: [...new Set(values)],
     };
   }
 
-  function toggleSplitPersonId(zoomName: string, personId: string, checked: boolean) {
+  function toggleSplitPersonId(zoomName: string, personId: number, checked: boolean) {
     const current = getSelectedSplitIds(zoomName);
     const next = checked
       ? [...current, personId]
       : current.filter((value) => value !== personId);
     setSplitPersonIds(zoomName, next);
+  }
+
+  function readOptionalPersonId(value: string) {
+    const normalized = value.trim();
+    if (!normalized) {
+      return undefined;
+    }
+
+    const personId = Number(normalized);
+    return Number.isSafeInteger(personId) && personId > 0 ? personId : undefined;
   }
 
   function setProvisionalName(zoomName: string, value: string) {
@@ -146,7 +162,7 @@
   function clearLocalInputs(zoomName: string) {
     selectedPersonIds = {
       ...selectedPersonIds,
-      [zoomName]: '',
+      [zoomName]: undefined,
     };
     selectedSplitPersonIds = {
       ...selectedSplitPersonIds,
@@ -246,20 +262,20 @@
           {#if rosterPeople.length > 0}
             <div class="manual-match-row">
               <select
-                value={selectedPersonIds[item.zoomName] ?? ''}
+                value={getSelectedPersonId(item.zoomName) ?? ''}
                 disabled={isBusy || pendingZoomName === item.zoomName}
                 onchange={(event) =>
                   setSelectedPersonId(
                     item.zoomName,
-                    (event.currentTarget as HTMLSelectElement).value
+                    readOptionalPersonId((event.currentTarget as HTMLSelectElement).value)
                   )}
               >
                 <option value="">{t('选择花名册人员', 'Select Roster Person')}</option>
                 {#each rosterPeople.filter((person) => person.active) as person}
                   <option value={person.personId}>
                     {person.canonicalName}
-                    {#if person.subgroup}
-                      · {person.subgroup}
+                    {#if person.group}
+                      · {person.group}
                     {/if}
                     {#if person.provisional}
                       · {t('临时', 'Provisional')}
@@ -272,12 +288,12 @@
                 disabled={
                   isBusy ||
                   pendingZoomName === item.zoomName ||
-                  !(selectedPersonIds[item.zoomName] ?? '')
+                  getSelectedPersonId(item.zoomName) === undefined
                 }
                 onclick={() =>
                   withPendingZoomName(
                     item.zoomName,
-                    () => onMatch(item.zoomName, selectedPersonIds[item.zoomName]),
+                    () => onMatch(item.zoomName, getSelectedPersonId(item.zoomName)!),
                     t(
                       `已保存 ${item.zoomName} 的人工匹配结果。`,
                       `Saved the manual match for ${item.zoomName}.`
@@ -309,8 +325,8 @@
                     />
                     <span>
                       {person.canonicalName}
-                      {#if person.subgroup}
-                        · {person.subgroup}
+                      {#if person.group}
+                        · {person.group}
                       {/if}
                     </span>
                   </label>
@@ -434,20 +450,20 @@
           {#if rosterPeople.length > 0}
             <div class="manual-match-row">
               <select
-                value={selectedPersonIds[decision.zoomName] ?? decision.personId ?? ''}
+                value={getSelectedPersonId(decision.zoomName, decision.personId) ?? ''}
                 disabled={isBusy || pendingZoomName === decision.zoomName}
                 onchange={(event) =>
                   setSelectedPersonId(
                     decision.zoomName,
-                    (event.currentTarget as HTMLSelectElement).value
+                    readOptionalPersonId((event.currentTarget as HTMLSelectElement).value)
                   )}
               >
                 <option value="">{t('选择花名册人员', 'Select Roster Person')}</option>
                 {#each rosterPeople.filter((person) => person.active) as person}
                   <option value={person.personId}>
                     {person.canonicalName}
-                    {#if person.subgroup}
-                      · {person.subgroup}
+                    {#if person.group}
+                      · {person.group}
                     {/if}
                     {#if person.provisional}
                       · {t('临时', 'Provisional')}
@@ -460,7 +476,7 @@
                 disabled={
                   isBusy ||
                   pendingZoomName === decision.zoomName ||
-                  !(selectedPersonIds[decision.zoomName] ?? decision.personId ?? '')
+                  getSelectedPersonId(decision.zoomName, decision.personId) === undefined
                 }
                 onclick={() =>
                   withPendingZoomName(
@@ -468,7 +484,7 @@
                     () =>
                       onMatch(
                         decision.zoomName,
-                        selectedPersonIds[decision.zoomName] ?? decision.personId ?? ''
+                        getSelectedPersonId(decision.zoomName, decision.personId)!
                       ),
                     t(
                       `已更新 ${decision.zoomName} 的匹配结果。`,
@@ -501,8 +517,8 @@
                     />
                     <span>
                       {person.canonicalName}
-                      {#if person.subgroup}
-                        · {person.subgroup}
+                      {#if person.group}
+                        · {person.group}
                       {/if}
                     </span>
                   </label>

@@ -27,11 +27,11 @@
     aliasMappings: AliasMapping[];
     isBusy?: boolean;
     onTakeManualSnapshot: () => Promise<void>;
-    onMatch: (zoomName: string, personId: string) => Promise<void>;
+    onMatch: (zoomName: string, personId: number) => Promise<void>;
     onMarkGuest: (zoomName: string) => Promise<void>;
     onCreateProvisional: (zoomName: string, canonicalName: string) => Promise<void>;
     onClearDecision: (zoomName: string) => Promise<void>;
-    onSplit: (zoomName: string, personIds: string[]) => Promise<void>;
+    onSplit: (zoomName: string, personIds: number[]) => Promise<void>;
   };
 
   const statusPriority: Record<string, number> = {
@@ -399,7 +399,7 @@
               {/if}
               <td>{getParticipantLocationLabel(row.currentLocation, $uiLanguage)}</td>
               {#if isRosterMode}
-                <td>{row.subgroup ?? ''}</td>
+                <td>{row.group ?? ''}</td>
               {/if}
               <td>
                 {row.firstJoinAt ? DateTime.fromISO(row.firstJoinAt).toFormat('HH:mm:ss') : ''}

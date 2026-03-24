@@ -44,7 +44,7 @@ export interface SessionEvent {
 }
 
 export interface SnapshotParticipant extends ZoomParticipantRecord {
-  matchedPersonId?: string;
+  matchedPersonId?: number;
   matchedCanonicalName?: string;
   matchStatus: MatchStatus;
 }
@@ -59,9 +59,9 @@ export interface ReconciliationDecision {
   id: string;
   zoomName: string;
   action: 'match' | 'guest' | 'provisional' | 'split';
-  personId?: string;
+  personId?: number;
   canonicalName?: string;
-  splitPersonIds?: string[];
+  splitPersonIds?: number[];
   splitCanonicalNames?: string[];
   notes?: string;
   createdAt: string;
@@ -74,11 +74,11 @@ export interface AttendanceRow {
   zoomName: string;
   zoomNames: string[];
   role?: string;
-  personId?: string;
+  personId?: number;
   canonicalName?: string;
-  canonicalPinyin?: string;
-  subgroup?: string;
-  attendanceTier?: string;
+  pinyin?: string;
+  group?: string;
+  attendanceLevel?: string;
   currentLocation?: ParticipantLocation;
   matchStatus: MatchStatus;
   isExpected: boolean;
@@ -91,7 +91,7 @@ export interface AttendanceRow {
   totalPresenceMinutes: number;
   absenceCount: number;
   sharedName: boolean;
-  splitPersonIds?: string[];
+  splitPersonIds?: number[];
   splitCanonicalNames?: string[];
   notes?: string;
 }
@@ -110,11 +110,11 @@ export interface MeetingProfile {
 }
 
 export interface RosterPerson {
-  personId: string;
+  personId: number;
   canonicalName: string;
-  canonicalPinyin: string;
-  subgroup: string;
-  attendanceTier: string;
+  pinyin: string;
+  group: string;
+  attendanceLevel: string;
   active: boolean;
   provisional?: boolean;
   createdAt: string;
@@ -124,7 +124,7 @@ export interface RosterPerson {
 export interface AliasMapping {
   id?: number;
   zoomName: string;
-  personId: string;
+  personId: number;
   source: 'import' | 'manual' | 'provisional' | 'session-reconciliation';
   notes: string;
   createdAt: string;

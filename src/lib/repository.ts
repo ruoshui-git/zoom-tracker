@@ -3,6 +3,7 @@ import { DateTime } from 'luxon';
 import { db } from '../database/db';
 import { parseCsvToObjects, serializeCsv } from './csv';
 import { downloadTextFile, readTextFile } from './file-transfer';
+import type { ConfigImportPreviewResult } from './new-app/contracts';
 import {
   type AttendanceRow,
   DEFAULT_PROFILE,
@@ -32,27 +33,15 @@ import {
   getProfileById,
   guessMeetingProfile,
 } from './session-engine';
+import { previewRosterImport, ROSTER_EXPORT_COLUMNS } from './roster-import';
 
 const META_DIRTY_KEY = 'config-dirty-state';
-
-const ROSTER_HEADER_ALIASES: Record<string, keyof RosterPerson> = {
-  personid: 'personId',
-  固定编号: 'personId',
-  canonicalname: 'canonicalName',
-  姓名: 'canonicalName',
-  canonicalpinyin: 'canonicalPinyin',
-  拼音: 'canonicalPinyin',
-  subgroup: 'subgroup',
-  组别: 'subgroup',
-  attendancetier: 'attendanceTier',
-  出席层级: 'attendanceTier',
-  active: 'active',
-  启用: 'active',
-};
+const META_NEXT_ROSTER_PERSON_ID_KEY = 'next-roster-person-id';
 
 const ALIAS_HEADER_ALIASES: Record<string, keyof AliasMapping> = {
   zoomname: 'zoomName',
   zoom名称: 'zoomName',
+  id: 'personId',
   固定编号: 'personId',
   personid: 'personId',
   source: 'source',
@@ -75,30 +64,12 @@ function boolFromCell(value: string): boolean {
   );
 }
 
-type PartialRosterPersonRow = Partial<
-  Pick<
-    RosterPerson,
-    | 'personId'
-    | 'canonicalName'
-    | 'canonicalPinyin'
-    | 'subgroup'
-    | 'attendanceTier'
-    | 'active'
-  >
->;
-
 type PartialAliasMappingRow = Partial<
   Pick<
     AliasMapping,
     'zoomName' | 'personId' | 'source' | 'notes' | 'createdAt' | 'lastUsedAt'
   >
 >;
-
-export interface ConfigImportPreviewSummary {
-  acceptedRows: number;
-  rejectedRows: number;
-  warnings: string[];
-}
 
 export interface ConfigImportCommitSummary {
   importedCount: number;
@@ -137,10 +108,10 @@ export interface ArchiveAnalyticsSessionSummary extends SessionAnalyticsSummary 
 export interface ArchiveAnalyticsParticipantSummary {
   participantKey: string;
   displayName: string;
-  personId?: string;
+  personId?: number;
   canonicalName?: string;
-  subgroup?: string;
-  attendanceTier?: string;
+  group?: string;
+  attendanceLevel?: string;
   zoomNames: string[];
   sessionCount: number;
   presentCount: number;
@@ -227,6 +198,36 @@ async function setDirtyState(nextState: Partial<ConfigDirtyState>) {
   });
 }
 
+async function getNextRosterPersonId(): Promise<number> {
+  const currentMaxPersonId = (
+    await db.rosterPeople.orderBy('personId').last()
+  )?.personId;
+  const stored = await db.appMeta.get(META_NEXT_ROSTER_PERSON_ID_KEY);
+  const storedValue =
+    typeof stored?.value === 'number' && Number.isSafeInteger(stored.value)
+      ? stored.value
+      : 1;
+  const nextValue = Math.max(storedValue, (currentMaxPersonId ?? 0) + 1, 1);
+
+  if (nextValue !== storedValue) {
+    await db.appMeta.put({
+      key: META_NEXT_ROSTER_PERSON_ID_KEY,
+      value: nextValue,
+      updatedAt: new Date().toISOString(),
+    });
+  }
+
+  return nextValue;
+}
+
+async function setNextRosterPersonId(value: number) {
+  await db.appMeta.put({
+    key: META_NEXT_ROSTER_PERSON_ID_KEY,
+    value,
+    updatedAt: new Date().toISOString(),
+  });
+}
+
 export const rosterPeopleQuery = liveQuery(() =>
   db.rosterPeople.orderBy('canonicalName').toArray()
 );
@@ -272,7 +273,7 @@ export const sessionListQuery = liveQuery(async () => {
 export async function previewConfigImportText(args: {
   kind: 'roster' | 'aliases' | 'profiles';
   rawText: string;
-}): Promise<ConfigImportPreviewSummary> {
+}): Promise<ConfigImportPreviewResult> {
   const warnings: string[] = [];
 
   if (args.kind === 'profiles') {
@@ -295,10 +296,29 @@ export async function previewConfigImportText(args: {
     }
 
     return {
-      acceptedRows,
-      rejectedRows,
+      kind: 'profiles',
+      summary: {
+        totalRows: parsed.length,
+        addCount: acceptedRows,
+        updateCount: 0,
+        deleteCount: 0,
+        rejectCount: rejectedRows,
+        warningCount: warnings.length,
+        applicableCount: acceptedRows,
+      },
+      changes: [],
       warnings,
+      commitPlan: undefined,
     };
+  }
+
+  if (args.kind === 'roster') {
+    return previewRosterImport({
+      rawText: args.rawText,
+      existingRoster: await db.rosterPeople.orderBy('canonicalName').toArray(),
+      aliasMappings: await db.aliasMappings.toArray(),
+      nextRosterPersonId: await getNextRosterPersonId(),
+    });
   }
 
   const parsedRows = parseCsvToObjects<Record<string, string>>(args.rawText);
@@ -313,29 +333,11 @@ export async function previewConfigImportText(args: {
   const seenKeys = new Set<string>();
 
   for (const row of parsedRows) {
-    if (args.kind === 'roster') {
-      const mapped = remapRow<RosterPerson>(row, ROSTER_HEADER_ALIASES);
-      const personId = String(mapped.personId ?? '').trim();
-      const canonicalName = String(mapped.canonicalName ?? '').trim();
-
-      if (!personId || !canonicalName) {
-        rejectedRows += 1;
-        continue;
-      }
-
-      acceptedRows += 1;
-      if (seenKeys.has(personId)) {
-        duplicateKeys.add(personId);
-      }
-      seenKeys.add(personId);
-      continue;
-    }
-
     const mapped = remapRow<AliasMapping>(row, ALIAS_HEADER_ALIASES);
     const zoomName = String(mapped.zoomName ?? '').trim();
-    const personId = String(mapped.personId ?? '').trim();
+    const personId = Number(mapped.personId);
 
-    if (!zoomName || !personId) {
+    if (!zoomName || !Number.isSafeInteger(personId) || personId <= 0) {
       rejectedRows += 1;
       continue;
     }
@@ -358,52 +360,63 @@ export async function previewConfigImportText(args: {
   if (duplicateKeys.size > 0) {
     appendWarning(
       warnings,
-      args.kind === 'roster'
-        ? `检测到重复固定编号：${Array.from(duplicateKeys).slice(0, 5).join('、')}${
-            duplicateKeys.size > 5 ? ' 等' : ''
-          }。`
-        : `检测到重复别名映射：${Array.from(duplicateKeys).slice(0, 5).join('、')}${
-            duplicateKeys.size > 5 ? ' 等' : ''
-          }。`
+      `检测到重复别名映射：${Array.from(duplicateKeys).slice(0, 5).join('、')}${
+        duplicateKeys.size > 5 ? ' 等' : ''
+      }。`
     );
   }
 
   return {
-    acceptedRows,
-    rejectedRows,
+    kind: 'aliases',
+    summary: {
+      totalRows: parsedRows.length,
+      addCount: acceptedRows,
+      updateCount: 0,
+      deleteCount: 0,
+      rejectCount: rejectedRows,
+      warningCount: warnings.length,
+      applicableCount: acceptedRows,
+    },
+    changes: [],
     warnings,
+    commitPlan: undefined,
   };
 }
 
-export async function importRosterText(rawText: string) {
-  const parsedRows = parseCsvToObjects<Record<string, string>>(rawText);
-  const now = new Date().toISOString();
-  const rosterPeople: RosterPerson[] = parsedRows
-    .map((row: Record<string, string>) =>
-      remapRow<RosterPerson>(row, ROSTER_HEADER_ALIASES)
-    )
-    .filter(
-      (row: PartialRosterPersonRow): row is PartialRosterPersonRow =>
-        Boolean(row.personId && row.canonicalName)
-    )
-    .map((row: PartialRosterPersonRow) => ({
-      personId: String(row.personId),
-      canonicalName: String(row.canonicalName),
-      canonicalPinyin:
-        String(row.canonicalPinyin ?? '').trim() ||
-        buildPinyin(String(row.canonicalName)),
-      subgroup: String(row.subgroup ?? ''),
-      attendanceTier: String(row.attendanceTier ?? ''),
-      active: row.active === undefined ? true : boolFromCell(String(row.active)),
-      provisional: false,
-      createdAt: now,
-      updatedAt: now,
-    }));
+async function commitRosterImportPlan(
+  commitPlan: ConfigImportPreviewResult['commitPlan']
+) {
+  if (!commitPlan || commitPlan.kind !== 'roster') {
+    throw new Error('Roster import is missing a reviewed commit plan.');
+  }
 
-  await db.rosterPeople.clear();
-  await db.rosterPeople.bulkPut(rosterPeople);
+  const normalizedCommitPlan = JSON.parse(
+    JSON.stringify(commitPlan)
+  ) as NonNullable<ConfigImportPreviewResult['commitPlan']>;
+
+  await db.transaction('rw', db.rosterPeople, db.appMeta, async () => {
+    for (const operation of normalizedCommitPlan.operations) {
+      if (operation.action === 'delete') {
+        await db.rosterPeople.delete(operation.personId);
+        continue;
+      }
+
+      await db.rosterPeople.put({ ...operation.record });
+    }
+
+    await setNextRosterPersonId(normalizedCommitPlan.nextRosterPersonId);
+  });
+
   await setDirtyState({ roster: false });
-  return rosterPeople.length;
+  return normalizedCommitPlan.importedCount;
+}
+
+export async function importRosterText(rawText: string) {
+  const preview = await previewConfigImportText({
+    kind: 'roster',
+    rawText,
+  });
+  return commitRosterImportPlan(preview.commitPlan);
 }
 
 export async function importRosterFile(file: File) {
@@ -417,18 +430,24 @@ export async function importAliasText(rawText: string) {
     .map((row: Record<string, string>) =>
       remapRow<AliasMapping>(row, ALIAS_HEADER_ALIASES)
     )
-    .filter(
-      (row: PartialAliasMappingRow): row is PartialAliasMappingRow =>
-        Boolean(row.zoomName && row.personId)
-    )
-    .map((row: PartialAliasMappingRow) => ({
-      zoomName: String(row.zoomName),
-      personId: String(row.personId),
-      source: (row.source as AliasMapping['source']) ?? 'import',
-      notes: String(row.notes ?? ''),
-      createdAt: String(row.createdAt ?? new Date().toISOString()),
-      lastUsedAt: row.lastUsedAt ? String(row.lastUsedAt) : undefined,
-    }));
+    .flatMap((row: PartialAliasMappingRow) => {
+      const zoomName = String(row.zoomName ?? '').trim();
+      const personId = Number(row.personId);
+      if (!zoomName || !Number.isSafeInteger(personId) || personId <= 0) {
+        return [];
+      }
+
+      return [
+        {
+          zoomName,
+          personId,
+          source: (row.source as AliasMapping['source']) ?? 'import',
+          notes: String(row.notes ?? ''),
+          createdAt: String(row.createdAt ?? new Date().toISOString()),
+          lastUsedAt: row.lastUsedAt ? String(row.lastUsedAt) : undefined,
+        },
+      ];
+    });
 
   await db.aliasMappings.clear();
   await db.aliasMappings.bulkAdd(aliasMappings);
@@ -464,14 +483,17 @@ export async function importMeetingProfilesFile(file: File) {
 export async function exportRosterCsv() {
   const rosterPeople = await db.rosterPeople.orderBy('canonicalName').toArray();
   const filename = `roster-${DateTime.now().toFormat('yyyyLLdd-HHmmss')}.csv`;
-  const csv = serializeCsv(rosterPeople, [
-    { key: 'personId', label: '固定编号' },
-    { key: 'canonicalName', label: '姓名' },
-    { key: 'canonicalPinyin', label: '拼音' },
-    { key: 'subgroup', label: '组别' },
-    { key: 'attendanceTier', label: '出席层级' },
-    { key: 'active', label: '启用' },
-  ]);
+  const exportRows = rosterPeople.map((person) => ({
+    ...person,
+    delete: '',
+  }));
+  const csv = serializeCsv(
+    exportRows,
+    ROSTER_EXPORT_COLUMNS as Array<{
+      key: keyof (RosterPerson & { delete: string });
+      label: string;
+    }>
+  );
 
   await downloadTextFile(filename, csv, 'text/csv;charset=utf-8');
   await setDirtyState({ roster: false });
@@ -509,23 +531,26 @@ export async function exportProfilesJson() {
 
 export async function commitConfigImportText(args: {
   kind: 'roster' | 'aliases' | 'profiles';
-  rawText: string;
+  rawText?: string;
+  commitPlan?: ConfigImportPreviewResult['commitPlan'];
 }): Promise<ConfigImportCommitSummary> {
   switch (args.kind) {
     case 'roster':
       return {
         kind: args.kind,
-        importedCount: await importRosterText(args.rawText),
+        importedCount: args.commitPlan
+          ? await commitRosterImportPlan(args.commitPlan)
+          : await importRosterText(String(args.rawText ?? '')),
       };
     case 'aliases':
       return {
         kind: args.kind,
-        importedCount: await importAliasText(args.rawText),
+        importedCount: await importAliasText(String(args.rawText ?? '')),
       };
     case 'profiles':
       return {
         kind: args.kind,
-        importedCount: await importMeetingProfilesText(args.rawText),
+        importedCount: await importMeetingProfilesText(String(args.rawText ?? '')),
       };
     default:
       throw new Error('Unsupported config import kind.');
@@ -566,13 +591,13 @@ export async function markConfigDirty(key: keyof ConfigDirtyState) {
 export async function saveAliasMappingEntry(args: {
   id?: number;
   zoomName: string;
-  personId: string;
+  personId: number;
   notes?: string;
   source?: AliasMapping['source'];
 }) {
   const zoomName = args.zoomName.trim();
-  const personId = args.personId.trim();
-  if (!zoomName || !personId) {
+  const personId = args.personId;
+  if (!zoomName || !Number.isSafeInteger(personId) || personId <= 0) {
     throw new Error('Zoom 名称和固定编号不能为空。');
   }
 
@@ -617,7 +642,7 @@ export async function deleteAliasMappingEntries(ids: number[]) {
 export async function applyAliasBatchMutation(args: {
   aliasIds: number[];
   action: 'delete' | 'retarget' | 'append-note';
-  personId?: string;
+  personId?: number;
   noteText?: string;
 }): Promise<AliasBatchMutationSummary> {
   const aliasIds = [...new Set(args.aliasIds)].filter((id) => Number.isInteger(id));
@@ -642,8 +667,8 @@ export async function applyAliasBatchMutation(args: {
   }
 
   if (args.action === 'retarget') {
-    const personId = String(args.personId ?? '').trim();
-    if (!personId) {
+    const personId = args.personId;
+    if (typeof personId !== 'number' || !Number.isSafeInteger(personId) || personId <= 0) {
       throw new Error('批量改绑时必须提供固定编号。');
     }
 
@@ -735,7 +760,7 @@ function upsertDecision(
 
 async function upsertAliasMapping(args: {
   zoomName: string;
-  personId: string;
+  personId: number;
   source: AliasMapping['source'];
   notes?: string;
 }) {
@@ -858,7 +883,10 @@ export async function computeArchiveAnalyticsSummary(
 
   for (const session of selectedSessions) {
     for (const row of session.derivedRows) {
-      const participantKey = row.personId || `zoom:${normalizeName(row.zoomName)}`;
+      const participantKey =
+        typeof row.personId === 'number'
+          ? `person:${row.personId}`
+          : `zoom:${normalizeName(row.zoomName)}`;
       const displayName = row.canonicalName || row.zoomNames.join(' / ') || row.zoomName;
       const existing = participantSummaryMap.get(participantKey);
 
@@ -886,8 +914,8 @@ export async function computeArchiveAnalyticsSummary(
         displayName,
         personId: row.personId,
         canonicalName: row.canonicalName,
-        subgroup: row.subgroup,
-        attendanceTier: row.attendanceTier,
+        group: row.group,
+        attendanceLevel: row.attendanceLevel,
         zoomNames: [...new Set([...row.zoomNames, row.zoomName])].sort((left, right) =>
           left.localeCompare(right, 'zh-CN')
         ),
@@ -1267,7 +1295,7 @@ export async function setSessionProfile(sessionId: number, profileId?: string) {
 export async function matchSessionZoomName(args: {
   sessionId: number;
   zoomName: string;
-  personId: string;
+  personId: number;
   notes?: string;
   source?: AliasMapping['source'];
 }) {
@@ -1334,8 +1362,8 @@ export async function createProvisionalPersonAndMatch(args: {
   sessionId: number;
   zoomName: string;
   canonicalName: string;
-  subgroup?: string;
-  attendanceTier?: string;
+  group?: string;
+  attendanceLevel?: string;
   notes?: string;
 }) {
   const session = await db.sessions.get(args.sessionId);
@@ -1349,12 +1377,13 @@ export async function createProvisionalPersonAndMatch(args: {
   }
 
   const now = new Date().toISOString();
+  const personId = await getNextRosterPersonId();
   const provisionalPerson: RosterPerson = {
-    personId: `prov-${Date.now()}`,
+    personId,
     canonicalName,
-    canonicalPinyin: buildPinyin(canonicalName),
-    subgroup: args.subgroup?.trim() ?? '',
-    attendanceTier: args.attendanceTier?.trim() ?? '',
+    pinyin: buildPinyin(canonicalName),
+    group: args.group?.trim() ?? '',
+    attendanceLevel: args.attendanceLevel?.trim() ?? '',
     active: true,
     provisional: true,
     createdAt: now,
@@ -1362,6 +1391,7 @@ export async function createProvisionalPersonAndMatch(args: {
   };
 
   await db.rosterPeople.put(provisionalPerson);
+  await setNextRosterPersonId(personId + 1);
   session.reconciliationDecisions = upsertDecision(session.reconciliationDecisions, {
     id: makeDecisionId(),
     zoomName: args.zoomName,
@@ -1385,7 +1415,7 @@ export async function createProvisionalPersonAndMatch(args: {
 export async function splitSessionZoomName(args: {
   sessionId: number;
   zoomName: string;
-  personIds: string[];
+  personIds: number[];
   notes?: string;
 }) {
   const session = await db.sessions.get(args.sessionId);
@@ -1393,7 +1423,9 @@ export async function splitSessionZoomName(args: {
     throw new Error('Session not found.');
   }
 
-  const uniquePersonIds = [...new Set(args.personIds.map((value) => value.trim()).filter(Boolean))];
+  const uniquePersonIds = [...new Set(args.personIds)].filter(
+    (value) => Number.isSafeInteger(value) && value > 0
+  );
   if (uniquePersonIds.length < 2) {
     throw new Error('Split requires at least two people.');
   }
@@ -1448,8 +1480,8 @@ function buildSessionSummaryRows(rows: AttendanceRow[]) {
     固定编号: row.personId ?? '',
     姓名: row.canonicalName ?? '未匹配',
     Zoom名称: row.zoomNames.join(' / ') || row.zoomName,
-    组别: row.subgroup ?? '',
-    出席层级: row.attendanceTier ?? '',
+    组别: row.group ?? '',
+    出席层级: row.attendanceLevel ?? '',
     角色: row.role ?? '',
     当前状态: getLiveStatusLabel(row.currentStatus),
     当前所在位置: getParticipantLocationLabel(row.currentLocation),

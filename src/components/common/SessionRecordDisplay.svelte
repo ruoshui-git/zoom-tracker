@@ -276,7 +276,7 @@
     }
   }
 
-  async function applyManualMatch(zoomName: string, personId: string) {
+  async function applyManualMatch(zoomName: string, personId: number) {
     await runArchiveAction(() =>
       matchSessionZoomName({
         sessionId: requireSessionId(),
@@ -314,7 +314,7 @@
     );
   }
 
-  async function splitDecision(zoomName: string, personIds: string[]) {
+  async function splitDecision(zoomName: string, personIds: number[]) {
     await runArchiveAction(() =>
       splitSessionZoomName({
         sessionId: requireSessionId(),
@@ -488,7 +488,7 @@
               <td>{row.firstJoinAt ? DateTime.fromISO(row.firstJoinAt).toFormat('HH:mm:ss') : ''}</td>
               <td>{getLiveStatusLabel(row.currentStatus, $uiLanguage)}</td>
               <td>{getMatchStatusLabel(row.matchStatus, $uiLanguage)}</td>
-              <td>{row.subgroup ?? ''}</td>
+              <td>{row.group ?? ''}</td>
               <td>{row.totalPresenceMinutes}</td>
             </tr>
           {/each}

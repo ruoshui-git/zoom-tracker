@@ -122,8 +122,10 @@
     return DateTime.fromISO(value).toFormat('yyyy-LL-dd HH:mm:ss');
   }
 
-  function buildParticipantKey(args: { personId?: string; zoomName: string }) {
-    return args.personId || `zoom:${normalizeName(args.zoomName)}`;
+  function buildParticipantKey(args: { personId?: number; zoomName: string }) {
+    return typeof args.personId === 'number'
+      ? `person:${args.personId}`
+      : `zoom:${normalizeName(args.zoomName)}`;
   }
 
   let filteredParticipantSummaries = $derived.by(() => {
@@ -136,9 +138,9 @@
     return participantSummaries.filter((summary) => {
       return (
         summary.displayName.toLowerCase().includes(keyword) ||
-        (summary.personId ?? '').toLowerCase().includes(keyword) ||
+        String(summary.personId ?? '').toLowerCase().includes(keyword) ||
         (summary.canonicalName ?? '').toLowerCase().includes(keyword) ||
-        (summary.subgroup ?? '').toLowerCase().includes(keyword) ||
+        (summary.group ?? '').toLowerCase().includes(keyword) ||
         summary.zoomNames.some((zoomName) => zoomName.toLowerCase().includes(keyword))
       );
     });
@@ -177,8 +179,8 @@
           zoomNames: row.zoomNames.join(' / ') || row.zoomName,
           currentStatus: row.currentStatus,
           matchStatus: row.matchStatus,
-          subgroup: row.subgroup ?? '',
-          attendanceTier: row.attendanceTier ?? '',
+          group: row.group ?? '',
+          attendanceLevel: row.attendanceLevel ?? '',
           firstJoinAt: row.firstJoinAt,
           lastSeenAt: row.lastSeenAt,
           totalPresenceMinutes: row.totalPresenceMinutes,
@@ -432,7 +434,7 @@
                     <div class="cell-note">{summary.zoomNames.join(' / ')}</div>
                   </td>
                   <td>{summary.personId ?? t('无', 'None')}</td>
-                  <td>{summary.subgroup ?? ''}</td>
+                  <td>{summary.group ?? ''}</td>
                   <td>{summary.sessionCount}</td>
                   <td>{summary.missingCount}</td>
                   <td>{summary.lateCount}</td>

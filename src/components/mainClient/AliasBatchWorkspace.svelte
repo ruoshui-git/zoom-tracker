@@ -59,7 +59,7 @@
   );
 
   let personNameById = $derived.by(() => {
-    const map = new Map<string, string>();
+    const map = new Map<number, string>();
     for (const person of $rosterPeople ?? []) {
       map.set(person.personId, person.canonicalName);
     }
@@ -123,8 +123,8 @@
     return counts;
   });
 
-  function getRosterName(personId: string) {
-    return personNameById.get(personId) ?? personId;
+  function getRosterName(personId: number) {
+    return personNameById.get(personId) ?? String(personId);
   }
 
   function getAliasUsage(alias: AliasMapping) {
@@ -154,7 +154,7 @@
 
         return (
           alias.zoomName.toLowerCase().includes(keyword) ||
-          alias.personId.toLowerCase().includes(keyword) ||
+          String(alias.personId).toLowerCase().includes(keyword) ||
           getRosterName(alias.personId).toLowerCase().includes(keyword) ||
           alias.notes.toLowerCase().includes(keyword)
         );
@@ -215,7 +215,7 @@
   function startEditingAlias(alias: AliasMapping) {
     editingAliasId = alias.id ?? null;
     aliasDraftZoomName = alias.zoomName;
-    aliasDraftPersonId = alias.personId;
+    aliasDraftPersonId = String(alias.personId);
     aliasDraftNotes = alias.notes;
   }
 
@@ -225,10 +225,11 @@
     errorMessage = '';
 
     try {
+      const personId = Number(aliasDraftPersonId);
       await saveAliasMappingEntry({
         id: editingAliasId ?? undefined,
         zoomName: aliasDraftZoomName,
-        personId: aliasDraftPersonId,
+        personId,
         notes: aliasDraftNotes,
         source: editingAliasId !== null ? undefined : 'manual',
       });
@@ -279,7 +280,10 @@
       const result = await frontendArchitecture.applyAliasBatchAction({
         aliasIds: selectedAliasIds,
         action: selectedAction,
-        personId: selectedAction === 'retarget' ? targetPersonId : undefined,
+        personId:
+          selectedAction === 'retarget'
+            ? Number(targetPersonId)
+            : undefined,
         noteText: selectedAction === 'append-note' ? noteText : undefined,
       });
 
@@ -389,8 +393,8 @@
         {#each $rosterPeople ?? [] as person}
           <option value={person.personId}>
             {person.canonicalName}
-            {#if person.subgroup}
-              · {person.subgroup}
+            {#if person.group}
+              · {person.group}
             {/if}
             {#if person.provisional}
               · {t('临时', 'Provisional')}

@@ -42,6 +42,7 @@ export function createFrontendArchitecture(): NewAppFrontendArchitecture {
       commitConfigImportText({
         kind: request.kind,
         rawText: request.rawText,
+        commitPlan: request.commitPlan,
       }),
     applyAliasBatchAction: async (
       request: AliasBatchActionRequest
