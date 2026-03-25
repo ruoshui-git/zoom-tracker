@@ -55,6 +55,25 @@ export interface ManualSnapshot {
   participants: SnapshotParticipant[];
 }
 
+// Raise hand tracking types (separate from ManualSnapshot)
+export interface RaiseHandEntry {
+  id: string;
+  participantUUID: string;
+  screenName: string;
+  timestamp: string;  // SDK timestamp (seconds precision)
+  action: 'raise' | 'lower';
+  sequence: number;  // Monotonic sequence number for stable ordering
+  receivedAt: number;  // JavaScript timestamp (ms precision) when event was received
+}
+
+export interface RaiseHandCapture {
+  id: string;
+  timestamp: string;
+  participantUUIDs: string[];
+  screenNames: string[];
+  totalCount: number;
+}
+
 export interface ReconciliationDecision {
   id: string;
   zoomName: string;
@@ -151,6 +170,8 @@ export interface SessionRecord {
   reconciliationDecisions: ReconciliationDecision[];
   derivedRows: AttendanceRow[];
   exportedAt?: string;
+  raiseHandEntries: RaiseHandEntry[];
+  raiseHandCaptures: RaiseHandCapture[];
 }
 
 export interface SessionExportBundle {

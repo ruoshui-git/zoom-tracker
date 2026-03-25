@@ -413,6 +413,10 @@ The product should be organized around four surfaces:
 - ✅ **Live admin panel improvements** - Blacklist management separated from Special Participants
 - ✅ **Raise hand tracking fixed** - Using correct onFeedbackReaction and onRemoveFeedbackReaction SDK handlers
 - ✅ **Current Status table filtering** - Added name/pinyin/status filters to live attendance panel
+- ✅ **Raise Hand Records panel** - Standalone component with 3 collapsible sections (current hands, history, captured snapshots)
+- ✅ **Raise hand event ordering fix** - Using `receivedAt` (ms precision) + sequence numbers for stable ordering of rapid events
+- ✅ **Raise hand capture with auto-expand** - "Capture Raise Hand List" button with auto-open panel and expand latest capture
+- ✅ **Name lookup for lower hand events** - Resolves participant names from roster/history to avoid "Unknown" in display
 
 ### In Progress / TODO
 - 🔄 **Untested features requiring manual testing:**
@@ -430,7 +434,6 @@ The product should be organized around four surfaces:
 ### Future Work (UX Improvements)
 - 📋 **Table row inline editing** - Re-enable for quick edits without opening panel
 - 📋 **Keyboard shortcuts** - For common bulk actions
-- 📋 **Export raise hand records** - As separate CSV or included in session export
 
 ### Future Work (Sync & Session Management)
 - 📋 **Improve data sync model**
@@ -459,13 +462,15 @@ This repo has a Dexie-centered live dashboard + archive workflow for Chinese-spe
 - **Toast** (`src/components/common/Toast.svelte` + `src/stores/toast.ts`): Global notification system. Use `toast.success()`, `toast.error()`, `toast.info()`, `toast.warning()` for all user feedback. Auto-dismisses after 5s, pauses on hover, shows progress bar.
 - **SlideOverPanel** (`src/components/common/SlideOverPanel.svelte`): Slide-in panel for forms and details. Use for edit forms, import flows, and detail views.
 - **ConfirmDialog** (`src/components/common/ConfirmDialog.svelte`): Confirmation dialog for destructive actions.
+- **RaiseHandPanel** (`src/components/meeting/RaiseHandPanel.svelte`): Standalone raise hand tracking with 3 sections (current hands, history with search, captured snapshots). Uses `receivedAt` + sequence for stable event ordering.
 
 **Key Files:**
-- `src/lib/models.ts`: TypeScript interfaces for all data models
+- `src/lib/models.ts`: TypeScript interfaces for all data models (includes `RaiseHandEntry`, `RaiseHandCapture`)
 - `src/lib/repository.ts`: Database operations and queries (includes `saveRosterPersonEntry` with create/update support)
 - `src/lib/dexie-sync.ts`: Sync serialization/deserialization helpers
 - `src/lib/name-utils.ts`: Name utilities including `buildPinyin` for auto-generating pinyin
 - `src/components/meeting/SpecialParticipantsPanel.svelte`: Live meeting admin controls
+- `src/components/meeting/RaiseHandPanel.svelte`: Raise hand tracking component
 - `src/stores/toast.ts`: Global toast notification store
 
 **Form Validation Pattern:**

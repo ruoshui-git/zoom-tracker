@@ -4,6 +4,8 @@
   import active from 'svelte-spa-router/active';
   import type {
     MeetingEventType,
+    RaiseHandCapture,
+    RaiseHandEntry,
     SessionEvent,
     SessionMode,
     ZoomParticipantRecord,
@@ -14,8 +16,10 @@
   import {
     activeSessionQuery,
     aliasMappingsQuery,
+    appendRaiseHandEntry,
     appendSessionEvents,
     captureManualSnapshot,
+    captureRaiseHandList,
     clearSessionReconciliation,
     createProvisionalPersonAndMatch,
     finalizeSession,
@@ -29,14 +33,14 @@
     splitSessionZoomName,
     startNewSession,
   } from '../../lib/repository';
+  import { toast } from '../../stores/toast';
   import { userRole } from '../../stores/zoom';
   import InsufficientPrivilege from './InsufficientPrivilege.svelte';
   import LiveSessionDashboard from './LiveSessionDashboard.svelte';
   import Loading from './Loading.svelte';
   import MeetingOperationsWorkspace from './MeetingOperationsWorkspace.svelte';
-  import SpecialParticipantsPanel, {
-    type RaiseHandRecord,
-  } from './SpecialParticipantsPanel.svelte';
+  import RaiseHandPanel from './RaiseHandPanel.svelte';
+  import SpecialParticipantsPanel from './SpecialParticipantsPanel.svelte';
 
   type MeetingContextLike = {
     meetingID?: string;
@@ -63,8 +67,48 @@
   let rosterRefreshTimeoutId: ReturnType<typeof setTimeout> | null = null;
 
   // Raise hand tracking
-  let raiseHandRecords = $state<RaiseHandRecord[]>([]);
+  let raiseHandEntries = $state<RaiseHandEntry[]>([]);
+  let raiseHandSequence = $state(0);  // Monotonic counter for stable event ordering
   let isSpecialParticipantsPanelOpen = $state(false);
+
+  // Initialize sequence counter from existing entries and migrate legacy data (for page reloads)
+  $effect(() => {
+    if ($activeSession?.raiseHandEntries && $activeSession.raiseHandEntries.length > 0) {
+      // Check if any entries are missing sequence numbers or receivedAt (legacy data)
+      const hasLegacyEntries = $activeSession.raiseHandEntries.some(e => e.sequence === undefined || e.receivedAt === undefined);
+      
+      if (hasLegacyEntries) {
+        console.log('[RaiseHand] Detected', $activeSession.raiseHandEntries.length, 'entries, checking for legacy data...');
+        const now = Date.now();
+        // Assign sequence numbers and receivedAt based on array order (which is the order they were saved)
+        const migratedEntries = $activeSession.raiseHandEntries.map((entry, index) => ({
+          ...entry,
+          sequence: entry.sequence ?? (index + 1),
+          receivedAt: entry.receivedAt ?? (now - ($activeSession.raiseHandEntries.length - index) * 100),  // Estimate: 100ms apart
+        }));
+        
+        // Find max sequence
+        const maxSequence = Math.max(
+          0,
+          ...migratedEntries.map(e => e.sequence)
+        );
+        raiseHandSequence = maxSequence;
+        
+        // Update local state with migrated entries
+        raiseHandEntries = migratedEntries;
+        
+        console.log('[RaiseHand] Migrated legacy entries. New sequence counter:', raiseHandSequence);
+      } else {
+        // All entries have sequence and receivedAt, just initialize counter
+        const maxSequence = Math.max(
+          0,
+          ...$activeSession.raiseHandEntries.map(e => e.sequence || 0)
+        );
+        raiseHandSequence = maxSequence;
+        console.log('[RaiseHand] Initialized sequence counter to:', raiseHandSequence, 'from', $activeSession.raiseHandEntries.length, 'existing entries');
+      }
+    }
+  });
 
   const activeSession = activeSessionQuery;
   const aliasMappings = aliasMappingsQuery;
@@ -443,31 +487,46 @@
     // Reference: Zoom SDK docs
     zoomSdk.onFeedbackReaction(async (event) => {
       try {
-        console.log('[Meeting.svelte] Feedback reaction event received:', event);
-        console.log('[Meeting.svelte] Feedback type:', event.feedback);
-        console.log('[Meeting.svelte] Participant UUID:', event.participantUUID);
+        const receiveTime = Date.now();
+        const receiveTimeIso = new Date(receiveTime).toISOString();
+        console.log('[RaiseHand] === Raise event received ===');
+        console.log('[RaiseHand] SDK timestamp:', event.timestamp, '(', new Date(event.timestamp * 1000).toISOString(), ')');
+        console.log('[RaiseHand] Receive time:', receiveTime, '(', receiveTimeIso, ')');
+        console.log('[RaiseHand] Feedback type:', event.feedback);
+        console.log('[RaiseHand] Participant UUID:', event.participantUUID);
+        console.log('[RaiseHand] Current sequence counter:', raiseHandSequence);
 
         // Track raise hand events
-        if (event.feedback === 'raiseHand') {
+        if (event.feedback === 'raiseHand' && currentSessionId) {
           // Get participant info from the current roster to find screen name
           const participant = ($activeSession?.latestRoster ?? []).find(
             p => p.participantUUID === event.participantUUID
           );
-          
-          const record: RaiseHandRecord = {
+
+          raiseHandSequence += 1;
+          const entry: RaiseHandEntry = {
             id: crypto.randomUUID(),
             participantUUID: event.participantUUID,
             screenName: participant?.screenName ?? 'Unknown',
             timestamp: new Date(event.timestamp * 1000).toISOString(), // timestamp is in seconds
+            action: 'raise',
+            sequence: raiseHandSequence,
+            receivedAt: receiveTime,
           };
-          raiseHandRecords = [...raiseHandRecords, record];
-          console.log('[Meeting.svelte] Tracked raise hand:', record.screenName, 'at', record.timestamp);
+
+          raiseHandEntries = [...raiseHandEntries, entry];
+
+          // Persist to DB
+          await appendRaiseHandEntry(currentSessionId, entry);
+
+          console.log('[RaiseHand] ✓ Tracked raise hand:', entry.screenName);
+          console.log('[RaiseHand] Entry:', { sequence: entry.sequence, receivedAt: entry.receivedAt, timestamp: entry.timestamp, action: entry.action });
         } else {
           // Other feedback types (yes, no, slowDown, speedUp, away) - log for debugging
-          console.log('[Meeting.svelte] Other feedback type:', event.feedback, 'from UUID:', event.participantUUID);
+          console.log('[RaiseHand] Other feedback type:', event.feedback, 'from UUID:', event.participantUUID);
         }
       } catch (error) {
-        console.error('Failed to track feedback reaction:', error);
+        console.error('[RaiseHand] Failed to track feedback reaction:', error);
       }
     });
 
@@ -475,16 +534,36 @@
     // When a user lowers their hand, this event fires
     zoomSdk.onRemoveFeedbackReaction(async (event) => {
       try {
-        console.log('[Meeting.svelte] Remove feedback reaction event received:', event);
-        console.log('[Meeting.svelte] Participant UUID:', event.participantUUID);
-        
-        // Mark existing raise hand records as cleared for this participant
-        raiseHandRecords = raiseHandRecords.map((r) =>
-          r.participantUUID === event.participantUUID ? { ...r, cleared: true } : r
-        );
-        console.log('[Meeting.svelte] Marked raise hand as cleared for UUID:', event.participantUUID);
+        const receiveTime = Date.now();
+        const receiveTimeIso = new Date(receiveTime).toISOString();
+        console.log('[RaiseHand] === Lower event received ===');
+        console.log('[RaiseHand] SDK timestamp:', event.timestamp, '(', new Date(event.timestamp * 1000).toISOString(), ')');
+        console.log('[RaiseHand] Receive time:', receiveTime, '(', receiveTimeIso, ')');
+        console.log('[RaiseHand] Participant UUID:', event.participantUUID);
+        console.log('[RaiseHand] Current sequence counter:', raiseHandSequence);
+
+        if (currentSessionId) {
+          raiseHandSequence += 1;
+          const entry: RaiseHandEntry = {
+            id: crypto.randomUUID(),
+            participantUUID: event.participantUUID,
+            screenName: 'Unknown', // Don't have name, but UUID identifies
+            timestamp: new Date(event.timestamp * 1000).toISOString(),
+            action: 'lower',
+            sequence: raiseHandSequence,
+            receivedAt: receiveTime,
+          };
+
+          raiseHandEntries = [...raiseHandEntries, entry];
+
+          // Persist to DB
+          await appendRaiseHandEntry(currentSessionId, entry);
+
+          console.log('[RaiseHand] ✓ Tracked lower hand for UUID:', event.participantUUID);
+          console.log('[RaiseHand] Entry:', { sequence: entry.sequence, receivedAt: entry.receivedAt, timestamp: entry.timestamp, action: entry.action });
+        }
       } catch (error) {
-        console.error('Failed to track remove feedback reaction:', error);
+        console.error('[RaiseHand] Failed to track remove feedback reaction:', error);
       }
     });
 
@@ -929,38 +1008,24 @@
     }
   }
 
-  async function clearRaiseHands() {
-    raiseHandRecords = raiseHandRecords.map((r) => ({ ...r, cleared: true }));
-    statusMessage = t('已清空举手记录。', 'Cleared raise hand records.');
-  }
+  async function captureRaiseHandListWrapper() {
+    if (!currentSessionId) return;
 
-  async function saveRaiseHandList() {
+    console.log('[RaiseHandCapture] Capture button clicked, current captures:', $activeSession?.raiseHandCaptures?.length ?? 0);
+
     isBusy = true;
     try {
-      const activeRecords = raiseHandRecords.filter((r) => !r.cleared);
-      if (activeRecords.length === 0) {
-        statusMessage = t('当前没有活跃的举手记录。', 'No active raise hand records.');
-        return;
-      }
-
-      const snapshotData = {
-        type: 'raiseHandList',
-        timestamp: new Date().toISOString(),
-        records: activeRecords,
-      };
-
-      console.log('Saving raise hand list:', snapshotData);
-
-      // Note: We do NOT clear the list after saving.
-      // The list is only cleared when:
-      // 1. User explicitly clicks "Clear Raise Hands"
-      // 2. onRemoveFeedbackReaction fires (user lowers hand)
-      statusMessage = t('已保存举手列表。', 'Saved raise hand list.');
+      const result = await captureRaiseHandList(currentSessionId, raiseHandEntries);
+      console.log('[RaiseHandCapture] Capture successful:', result);
+      console.log('[RaiseHandCapture] New capture count:', $activeSession?.raiseHandCaptures?.length ?? 0);
+      toast.success(t('已捕捉举手列表。', 'Raise hand list captured.'));
     } catch (error) {
-      console.error(error);
-      errorMessage = `${t('保存举手列表失败：', 'Failed to save raise hand list: ')}${
-        error instanceof Error ? error.message : String(error)
-      }`;
+      console.error('[RaiseHandCapture] Capture failed:', error);
+      toast.error(
+        `${t('捕捉举手列表失败：', 'Failed to capture raise hand list: ')}${
+          error instanceof Error ? error.message : String(error)
+        }`
+      );
     } finally {
       isBusy = false;
     }
@@ -1208,14 +1273,19 @@
                 : undefined
             }
             participants={$activeSession?.latestRoster || []}
-            raiseHandRecords={raiseHandRecords}
             isBusy={isBusy}
             onMuteAllExceptSP={muteAllExceptSP}
             onRequestVideoExceptSP={requestVideoExceptSP}
             onMoveBlacklistToWaitingRoom={moveBlacklistToWaitingRoom}
             onRemoveBlacklist={removeBlacklist}
-            onClearRaiseHands={clearRaiseHands}
-            onSaveRaiseHandList={saveRaiseHandList}
+          />
+
+          <RaiseHandPanel
+            raiseHandEntries={raiseHandEntries}
+            raiseHandCaptures={$activeSession?.raiseHandCaptures ?? []}
+            participants={$activeSession?.latestRoster || []}
+            isBusy={isBusy}
+            onCapture={captureRaiseHandListWrapper}
           />
         </div>
       </details>

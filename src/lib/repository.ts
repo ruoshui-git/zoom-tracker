@@ -22,6 +22,8 @@ import {
   type ConfigDirtyState,
   type ManualSnapshot,
   type MeetingProfile,
+  type RaiseHandCapture,
+  type RaiseHandEntry,
   type ReconciliationDecision,
   type RosterPerson,
   type SessionEvent,
@@ -1193,6 +1195,8 @@ export async function ensureActiveSession(args: {
     manualSnapshots: [],
     reconciliationDecisions: [],
     derivedRows: [],
+    raiseHandEntries: [],
+    raiseHandCaptures: [],
   };
 
   const sessionId = await db.sessions.add(session);
@@ -1244,6 +1248,8 @@ export async function startNewSession(args: {
     manualSnapshots: [],
     reconciliationDecisions: [],
     derivedRows: [],
+    raiseHandEntries: [],
+    raiseHandCaptures: [],
   };
 
   const sessionId = await db.sessions.add(session);
@@ -1289,6 +1295,8 @@ export async function appendSessionEvents(args: {
     reconciliationDecisions: session.reconciliationDecisions,
     derivedRows: session.derivedRows,
     exportedAt: session.exportedAt,
+    raiseHandEntries: session.raiseHandEntries,
+    raiseHandCaptures: session.raiseHandCaptures,
   };
 
   const derivedRows = await buildDerivedRows(plainSession);
@@ -1333,6 +1341,8 @@ export async function replaceLatestRoster(
     reconciliationDecisions: session.reconciliationDecisions,
     derivedRows: session.derivedRows,
     exportedAt: session.exportedAt,
+    raiseHandEntries: session.raiseHandEntries,
+    raiseHandCaptures: session.raiseHandCaptures,
   };
 
   const derivedRows = await buildDerivedRows(plainSession);
@@ -1392,6 +1402,8 @@ export async function captureManualSnapshot(
     reconciliationDecisions: session.reconciliationDecisions,
     derivedRows: session.derivedRows,
     exportedAt: session.exportedAt,
+    raiseHandEntries: session.raiseHandEntries,
+    raiseHandCaptures: session.raiseHandCaptures,
   };
 
   const derivedRows = await buildDerivedRows(plainSession);
@@ -1404,6 +1416,63 @@ export async function captureManualSnapshot(
   });
 
   return snapshot;
+}
+
+export async function appendRaiseHandEntry(
+  sessionId: number,
+  entry: RaiseHandEntry
+): Promise<void> {
+  const session = await db.sessions.get(sessionId);
+  if (!session) {
+    throw new Error('Session not found.');
+  }
+
+  await db.sessions.update(sessionId, {
+    raiseHandEntries: [...session.raiseHandEntries, entry],
+  });
+}
+
+export async function captureRaiseHandList(
+  sessionId: number,
+  raiseHandEntries: RaiseHandEntry[]
+): Promise<RaiseHandCapture> {
+  const session = await db.sessions.get(sessionId);
+  if (!session) {
+    throw new Error('Session not found.');
+  }
+
+  // Get active (raised but not lowered) hands
+  const activeUUIDs = new Set<string>();
+  const activeNames = new Map<string, string>();
+  
+  for (const entry of raiseHandEntries) {
+    if (entry.action === 'raise') {
+      activeUUIDs.add(entry.participantUUID);
+      activeNames.set(entry.participantUUID, entry.screenName);
+    } else if (entry.action === 'lower') {
+      activeUUIDs.delete(entry.participantUUID);
+      activeNames.delete(entry.participantUUID);
+    }
+  }
+
+  // Reject capture if no active hands
+  if (activeUUIDs.size === 0) {
+    throw new Error('当前没有人举手，无法捕捉。');
+  }
+
+  const capture: RaiseHandCapture = {
+    id: `raise-hand-${Date.now()}`,
+    timestamp: new Date().toISOString(),
+    participantUUIDs: Array.from(activeUUIDs),
+    screenNames: Array.from(activeNames.values()),
+    totalCount: activeUUIDs.size,
+  };
+
+  await db.sessions.update(sessionId, {
+    raiseHandCaptures: [...session.raiseHandCaptures, capture],
+  });
+
+  return capture;
 }
 
 export async function finalizeSession(sessionId: number) {
@@ -1841,6 +1910,8 @@ export async function importSessionBundles(files: File[]) {
         latestRoster: session.latestRoster || [],
         isActive: false,
         needsExport: false,
+        raiseHandEntries: session.raiseHandEntries || [],
+        raiseHandCaptures: session.raiseHandCaptures || [],
       });
       imported += 1;
       console.log(`[repository.ts] Imported session: ${session.sessionId}`);

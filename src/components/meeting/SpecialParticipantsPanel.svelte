@@ -1,13 +1,3 @@
-<script module lang="ts">
-  export type RaiseHandRecord = {
-    id: string;
-    participantUUID: string;
-    screenName: string;
-    timestamp: string;
-    cleared?: boolean;
-  };
-</script>
-
 <script lang="ts">
   import { DateTime } from 'luxon';
   import { pickText, uiLanguage } from '../../lib/i18n';
@@ -16,12 +6,9 @@
   type SpecialParticipantsPanelProps = {
     currentProfile?: MeetingProfile;
     participants: ZoomParticipantRecord[];
-    raiseHandRecords: RaiseHandRecord[];
     isBusy?: boolean;
     onMuteAllExceptSP?: () => Promise<void>;
     onRequestVideoExceptSP?: () => Promise<void>;
-    onClearRaiseHands?: () => Promise<void>;
-    onSaveRaiseHandList?: () => Promise<void>;
     onMoveBlacklistToWaitingRoom?: () => Promise<void>;
     onRemoveBlacklist?: () => Promise<void>;
   };
@@ -29,12 +16,9 @@
   let {
     currentProfile,
     participants = [],
-    raiseHandRecords = [],
     isBusy = false,
     onMuteAllExceptSP,
     onRequestVideoExceptSP,
-    onClearRaiseHands,
-    onSaveRaiseHandList,
     onMoveBlacklistToWaitingRoom,
     onRemoveBlacklist,
   }: SpecialParticipantsPanelProps = $props();
@@ -79,18 +63,6 @@
     const count = regularParticipantsInMeeting.length;
     return count > 0 ? count - 1 : 0;
   });
-
-  const activeRaiseHands = $derived.by(() => {
-    return raiseHandRecords.filter((r) => !r.cleared);
-  });
-
-  function formatTime(timestamp: string) {
-    return DateTime.fromISO(timestamp).toFormat('HH:mm:ss');
-  }
-
-  function getParticipantRaiseHandCount(uuid: string): number {
-    return raiseHandRecords.filter((r) => r.participantUUID === uuid && !r.cleared).length;
-  }
 </script>
 
 <section class="special-participants-panel">
@@ -206,61 +178,8 @@
   </div>
 </section>
 
-<section class="raise-hand-panel">
-  <div class="panel-header">
-    <h3>{t('举手记录', 'Raise Hand Records')}</h3>
-    <span class="count-chip">{activeRaiseHands.length} {t('个活跃举手', 'active')}</span>
-  </div>
-
-  {#if activeRaiseHands.length > 0}
-    <div class="raise-hand-list">
-      <table>
-        <thead>
-          <tr>
-            <th>{t('时间', 'Time')}</th>
-            <th>{t('姓名', 'Name')}</th>
-            <th>{t('次数', 'Count')}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {#each activeRaiseHands as record}
-            <tr>
-              <td>{formatTime(record.timestamp)}</td>
-              <td>{record.screenName}</td>
-              <td>{getParticipantRaiseHandCount(record.participantUUID)}</td>
-            </tr>
-          {/each}
-        </tbody>
-      </table>
-    </div>
-    <div class="action-row">
-      <button
-        type="button"
-        class="action-button secondary"
-        onclick={onClearRaiseHands}
-        disabled={isBusy || !onClearRaiseHands || activeRaiseHands.length === 0}
-      >
-        {t('清空举手记录', 'Clear Raise Hands')}
-      </button>
-      <button
-        type="button"
-        class="action-button primary"
-        onclick={onSaveRaiseHandList}
-        disabled={isBusy || !onSaveRaiseHandList || activeRaiseHands.length === 0}
-      >
-        {t('保存举手列表', 'Save Raise Hand List')}
-      </button>
-    </div>
-  {:else}
-    <p class="empty-note">
-      {t('当前没有参与者举手。', 'No participants have raised their hands.')}
-    </p>
-  {/if}
-</section>
-
 <style>
-  .special-participants-panel,
-  .raise-hand-panel {
+  .special-participants-panel {
     margin-top: 1rem;
     padding: 1rem;
     border: 1px solid #d6dfeb;
@@ -282,22 +201,13 @@
     color: #1f2937;
   }
 
-  .profile-chip,
-  .count-chip {
+  .profile-chip {
     padding: 0.2rem 0.6rem;
     border-radius: 999px;
     font-size: 0.75rem;
     font-weight: 500;
-  }
-
-  .profile-chip {
     background: #e8f1ff;
     color: #0b5cab;
-  }
-
-  .count-chip {
-    background: #dff5e5;
-    color: #146c2e;
   }
 
   .section {
@@ -390,17 +300,6 @@
     cursor: not-allowed;
   }
 
-  .action-button.secondary {
-    background: #f8fafc;
-    color: #1f2937;
-    border-color: #cbd5e1;
-  }
-
-  .action-button.secondary:hover:not(:disabled) {
-    background: #f3f4f6;
-    border-color: #9ca3af;
-  }
-
   .action-button.warning {
     background: #f59e0b;
     border-color: #f59e0b;
@@ -424,45 +323,6 @@
   .count-badge {
     font-size: 0.7rem;
     opacity: 0.9;
-  }
-
-  .raise-hand-list {
-    margin: 0.75rem 0;
-    overflow: auto;
-    max-height: 200px;
-    border: 1px solid #e5e7eb;
-    border-radius: 6px;
-  }
-
-  table {
-    width: 100%;
-    border-collapse: collapse;
-  }
-
-  th,
-  td {
-    padding: 0.5rem;
-    text-align: left;
-    border-bottom: 1px solid #e5e7eb;
-    font-size: 0.875rem;
-  }
-
-  th {
-    background: #f9fafb;
-    font-weight: 600;
-    color: #374151;
-    position: sticky;
-    top: 0;
-  }
-
-  tbody tr:last-child td {
-    border-bottom: none;
-  }
-
-  .action-row {
-    display: flex;
-    gap: 0.5rem;
-    margin-top: 0.75rem;
   }
 
   .empty-note {
