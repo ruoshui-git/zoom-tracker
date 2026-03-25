@@ -28,6 +28,7 @@ export default defineConfig({
       },
     },
     allowedHosts: ['.ngrok-free.app','.ngrok-free.dev'],
+    hmr: false,
   },
   plugins: [svelte()],
 })
