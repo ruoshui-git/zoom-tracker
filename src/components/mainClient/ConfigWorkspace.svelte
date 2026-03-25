@@ -49,10 +49,6 @@
   let isBusy = $state(false);
   let errorMessage = $state('');
   let statusMessage = $state('');
-  let includeRoster = $state(true);
-  let includeAliases = $state(true);
-  let includeProfiles = $state(true);
-  let exportedFilenames = $state<string[]>([]);
 
   let rosterIdFilter = $state('');
   let rosterCanonicalNameFilter = $state('');
@@ -246,39 +242,6 @@
       errorMessage = `${t('导入失败：', 'Import failed: ')}${
         error instanceof Error ? error.message : String(error)
       }`;
-    } finally {
-      isBusy = false;
-    }
-  }
-
-  async function exportBundle() {
-    isBusy = true;
-    errorMessage = '';
-    statusMessage = '';
-
-    try {
-      const result = await frontendArchitecture.exportCurrentConfigBundle({
-        includeRoster,
-        includeAliases,
-        includeProfiles,
-      });
-      exportedFilenames = result.filenames;
-      statusMessage = t(
-        '配置导出包已上传，并尝试打开 Zoom 下载页。若没有弹出，可到页面上方的导出中心托盘重新打开。',
-        'The config export bundle was uploaded and the Zoom download page was opened. If nothing popped up, reopen it from the export tray at the top.'
-      );
-    } catch (error) {
-      console.error(error);
-      exportedFilenames = [];
-      const message = error instanceof Error ? error.message : String(error);
-      registerFailedExportAttempt({
-        kind: 'config-bundle',
-        errorMessage: message,
-        includeRoster,
-        includeAliases,
-        includeProfiles,
-      });
-      errorMessage = `${t('配置导出失败：', 'Config export failed: ')}${message}`;
     } finally {
       isBusy = false;
     }
@@ -593,57 +556,24 @@
 <section class="workspace-card">
   <div class="workspace-header">
     <div>
-      <h2>{getWorkspaceTitle(view.id, $uiLanguage)}</h2>
-      <p>{getWorkspaceSummary(view.id, $uiLanguage)}</p>
+      <h2>
+        {t('花名册', 'Roster')}
+        <span class="dirty-indicator">
+          {$dirtyState?.roster ? t('有未导出的本地修改', 'Local changes need export') : t('当前已同步', 'Currently synced')}
+        </span>
+      </h2>
+      <span class="count-badge">{filteredRoster.length} / {$rosterPeople?.length ?? 0}</span>
     </div>
-    <span class="route-chip">{view.route}</span>
+    <button
+      type="button"
+      onclick={() => { isRosterImportOpen = true; }}
+      disabled={isBusy}
+    >
+      {t('导入花名册', 'Import Roster')}
+    </button>
   </div>
 
-  <div class="summary-grid">
-    <article class="summary-card">
-      <strong>{t('花名册', 'Roster')}</strong>
-      <span>{$rosterPeople?.length ?? 0}</span>
-      <small>
-        {$dirtyState?.roster
-          ? t('有未导出的本地修改', 'Local changes need export')
-          : t('当前已同步', 'Currently synced')}
-      </small>
-    </article>
-    <article class="summary-card">
-      <strong>{t('Zoom 名称与实名匹配', 'Zoom Name Matching')}</strong>
-      <span>{$aliasMappings?.length ?? 0}</span>
-      <small>
-        {$dirtyState?.aliases
-          ? t('有未导出的本地修改', 'Local changes need export')
-          : t('当前已同步', 'Currently synced')}
-      </small>
-    </article>
-    <article class="summary-card">
-      <strong>{t('会议配置', 'Meeting Profiles')}</strong>
-      <span>{$meetingProfiles?.length ?? 0}</span>
-      <small>
-        {$dirtyState?.profiles
-          ? t('有未导出的本地修改', 'Local changes need export')
-          : t('当前已同步', 'Currently synced')}
-      </small>
-    </article>
-  </div>
-
-  <section class="subpanel">
-    <details open>
-      <summary class="panel-summary">
-        <span>{t('当前花名册', 'Current Roster')}</span>
-        <span>{filteredRoster.length} / {$rosterPeople?.length ?? 0}</span>
-      </summary>
-
-      <p class="panel-note">
-        {t(
-          '这里会显示系统中的固定编号，支持多列同时筛选，并可直接删除或批量删除。',
-          'This shows the system IDs currently in the app, supports multi-column filtering, and allows direct delete or bulk delete.'
-        )}
-      </p>
-
-      <div class="selection-row">
+  <div class="selection-row">
         {#if isBulkEditMode || selectedRosterIds.length > 0}
           <button
             type="button"
@@ -770,63 +700,6 @@
         }}
       >
       </DataTable>
-
-      <div class="action-button-row">
-        <button
-          type="button"
-          onclick={() => { isRosterImportOpen = true; }}
-          disabled={isBusy}
-        >
-          {t('导入花名册', 'Import Roster')}
-        </button>
-      </div>
-    </details>
-  </section>
-
-  <section class="subpanel">
-    <div class="subpanel-header">
-      <div>
-        <h3>{t('配置导出包', 'Config Export Bundle')}</h3>
-        <p>
-          {t(
-            '统一导出花名册、Zoom 名称与实名匹配和会议配置。',
-            'Export roster, Zoom Name Matching, and meeting profiles together.'
-          )}
-        </p>
-      </div>
-    </div>
-
-    <div class="bundle-row">
-      <label class="checkbox-row">
-        <input bind:checked={includeRoster} type="checkbox" />
-        <span>{t('花名册 CSV', 'Roster CSV')}</span>
-      </label>
-      <label class="checkbox-row">
-        <input bind:checked={includeAliases} type="checkbox" />
-        <span>{t('Zoom 名称与实名匹配 CSV', 'Zoom Name Matching CSV')}</span>
-      </label>
-      <label class="checkbox-row">
-        <input bind:checked={includeProfiles} type="checkbox" />
-        <span>{t('会议配置 JSON', 'Meeting Profiles JSON')}</span>
-      </label>
-      <button
-        type="button"
-        onclick={exportBundle}
-        disabled={isBusy ||
-          (!includeRoster && !includeAliases && !includeProfiles)}
-      >
-        {t('导出当前配置包', 'Export Current Bundle')}
-      </button>
-    </div>
-
-    {#if exportedFilenames.length > 0}
-      <ul class="file-list">
-        {#each exportedFilenames as exportFilename}
-          <li>{exportFilename}</li>
-        {/each}
-      </ul>
-    {/if}
-  </section>
 </section>
 
 <SlideOverPanel
@@ -1319,10 +1192,29 @@
   }
 
   .workspace-header h2,
-  .workspace-header p,
-  .subpanel-header h3,
-  .subpanel-header p {
+  .workspace-header p {
     margin: 0;
+  }
+
+  .workspace-header h2 {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+  }
+
+  .dirty-indicator {
+    font-size: 0.85rem;
+    font-weight: 400;
+    color: #667085;
+  }
+
+  .count-badge {
+    font-size: 0.85rem;
+    color: #667085;
+    padding: 0.2rem 0.55rem;
+    border-radius: 999px;
+    background: #f3f4f6;
   }
 
   .route-chip {
@@ -1435,7 +1327,7 @@
   .button-row,
   .bundle-row,
   .selection-row {
-    margin-top: 0.9rem;
+    margin-bottom: 0.75rem;
     align-items: center;
   }
 

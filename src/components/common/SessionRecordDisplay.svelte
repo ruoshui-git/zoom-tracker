@@ -398,7 +398,7 @@
       <span>{t('导出前核对', 'Pre-export review')}</span>
     </div>
     <div class="summary-grid compact">
-      <div class="summary-card"><strong>{t('总人数(包含早退)', 'Total People (Including Early Departures)')}</strong><span>{summary.totalRows}</span></div>
+      <div class="summary-card"><strong>{t('名单人数(包含早退)', 'Total People (Including Early Departures)')}</strong><span>{summary.totalRows}</span></div>
       <div class="summary-card"><strong>{t('当前在会', 'Currently Present')}</strong><span>{summary.present}</span></div>
       <div class="summary-card"><strong>{t('缺席', 'Missing')}</strong><span>{summary.missing}</span></div>
       <div class="summary-card"><strong>{t('迟到', 'Late')}</strong><span>{summary.late}</span></div>

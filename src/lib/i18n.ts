@@ -44,8 +44,8 @@ const workspaceTitles: Record<NewAppWorkspaceId, { zh: string; en: string }> = {
     en: 'Meeting Operations',
   },
   'config-management': {
-    zh: '配置工作台',
-    en: 'Config Workspace',
+    zh: '名单管理',
+    en: 'Roster Management',
   },
   'meeting-profiles': {
     zh: '会议配置管理',
@@ -67,8 +67,8 @@ const workspaceSummaries: Record<NewAppWorkspaceId, { zh: string; en: string }> 
     en: 'A meeting workspace shell reserved for the next round of operator commands, alerts, and quick actions.',
   },
   'config-management': {
-    zh: '新的配置工作台骨架，预留给导入预览、差异确认和配置发布流程。',
-    en: 'A config workspace shell for import preview, diff review, and config publishing flows.',
+    zh: '管理花名册人员信息，支持导入预览、筛选查看和批量编辑。',
+    en: 'Manage roster people with import review, filtering, and bulk edit tools.',
   },
   'meeting-profiles': {
     zh: '会议配置管理，用于定义哪些分组和出席层级需要考勤。',

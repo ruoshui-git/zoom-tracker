@@ -409,12 +409,15 @@ The product should be organized around four surfaces:
 - ✅ **Increased import preview height** (24rem → 32rem)
 - ✅ **Type errors fixed** (Toast exports, DataTable render functions, repository types)
 - ✅ **CSS cleanup** (removed unused .filter-row and table styles)
+- ✅ **Client UI reorganization** - Config workspaces simplified with single-panel layout
+- ✅ **Live admin panel improvements** - Blacklist management separated from Special Participants
+- ✅ **Raise hand tracking fixed** - Using correct onFeedbackReaction and onRemoveFeedbackReaction SDK handlers
+- ✅ **Current Status table filtering** - Added name/pinyin/status filters to live attendance panel
 
 ### In Progress / TODO
 - 🔄 **Untested features requiring manual testing:**
   - Special Participants bulk actions (mute, video, waiting room, remove)
-  - Raise Hand tracking and save functionality
-  - Blacklist auto-removal
+  - Blacklist auto-removal and manual actions
 - 🔄 Meeting profile selection in Meeting Client
 - 🔄 Profile-based attendance filtering (by group and attendance level)
 

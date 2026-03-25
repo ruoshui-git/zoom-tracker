@@ -453,37 +453,24 @@
 <section class="workspace-card">
   <div class="workspace-header">
     <div>
-      <h2>{getWorkspaceTitle(view.id, $uiLanguage)}</h2>
-      <p>{getWorkspaceSummary(view.id, $uiLanguage)}</p>
+      <h2>
+        {t('会议配置', 'Meeting Profiles')}
+        <span class="dirty-indicator">
+          {$dirtyState?.profiles ? t('有未导出的本地修改', 'Local changes need export') : t('当前已同步', 'Currently synced')}
+        </span>
+      </h2>
+      <span class="count-badge">{filteredProfiles.length} / {$meetingProfiles?.length ?? 0}</span>
     </div>
-    <span class="route-chip">{view.route}</span>
+    <button
+      type="button"
+      onclick={() => { isProfileImportOpen = true; }}
+      disabled={isBusy}
+    >
+      {t('导入配置', 'Import Profiles')}
+    </button>
   </div>
 
-  <div class="summary-grid">
-    <article class="summary-card">
-      <strong>{t('会议配置', 'Meeting Profiles')}</strong>
-      <span>{$meetingProfiles?.length ?? 0}</span>
-      <small>
-        {$dirtyState?.profiles
-          ? t('有未导出的本地修改', 'Local changes need export')
-          : t('当前已同步', 'Currently synced')}
-      </small>
-    </article>
-    <article class="summary-card">
-      <strong>{t('当前筛选结果', 'Filtered Results')}</strong>
-      <span>{filteredProfiles.length}</span>
-      <small>{t('支持多列同时筛选', 'Supports multi-column filtering')}</small>
-    </article>
-  </div>
-
-  <section class="subpanel">
-    <details open>
-      <summary class="panel-summary">
-        <span>{t('当前会议配置', 'Current Meeting Profiles')}</span>
-        <span>{filteredProfiles.length} / {$meetingProfiles?.length ?? 0}</span>
-      </summary>
-
-      <div class="selection-row">
+  <div class="selection-row">
         {#if isBulkEditMode || selectedProfileIds.length > 0}
           <button
             type="button"
@@ -606,39 +593,6 @@
         addButtonText={t('添加配置', 'Add Profile')}
       >
       </DataTable>
-
-      <div class="action-button-row">
-        <button
-          type="button"
-          onclick={() => { isProfileImportOpen = true; }}
-          disabled={isBusy}
-        >
-          {t('导入配置', 'Import Profiles')}
-        </button>
-      </div>
-    </details>
-  </section>
-
-  <section class="subpanel">
-    <div class="subpanel-header">
-      <div>
-        <h3>{t('导入会议配置', 'Import Meeting Profiles')}</h3>
-        <p>
-          {t(
-            '支持 JSON 格式导入会议配置。',
-            'Import meeting profiles in JSON format.'
-          )}
-        </p>
-      </div>
-    </div>
-  </section>
-
-  {#if statusMessage}
-    <p class="status-message">{statusMessage}</p>
-  {/if}
-  {#if errorMessage}
-    <p class="error-message">{errorMessage}</p>
-  {/if}
 </section>
 
 <SlideOverPanel
@@ -1034,11 +988,42 @@
     flex-wrap: wrap;
   }
 
+  .selection-row {
+    justify-content: flex-start;
+    align-items: center;
+    margin-bottom: 0.75rem;
+  }
+
+  .button-row {
+    margin-bottom: 0.75rem;
+  }
+
   .workspace-header h2,
   .workspace-header p,
   .subpanel-header h3,
   .subpanel-header p {
     margin: 0;
+  }
+
+  .workspace-header h2 {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+  }
+
+  .dirty-indicator {
+    font-size: 0.85rem;
+    font-weight: 400;
+    color: #667085;
+  }
+
+  .count-badge {
+    font-size: 0.85rem;
+    color: #667085;
+    padding: 0.2rem 0.55rem;
+    border-radius: 999px;
+    background: #f3f4f6;
   }
 
   .route-chip {
@@ -1206,6 +1191,14 @@
     font-size: 0.95rem;
     font-weight: 500;
     color: #374151;
+  }
+
+  textarea,
+  input,
+  button {
+    color: #1f2937;
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
   }
 
   .form-field input,

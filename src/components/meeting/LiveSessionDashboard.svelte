@@ -71,6 +71,10 @@
   let eventLogSearch = $state('');
   let eventLogFilter = $state<SessionEvent['type'] | 'all'>('all');
 
+  // Live status table filter state
+  let liveStatusSearch = $state('');
+  let liveStatusFilter = $state<'all' | 'present' | 'missing' | 'late' | 'leftEarly' | 'returnedAfterLongAbsence' | 'unmatched' | 'guest'>('all');
+
   let startTime = $derived(DateTime.fromISO(session.startedAt));
   let endTime = $derived(
     session.endedAt ? DateTime.fromISO(session.endedAt) : undefined
@@ -162,6 +166,32 @@
       return leftLabel.localeCompare(rightLabel, 'zh-CN');
     })
   );
+
+  let filteredRows = $derived.by(() => {
+    const normalizedSearch = liveStatusSearch.trim().toLowerCase();
+    return sortedRows.filter((row) => {
+      // Filter by status
+      if (liveStatusFilter !== 'all' && row.currentStatus !== liveStatusFilter) {
+        return false;
+      }
+      // Filter by search text (name/pinyin/canonical name)
+      if (normalizedSearch) {
+        const zoomNameLower = row.zoomName.toLowerCase();
+        const canonicalNameLower = (row.canonicalName ?? '').toLowerCase();
+        const pinyin = buildPinyin(row.zoomName).toLowerCase();
+        const pinyinCanonical = row.canonicalName ? buildPinyin(row.canonicalName).toLowerCase() : '';
+        if (
+          !zoomNameLower.includes(normalizedSearch) &&
+          !canonicalNameLower.includes(normalizedSearch) &&
+          !pinyin.includes(normalizedSearch) &&
+          !pinyinCanonical.includes(normalizedSearch)
+        ) {
+          return false;
+        }
+      }
+      return true;
+    });
+  });
 
   function getShortParticipantSuffix(participantUUID?: string) {
     if (!participantUUID) {
@@ -360,6 +390,31 @@
       </button>
     </summary>
 
+    <div class="table-filters">
+      <input
+        type="text"
+        class="search-input"
+        placeholder={t('搜索姓名/拼音...', 'Search by name/pinyin...')}
+        bind:value={liveStatusSearch}
+      />
+      <select bind:value={liveStatusFilter} class="filter-select">
+        <option value="all">{t('全部状态', 'All Statuses')}</option>
+        <option value="present">{t('在场', 'Present')}</option>
+        <option value="missing">{t('缺席', 'Missing')}</option>
+        <option value="late">{t('迟到', 'Late')}</option>
+        <option value="leftEarly">{t('早退', 'Left Early')}</option>
+        <option value="returnedAfterLongAbsence">{t('返回', 'Returned')}</option>
+        <option value="unmatched">{t('未匹配', 'Unmatched')}</option>
+        <option value="guest">{t('来宾', 'Guest')}</option>
+      </select>
+      <button type="button" class="clear-filters" onclick={() => { liveStatusSearch = ''; liveStatusFilter = 'all'; }}>
+        {t('清除筛选', 'Clear Filters')}
+      </button>
+      <span class="result-count">
+        {filteredRows.length} / {sortedRows.length}
+      </span>
+    </div>
+
     <div class="table-wrap">
       <table>
         <thead>
@@ -382,7 +437,7 @@
           </tr>
         </thead>
         <tbody>
-          {#each sortedRows as row}
+          {#each filteredRows as row}
             <tr class={`status-${row.currentStatus}`}>
               {#if isRosterMode}
                 <td>
@@ -788,6 +843,25 @@
     border: 1px solid #e5e7eb;
     border-radius: 10px;
     color: #1f2937;
+  }
+
+  .table-filters {
+    display: flex;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    margin: 0.75rem 0;
+    padding: 0.75rem;
+    background: #ffffff;
+    border: 1px solid #e5e7eb;
+    border-radius: 10px;
+    color: #1f2937;
+    align-items: center;
+  }
+
+  .result-count {
+    font-size: 0.85rem;
+    color: #667085;
+    margin-left: auto;
   }
 
   .search-input {

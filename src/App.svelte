@@ -111,6 +111,11 @@
             'onRunningContextChange',
 
             'getSupportedJsApis',
+            'onFeedbackReaction',
+            'onRemoveFeedbackReaction',
+            'removeAllFeedbackReaction',
+            'setFeedbackReaction',
+            'removeFeedbackReaction',
           ],
         });
         isZoom = true;

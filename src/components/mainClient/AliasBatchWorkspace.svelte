@@ -544,39 +544,24 @@
 <section class="workspace-card">
   <div class="workspace-header">
     <div>
-      <h2>{getWorkspaceTitle(view.id, $uiLanguage)}</h2>
-      <p>{getWorkspaceSummary(view.id, $uiLanguage)}</p>
+      <h2>
+        {t('Zoom 名称与实名匹配', 'Zoom Name Matching')}
+        <span class="dirty-indicator">
+          {$dirtyState?.aliases ? t('有未导出的本地修改', 'Local changes need export') : t('当前已同步', 'Currently synced')}
+        </span>
+      </h2>
+      <span class="count-badge">{filteredAliases.length} / {$aliasMappings?.length ?? 0}</span>
     </div>
-    <span class="route-chip">{view.route}</span>
+    <button
+      type="button"
+      onclick={() => { isAliasImportOpen = true; }}
+      disabled={isBusy}
+    >
+      {t('导入匹配', 'Import Matching')}
+    </button>
   </div>
 
-  <div class="summary-grid">
-    <article class="summary-card">
-      <strong>{t('Zoom 名称与实名匹配', 'Zoom Name Matching')}</strong>
-      <span>{$aliasMappings?.length ?? 0}</span>
-      <small>
-        {$dirtyState?.aliases
-          ? t('有未导出的本地修改', 'Local changes need export')
-          : t('当前已同步', 'Currently synced')}
-      </small>
-    </article>
-    <article class="summary-card">
-      <strong>{t('当前筛选结果', 'Filtered Results')}</strong>
-      <span>{filteredAliases.length}</span>
-      <small>{t('支持多列同时筛选', 'Supports multi-column filtering')}</small>
-    </article>
-  </div>
-
-  <section class="subpanel">
-    <details open>
-      <summary class="panel-summary">
-        <span
-          >{t('当前 Zoom 名称与实名匹配', 'Current Zoom Name Matching')}</span
-        >
-        <span>{filteredAliases.length} / {$aliasMappings?.length ?? 0}</span>
-      </summary>
-
-      <div class="selection-row">
+  <div class="selection-row">
         {#if isBulkEditMode || selectedAliasIds.length > 0}
           <button
             type="button"
@@ -690,22 +675,6 @@
         addButtonText={t('添加匹配', 'Add Matching')}
       >
       </DataTable>
-
-      <div class="action-button-row">
-        <button
-          type="button"
-          onclick={() => { isAliasImportOpen = true; }}
-          disabled={isBusy}
-        >
-          {t('导入匹配', 'Import Matching')}
-        </button>
-      </div>
-    </details>
-  </section>
-
-  {#if errorMessage}
-    <p class="error-message">{errorMessage}</p>
-  {/if}
 </section>
 
 <SlideOverPanel
@@ -1158,6 +1127,27 @@
     margin: 0;
   }
 
+  .workspace-header h2 {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+  }
+
+  .dirty-indicator {
+    font-size: 0.85rem;
+    font-weight: 400;
+    color: #667085;
+  }
+
+  .count-badge {
+    font-size: 0.85rem;
+    color: #667085;
+    padding: 0.2rem 0.55rem;
+    border-radius: 999px;
+    background: #f3f4f6;
+  }
+
   .route-chip {
     padding: 0.2rem 0.55rem;
     border-radius: 999px;
@@ -1262,7 +1252,7 @@
   .button-row,
   .selection-row,
   .editor-row {
-    margin-top: 0.9rem;
+    margin-bottom: 0.75rem;
     align-items: center;
   }
 

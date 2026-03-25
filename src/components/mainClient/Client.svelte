@@ -499,7 +499,7 @@
   <details class="panel workspace-panel" bind:open={isWorkspaceOpen}>
     <summary class="panel-summary">
       <div>
-        <h2>{t('工作台', 'Workspaces')}</h2>
+        <h2>{t('信息管理', 'Info Management')}</h2>
         <p>
           {t(
             '配置管理、别名批量处理、会议记录查看和数据分析。',
@@ -582,7 +582,7 @@
   <details class="panel archive-panel" bind:open={isRecentArchivesOpen}>
     <summary class="panel-summary">
       <div>
-        <h2>{t('全部会议记录', 'All Meeting Records')}</h2>
+        <h2>{t('全部会议记录', 'Meeting Records')}</h2>
         <p>
           {t(
             '查看和导出历史会议记录。',

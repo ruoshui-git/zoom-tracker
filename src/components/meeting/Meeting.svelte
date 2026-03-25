@@ -436,49 +436,55 @@
       }
     });
 
-    // Raise hand tracking using onReaction (other participants)
-    // Zoom SDK OnReactionEvent: { participantId, participantUUID, screenName, timestamp, type, unicode }
-    // Note: 'type' is a string like 'clap', 'thumbsUp', etc. Raise hand may be a specific type.
-    zoomSdk.onReaction(async (event) => {
+    // Raise hand tracking using onFeedbackReaction (other participants)
+    // Zoom SDK OnFeedbackReactionEvent: { participantUUID, timestamp, feedback }
+    // feedback: 'yes' | 'no' | 'slowDown' | 'speedUp' | 'away' | 'raiseHand'
+    // Note: No screenName in event, need to get from participant list
+    // Reference: Zoom SDK docs
+    zoomSdk.onFeedbackReaction(async (event) => {
       try {
-        console.log('[Meeting.svelte] Reaction event received:', event);
-        
-        // Track all reactions as raise hand events
-        // The 'type' field indicates the reaction type (e.g., 'clap', 'thumbsUp', etc.)
-        // For now, we'll track all reactions - can filter by type later if needed
-        const record: RaiseHandRecord = {
-          id: crypto.randomUUID(),
-          participantUUID: event.participantUUID,
-          screenName: event.screenName,
-          timestamp: new Date(event.timestamp * 1000).toISOString(), // timestamp is in seconds
-        };
-        raiseHandRecords = [...raiseHandRecords, record];
-        
-        console.log('[Meeting.svelte] Tracked raise hand:', record.screenName);
+        console.log('[Meeting.svelte] Feedback reaction event received:', event);
+        console.log('[Meeting.svelte] Feedback type:', event.feedback);
+        console.log('[Meeting.svelte] Participant UUID:', event.participantUUID);
+
+        // Track raise hand events
+        if (event.feedback === 'raiseHand') {
+          // Get participant info from the current roster to find screen name
+          const participant = ($activeSession?.latestRoster ?? []).find(
+            p => p.participantUUID === event.participantUUID
+          );
+          
+          const record: RaiseHandRecord = {
+            id: crypto.randomUUID(),
+            participantUUID: event.participantUUID,
+            screenName: participant?.screenName ?? 'Unknown',
+            timestamp: new Date(event.timestamp * 1000).toISOString(), // timestamp is in seconds
+          };
+          raiseHandRecords = [...raiseHandRecords, record];
+          console.log('[Meeting.svelte] Tracked raise hand:', record.screenName, 'at', record.timestamp);
+        } else {
+          // Other feedback types (yes, no, slowDown, speedUp, away) - log for debugging
+          console.log('[Meeting.svelte] Other feedback type:', event.feedback, 'from UUID:', event.participantUUID);
+        }
       } catch (error) {
-        console.error('Failed to track reaction:', error);
+        console.error('Failed to track feedback reaction:', error);
       }
     });
 
-    // Raise hand tracking for current user (myself)
-    // Zoom SDK OnMyReactionEvent: { timestamp, type, unicode }
-    // Need to get current user info separately since this event doesn't include participant details
-    zoomSdk.onMyReaction(async (event) => {
+    // Listen for remove feedback reaction (lower hand)
+    // When a user lowers their hand, this event fires
+    zoomSdk.onRemoveFeedbackReaction(async (event) => {
       try {
-        console.log('[Meeting.svelte] My reaction event received:', event);
+        console.log('[Meeting.svelte] Remove feedback reaction event received:', event);
+        console.log('[Meeting.svelte] Participant UUID:', event.participantUUID);
         
-        const userContext = await zoomSdk.getUserContext();
-        const record: RaiseHandRecord = {
-          id: crypto.randomUUID(),
-          participantUUID: userContext.participantUUID || '',
-          screenName: userContext.screenName || 'Me',
-          timestamp: new Date(event.timestamp * 1000).toISOString(), // timestamp is in seconds
-        };
-        raiseHandRecords = [...raiseHandRecords, record];
-        
-        console.log('[Meeting.svelte] Tracked my raise hand:', record.screenName);
+        // Mark existing raise hand records as cleared for this participant
+        raiseHandRecords = raiseHandRecords.map((r) =>
+          r.participantUUID === event.participantUUID ? { ...r, cleared: true } : r
+        );
+        console.log('[Meeting.svelte] Marked raise hand as cleared for UUID:', event.participantUUID);
       } catch (error) {
-        console.error('Failed to track my reaction:', error);
+        console.error('Failed to track remove feedback reaction:', error);
       }
     });
 
@@ -853,6 +859,76 @@
     }
   }
 
+  async function moveBlacklistToWaitingRoom() {
+    isBusy = true;
+    try {
+      const profile = $activeSession?.selectedProfileId
+        ? ($meetingProfiles ?? []).find((p) => p.id === $activeSession?.selectedProfileId)
+        : undefined;
+      const blacklist = profile?.blacklist || [];
+      const myUUID = await getCurrentUserUUID();
+
+      const participants = $activeSession?.latestRoster || [];
+      for (const p of participants) {
+        const isBlacklisted = blacklist.some((bl) => p.screenName.includes(bl));
+        const isMyself = myUUID && p.participantUUID === myUUID;
+        if (isBlacklisted && !isMyself && p.location === 'meeting') {
+          try {
+            await zoomSdk.putParticipantToWaitingRoom({
+              participantUUID: p.participantUUID,
+            });
+            console.log('[Meeting.svelte] Moved blacklisted participant to waiting room:', p.screenName);
+          } catch (error) {
+            console.error(`Failed to move blacklisted ${p.screenName} to waiting room:`, error);
+          }
+        }
+      }
+      statusMessage = t('已将黑名单人员移入等候室。', 'Moved blacklisted participants to waiting room.');
+    } catch (error) {
+      console.error(error);
+      errorMessage = `${t('移入等候室失败：', 'Failed to move to waiting room: ')}${
+        error instanceof Error ? error.message : String(error)
+      }`;
+    } finally {
+      isBusy = false;
+    }
+  }
+
+  async function removeBlacklist() {
+    isBusy = true;
+    try {
+      const profile = $activeSession?.selectedProfileId
+        ? ($meetingProfiles ?? []).find((p) => p.id === $activeSession?.selectedProfileId)
+        : undefined;
+      const blacklist = profile?.blacklist || [];
+      const myUUID = await getCurrentUserUUID();
+
+      const participants = $activeSession?.latestRoster || [];
+      for (const p of participants) {
+        const isBlacklisted = blacklist.some((bl) => p.screenName.includes(bl));
+        const isMyself = myUUID && p.participantUUID === myUUID;
+        if (isBlacklisted && !isMyself && p.location === 'meeting') {
+          try {
+            await zoomSdk.removeParticipant({
+              participantUUID: p.participantUUID,
+            });
+            console.log('[Meeting.svelte] Removed blacklisted participant from meeting:', p.screenName);
+          } catch (error) {
+            console.error(`Failed to remove blacklisted ${p.screenName} from meeting:`, error);
+          }
+        }
+      }
+      statusMessage = t('已将黑名单人员移除会议。', 'Removed blacklisted participants from meeting.');
+    } catch (error) {
+      console.error(error);
+      errorMessage = `${t('移除失败：', 'Failed to remove: ')}${
+        error instanceof Error ? error.message : String(error)
+      }`;
+    } finally {
+      isBusy = false;
+    }
+  }
+
   async function clearRaiseHands() {
     raiseHandRecords = raiseHandRecords.map((r) => ({ ...r, cleared: true }));
     statusMessage = t('已清空举手记录。', 'Cleared raise hand records.');
@@ -863,6 +939,7 @@
     try {
       const activeRecords = raiseHandRecords.filter((r) => !r.cleared);
       if (activeRecords.length === 0) {
+        statusMessage = t('当前没有活跃的举手记录。', 'No active raise hand records.');
         return;
       }
 
@@ -873,8 +950,11 @@
       };
 
       console.log('Saving raise hand list:', snapshotData);
-      
-      raiseHandRecords = raiseHandRecords.map((r) => ({ ...r, cleared: true }));
+
+      // Note: We do NOT clear the list after saving.
+      // The list is only cleared when:
+      // 1. User explicitly clicks "Clear Raise Hands"
+      // 2. onRemoveFeedbackReaction fires (user lowers hand)
       statusMessage = t('已保存举手列表。', 'Saved raise hand list.');
     } catch (error) {
       console.error(error);
@@ -1132,8 +1212,8 @@
             isBusy={isBusy}
             onMuteAllExceptSP={muteAllExceptSP}
             onRequestVideoExceptSP={requestVideoExceptSP}
-            onMoveToWaitingRoomExceptSP={moveToWaitingRoomExceptSP}
-            onRemoveExceptSP={removeExceptSP}
+            onMoveBlacklistToWaitingRoom={moveBlacklistToWaitingRoom}
+            onRemoveBlacklist={removeBlacklist}
             onClearRaiseHands={clearRaiseHands}
             onSaveRaiseHandList={saveRaiseHandList}
           />

@@ -20,10 +20,10 @@
     isBusy?: boolean;
     onMuteAllExceptSP?: () => Promise<void>;
     onRequestVideoExceptSP?: () => Promise<void>;
-    onMoveToWaitingRoomExceptSP?: () => Promise<void>;
-    onRemoveExceptSP?: () => Promise<void>;
     onClearRaiseHands?: () => Promise<void>;
     onSaveRaiseHandList?: () => Promise<void>;
+    onMoveBlacklistToWaitingRoom?: () => Promise<void>;
+    onRemoveBlacklist?: () => Promise<void>;
   };
 
   let {
@@ -33,10 +33,10 @@
     isBusy = false,
     onMuteAllExceptSP,
     onRequestVideoExceptSP,
-    onMoveToWaitingRoomExceptSP,
-    onRemoveExceptSP,
     onClearRaiseHands,
     onSaveRaiseHandList,
+    onMoveBlacklistToWaitingRoom,
+    onRemoveBlacklist,
   }: SpecialParticipantsPanelProps = $props();
 
   function t(zh: string, en: string) {
@@ -47,9 +47,19 @@
     return currentProfile?.specialParticipants || [];
   });
 
+  const blacklist = $derived.by(() => {
+    return currentProfile?.blacklist || [];
+  });
+
   const specialParticipantsInMeeting = $derived.by(() => {
     return participants.filter((p) =>
       specialParticipants.some((sp) => p.screenName.includes(sp))
+    );
+  });
+
+  const blacklistedParticipantsInMeeting = $derived.by(() => {
+    return participants.filter((p) =>
+      blacklist.some((bl) => p.screenName.includes(bl)) && p.location === 'meeting'
     );
   });
 
@@ -57,6 +67,7 @@
     return participants.filter(
       (p) =>
         !specialParticipants.some((sp) => p.screenName.includes(sp)) &&
+        !blacklist.some((bl) => p.screenName.includes(bl)) &&
         p.location === 'meeting'
     );
   });
@@ -115,7 +126,7 @@
   <div class="section">
     <h4>{t('批量操作', 'Bulk Actions')}</h4>
     <p class="section-note">
-      {t('以下操作将影响所有普通参与者。操作者本人不受影响，主持人/联合主持人可能在某些操作中被排除。', 'These actions affect all regular participants. The operator is excluded. Host/Co-Host may be excluded from certain actions.')}
+      {t('以下操作将影响所有普通参与者（不包括特殊参与者和黑名单人员）。操作者本人不受影响，主持人/联合主持人可能在某些操作中被排除。', 'These actions affect all regular participants (excluding special participants and blacklisted users). The operator is excluded. Host/Co-Host may be excluded from certain actions.')}
     </p>
     <div class="action-grid">
       <button
@@ -141,30 +152,57 @@
         {/if}
       </button>
     </div>
-    <div class="action-grid" style="margin-top: 0.5rem;">
-      <button
-        type="button"
-        class="action-button warning"
-        onclick={onMoveToWaitingRoomExceptSP}
-        disabled={isBusy || !onMoveToWaitingRoomExceptSP || actionableParticipantsCount === 0}
-      >
-        {t('移入等候室', 'Move to Waiting Room')}
-        {#if actionableParticipantsCount > 0}
-          <span class="count-badge">({actionableParticipantsCount})</span>
-        {/if}
-      </button>
-      <button
-        type="button"
-        class="action-button danger"
-        onclick={onRemoveExceptSP}
-        disabled={isBusy || !onRemoveExceptSP || actionableParticipantsCount === 0}
-      >
-        {t('移除会议', 'Remove from Meeting')}
-        {#if actionableParticipantsCount > 0}
-          <span class="count-badge">({actionableParticipantsCount})</span>
-        {/if}
-      </button>
-    </div>
+  </div>
+
+  <div class="section">
+    <h4>{t('黑名单管理', 'Blacklist Management')}</h4>
+    {#if blacklist.length > 0}
+      <p class="section-note">
+        {t('黑名单人员将被自动移入等候室。以下显示当前在会场的黑名单人员。', 'Blacklisted users will be automatically moved to the waiting room. Below shows blacklisted participants currently in the meeting.')}
+      </p>
+      {#if blacklistedParticipantsInMeeting.length > 0}
+        <ul class="sp-list">
+          {#each blacklistedParticipantsInMeeting as p}
+            <li class="sp-item">
+              <span class="sp-name">{p.screenName}</span>
+              <span class="sp-status present">{t('在场', 'Present')}</span>
+            </li>
+          {/each}
+        </ul>
+      {:else}
+        <p class="empty-note">
+          {t('当前没有黑名单人员在会场。', 'No blacklisted participants currently in the meeting.')}
+        </p>
+      {/if}
+      <div class="action-grid" style="margin-top: 0.75rem;">
+        <button
+          type="button"
+          class="action-button warning"
+          onclick={onMoveBlacklistToWaitingRoom}
+          disabled={isBusy || !onMoveBlacklistToWaitingRoom || blacklistedParticipantsInMeeting.length === 0}
+        >
+          {t('将黑名单移入等候室', 'Move Blacklist to Waiting Room')}
+          {#if blacklistedParticipantsInMeeting.length > 0}
+            <span class="count-badge">({blacklistedParticipantsInMeeting.length})</span>
+          {/if}
+        </button>
+        <button
+          type="button"
+          class="action-button danger"
+          onclick={onRemoveBlacklist}
+          disabled={isBusy || !onRemoveBlacklist || blacklistedParticipantsInMeeting.length === 0}
+        >
+          {t('移除黑名单', 'Remove Blacklist from Meeting')}
+          {#if blacklistedParticipantsInMeeting.length > 0}
+            <span class="count-badge">({blacklistedParticipantsInMeeting.length})</span>
+          {/if}
+        </button>
+      </div>
+    {:else}
+      <p class="empty-note">
+        {t('当前会议配置中没有设置黑名单。', 'No blacklist configured in current profile.')}
+      </p>
+    {/if}
   </div>
 </section>
 
