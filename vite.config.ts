@@ -27,7 +27,7 @@ export default defineConfig({
         changeOrigin: true,
       },
     },
-    allowedHosts: ['.ngrok-free.app']
+    allowedHosts: ['.ngrok-free.app','.ngrok-free.dev'],
   },
   plugins: [svelte()],
 })
