@@ -1,6 +1,10 @@
 <script lang="ts">
   import { DateTime } from 'luxon';
-  import type { RaiseHandCapture, RaiseHandEntry, ZoomParticipantRecord } from '../../lib/models';
+  import type {
+    RaiseHandCapture,
+    RaiseHandEntry,
+    ZoomParticipantRecord,
+  } from '../../lib/models';
   import { pickText, uiLanguage } from '../../lib/i18n';
   import { buildPinyin } from '../../lib/name-utils';
 
@@ -40,7 +44,10 @@
       // New capture detected - open panel and expand the latest capture
       isCapturesOpen = true;
       expandedCaptureId = latestCaptureId;
-      console.log('[RaiseHandPanel] Auto-expanded latest capture:', latestCaptureId);
+      console.log(
+        '[RaiseHandPanel] Auto-expanded latest capture:',
+        latestCaptureId
+      );
     }
 
     previousCaptureCount = captureCount;
@@ -69,12 +76,12 @@
       const receivedA = a.receivedAt ?? 0;
       const receivedB = b.receivedAt ?? 0;
       if (receivedA !== receivedB) return receivedA - receivedB;
-      
+
       // Secondary: sequence number
       const seqA = a.sequence ?? 0;
       const seqB = b.sequence ?? 0;
       if (seqA !== seqB) return seqA - seqB;
-      
+
       // Tertiary: timestamp (seconds precision - least accurate)
       return a.timestamp.localeCompare(b.timestamp);
     });
@@ -95,7 +102,10 @@
       if (!normalizedSearch) return true;
       const nameLower = entry.screenName.toLowerCase();
       const pinyin = buildPinyin(entry.screenName).toLowerCase();
-      return nameLower.includes(normalizedSearch) || pinyin.includes(normalizedSearch);
+      return (
+        nameLower.includes(normalizedSearch) ||
+        pinyin.includes(normalizedSearch)
+      );
     });
 
     // Sort by receivedAt first (ms precision), then sequence, then timestamp (newest first)
@@ -103,13 +113,13 @@
       // Primary: receivedAt (milliseconds precision - most accurate)
       const receivedA = a.receivedAt ?? 0;
       const receivedB = b.receivedAt ?? 0;
-      if (receivedA !== receivedB) return receivedB - receivedA;  // Newest first
-      
+      if (receivedA !== receivedB) return receivedB - receivedA; // Newest first
+
       // Secondary: sequence number (higher = newer)
       const seqA = a.sequence ?? -1;
       const seqB = b.sequence ?? -1;
       if (seqA !== seqB) return seqB - seqA;
-      
+
       // Tertiary: timestamp (seconds precision - least accurate)
       return b.timestamp.localeCompare(a.timestamp);
     });
@@ -118,19 +128,24 @@
   // Lookup participant name from current roster for lower hand events
   function lookupParticipantName(uuid: string, timestamp: string): string {
     // First try to find in current participants
-    const currentParticipant = participants.find(p => p.participantUUID === uuid);
+    const currentParticipant = participants.find(
+      (p) => p.participantUUID === uuid
+    );
     if (currentParticipant) {
       return currentParticipant.screenName;
     }
-    
+
     // Try to find from historical entries (raise events have names)
     const raiseEntry = raiseHandEntries.find(
-      e => e.participantUUID === uuid && e.action === 'raise' && e.screenName !== 'Unknown'
+      (e) =>
+        e.participantUUID === uuid &&
+        e.action === 'raise' &&
+        e.screenName !== 'Unknown'
     );
     if (raiseEntry) {
       return raiseEntry.screenName;
     }
-    
+
     return 'Unknown';
   }
 
@@ -143,147 +158,156 @@
   }
 </script>
 
-<section class="raise-hand-panel">
-  <div class="panel-header">
-    <h3>{t('举手记录', 'Raise Hand Records')}</h3>
+<!-- Section A: Current Hand Raises -->
+<details class="subpanel" bind:open={isCurrentOpen}>
+  <summary class="generic-summary">
+    <div>
+      <h3>{t('当前举手', 'Current Hand Raises')}</h3>
+      <span>{activeHands.length} {t('人', 'people')}</span>
+    </div>
+    <button
+      type="button"
+      class="capture-button"
+      onclick={(e) => {
+        e.stopPropagation();
+        void onCapture?.();
+      }}
+      disabled={isBusy || activeHands.length === 0}
+    >
+      {t('捕捉举手人员列表', 'Capture Raise Hand List')}
+    </button>
+  </summary>
+
+  {#if activeHands.length > 0}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>{t('时间', 'Time')}</th>
+            <th>{t('姓名', 'Name')}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {#each activeHands as entry}
+            <tr>
+              <td>{formatTime(entry.timestamp)}</td>
+              <td>{entry.screenName}</td>
+            </tr>
+          {/each}
+        </tbody>
+      </table>
+    </div>
+  {:else}
+    <p class="empty-note">
+      {t('当前没有人举手。', 'No one has raised their hand.')}
+    </p>
+  {/if}
+</details>
+
+<!-- Section B: Raise/Lower History -->
+<details class="subpanel" bind:open={isHistoryOpen}>
+  <summary class="generic-summary">
+    <div>
+      <h3>{t('举手历史', 'Raise/Lower History')}</h3>
+      <span
+        >{filteredHistory.length} / {raiseHandEntries.length}
+        {t('条记录', 'records')}</span
+      >
+    </div>
+  </summary>
+
+  <div class="filters">
+    <input
+      type="text"
+      class="search-input"
+      placeholder={t('搜索姓名/拼音...', 'Search by name/pinyin...')}
+      bind:value={historySearch}
+    />
+    {#if historySearch}
+      <button type="button" class="clear-filters" onclick={clearHistoryFilter}>
+        {t('清除', 'Clear')}
+      </button>
+    {/if}
   </div>
 
-  <!-- Section A: Current Hand Raises -->
-  <details class="subpanel" bind:open={isCurrentOpen}>
-    <summary class="generic-summary">
-      <div>
-        <h3>{t('当前举手', 'Current Hand Raises')}</h3>
-        <span>{activeHands.length} {t('人', 'people')}</span>
-      </div>
-      <button
-        type="button"
-        class="capture-button"
-        onclick={(e) => {
-          e.stopPropagation();
-          void onCapture?.();
-        }}
-        disabled={isBusy || activeHands.length === 0}
-      >
-        {t('捕捉举手人员列表', 'Capture Raise Hand List')}
-      </button>
-    </summary>
-
-    {#if activeHands.length > 0}
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>{t('时间', 'Time')}</th>
-              <th>{t('姓名', 'Name')}</th>
+  {#if filteredHistory.length > 0}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>{t('时间', 'Time')}</th>
+            <th>{t('姓名', 'Name')}</th>
+            <th>{t('状态', 'Status')}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {#each filteredHistory as entry}
+            <tr class={entry.action}>
+              <td>{formatTime(entry.timestamp)}</td>
+              <td
+                >{entry.action === 'lower'
+                  ? lookupParticipantName(
+                      entry.participantUUID,
+                      entry.timestamp
+                    )
+                  : entry.screenName}</td
+              >
+              <td>
+                <span class="status-badge {entry.action}">
+                  {entry.action === 'raise'
+                    ? t('举手', 'Raised')
+                    : t('放下', 'Lowered')}
+                </span>
+              </td>
             </tr>
-          </thead>
-          <tbody>
-            {#each activeHands as entry}
-              <tr>
-                <td>{formatTime(entry.timestamp)}</td>
-                <td>{entry.screenName}</td>
-              </tr>
-            {/each}
-          </tbody>
-        </table>
-      </div>
-    {:else}
-      <p class="empty-note">{t('当前没有人举手。', 'No one has raised their hand.')}</p>
-    {/if}
-  </details>
-
-  <!-- Section B: Raise/Lower History -->
-  <details class="subpanel" bind:open={isHistoryOpen}>
-    <summary class="generic-summary">
-      <div>
-        <h3>{t('举手历史', 'Raise/Lower History')}</h3>
-        <span>{filteredHistory.length} / {raiseHandEntries.length} {t('条记录', 'records')}</span>
-      </div>
-    </summary>
-
-    <div class="filters">
-      <input
-        type="text"
-        class="search-input"
-        placeholder={t('搜索姓名/拼音...', 'Search by name/pinyin...')}
-        bind:value={historySearch}
-      />
-      {#if historySearch}
-        <button type="button" class="clear-filters" onclick={clearHistoryFilter}>
-          {t('清除', 'Clear')}
-        </button>
-      {/if}
+          {/each}
+        </tbody>
+      </table>
     </div>
+  {:else}
+    <p class="empty-note">
+      {raiseHandEntries.length === 0
+        ? t('暂无举手历史记录。', 'No raise hand history yet.')
+        : t('没有符合搜索条件的记录。', 'No records matching your search.')}
+    </p>
+  {/if}
+</details>
 
-    {#if filteredHistory.length > 0}
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>{t('时间', 'Time')}</th>
-              <th>{t('姓名', 'Name')}</th>
-              <th>{t('状态', 'Status')}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {#each filteredHistory as entry}
-              <tr class={entry.action}>
-                <td>{formatTime(entry.timestamp)}</td>
-                <td>{entry.action === 'lower' ? lookupParticipantName(entry.participantUUID, entry.timestamp) : entry.screenName}</td>
-                <td>
-                  <span class="status-badge {entry.action}">
-                    {entry.action === 'raise' ? t('举手', 'Raised') : t('放下', 'Lowered')}
-                  </span>
-                </td>
-              </tr>
+<!-- Section C: Captured Snapshots -->
+<details class="subpanel" bind:open={isCapturesOpen}>
+  <summary class="generic-summary">
+    <div>
+      <h3>{t('捕捉举手列表', 'Captured Raise Hand Lists')}</h3>
+      <span>{sortedCaptures.length} {t('次', 'captures')}</span>
+    </div>
+  </summary>
+
+  {#if sortedCaptures.length > 0}
+    <div class="capture-list">
+      {#each sortedCaptures as capture (capture.id)}
+        <details class="capture-item" open={expandedCaptureId === capture.id}>
+          <summary class="capture-summary">
+            <div>
+              <strong>{formatTime(capture.timestamp)}</strong>
+              <span
+                >{capture.totalCount} {t('人举手', 'people raised hands')}</span
+              >
+            </div>
+          </summary>
+          <ul class="capture-names">
+            {#each capture.screenNames as name}
+              <li>{name}</li>
             {/each}
-          </tbody>
-        </table>
-      </div>
-    {:else}
-      <p class="empty-note">
-        {raiseHandEntries.length === 0
-          ? t('暂无举手历史记录。', 'No raise hand history yet.')
-          : t('没有符合搜索条件的记录。', 'No records matching your search.')}
-      </p>
-    {/if}
-  </details>
-
-  <!-- Section C: Captured Snapshots -->
-  <details class="subpanel" bind:open={isCapturesOpen}>
-    <summary class="generic-summary">
-      <div>
-        <h3>{t('捕捉举手列表', 'Captured Raise Hand Lists')}</h3>
-        <span>{sortedCaptures.length} {t('次', 'captures')}</span>
-      </div>
-    </summary>
-
-    {#if sortedCaptures.length > 0}
-      <div class="capture-list">
-        {#each sortedCaptures as capture (capture.id)}
-          <details
-            class="capture-item"
-            open={expandedCaptureId === capture.id}
-          >
-            <summary class="capture-summary">
-              <div>
-                <strong>{formatTime(capture.timestamp)}</strong>
-                <span>{capture.totalCount} {t('人举手', 'people raised hands')}</span>
-              </div>
-            </summary>
-            <ul class="capture-names">
-              {#each capture.screenNames as name}
-                <li>{name}</li>
-              {/each}
-            </ul>
-          </details>
-        {/each}
-      </div>
-    {:else}
-      <p class="empty-note">{t('尚未捕捉举手列表。', 'No raise hand lists captured yet.')}</p>
-    {/if}
-  </details>
-</section>
+          </ul>
+        </details>
+      {/each}
+    </div>
+  {:else}
+    <p class="empty-note">
+      {t('尚未捕捉举手列表。', 'No raise hand lists captured yet.')}
+    </p>
+  {/if}
+</details>
 
 <style>
   .raise-hand-panel {
@@ -300,14 +324,7 @@
     align-items: center;
     margin-bottom: 1rem;
   }
-
-  .panel-header h3 {
-    margin: 0;
-    font-size: 1rem;
-    font-weight: 600;
-    color: #1f2937;
-  }
-
+  
   .subpanel {
     margin-top: 0.75rem;
     padding: 0.75rem;

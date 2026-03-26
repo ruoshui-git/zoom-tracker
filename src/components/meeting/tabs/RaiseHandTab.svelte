@@ -31,7 +31,18 @@
     <div class="panel-header">
       <div>
         <h2>{t('举手跟踪', 'Raise Hand Tracking')}</h2>
-        <p>{t('查看当前举手、历史记录和已捕捉列表。', 'Monitor active hands, history, and captured lists.')}</p>
+        <p>
+          {t(
+            '查看当前举手、历史记录和捕捉列表。',
+            'Monitor active hands, history, and captured lists.'
+          )}
+        </p>
+        <p>
+          {t(
+            '因Zoom Apps SDK限制，此软件无法记录软件打开前的举手情况。',
+            'Due to limitation of Zoom Apps SDK, this App cannot track hands raised before this App opened.'
+          )}
+        </p>
       </div>
     </div>
 
@@ -45,7 +56,12 @@
   </section>
 {:else}
   <div class="empty-state">
-    <p>{t('当前还没有正在进行的会议记录。', 'There is no active meeting record yet.')}</p>
+    <p>
+      {t(
+        '当前还没有正在进行的会议记录。',
+        'There is no active meeting record yet.'
+      )}
+    </p>
   </div>
 {/if}
 
