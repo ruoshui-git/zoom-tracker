@@ -217,9 +217,18 @@ async function setNextRosterPersonId(value: number) {
   });
 }
 
-export const rosterPeopleQuery = liveQuery(() =>
-  db.rosterPeople.orderBy('canonicalName').toArray()
-);
+export const rosterPeopleQuery = liveQuery(async () => {
+  // Get all roster people from DB
+  const allRoster = await db.rosterPeople.orderBy('canonicalName').toArray();
+
+  // Get deleted IDs from appMeta (this makes liveQuery watch appMeta table too)
+  // Use where().first() for better reactivity tracking by Dexie
+  const deletedRosterMeta = await db.appMeta.where('key').equals('deletedRosterPersonIds').first();
+  const deletedIds: number[] = deletedRosterMeta?.value as number[] ?? [];
+
+  // Filter out deleted roster people
+  return allRoster.filter((person) => !deletedIds.includes(person.personId));
+});
 
 export const aliasMappingsQuery = liveQuery(() => db.aliasMappings.toArray());
 
@@ -430,7 +439,9 @@ export async function importMeetingProfilesFile(file: File) {
 }
 
 export async function exportRosterCsv() {
-  const rosterPeople = await db.rosterPeople.orderBy('canonicalName').toArray();
+  const allRoster = await db.rosterPeople.orderBy('canonicalName').toArray();
+  // Filter out deleted people for export
+  const rosterPeople = await filterDeletedRosterPeople(allRoster);
   const filename = `roster-${DateTime.now().toFormat('yyyyLLdd-HHmmss')}.csv`;
   const exportRows = rosterPeople.map((person) => ({
     ...person,
@@ -450,10 +461,16 @@ export async function exportRosterCsv() {
 }
 
 export async function exportAliasCsv() {
-  const aliasMappings = await db.aliasMappings.toArray();
+  const allRoster = await db.rosterPeople.orderBy('canonicalName').toArray();
+  const rosterPeople = await filterDeletedRosterPeople(allRoster);
   const rosterPeopleById = new Map(
-    (await db.rosterPeople.toArray()).map((person) => [person.personId, person])
+    rosterPeople.map((person) => [person.personId, person])
   );
+  
+  const allAliases = await db.aliasMappings.toArray();
+  // Filter out aliases for deleted roster people
+  const aliasMappings = allAliases.filter((alias) => rosterPeopleById.has(alias.personId));
+  
   const filename = `zoom-name-matching-${DateTime.now().toFormat('yyyyLLdd-HHmmss')}.csv`;
   const exportRows = aliasMappings.map((alias) => ({
     personId: alias.personId,
@@ -796,6 +813,11 @@ export async function deleteRosterPeopleByIds(personIds: number[]) {
     }
   });
 
+  // Track deleted roster person IDs for sync purposes
+  for (const personId of uniquePersonIds) {
+    await addDeletedRosterPersonId(personId);
+  }
+
   await setDirtyState(
     deletedAliasCount > 0 ? { roster: true, aliases: true } : { roster: true }
   );
@@ -882,11 +904,14 @@ export async function applyAliasBatchMutation(args: {
 }
 
 async function buildDerivedRows(session: SessionRecord): Promise<AttendanceRow[]> {
-  const [rosterPeople, aliasMappings, profiles] = await Promise.all([
+  const [allRoster, aliasMappings, profiles] = await Promise.all([
     db.rosterPeople.toArray(),
     db.aliasMappings.toArray(),
     db.meetingProfiles.toArray(),
   ]);
+
+  // Filter out deleted roster people for attendance derivation
+  const rosterPeople = await filterDeletedRosterPeople(allRoster);
 
   return deriveAttendanceRows(
     session,
@@ -894,6 +919,25 @@ async function buildDerivedRows(session: SessionRecord): Promise<AttendanceRow[]
     aliasMappings,
     profiles.length > 0 ? profiles : [DEFAULT_PROFILE]
   );
+}
+
+/**
+ * Recompute derived rows for the active session (called when roster/aliases change)
+ */
+export async function recomputeActiveSessionDerivedRows(): Promise<void> {
+  try {
+    const sessions = await db.sessions.toArray();
+    const activeSession = sessions.find(s => s.isActive);
+    
+    if (!activeSession) {
+      return;
+    }
+
+    activeSession.derivedRows = await buildDerivedRows(activeSession);
+    await db.sessions.put(activeSession);
+  } catch (error) {
+    console.error('[repository] Failed to recompute derived rows:', error);
+  }
 }
 
 async function saveSession(session: SessionRecord) {
@@ -2126,22 +2170,76 @@ export async function getDeletedSessionIds(): Promise<string[]> {
 export async function filterDeletedSessions(sessions: SessionRecord[]): Promise<SessionRecord[]> {
   const deletedIds = await getDeletedSessionIds();
   console.log('[repository] filterDeletedSessions: input=', sessions.length, 'deletedIds=', deletedIds.length);
-  
+
   if (deletedIds.length === 0) {
     console.log('[repository] No deleted IDs, returning all sessions');
     return sessions;
   }
-  
+
   const filtered = sessions.filter((session) => {
-    const isDeleted = deletedIds.includes(session.sessionId) || 
+    const isDeleted = deletedIds.includes(session.sessionId) ||
                       deletedIds.includes(String(session.id ?? ''));
     if (isDeleted) {
       console.log('[repository] Filtering out deleted session:', session.sessionId, session.id);
     }
     return !isDeleted;
   });
-  
+
   console.log('[repository] filterDeletedSessions: output=', filtered.length, 'filtered=', sessions.length - filtered.length);
+  return filtered;
+}
+
+/**
+ * Add a roster person ID to the deleted roster list in appMeta
+ */
+async function addDeletedRosterPersonId(personId: number): Promise<void> {
+  const DELETED_ROSTER_KEY = 'deletedRosterPersonIds';
+
+  // Get existing deleted IDs
+  const existingMeta = await db.appMeta.get(DELETED_ROSTER_KEY);
+  const deletedIds: number[] = existingMeta?.value as number[] ?? [];
+
+  // Add new ID if not already tracked
+  if (!deletedIds.includes(personId)) {
+    deletedIds.push(personId);
+    await db.appMeta.put({
+      key: DELETED_ROSTER_KEY,
+      value: deletedIds,
+      updatedAt: new Date().toISOString(),
+    });
+  }
+}
+
+/**
+ * Get all tracked deleted roster person IDs
+ */
+export async function getDeletedRosterPersonIds(): Promise<number[]> {
+  const DELETED_ROSTER_KEY = 'deletedRosterPersonIds';
+  const meta = await db.appMeta.get(DELETED_ROSTER_KEY);
+  return (meta?.value as number[]) ?? [];
+}
+
+/**
+ * Filter out deleted roster people from a roster array
+ */
+export async function filterDeletedRosterPeople(roster: RosterPerson[]): Promise<RosterPerson[]> {
+  const deletedIds = await getDeletedRosterPersonIds();
+  console.log('[repository] filterDeletedRosterPeople: input=', roster.length, 'deletedIds=', deletedIds.length);
+
+  if (deletedIds.length === 0) {
+    console.log('[repository] No deleted roster IDs, returning all');
+    return roster;
+  }
+
+  const filtered = roster.filter((person) => {
+    const isDeleted = deletedIds.includes(person.personId);
+    if (isDeleted) {
+      console.log('[repository] Filtering out deleted roster person:', person.personId, person.canonicalName);
+    }
+    return !isDeleted;
+  });
+
+  console.log('[repository] filterDeletedRosterPeople: output=', filtered.length, 'filtered=', roster.length - filtered.length);
   return filtered;
 }
 

@@ -51,11 +51,16 @@ export async function serializeDexieData(): Promise<DexieSyncData> {
       db.appMeta.toArray(),
     ]);
 
+  // Filter out deleted sessions and roster people
+  const { filterDeletedSessions, filterDeletedRosterPeople } = await import('./repository');
+  const filteredSessions = await filterDeletedSessions(sessions);
+  const filteredRoster = await filterDeletedRosterPeople(rosterPeople);
+
   return {
     version: 1,
     timestamp: new Date().toISOString(),
-    sessions: JSON.parse(JSON.stringify(sessions)),
-    rosterPeople: JSON.parse(JSON.stringify(rosterPeople)),
+    sessions: JSON.parse(JSON.stringify(filteredSessions)),
+    rosterPeople: JSON.parse(JSON.stringify(filteredRoster)),
     aliasMappings: JSON.parse(JSON.stringify(aliasMappings)),
     meetingProfiles: JSON.parse(JSON.stringify(meetingProfiles)),
     appMeta: JSON.parse(JSON.stringify(appMeta)),
@@ -75,10 +80,14 @@ export async function serializeConfigData(): Promise<DexieSyncData> {
       db.appMeta.toArray(),
     ]);
 
+  // Filter out deleted roster people before syncing
+  const { filterDeletedRosterPeople } = await import('./repository');
+  const filteredRoster = await filterDeletedRosterPeople(rosterPeople);
+
   return {
     version: 1,
     timestamp: new Date().toISOString(),
-    rosterPeople: JSON.parse(JSON.stringify(rosterPeople)),
+    rosterPeople: JSON.parse(JSON.stringify(filteredRoster)),
     aliasMappings: JSON.parse(JSON.stringify(aliasMappings)),
     meetingProfiles: JSON.parse(JSON.stringify(meetingProfiles)),
     appMeta: JSON.parse(JSON.stringify(appMeta)),
@@ -137,7 +146,7 @@ export async function deserializeDexieData(data: DexieSyncData): Promise<void> {
   // Handle config data (from MainClient to Meeting)
   if (syncDirection === 'config-to-meeting' || syncDirection === 'full') {
     // Import deleted session IDs first
-    let mergedIds: string[] = [];
+    let mergedSessionIds: string[] = [];
     try {
       const { getDeletedSessionIds } = await import('./repository');
       const localDeletedIds = await getDeletedSessionIds();
@@ -145,19 +154,43 @@ export async function deserializeDexieData(data: DexieSyncData): Promise<void> {
       const deletedSessionsMeta = data.appMeta?.find(m => m.key === 'deletedSessionIds');
       if (deletedSessionsMeta) {
         const remoteDeletedIds = deletedSessionsMeta.value as string[];
-        mergedIds = [...new Set([...localDeletedIds, ...remoteDeletedIds])];
+        mergedSessionIds = [...new Set([...localDeletedIds, ...remoteDeletedIds])];
 
         await db.appMeta.put({
           key: 'deletedSessionIds',
-          value: mergedIds,
+          value: mergedSessionIds,
           updatedAt: new Date().toISOString(),
         });
       } else {
-        mergedIds = localDeletedIds;
+        mergedSessionIds = localDeletedIds;
       }
     } catch (error) {
       console.error('[dexie-sync] Deleted session IDs merge failed:', error);
-      mergedIds = [];
+      mergedSessionIds = [];
+    }
+
+    // Import deleted roster person IDs
+    let mergedRosterIds: number[] = [];
+    let newDeletedRosterIds: number[] = [];
+    let deletedRosterMetaUpdated = false;
+    try {
+      const { getDeletedRosterPersonIds } = await import('./repository');
+      const localDeletedRosterIds = await getDeletedRosterPersonIds();
+
+      const deletedRosterMeta = data.appMeta?.find(m => m.key === 'deletedRosterPersonIds');
+      if (deletedRosterMeta) {
+        const remoteDeletedRosterIds = deletedRosterMeta.value as number[];
+        mergedRosterIds = [...new Set([...localDeletedRosterIds, ...remoteDeletedRosterIds])];
+
+        // Find which deleted IDs are new (not yet tracked locally)
+        newDeletedRosterIds = remoteDeletedRosterIds.filter(id => !localDeletedRosterIds.includes(id));
+        deletedRosterMetaUpdated = newDeletedRosterIds.length > 0;
+      } else {
+        mergedRosterIds = localDeletedRosterIds;
+      }
+    } catch (error) {
+      console.error('[dexie-sync] Deleted roster person IDs merge failed:', error);
+      mergedRosterIds = [];
     }
 
     // Filter out deleted sessions before importing
@@ -168,6 +201,62 @@ export async function deserializeDexieData(data: DexieSyncData): Promise<void> {
         sessionsToImport = await filterDeletedSessions(sessionsToImport);
       } catch (error) {
         console.error('[dexie-sync] Session filter failed:', error);
+      }
+    }
+
+    // Filter out deleted roster people before importing
+    let rosterToImport = data.rosterPeople || [];
+    if (rosterToImport.length > 0) {
+      try {
+        const { filterDeletedRosterPeople } = await import('./repository');
+        rosterToImport = await filterDeletedRosterPeople(rosterToImport);
+      } catch (error) {
+        console.error('[dexie-sync] Roster filter failed:', error);
+      }
+    }
+
+    // Actively delete roster people that were deleted in Main Client
+    // Wrap in transaction to ensure liveQuery observes all changes together
+    if (newDeletedRosterIds.length > 0) {
+      try {
+        await db.transaction('rw', db.rosterPeople, db.aliasMappings, db.appMeta, async () => {
+          // Update appMeta first (this triggers liveQuery)
+          await db.appMeta.put({
+            key: 'deletedRosterPersonIds',
+            value: mergedRosterIds,
+            updatedAt: new Date().toISOString(),
+          });
+          
+          // Delete the roster people
+          await db.rosterPeople.bulkDelete(newDeletedRosterIds);
+          
+          // Also delete associated aliases
+          const aliasesToDelete = await db.aliasMappings
+            .filter(alias => newDeletedRosterIds.includes(alias.personId))
+            .toArray();
+          
+          if (aliasesToDelete.length > 0) {
+            await db.aliasMappings.bulkDelete(aliasesToDelete.map(a => a.id).filter(id => id !== undefined));
+          }
+        });
+        
+        // Recompute derived rows for active session after roster changes
+        const { recomputeActiveSessionDerivedRows } = await import('./repository');
+        await recomputeActiveSessionDerivedRows();
+      } catch (error) {
+        console.error('[dexie-sync] Active roster deletion failed:', error);
+        errors.push(`Roster deletion: ${error instanceof Error ? error.message : String(error)}`);
+      }
+    } else if (deletedRosterMetaUpdated) {
+      // If no new deletions but meta was updated, still update appMeta
+      try {
+        await db.appMeta.put({
+          key: 'deletedRosterPersonIds',
+          value: mergedRosterIds,
+          updatedAt: new Date().toISOString(),
+        });
+      } catch (error) {
+        console.error('[dexie-sync] Roster deletion meta update failed:', error);
       }
     }
 
@@ -182,11 +271,11 @@ export async function deserializeDexieData(data: DexieSyncData): Promise<void> {
       }
     }
 
-    // Import roster if present
-    if (data.rosterPeople && data.rosterPeople.length > 0) {
+    // Import roster if present (after filtering deletions)
+    if (rosterToImport && rosterToImport.length > 0) {
       try {
-        await db.rosterPeople.bulkPut(data.rosterPeople);
-        console.log('[dexie-sync] Imported', data.rosterPeople.length, 'roster people');
+        await db.rosterPeople.bulkPut(rosterToImport);
+        console.log('[dexie-sync] Imported', rosterToImport.length, 'roster people');
       } catch (error) {
         console.error('[dexie-sync] Roster import failed:', error);
         errors.push(`Roster: ${error instanceof Error ? error.message : String(error)}`);
