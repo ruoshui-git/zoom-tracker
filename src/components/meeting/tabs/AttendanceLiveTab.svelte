@@ -354,25 +354,6 @@
               {t('花名册模式', 'Roster Mode')}
             </button>
           </div>
-          <button
-            type="button"
-            class="secondary-button"
-            onclick={() => runBusy(refreshLatestRosterAction)}
-            disabled={isBusy}
-          >
-            {t('刷新当前名单', 'Refresh Current Roster')}
-          </button>
-          <button type="button" class="export-button" onclick={handleExport}>
-            {t('导出 JSON / CSV', 'Export JSON / CSV')}
-          </button>
-          <button
-            type="button"
-            class="danger-button"
-            onclick={() => runBusy(endCurrentSessionAction)}
-            disabled={isBusy}
-          >
-            {t('结束当前会议记录', 'End Current Session')}
-          </button>
         </div>
       </div>
 
