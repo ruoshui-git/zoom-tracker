@@ -25,9 +25,8 @@
 
   const sessionRecords = sessionListQuery;
 
-  let searchText = $state('');
   let modeFilter = $state<'all' | 'generic' | 'roster'>('all');
-  let exportFilter = $state<'all' | 'needs-export' | 'archived'>('all');
+  let startTimeFilter = $state('');
   let selectedSessionIds = $state<number[]>([]);
   let participantSearchText = $state('');
   let selectedParticipantKey = $state('');
@@ -40,19 +39,11 @@
   }
 
   let filteredSessions = $derived.by(() => {
-    const keyword = searchText.trim().toLowerCase();
     return ($sessionRecords ?? []).filter((session) => {
-      const matchesKeyword =
-        !keyword ||
-        session.sessionId.toLowerCase().includes(keyword) ||
-        (session.meetingTopic ?? '').toLowerCase().includes(keyword) ||
-        (session.meetingId ?? '').toLowerCase().includes(keyword);
       const matchesMode = modeFilter === 'all' || session.mode === modeFilter;
-      const matchesExport =
-        exportFilter === 'all' ||
-        (exportFilter === 'needs-export' && session.needsExport) ||
-        (exportFilter === 'archived' && !session.needsExport);
-      return matchesKeyword && matchesMode && matchesExport;
+      const matchesStartTime = !startTimeFilter ||
+        (session.startedAt ?? '').startsWith(startTimeFilter);
+      return matchesMode && matchesStartTime;
     });
   });
 
@@ -202,20 +193,12 @@
 </script>
 
 <section class="workspace-card">
-  <div class="workspace-header">
-    <div>
-      <h2>{getWorkspaceTitle(view.id, $uiLanguage)}</h2>
-      <p>{getWorkspaceSummary(view.id, $uiLanguage)}</p>
-    </div>
-    <span class="route-chip">{view.route}</span>
-  </div>
+  {#snippet tableHeader()}
+    <h2>{getWorkspaceTitle(view.id, $uiLanguage)}</h2>
+    <p>{getWorkspaceSummary(view.id, $uiLanguage)}</p>
+  {/snippet}
 
-  <div class="toolbar">
-    <label>
-      {t('搜索', 'Search')}
-      <input bind:value={searchText} type="text" placeholder={t('会议主题 / 会议号', 'Meeting topic / meeting ID')} />
-    </label>
-
+  {#snippet tableFilters()}
     <label>
       {t('模式', 'Mode')}
       <select bind:value={modeFilter}>
@@ -226,40 +209,66 @@
     </label>
 
     <label>
-      {t('导出状态', 'Export Status')}
-      <select bind:value={exportFilter}>
-        <option value="all">{t('全部状态', 'All statuses')}</option>
-        <option value="needs-export">{t('未下载', 'Not Downloaded')}</option>
-        <option value="archived">{t('已下载', 'Downloaded')}</option>
-      </select>
+      {t('开始时间', 'Start Time')}
+      <input
+        bind:value={startTimeFilter}
+        type="text"
+        placeholder={t('例如：2024-03-15T14:30', 'e.g. 2024-03-15T14:30')}
+      />
     </label>
-
-    <div class="mini-actions">
-      <button type="button" onclick={selectRecentSessions}>{t('选择最近 5 场', 'Select Recent 5')}</button>
-      <button type="button" onclick={selectFilteredSessions}>{t('选择当前筛选结果', 'Select Filtered')}</button>
-      <button type="button" onclick={clearSelection}>{t('清空', 'Clear')}</button>
-      <button type="button" onclick={runAnalytics} disabled={isBusy}>
-        {t('计算', 'Compute')} {selectedSessionIds.length} {t('场统计', 'session stats')}
-      </button>
-    </div>
-  </div>
+  {/snippet}
 
   {#if errorMessage}
     <p class="error-message">{errorMessage}</p>
   {/if}
 
   <DataTable
+    header={tableHeader}
+    filters={tableFilters}
     items={filteredSessions}
     itemIdKey="id"
     maxHeight="24rem"
     bulkMode={true}
     selectedIds={new Set(selectedSessionIds)}
+    showCountBadge={true}
+    totalCount={($sessionRecords ?? []).length}
+    countLabel="条记录"
+    countLabelEn="records"
+    bulkActions={{
+      primaryActions: [
+        {
+          label: '选择最近 5 场',
+          labelEn: 'Select Recent 5',
+          onClick: selectRecentSessions,
+          variant: 'default'
+        },
+        {
+          label: '选择当前筛选结果',
+          labelEn: 'Select Filtered',
+          onClick: selectFilteredSessions,
+          variant: 'default'
+        },
+        {
+          label: '清空',
+          labelEn: 'Clear',
+          onClick: clearSelection,
+          variant: 'default'
+        },
+        {
+          label: '计算',
+          labelEn: 'Compute',
+          onClick: runAnalytics,
+          disabled: (ids) => isBusy || ids.length === 0,
+          variant: 'primary'
+        }
+      ],
+      showExitBulkModeButton: false,
+      countFormatter: (count) => `${count} ${t('场统计', 'session stats')}`
+    }}
     columns={[
       {
         key: 'meetingTopic',
         title: t('会议', 'Meeting'),
-        filterable: true,
-        filterPlaceholder: t('筛选会议', 'Filter meeting'),
         render: (session) => {
           const topic = session.meetingTopic ?? t('未命名会议', 'Untitled Meeting');
           return `<strong>${topic}</strong><div class="cell-note">${session.sessionId}</div>`;
@@ -268,27 +277,21 @@
       {
         key: 'startedAt',
         title: t('开始', 'Started'),
-        filterable: false,
         render: (session) => formatDateTime(session.startedAt),
       },
       {
         key: 'mode',
         title: t('模式', 'Mode'),
-        filterable: true,
-        filterPlaceholder: t('筛选模式', 'Filter mode'),
         render: (session) => session.mode === 'roster' ? t('花名册模式', 'Roster Mode') : t('通用模式', 'Generic Mode'),
       },
       {
         key: 'needsExport',
         title: t('导出状态', 'Export Status'),
-        filterable: true,
-        filterPlaceholder: t('筛选状态', 'Filter status'),
         render: (session) => session.needsExport ? t('未下载', 'Not Downloaded') : t('已下载', 'Downloaded'),
       },
       {
         key: 'derivedRows',
         title: t('统计行', 'Rows'),
-        filterable: false,
         render: (session) => session.derivedRows.length,
       },
     ]}
@@ -650,44 +653,21 @@
     color: #1f2937;
   }
 
-  .workspace-header,
-  .toolbar,
-  .mini-actions,
   .participant-header {
     display: flex;
     gap: 0.75rem;
     flex-wrap: wrap;
   }
 
-  .workspace-header {
-    justify-content: space-between;
-    align-items: flex-start;
-  }
-
   .participant-header {
     justify-content: space-between;
     align-items: flex-end;
     margin-top: 1rem;
   }
 
-  .workspace-header h2,
-  .workspace-header p,
   .participant-header h3,
   .participant-header p {
     margin: 0;
-  }
-
-  .route-chip {
-    padding: 0.2rem 0.55rem;
-    border-radius: 999px;
-    background: #eef4ff;
-    color: #0b5cab;
-    font-size: 0.85rem;
-  }
-
-  .toolbar {
-    margin-top: 1rem;
-    align-items: flex-end;
   }
 
   label {

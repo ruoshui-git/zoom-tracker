@@ -542,139 +542,121 @@
 </script>
 
 <section class="workspace-card">
-  <div class="workspace-header">
-    <div>
-      <h2>
-        {t('Zoom 名称与实名匹配', 'Zoom Name Matching')}
-        <span class="dirty-indicator">
-          {$dirtyState?.aliases ? t('有未导出的本地修改', 'Local changes need export') : t('当前已同步', 'Currently synced')}
-        </span>
-      </h2>
-      <span class="count-badge">{filteredAliases.length} / {$aliasMappings?.length ?? 0}</span>
-    </div>
-    <button
-      type="button"
-      onclick={() => { isAliasImportOpen = true; }}
-      disabled={isBusy}
-    >
-      {t('导入匹配', 'Import Matching')}
-    </button>
-  </div>
+  {#snippet tableHeader()}
+    <h2>{t('Zoom 名称与实名匹配', 'Zoom Name Matching')}</h2>
+    <span class="dirty-indicator">
+      {$dirtyState?.aliases ? t('有未导出的本地修改', 'Local changes need export') : t('当前已同步', 'Currently synced')}
+    </span>
+  {/snippet}
 
-  <div class="selection-row">
-        {#if isBulkEditMode || selectedAliasIds.length > 0}
-          <button
-            type="button"
-            class="btn-cancel"
-            onclick={() => {
-              clearSelection();
-              isBulkEditMode = false;
-            }}
-          >
-            {t('退出批量模式', 'Exit Bulk Mode')}
-          </button>
-          <span class="selection-count">
-            {selectedAliasIds.length} {t('项已选择', 'selected')}
-          </span>
-          <button
-            type="button"
-            class="primary-button"
-            onclick={openBulkEditPanel}
-            disabled={isBusy || selectedAliasIds.length === 0}
-          >
-            {t('批量编辑', 'Bulk Edit')}
-          </button>
-          <button
-            type="button"
-            class="danger-button"
-            onclick={openBulkDeleteDialog}
-            disabled={isBusy || selectedAliasIds.length === 0}
-          >
-            {t('批量删除', 'Bulk Delete')}
-          </button>
-        {:else}
-          <button
-            type="button"
-            onclick={() => { isBulkEditMode = true; }}
-            disabled={isBusy || filteredAliases.length === 0}
-          >
-            {t('批量管理', 'Bulk Select')}
-          </button>
-        {/if}
-      </div>
-
-      <DataTable
-        items={filteredAliases}
-        itemIdKey="id"
-        maxHeight="30rem"
-        bulkMode={isBulkEditMode || selectedAliasIds.length > 0}
-        selectedIds={new Set(selectedAliasIds)}
-        clickableRows={true}
-        onRowClick={(alias) => startEditingAlias(alias)}
-        columns={[
-          {
-            key: 'zoomName',
-            title: t('用户名', 'Nickname'),
-            filterable: true,
-            filterPlaceholder: t('筛选用户名', 'Filter nickname'),
-          },
-          {
-            key: 'personId',
-            title: t('ID', 'ID'),
-            width: '80px',
-            filterable: true,
-            filterPlaceholder: t('筛选 ID', 'Filter ID'),
-          },
-          {
-            key: 'canonicalName',
-            title: t('姓名', 'Canonical Name'),
-            filterable: true,
-            filterPlaceholder: t('筛选姓名', 'Filter name'),
-            render: (alias) => getRosterName(alias.personId),
-          },
-          {
-            key: 'notes',
-            title: t('备注', 'Notes'),
-            filterable: true,
-            filterPlaceholder: t('筛选备注', 'Filter notes'),
-          },
-          {
-            key: 'lastUsedAt',
-            title: t('最后使用时间', 'Last Used'),
-            filterable: true,
-            filterPlaceholder: t('筛选时间', 'Filter time'),
-            render: (alias) => formatTime(alias.lastUsedAt),
-          },
-        ]}
-        onBulkSelect={(alias, checked) => toggleSelection(alias.id, checked)}
-        onSelectAll={(checked) => {
-          if (checked) {
-            selectFilteredRows();
-          } else {
-            clearSelection();
-          }
-        }}
-        onFilterChange={(key, value) => {
-          if (key === 'zoomName') zoomNameFilter = value;
-          else if (key === 'personId') personIdFilter = value;
-          else if (key === 'canonicalName') canonicalNameFilter = value;
-          else if (key === 'notes') notesFilter = value;
-        }}
-        emptyMessage={t(
-          '当前筛选条件下没有匹配记录。',
-          'No matching rows found for the current filters.'
-        )}
-        showAddButton={true}
-        onAdd={() => {
-          editingAlias = null;
-          aliasDraftZoomName = '';
-          aliasDraftPersonId = '';
-          aliasDraftNotes = '';
-          isAliasEditorOpen = true;
-        }}
-        addButtonText={t('添加匹配', 'Add Matching')}
-      >
-      </DataTable>
+  <DataTable
+    header={tableHeader}
+    items={filteredAliases}
+    itemIdKey="id"
+    maxHeight="30rem"
+    bulkMode={isBulkEditMode || selectedAliasIds.length > 0}
+    selectedIds={new Set(selectedAliasIds)}
+    clickableRows={true}
+    showFilterRow={true}
+    showBulkModeToggle={true}
+    showCountBadge={true}
+    totalCount={$aliasMappings?.length ?? 0}
+    countLabel="条记录"
+    countLabelEn="records"
+    importAction={{
+      label: '导入匹配',
+      labelEn: 'Import Matching',
+      onClick: () => { isAliasImportOpen = true; }
+    }}
+    onBulkModeToggle={() => { isBulkEditMode = true; }}
+    bulkActions={isBulkEditMode || selectedAliasIds.length > 0 ? {
+      primaryActions: [
+        {
+          label: '批量编辑',
+          labelEn: 'Bulk Edit',
+          onClick: openBulkEditPanel,
+          disabled: (ids) => isBusy || ids.length === 0,
+          variant: 'primary'
+        },
+        {
+          label: '批量删除',
+          labelEn: 'Bulk Delete',
+          onClick: openBulkDeleteDialog,
+          disabled: (ids) => isBusy || ids.length === 0,
+          variant: 'danger'
+        }
+      ],
+      showExitBulkModeButton: true,
+      exitBulkModeLabel: t('退出批量模式', 'Exit Bulk Mode'),
+      exitBulkModeLabelEn: t('Exit Bulk Mode', 'Exit Bulk Mode'),
+      countFormatter: (count) => `${count} ${t('项已选择', 'selected')}`
+    } : undefined}
+    onRowClick={(alias) => startEditingAlias(alias)}
+    columns={[
+      {
+        key: 'zoomName',
+        title: t('用户名', 'Nickname'),
+        filterable: true,
+        filterPlaceholder: t('筛选用户名', 'Filter nickname'),
+      },
+      {
+        key: 'personId',
+        title: t('ID', 'ID'),
+        width: '80px',
+        filterable: true,
+        filterPlaceholder: t('筛选 ID', 'Filter ID'),
+      },
+      {
+        key: 'canonicalName',
+        title: t('姓名', 'Canonical Name'),
+        filterable: true,
+        filterPlaceholder: t('筛选姓名', 'Filter name'),
+        render: (alias) => getRosterName(alias.personId),
+      },
+      {
+        key: 'notes',
+        title: t('备注', 'Notes'),
+        filterable: true,
+        filterPlaceholder: t('筛选备注', 'Filter notes'),
+      },
+      {
+        key: 'lastUsedAt',
+        title: t('最后使用时间', 'Last Used'),
+        filterable: true,
+        filterPlaceholder: t('筛选时间', 'Filter time'),
+        render: (alias) => formatTime(alias.lastUsedAt),
+      },
+    ]}
+    onBulkSelect={(alias, checked) => toggleSelection(alias.id, checked)}
+    onSelectAll={(checked) => {
+      if (checked) {
+        selectFilteredRows();
+      } else {
+        clearSelection();
+        isBulkEditMode = false;
+      }
+    }}
+    onFilterChange={(key, value) => {
+      if (key === 'zoomName') zoomNameFilter = value;
+      else if (key === 'personId') personIdFilter = value;
+      else if (key === 'canonicalName') canonicalNameFilter = value;
+      else if (key === 'notes') notesFilter = value;
+    }}
+    emptyMessage={t(
+      '当前筛选条件下没有匹配记录。',
+      'No matching rows found for the current filters.'
+    )}
+    showAddButton={true}
+    onAdd={() => {
+      editingAlias = null;
+      aliasDraftZoomName = '';
+      aliasDraftPersonId = '';
+      aliasDraftNotes = '';
+      isAliasEditorOpen = true;
+    }}
+    addButtonText={t('添加匹配', 'Add Matching')}
+  >
+  </DataTable>
 </section>
 
 <SlideOverPanel
@@ -1119,18 +1101,6 @@
     justify-content: space-between;
     gap: 0.9rem;
     align-items: flex-start;
-    flex-wrap: wrap;
-  }
-
-  .workspace-header h2,
-  .workspace-header p {
-    margin: 0;
-  }
-
-  .workspace-header h2 {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
     flex-wrap: wrap;
   }
 

@@ -535,143 +535,125 @@
 </script>
 
 <section class="workspace-card">
-  <div class="workspace-header">
-    <div>
-      <h2>
-        {t('花名册', 'Roster')}
-        <span class="dirty-indicator">
-          {$dirtyState?.roster ? t('有未导出的本地修改', 'Local changes need export') : t('当前已同步', 'Currently synced')}
-        </span>
-      </h2>
-      <span class="count-badge">{filteredRoster.length} / {$rosterPeople?.length ?? 0}</span>
-    </div>
-    <button
-      type="button"
-      onclick={() => { isRosterImportOpen = true; }}
-      disabled={isBusy}
-    >
-      {t('导入花名册', 'Import Roster')}
-    </button>
-  </div>
+  {#snippet tableHeader()}
+    <h2>{t('花名册', 'Roster')}</h2>
+    <span class="dirty-indicator">
+      {$dirtyState?.roster ? t('有未导出的本地修改', 'Local changes need export') : t('当前已同步', 'Currently synced')}
+    </span>
+  {/snippet}
 
-  <div class="selection-row">
-        {#if isBulkEditMode || selectedRosterIds.length > 0}
-          <button
-            type="button"
-            class="btn-cancel"
-            onclick={() => { 
-              clearSelection();
-              isBulkEditMode = false;
-            }}
-          >
-            {t('退出批量模式', 'Exit Bulk Mode')}
-          </button>
-          <span class="selection-count">
-            {selectedRosterIds.length} {t('项已选择', 'selected')}
-          </span>
-          <button
-            type="button"
-            class="primary-button"
-            onclick={openBulkEditPanel}
-            disabled={isBusy || selectedRosterIds.length === 0}
-          >
-            {t('批量编辑', 'Bulk Edit')}
-          </button>
-          <button
-            type="button"
-            class="danger-button"
-            onclick={openBulkDeleteDialog}
-            disabled={isBusy || selectedRosterIds.length === 0}
-          >
-            {t('批量删除', 'Bulk Delete')}
-          </button>
-        {:else}
-          <button
-            type="button"
-            onclick={() => { isBulkEditMode = true; }}
-            disabled={isBusy || filteredRoster.length === 0}
-          >
-            {t('批量管理', 'Bulk Select')}
-          </button>
-        {/if}
-      </div>
-
-      <DataTable
-        items={filteredRoster}
-        itemIdKey="personId"
-        maxHeight="30rem"
-        bulkMode={isBulkEditMode || selectedRosterIds.length > 0}
-        selectedIds={new Set(selectedRosterIds)}
-        clickableRows={true}
-        onRowClick={(person) => startEditingRoster(person)}
-        columns={[
-          {
-            key: 'personId',
-            title: t('ID', 'ID'),
-            width: '60px',
-            filterable: true,
-            filterPlaceholder: t('筛选 ID', 'Filter ID'),
-          },
-          {
-            key: 'canonicalName',
-            title: t('姓名', 'Canonical Name'),
-            filterable: true,
-            filterPlaceholder: t('筛选姓名', 'Filter name'),
-          },
-          {
-            key: 'pinyin',
-            title: t('拼音', 'Pinyin'),
-            filterable: true,
-            filterPlaceholder: t('筛选拼音', 'Filter pinyin'),
-          },
-          {
-            key: 'group',
-            title: t('分组', 'Group'),
-            filterable: true,
-            filterPlaceholder: t('筛选分组', 'Filter group'),
-          },
-          {
-            key: 'active',
-            title: t('启用', 'Active'),
-            width: '80px',
-            filterable: true,
-            filterPlaceholder: t('是/否', 'yes/no'),
-          },
-        ]}
-        onBulkSelect={(person, checked) => toggleSelection(person.personId, checked)}
-        onSelectAll={(checked) => {
-          if (checked) {
-            selectFilteredRoster();
-          } else {
-            clearSelection();
-          }
-        }}
-        onFilterChange={(key, value) => {
-          if (key === 'personId') rosterIdFilter = value;
-          else if (key === 'canonicalName') rosterCanonicalNameFilter = value;
-          else if (key === 'pinyin') rosterPinyinFilter = value;
-          else if (key === 'group') rosterGroupFilter = value;
-          else if (key === 'active') rosterActiveFilter = value;
-        }}
-        emptyMessage={t(
-          '当前筛选条件下没有花名册记录。若系统为空，导出时仍会生成只有表头的 CSV。',
-          'No roster rows match the current filters. If the system is empty, export will still generate a CSV with headers only.'
-        )}
-        showAddButton={true}
-        onAdd={() => {
-          editingRosterPerson = null;
-          rosterDraftCanonicalName = '';
-          rosterDraftPinyin = '';
-          rosterDraftGroup = '';
-          rosterDraftActive = true;
-          isRosterEditorOpen = true;
-        }}
-        addButtonText={t('添加人员', 'Add Person')}
-        actions={(person) => {
-          return `<button type="button" onclick={() => startEditingRoster(person)} disabled={isBusy}>${t('编辑', 'Edit')}</button><button type="button" class="danger-button" onclick={() => openSingleDeleteDialog(person)} disabled={isBusy}>${t('删除', 'Delete')}</button>`;
-        }}
-      >
-      </DataTable>
+  <DataTable
+    header={tableHeader}
+    items={filteredRoster}
+    itemIdKey="personId"
+    maxHeight="30rem"
+    bulkMode={isBulkEditMode || selectedRosterIds.length > 0}
+    selectedIds={new Set(selectedRosterIds)}
+    clickableRows={true}
+    showFilterRow={true}
+    showBulkModeToggle={true}
+    showCountBadge={true}
+    totalCount={$rosterPeople?.length ?? 0}
+    countLabel="条记录"
+    countLabelEn="records"
+    importAction={{
+      label: '导入花名册',
+      labelEn: 'Import Roster',
+      onClick: () => { isRosterImportOpen = true; }
+    }}
+    onBulkModeToggle={() => { isBulkEditMode = true; }}
+    bulkActions={isBulkEditMode || selectedRosterIds.length > 0 ? {
+      primaryActions: [
+        {
+          label: '批量编辑',
+          labelEn: 'Bulk Edit',
+          onClick: openBulkEditPanel,
+          disabled: (ids) => isBusy || ids.length === 0,
+          variant: 'primary'
+        },
+        {
+          label: '批量删除',
+          labelEn: 'Bulk Delete',
+          onClick: openBulkDeleteDialog,
+          disabled: (ids) => isBusy || ids.length === 0,
+          variant: 'danger'
+        }
+      ],
+      showExitBulkModeButton: true,
+      exitBulkModeLabel: t('退出批量模式', 'Exit Bulk Mode'),
+      exitBulkModeLabelEn: t('Exit Bulk Mode', 'Exit Bulk Mode'),
+      countFormatter: (count) => `${count} ${t('项已选择', 'selected')}`
+    } : undefined}
+    onRowClick={(person) => startEditingRoster(person)}
+    columns={[
+      {
+        key: 'personId',
+        title: t('ID', 'ID'),
+        width: '60px',
+        filterable: true,
+        filterPlaceholder: t('筛选 ID', 'Filter ID'),
+      },
+      {
+        key: 'canonicalName',
+        title: t('姓名', 'Canonical Name'),
+        filterable: true,
+        filterPlaceholder: t('筛选姓名', 'Filter name'),
+      },
+      {
+        key: 'pinyin',
+        title: t('拼音', 'Pinyin'),
+        filterable: true,
+        filterPlaceholder: t('筛选拼音', 'Filter pinyin'),
+      },
+      {
+        key: 'group',
+        title: t('分组', 'Group'),
+        filterable: true,
+        filterPlaceholder: t('筛选分组', 'Filter group'),
+      },
+      {
+        key: 'active',
+        title: t('启用', 'Active'),
+        width: '80px',
+        filterable: true,
+        filterPlaceholder: t('是/否', 'yes/no'),
+      },
+    ]}
+    onBulkSelect={(person, checked) => toggleSelection(person.personId, checked)}
+    onSelectAll={(checked) => {
+      if (checked) {
+        selectFilteredRoster();
+      } else {
+        clearSelection();
+        isBulkEditMode = false;
+      }
+    }}
+    onFilterChange={(key, value) => {
+      if (key === 'personId') rosterIdFilter = value;
+      else if (key === 'canonicalName') rosterCanonicalNameFilter = value;
+      else if (key === 'pinyin') rosterPinyinFilter = value;
+      else if (key === 'group') rosterGroupFilter = value;
+      else if (key === 'active') rosterActiveFilter = value;
+    }}
+    emptyMessage={t(
+      '当前筛选条件下没有花名册记录。若系统为空，导出时仍会生成只有表头的 CSV。',
+      'No roster rows match the current filters. If the system is empty, export will still generate a CSV with headers only.'
+    )}
+    showAddButton={true}
+    onAdd={() => {
+      editingRosterPerson = null;
+      rosterDraftCanonicalName = '';
+      rosterDraftPinyin = '';
+      rosterDraftGroup = '';
+      rosterDraftActive = true;
+      isRosterEditorOpen = true;
+    }}
+    addButtonText={t('添加人员', 'Add Person')}
+    actions={(person) => {
+      return `<button type="button" onclick={() => startEditingRoster(person)} disabled={isBusy}>${t('编辑', 'Edit')}</button><button type="button" class="danger-button" onclick={() => openSingleDeleteDialog(person)} disabled={isBusy}>${t('删除', 'Delete')}</button>`;
+    }}
+  >
+  </DataTable>
 </section>
 
 <SlideOverPanel
@@ -1131,18 +1113,6 @@
     font-size: 0.875rem;
     font-weight: 500;
     padding: 0 0.5rem;
-  }
-
-  .workspace-header h2,
-  .workspace-header p {
-    margin: 0;
-  }
-
-  .workspace-header h2 {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    flex-wrap: wrap;
   }
 
   .dirty-indicator {

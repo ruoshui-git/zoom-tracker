@@ -409,6 +409,11 @@ The product should be organized around four surfaces:
 - ✅ **Auto-generate pinyin** when editing Roster canonical name
 - ✅ **Boolean checkbox display** in DataTable (green, disabled, 1.25rem)
 - ✅ **Built-in "+" Add button** in DataTable component
+- ✅ **DataTable bulk action bar** with integrated bulk mode toggle, selection count, and custom actions
+- ✅ **DataTable header snippet** support for integrating workspace titles and dirty indicators
+- ✅ **DataTable import action** prop for moving import buttons into table toolbar
+- ✅ **DataTable filter toolbar** with visual separator between header and filters
+- ✅ **All workspace tables migrated** to use integrated header, bulk actions, and import buttons
 - ✅ **Enhanced disabled button styling** (gray, opacity 0.6, not-allowed cursor)
 - ✅ **Analytics panel HTML rendering** fixed (no more svelte code showing)
 - ✅ **Removed action columns** from Alias and Profile tables
@@ -465,7 +470,7 @@ This repo has a Dexie-centered live dashboard + archive workflow for Chinese-spe
 - Meeting profiles determine attendance scope (groups + attendance levels)
 
 **Reusable Components:**
-- **DataTable** (`src/components/common/DataTable.svelte`): Reusable table with bulk selection, multi-column filtering, clickable rows, height-limited scrolling, built-in "+" Add button, and auto-checkbox display for booleans. Use for all data tables.
+- **DataTable** (`src/components/common/DataTable.svelte`): Reusable table with bulk selection, multi-column filtering, clickable rows, height-limited scrolling, built-in "+" Add button, and auto-checkbox display for booleans. Features integrated header snippet support, bulk action bar with custom actions, import button integration, filter toolbar with separator, and selection count badge. Use for all data tables.
 - **ChipFilter** (`src/components/common/ChipFilter.svelte`): Draggable chip-based filter component with dnd-kit integration. Features expandable/collapsible sections, Active/Bypass toggle, custom cursor-following tooltip with debounce, and bilingual support. Used for status and group filtering in LiveSessionDashboard.
 - **Toast** (`src/components/common/Toast.svelte` + `src/stores/toast.ts`): Global notification system. Use `toast.success()`, `toast.error()`, `toast.info()`, `toast.warning()` for all user feedback. Auto-dismisses after 5s, pauses on hover, shows progress bar.
 - **SlideOverPanel** (`src/components/common/SlideOverPanel.svelte`): Slide-in panel for forms and details. Use for edit forms, import flows, and detail views.

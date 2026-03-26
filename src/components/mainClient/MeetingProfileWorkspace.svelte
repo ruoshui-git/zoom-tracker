@@ -450,142 +450,110 @@
 </script>
 
 <section class="workspace-card">
-  <div class="workspace-header">
-    <div>
-      <h2>
-        {t('会议配置', 'Meeting Profiles')}
-        <span class="dirty-indicator">
-          {$dirtyState?.profiles ? t('有未导出的本地修改', 'Local changes need export') : t('当前已同步', 'Currently synced')}
-        </span>
-      </h2>
-      <span class="count-badge">{filteredProfiles.length} / {$meetingProfiles?.length ?? 0}</span>
-    </div>
-    <button
-      type="button"
-      onclick={() => { isProfileImportOpen = true; }}
-      disabled={isBusy}
-    >
-      {t('导入配置', 'Import Profiles')}
-    </button>
-  </div>
+  {#snippet tableHeader()}
+    <h2>{t('会议配置', 'Meeting Profiles')}</h2>
+    <span class="dirty-indicator">
+      {$dirtyState?.profiles ? t('有未导出的本地修改', 'Local changes need export') : t('当前已同步', 'Currently synced')}
+    </span>
+  {/snippet}
 
-  <div class="selection-row">
-        {#if isBulkEditMode || selectedProfileIds.length > 0}
-          <button
-            type="button"
-            class="btn-cancel"
-            onclick={() => {
-              clearSelection();
-              isBulkEditMode = false;
-            }}
-          >
-            {t('退出批量模式', 'Exit Bulk Mode')}
-          </button>
-          <span class="selection-count">
-            {selectedProfileIds.length} {t('项已选择', 'selected')}
-          </span>
-          <button
-            type="button"
-            class="primary-button"
-            onclick={openBulkEditPanel}
-            disabled={isBusy || selectedProfileIds.length === 0}
-          >
-            {t('批量编辑', 'Bulk Edit')}
-          </button>
-          <button
-            type="button"
-            class="danger-button"
-            onclick={openBulkDeleteDialog}
-            disabled={isBusy || selectedProfileIds.length === 0}
-          >
-            {t('批量删除', 'Bulk Delete')}
-          </button>
-        {:else}
-          <button
-            type="button"
-            onclick={() => { isBulkEditMode = true; }}
-            disabled={isBusy || filteredProfiles.length === 0}
-          >
-            {t('批量管理', 'Bulk Select')}
-          </button>
-        {/if}
-      </div>
-
-      <DataTable
-        items={filteredProfiles}
-        itemIdKey="id"
-        maxHeight="30rem"
-        bulkMode={isBulkEditMode || selectedProfileIds.length > 0}
-        selectedIds={new Set(selectedProfileIds)}
-        clickableRows={true}
-        onRowClick={(profile) => startEditing(profile)}
-        columns={[
-          {
-            key: 'name',
-            title: t('名称', 'Name'),
-            filterable: true,
-            filterPlaceholder: t('筛选名称', 'Filter name'),
-            render: (profile) => profile.name,
-          },
-          {
-            key: 'description',
-            title: t('描述', 'Description'),
-            filterable: false,
-          },
-          {
-            key: 'includedSubgroups',
-            title: t('包含分组', 'Subgroups'),
-            filterable: false,
-            render: (profile) => profile.includedSubgroups.join(', ') || '—',
-          },
-          {
-            key: 'lateAfterMinutes',
-            title: t('迟到 (分钟)', 'Late (min)'),
-            width: '90px',
-            filterable: false,
-          },
-          {
-            key: 'returnWindowMinutes',
-            title: t('返回 (分钟)', 'Return (min)'),
-            width: '90px',
-            filterable: false,
-          },
-          {
-            key: 'specialParticipants',
-            title: t('特殊参与者', 'Special Participants'),
-            filterable: false,
-            render: (profile) => profile.specialParticipants.join(', ') || '—',
-          },
-          {
-            key: 'active',
-            title: t('启用', 'Active'),
-            width: '80px',
-            filterable: true,
-            filterPlaceholder: t('是/否', 'yes/no'),
-            render: (profile) => profile.active ? t('是', 'Yes') : t('否', 'No'),
-          },
-        ]}
-        onBulkSelect={(profile, checked) => toggleSelection(profile.id, checked)}
-        onSelectAll={(checked) => {
-          if (checked) {
-            selectFilteredProfiles();
-          } else {
-            clearSelection();
-          }
-        }}
-        onFilterChange={(key, value) => {
-          if (key === 'name') nameFilter = value;
-          else if (key === 'active') activeFilter = value;
-        }}
-        emptyMessage={t(
-          '当前筛选条件下没有会议配置记录。',
-          'No meeting profiles found for the current filters.'
-        )}
-        showAddButton={true}
-        onAdd={openNewProfileEditor}
-        addButtonText={t('添加配置', 'Add Profile')}
-      >
-      </DataTable>
+  <DataTable
+    header={tableHeader}
+    items={filteredProfiles}
+    itemIdKey="id"
+    maxHeight="30rem"
+    bulkMode={isBulkEditMode || selectedProfileIds.length > 0}
+    selectedIds={new Set(selectedProfileIds)}
+    clickableRows={true}
+    showBulkModeToggle={true}
+    showCountBadge={true}
+    totalCount={$meetingProfiles?.length ?? 0}
+    countLabel="条记录"
+    countLabelEn="records"
+    importAction={{
+      label: '导入配置',
+      labelEn: 'Import Profiles',
+      onClick: () => { isProfileImportOpen = true; }
+    }}
+    onBulkModeToggle={() => { isBulkEditMode = true; }}
+    bulkActions={isBulkEditMode || selectedProfileIds.length > 0 ? {
+      primaryActions: [
+        {
+          label: '批量编辑',
+          labelEn: 'Bulk Edit',
+          onClick: openBulkEditPanel,
+          disabled: (ids) => isBusy || ids.length === 0,
+          variant: 'primary'
+        },
+        {
+          label: '批量删除',
+          labelEn: 'Bulk Delete',
+          onClick: openBulkDeleteDialog,
+          disabled: (ids) => isBusy || ids.length === 0,
+          variant: 'danger'
+        }
+      ],
+      showExitBulkModeButton: true,
+      exitBulkModeLabel: t('退出批量模式', 'Exit Bulk Mode'),
+      exitBulkModeLabelEn: t('Exit Bulk Mode', 'Exit Bulk Mode'),
+      countFormatter: (count) => `${count} ${t('项已选择', 'selected')}`
+    } : undefined}
+    onRowClick={(profile) => startEditing(profile)}
+    columns={[
+      {
+        key: 'name',
+        title: t('名称', 'Name'),
+        render: (profile) => profile.name,
+      },
+      {
+        key: 'description',
+        title: t('描述', 'Description'),
+      },
+      {
+        key: 'includedSubgroups',
+        title: t('包含分组', 'Subgroups'),
+        render: (profile) => profile.includedSubgroups.join(', ') || '—',
+      },
+      {
+        key: 'lateAfterMinutes',
+        title: t('迟到 (分钟)', 'Late (min)'),
+        width: '90px',
+      },
+      {
+        key: 'returnWindowMinutes',
+        title: t('返回 (分钟)', 'Return (min)'),
+        width: '90px',
+      },
+      {
+        key: 'specialParticipants',
+        title: t('特殊参与者', 'Special Participants'),
+        render: (profile) => profile.specialParticipants.join(', ') || '—',
+      },
+      {
+        key: 'active',
+        title: t('启用', 'Active'),
+        width: '80px',
+        render: (profile) => profile.active ? t('是', 'Yes') : t('否', 'No'),
+      },
+    ]}
+    onBulkSelect={(profile, checked) => toggleSelection(profile.id, checked)}
+    onSelectAll={(checked) => {
+      if (checked) {
+        selectFilteredProfiles();
+      } else {
+        clearSelection();
+        isBulkEditMode = false;
+      }
+    }}
+    emptyMessage={t(
+      '当前没有会议配置记录。',
+      'No meeting profiles found.'
+    )}
+    showAddButton={true}
+    onAdd={openNewProfileEditor}
+    addButtonText={t('添加配置', 'Add Profile')}
+  >
+  </DataTable>
 </section>
 
 <SlideOverPanel
@@ -970,10 +938,7 @@
     color: #1f2937;
   }
 
-  .workspace-header,
-  .subpanel-header,
-  .button-row,
-  .selection-row {
+  .button-row {
     display: flex;
     justify-content: space-between;
     gap: 1rem;
@@ -981,78 +946,13 @@
     flex-wrap: wrap;
   }
 
-  .selection-row {
-    justify-content: flex-start;
-    align-items: center;
-    margin-bottom: 0.75rem;
-  }
-
   .button-row {
     margin-bottom: 0.75rem;
-  }
-
-  .workspace-header h2,
-  .workspace-header p,
-  .subpanel-header h3,
-  .subpanel-header p {
-    margin: 0;
-  }
-
-  .workspace-header h2 {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    flex-wrap: wrap;
   }
 
   .dirty-indicator {
     font-size: 0.85rem;
     font-weight: 400;
-    color: #667085;
-  }
-
-  .count-badge {
-    font-size: 0.85rem;
-    color: #667085;
-    padding: 0.2rem 0.55rem;
-    border-radius: 999px;
-    background: #f3f4f6;
-  }
-
-  .route-chip {
-    padding: 0.2rem 0.55rem;
-    border-radius: 999px;
-    background: #eef4ff;
-    color: #0b5cab;
-    font-size: 0.85rem;
-  }
-
-  .subpanel {
-    margin-top: 1rem;
-    padding: 1rem;
-    border: 1px solid #d6dfeb;
-    border-radius: 14px;
-    background: #fdfefe;
-  }
-
-  .summary-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-    gap: 0.75rem;
-    margin-top: 1rem;
-  }
-
-  .summary-card {
-    display: flex;
-    flex-direction: column;
-    gap: 0.3rem;
-    padding: 0.8rem;
-    border: 1px solid #d6dfeb;
-    border-radius: 12px;
-    background: #f8fbff;
-  }
-
-  .summary-card small {
     color: #667085;
   }
 
@@ -1079,43 +979,8 @@
     align-items: center;
   }
 
-  .primary-button {
-    background: #0b5cab;
-    color: #ffffff;
-    border-color: #0b5cab;
-  }
-
   .secondary-button {
     background: #f8fafc;
-  }
-
-  .danger-button {
-    border-color: #b42318;
-    color: #b42318;
-    background: #fff5f5;
-  }
-
-  .panel-summary {
-    display: flex;
-    justify-content: space-between;
-    gap: 1rem;
-    cursor: pointer;
-    font-weight: 600;
-  }
-
-  .panel-summary::after {
-    content: '▾';
-    color: #667085;
-    margin-left: auto;
-    transition: transform 0.18s ease;
-  }
-
-  details:not([open]) > .panel-summary::after {
-    transform: rotate(-90deg);
-  }
-
-  .panel-summary::-webkit-details-marker {
-    display: none;
   }
 
   .status-message {
@@ -1245,47 +1110,6 @@
     border-color: #6b7280;
     cursor: not-allowed;
     opacity: 0.6;
-  }
-
-  .btn-cancel {
-    padding: 0.5rem 1rem;
-    border-radius: 6px;
-    border: 1px solid #cbd5e1;
-    background: #ffffff;
-    color: #1f2937;
-    font-size: 0.875rem;
-    font-weight: 500;
-    cursor: pointer;
-    transition: all 0.2s ease;
-  }
-
-  .btn-cancel:hover {
-    background: #f3f4f6;
-    border-color: #9ca3af;
-  }
-
-  .action-button-row {
-    margin-top: 0.5rem;
-    display: flex;
-    justify-content: flex-end;
-    gap: 0.5rem;
-  }
-
-  .action-button-row button {
-    padding: 0.5rem 1rem;
-    background: #0b5cab;
-    color: #ffffff;
-    border: 1px solid #0b5cab;
-    border-radius: 6px;
-    font-size: 0.875rem;
-    font-weight: 500;
-    cursor: pointer;
-    transition: all 0.2s ease;
-  }
-
-  .action-button-row button:hover:not(:disabled) {
-    background: #0a4a8a;
-    border-color: #0a4a8a;
   }
 
   .import-form {

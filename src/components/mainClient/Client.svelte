@@ -14,6 +14,7 @@
   import { db } from '../../database/db';
   import ConfirmDialog from '../common/ConfirmDialog.svelte';
   import SlideOverPanel from '../common/SlideOverPanel.svelte';
+  import DataTable from '../common/DataTable.svelte';
   import SessionRecordDisplay from '../common/SessionRecordDisplay.svelte';
   import ClientWorkspacesRouter from './ClientWorkspacesRouter.svelte';
   import RecordsRouter from './RecordsRouter.svelte';
@@ -77,6 +78,16 @@
     return $sessionRecords?.find((s) => s.id === selectedSessionId) ?? null;
   });
 
+  // Filtered sessions for display (respects date search)
+  let filteredSessions = $derived.by(() => {
+    if (sessionSearchDate) {
+      return ($sessionRecords ?? []).filter((session) =>
+        (session.startedAt ?? '').startsWith(sessionSearchDate)
+      );
+    }
+    return $sessionRecords ?? [];
+  });
+
   function openSessionDetail(session: { id?: number }) {
     selectedSessionId = session.id ?? null;
     isPanelOpen = true;
@@ -94,6 +105,14 @@
   function t(zh: string, en: string) {
     return pickText($uiLanguage, zh, en);
   }
+
+  // Expose handleDeleteSession to window for DataTable action buttons
+  $effect(() => {
+    (window as any).handleDeleteSession = handleDeleteSession;
+    return () => {
+      delete (window as any).handleDeleteSession;
+    };
+  });
 
   async function handleArchiveImport(files: FileList | null) {
     const selectedFiles = files ? Array.from(files) : [];
@@ -437,25 +456,6 @@
       <div>
         <h2>{t('会议记录总览', 'Meeting Records Overview')}</h2>
       </div>
-      <button
-        type="button"
-        onclick={(event) => {
-          event.preventDefault();
-          event.stopPropagation();
-          archiveImportInput?.click();
-        }}
-      >
-        {t('导入会议记录 JSON', 'Import Meeting Records JSON')}
-      </button>
-      <input
-        bind:this={archiveImportInput}
-        class="hidden-input"
-        type="file"
-        accept=".json,application/json"
-        multiple
-        onchange={(event) =>
-          handleArchiveImport((event.currentTarget as HTMLInputElement).files)}
-      />
     </summary>
 
     {#if archiveStatusMessage}
@@ -579,229 +579,173 @@
     {/if}
   </details>
 
-  <details class="panel archive-panel" bind:open={isRecentArchivesOpen}>
-    <summary class="panel-summary">
-      <div>
-        <h2>{t('全部会议记录', 'Meeting Records')}</h2>
-        <p>
-          {t(
-            '查看和导出历史会议记录。',
-            'View and export historical meeting records.'
-          )}
-        </p>
-      </div>
-      {#if isSelectionMode}
-        <div class="selection-actions">
-          <button
-            type="button"
-            class="btn-select-all"
-            onclick={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              selectAllSessions();
-            }}
-          >
-            {t('全选', 'Select All')}
-          </button>
-          <button
-            type="button"
-            class="btn-clear"
-            onclick={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              clearSelection();
-            }}
-          >
-            {t('清除选择', 'Clear Selection')}
-          </button>
-          <button
-            type="button"
-            class="btn-delete"
-            onclick={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              void handleBulkDelete();
-            }}
-            disabled={selectedSessionIds.size === 0}
-          >
-            {t('删除选中', 'Delete Selected')} ({selectedSessionIds.size})
-          </button>
-          <button
-            type="button"
-            class="btn-cancel"
-            onclick={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              exitSelectionMode();
-            }}
-          >
-            {t('取消', 'Cancel')}
-          </button>
-        </div>
-      {:else}
-        <button
-          type="button"
-          class="btn-bulk-actions"
-          onclick={(e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            enterSelectionMode();
-          }}
-        >
-          {t('批量管理', 'Bulk Management')}
-        </button>
-      {/if}
-    </summary>
+  {#snippet archiveHeader()}
+    <h2>{t('全部会议记录', 'Meeting Records')}</h2>
+    <p>
+      {t(
+        '查看和导出历史会议记录。',
+        'View and export historical meeting records.'
+      )}
+    </p>
+  {/snippet}
 
-    <div class="search-bar">
-      <label class="search-label">
-        {t('按日期/时间搜索', 'Search by date/time')}
+  {#snippet archiveFilters()}
+    <div class="archive-toolbar">
+      <div class="search-bar">
+        <label class="search-label">
+          {t('按日期/时间搜索', 'Search by date/time')}
+          <input
+            type="text"
+            class="date-text-input"
+            placeholder={t(
+              '例如：2024-03, 2024-03-15, 2024-03-15T14:30',
+              'e.g. 2024-03, 2024-03-15, 2024-03-15T14:30'
+            )}
+            value={sessionSearchDate}
+            oninput={(e) => {
+              sessionSearchDate = (e.currentTarget as HTMLInputElement).value;
+            }}
+          />
+        </label>
+      </div>
+      <div class="toolbar-actions">
         <input
-          type="text"
-          class="date-text-input"
-          placeholder={t(
-            '例如：2024-03, 2024-03-15, 2024-03-15T14:30',
-            'e.g. 2024-03, 2024-03-15, 2024-03-15T14:30'
-          )}
-          value={sessionSearchDate}
-          oninput={(e) => {
-            sessionSearchDate = (e.currentTarget as HTMLInputElement).value;
-          }}
+          bind:this={archiveImportInput}
+          class="hidden-input"
+          type="file"
+          accept=".json,application/json"
+          multiple
+          onchange={(event) =>
+            handleArchiveImport((event.currentTarget as HTMLInputElement).files)}
         />
-      </label>
-      <span class="result-count">
-        {recentSessions.length}
-        {t('条记录', 'records')}
-      </span>
-    </div>
-
-    {#if recentSessions.length > 0}
-      <div class="scrollable-table-wrap">
-        <table>
-          <thead>
-            <tr>
-              {#if isSelectionMode}
-                <th scope="col" class="checkbox-column sticky-header">
-                  <input
-                    type="checkbox"
-                    aria-label={t('全选', 'Select All')}
-                    checked={selectedSessionIds.size ===
-                      sessionsWithIds.length && sessionsWithIds.length > 0}
-                    onclick={(e) => {
-                      e.stopPropagation();
-                    }}
-                    onchange={(e) => {
-                      const checked = (e.currentTarget as HTMLInputElement)
-                        .checked;
-                      if (checked) {
-                        selectAllSessions();
-                      } else {
-                        clearSelection();
-                      }
-                    }}
-                  />
-                </th>
-              {/if}
-              <th scope="col" class="sticky-header">{t('会议', 'Meeting')}</th>
-              <th scope="col" class="sticky-header"
-                >{t('开始时间', 'Started At')}</th
-              >
-              <th scope="col" class="sticky-header"
-                >{t('结束时间', 'Ended At')}</th
-              >
-              <th scope="col" class="sticky-header"
-                >{t('考勤记录模式', 'Attendance Mode')}</th
-              >
-              <th scope="col" class="sticky-header">{t('状态', 'Status')}</th>
-              {#if !isSelectionMode}
-                <th scope="col" class="action-column sticky-header"
-                  >{t('操作', 'Actions')}</th
-                >
-              {/if}
-            </tr>
-          </thead>
-          <tbody>
-            {#each recentSessions as session}
-              {#if session.id}
-                {@const sessionId = session.id}
-                <tr
-                  class="clickable {selectedSessionIds.has(sessionId)
-                    ? 'selected'
-                    : ''}"
-                  onclick={(event) => {
-                    if (isSelectionMode) {
-                      toggleSessionSelection(sessionId, event);
-                    } else {
-                      openSessionDetail(session);
-                    }
-                  }}
-                >
-                  {#if isSelectionMode}
-                    <td class="checkbox-column">
-                      <input
-                        type="checkbox"
-                        aria-label={t('选择', 'Select')}
-                        checked={selectedSessionIds.has(sessionId)}
-                        onclick={(e) => {
-                          e.stopPropagation();
-                        }}
-                        readonly
-                      />
-                    </td>
-                  {/if}
-                  <td>
-                    <strong>{session.meetingTopic ?? session.sessionId}</strong>
-                    <div class="cell-note">{session.sessionId}</div>
-                  </td>
-                  <td>{formatDateTime(session.startedAt)}</td>
-                  <td>{formatDateTime(session.endedAt)}</td>
-                  <td
-                    >{session.mode === 'roster'
-                      ? t('花名册模式', 'Roster Mode')
-                      : t('通用模式', 'Generic Mode')}</td
-                  >
-                  <td>
-                    {#if session.isActive}
-                      {t('正在进行', 'Active')}
-                    {:else if session.needsExport}
-                      {t('未下载', 'Not Downloaded')}
-                    {:else}
-                      {t('已下载', 'Downloaded')}
-                    {/if}
-                  </td>
-                  {#if !isSelectionMode}
-                    <td class="action-column">
-                      <button
-                        type="button"
-                        class="btn-delete-small"
-                        onclick={(e) => {
-                          e.preventDefault();
-                          e.stopPropagation();
-                          void handleDeleteSession(session);
-                        }}
-                        title={t(
-                          '删除此会议记录',
-                          'Delete this meeting record'
-                        )}
-                      >
-                        {t('删除', 'Delete')}
-                      </button>
-                    </td>
-                  {/if}
-                </tr>
-              {/if}
-            {/each}
-          </tbody>
-        </table>
       </div>
-    {:else}
-      <p class="empty-state">
-        {sessionSearchDate
-          ? t('未搜到相应会议记录。', 'No meeting records found.')
-          : t('暂无会议记录。', 'No meeting records yet.')}
-      </p>
-    {/if}
-  </details>
+    </div>
+  {/snippet}
+
+  <DataTable
+    header={archiveHeader}
+    filters={archiveFilters}
+    items={filteredSessions}
+    itemIdKey="id"
+    maxHeight="40rem"
+    bulkMode={isSelectionMode}
+    selectedIds={selectedSessionIds}
+    clickableRows={true}
+    showBulkModeToggle={true}
+    showCountBadge={true}
+    totalCount={($sessionRecords ?? []).length}
+    countLabel="条记录"
+    countLabelEn="records"
+    emptyMessage={sessionSearchDate
+      ? t('未搜到相应会议记录。', 'No meeting records found.')
+      : t('暂无会议记录。', 'No meeting records yet.')}
+    onBulkModeToggle={enterSelectionMode}
+    importAction={{
+      label: '导入 JSON',
+      labelEn: 'Import JSON',
+      onClick: () => { archiveImportInput?.click(); }
+    }}
+    bulkActions={{
+        primaryActions: [
+          {
+            label: '删除选中',
+            labelEn: 'Delete Selected',
+            onClick: handleBulkDelete,
+            disabled: (ids) => ids.length === 0,
+            variant: 'danger'
+          }
+        ],
+        showExitBulkModeButton: true,
+        exitBulkModeLabel: t('取消', 'Cancel'),
+        exitBulkModeLabelEn: t('Cancel', 'Cancel'),
+        countFormatter: (count) => `(${count})`
+      }}
+      columns={[
+          {
+            key: 'meeting',
+            title: t('会议', 'Meeting'),
+            render: (session) => `
+              <div>
+                <strong>${session.meetingTopic ?? session.sessionId}</strong>
+              </div>
+            `,
+          },
+          {
+            key: 'startedAt',
+            title: t('开始时间', 'Started At'),
+            render: (session) => formatDateTime(session.startedAt),
+          },
+          {
+            key: 'endedAt',
+            title: t('结束时间', 'Ended At'),
+            render: (session) => formatDateTime(session.endedAt),
+          },
+          {
+            key: 'mode',
+            title: t('考勤记录模式', 'Attendance Mode'),
+            render: (session) => session.mode === 'roster'
+              ? t('花名册模式', 'Roster Mode')
+              : t('通用模式', 'Generic Mode'),
+          },
+          {
+            key: 'status',
+            title: t('状态', 'Status'),
+            render: (session) => {
+              if (session.isActive) return t('正在进行', 'Active');
+              if (session.needsExport) return t('未下载', 'Not Downloaded');
+              return t('已下载', 'Downloaded');
+            },
+          },
+        ]}
+        onRowClick={(session, event) => {
+          if (isSelectionMode) {
+            if (session.id) {
+              toggleSessionSelection(session.id, event);
+            }
+          } else {
+            openSessionDetail(session);
+          }
+        }}
+        onBulkSelect={(session, checked) => {
+          if (session.id) {
+            const newSet = new Set(selectedSessionIds);
+            if (checked) {
+              newSet.add(session.id);
+            } else {
+              newSet.delete(session.id);
+            }
+            selectedSessionIds = newSet;
+          }
+        }}
+        onSelectAll={(checked) => {
+          if (checked) {
+            selectAllSessions();
+          } else {
+            clearSelection();
+            exitSelectionMode();
+          }
+        }}
+        actions={!isSelectionMode
+          ? (session) => {
+              const sessionData = encodeURIComponent(JSON.stringify({
+                id: session.id,
+                sessionId: session.sessionId,
+                meetingTopic: session.meetingTopic,
+                startedAt: session.startedAt,
+              }));
+              return `
+                <button
+                  type="button"
+                  class="btn-delete-small"
+                  onclick="event.stopPropagation(); window.handleDeleteSession(JSON.parse(decodeURIComponent('${sessionData}')))"
+                  title="${t('删除此会议记录', 'Delete this meeting record')}"
+                >
+                  ${t('删除', 'Delete')}
+                </button>
+              `;
+            }
+          : undefined}
+      />
 
   <SlideOverPanel
     isOpen={isPanelOpen}
@@ -1032,64 +976,6 @@
     box-shadow: 0 0 0 2px rgba(11, 92, 171, 0.15);
   }
 
-  .result-count {
-    color: #667085;
-    font-size: 0.9rem;
-    white-space: nowrap;
-  }
-
-  .scrollable-table-wrap {
-    max-height: 40rem;
-    overflow-y: auto;
-    overflow-x: hidden;
-    margin-top: 0.75rem;
-    border: 1px solid #e5e7eb;
-    border-radius: 8px;
-  }
-
-  table {
-    width: 100%;
-    border-collapse: collapse;
-    background: #ffffff;
-    color: #1f2937;
-  }
-
-  th.sticky-header {
-    position: sticky;
-    top: 0;
-    z-index: 10;
-    background: #f8fafc;
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
-  }
-
-  th,
-  td {
-    border: 1px solid #e5e7eb;
-    padding: 0.55rem;
-    vertical-align: top;
-  }
-
-  th {
-    background: #f8fafc;
-  }
-
-  tbody tr.clickable {
-    cursor: pointer;
-    transition: all 0.15s ease;
-  }
-
-  tbody tr.clickable:hover {
-    background: #eef4ff;
-    transform: translateX(2px);
-    box-shadow: 2px 0 0 #0b5cab inset;
-  }
-
-  .cell-note {
-    margin-top: 0.2rem;
-    color: #667085;
-    font-size: 0.86rem;
-  }
-
   .archive-status {
     color: #0b5cab;
   }
@@ -1104,119 +990,8 @@
     font-weight: 500;
   }
 
-  .empty-state,
-  .cell-note {
+  .empty-state {
     color: #475467;
-  }
-
-  button {
-    color: #1f2937;
-    background: #ffffff;
-    border: 1px solid #cbd5e1;
-  }
-
-  .btn-bulk-actions {
-    padding: 0.4rem 0.9rem;
-    border-radius: 999px;
-    border: 1px solid #0b5cab;
-    background: #0b5cab;
-    color: #ffffff;
-    font-size: 0.85rem;
-    cursor: pointer;
-    transition: all 0.2s ease;
-    flex-shrink: 0;
-  }
-
-  .btn-bulk-actions:hover {
-    background: #0a4a8a;
-    border-color: #0a4a8a;
-  }
-
-  .selection-actions {
-    display: flex;
-    gap: 0.5rem;
-    flex-wrap: wrap;
-  }
-
-  .btn-select-all,
-  .btn-clear,
-  .btn-cancel {
-    padding: 0.4rem 0.8rem;
-    border-radius: 6px;
-    border: 1px solid #cbd5e1;
-    background: #ffffff;
-    color: #1f2937;
-    font-size: 0.85rem;
-    cursor: pointer;
-    transition: all 0.2s ease;
-  }
-
-  .btn-select-all:hover,
-  .btn-clear:hover,
-  .btn-cancel:hover {
-    background: #f3f4f6;
-    border-color: #9ca3af;
-  }
-
-  .btn-delete {
-    padding: 0.4rem 0.8rem;
-    border-radius: 6px;
-    border: 1px solid #dc2626;
-    background: #dc2626;
-    color: #ffffff;
-    font-size: 0.85rem;
-    cursor: pointer;
-    transition: all 0.2s ease;
-  }
-
-  .btn-delete:hover:not(:disabled) {
-    background: #b91c1c;
-    border-color: #b91c1c;
-  }
-
-  .btn-delete:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
-  }
-
-  .btn-delete-small {
-    padding: 0.25rem 0.6rem;
-    border-radius: 4px;
-    border: 1px solid #dc2626;
-    background: #ffffff;
-    color: #dc2626;
-    font-size: 0.8rem;
-    cursor: pointer;
-    transition: all 0.2s ease;
-  }
-
-  .btn-delete-small:hover {
-    background: #dc2626;
-    color: #ffffff;
-  }
-
-  .action-column {
-    width: 80px;
-    text-align: center;
-  }
-
-  .checkbox-column {
-    width: 40px;
-    text-align: center;
-  }
-
-  .checkbox-column input[type='checkbox'] {
-    cursor: pointer;
-    width: 16px;
-    height: 16px;
-  }
-
-  tbody tr.selected {
-    background: #dbe7ff !important;
-  }
-
-  tbody tr.selected:hover {
-    background: #c5d5ff !important;
   }
 
   .hidden-input {
