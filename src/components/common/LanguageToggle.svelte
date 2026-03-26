@@ -8,16 +8,11 @@
   type="button"
   class="language-toggle"
   aria-label={isEnglish ? 'Switch interface to Chinese' : 'Switch interface to English'}
-  aria-pressed={isEnglish}
   title={isEnglish ? 'Switch interface to Chinese' : 'Switch interface to English'}
   onclick={toggleUiLanguage}
 >
-  <span class="toggle-copy">
-    <strong>{isEnglish ? 'EN' : '中文'}</strong>
-    <!-- <small>{isEnglish ? 'English' : '中文界面'}</small> -->
-  </span>
-  <span class={`toggle-track ${isEnglish ? 'is-english' : ''}`} aria-hidden="true">
-    <span class="toggle-thumb"></span>
+  <span class="toggle-label">
+    {isEnglish ? '中文' : 'EN'}
   </span>
 </button>
 
@@ -25,52 +20,25 @@
   .language-toggle {
     display: inline-flex;
     align-items: center;
-    gap: 0.75rem;
-    min-height: 2.75rem;
-    padding: 0.45rem 0.75rem;
+    justify-content: center;
+    min-height: 2.5rem;
+    padding: 0.5rem 1rem;
     border-radius: 999px;
     border: 1px solid #cbd5e1;
     background: #ffffff;
     color: #1f2937;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s ease;
   }
 
-  .toggle-copy {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-end;
-    line-height: 1.1;
+  .language-toggle:hover {
+    background: #f8fafc;
+    border-color: #94a3b8;
   }
 
-  .toggle-copy strong {
-    display: block;
-  }
-
-  .toggle-track {
-    display: inline-flex;
-    align-items: center;
-    width: 2.8rem;
-    height: 1.6rem;
-    padding: 0.12rem;
-    border-radius: 999px;
-    background: #dbe4f0;
-    transition: background-color 0.2s ease;
-  }
-
-  .toggle-track.is-english {
-    background: #0b5cab;
-  }
-
-  .toggle-thumb {
-    width: 1.25rem;
-    height: 1.25rem;
-    border-radius: 50%;
-    background: #ffffff;
-    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.25);
-    transform: translateX(0);
-    transition: transform 0.2s ease;
-  }
-
-  .toggle-track.is-english .toggle-thumb {
-    transform: translateX(1.2rem);
+  .toggle-label {
+    font-size: 0.9rem;
+    letter-spacing: 0.5px;
   }
 </style>
