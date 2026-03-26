@@ -230,11 +230,29 @@ export const rosterPeopleQuery = liveQuery(async () => {
   return allRoster.filter((person) => !deletedIds.includes(person.personId));
 });
 
-export const aliasMappingsQuery = liveQuery(() => db.aliasMappings.toArray());
+export const aliasMappingsQuery = liveQuery(async () => {
+  // Get all alias mappings from DB
+  const allAliases = await db.aliasMappings.toArray();
 
-export const meetingProfilesQuery = liveQuery(() =>
-  db.meetingProfiles.orderBy('name').toArray()
-);
+  // Get deleted IDs from appMeta (this makes liveQuery watch appMeta table too)
+  const deletedAliasesMeta = await db.appMeta.where('key').equals('deletedAliasIds').first();
+  const deletedIds: number[] = deletedAliasesMeta?.value as number[] ?? [];
+
+  // Filter out deleted alias mappings
+  return allAliases.filter((alias) => !deletedIds.includes(alias.id!));
+});
+
+export const meetingProfilesQuery = liveQuery(async () => {
+  // Get all meeting profiles from DB
+  const allProfiles = await db.meetingProfiles.orderBy('name').toArray();
+
+  // Get deleted IDs from appMeta (this makes liveQuery watch appMeta table too)
+  const deletedProfilesMeta = await db.appMeta.where('key').equals('deletedProfileIds').first();
+  const deletedIds: string[] = deletedProfilesMeta?.value as string[] ?? [];
+
+  // Filter out deleted meeting profiles
+  return allProfiles.filter((profile) => !deletedIds.includes(profile.id));
+});
 
 export const configDirtyStateQuery = liveQuery(() => getDirtyState());
 
@@ -466,11 +484,12 @@ export async function exportAliasCsv() {
   const rosterPeopleById = new Map(
     rosterPeople.map((person) => [person.personId, person])
   );
-  
+
   const allAliases = await db.aliasMappings.toArray();
-  // Filter out aliases for deleted roster people
-  const aliasMappings = allAliases.filter((alias) => rosterPeopleById.has(alias.personId));
-  
+  // Filter out aliases for deleted roster people AND deleted aliases
+  const nonDeletedAliases = await filterDeletedAliasMappings(allAliases);
+  const aliasMappings = nonDeletedAliases.filter((alias) => rosterPeopleById.has(alias.personId));
+
   const filename = `zoom-name-matching-${DateTime.now().toFormat('yyyyLLdd-HHmmss')}.csv`;
   const exportRows = aliasMappings.map((alias) => ({
     personId: alias.personId,
@@ -493,7 +512,8 @@ export async function exportAliasCsv() {
 }
 
 export async function exportProfilesJson() {
-  const profiles = await db.meetingProfiles.orderBy('name').toArray();
+  const allProfiles = await db.meetingProfiles.orderBy('name').toArray();
+  const profiles = await filterDeletedMeetingProfiles(allProfiles);
   const filename = `meeting-profiles-${DateTime.now().toFormat('yyyyLLdd-HHmmss')}.json`;
   await downloadTextFile(
     filename,
@@ -733,6 +753,12 @@ export async function deleteAliasMappingEntries(ids: number[]) {
   }
 
   await db.aliasMappings.bulkDelete(uniqueIds);
+  
+  // Track deleted alias IDs for sync purposes
+  for (const aliasId of uniqueIds) {
+    await addDeletedAliasId(aliasId);
+  }
+  
   await setDirtyState({ aliases: true });
   return uniqueIds.length;
 }
@@ -781,6 +807,12 @@ export async function deleteMeetingProfiles(ids: string[]) {
   }
 
   await db.meetingProfiles.bulkDelete(uniqueIds);
+  
+  // Track deleted profile IDs for sync purposes
+  for (const profileId of uniqueIds) {
+    await addDeletedProfileId(profileId);
+  }
+  
   await setDirtyState({ profiles: true });
   return uniqueIds.length;
 }
@@ -2224,23 +2256,98 @@ export async function getDeletedRosterPersonIds(): Promise<number[]> {
  */
 export async function filterDeletedRosterPeople(roster: RosterPerson[]): Promise<RosterPerson[]> {
   const deletedIds = await getDeletedRosterPersonIds();
-  console.log('[repository] filterDeletedRosterPeople: input=', roster.length, 'deletedIds=', deletedIds.length);
 
   if (deletedIds.length === 0) {
-    console.log('[repository] No deleted roster IDs, returning all');
     return roster;
   }
 
-  const filtered = roster.filter((person) => {
-    const isDeleted = deletedIds.includes(person.personId);
-    if (isDeleted) {
-      console.log('[repository] Filtering out deleted roster person:', person.personId, person.canonicalName);
-    }
-    return !isDeleted;
-  });
+  return roster.filter((person) => !deletedIds.includes(person.personId));
+}
 
-  console.log('[repository] filterDeletedRosterPeople: output=', filtered.length, 'filtered=', roster.length - filtered.length);
-  return filtered;
+/**
+ * Add an alias mapping ID to the deleted aliases list in appMeta
+ */
+async function addDeletedAliasId(aliasId: number): Promise<void> {
+  const DELETED_ALIASES_KEY = 'deletedAliasIds';
+
+  // Get existing deleted IDs
+  const existingMeta = await db.appMeta.get(DELETED_ALIASES_KEY);
+  const deletedIds: number[] = existingMeta?.value as number[] ?? [];
+
+  // Add new ID if not already tracked
+  if (!deletedIds.includes(aliasId)) {
+    deletedIds.push(aliasId);
+    await db.appMeta.put({
+      key: DELETED_ALIASES_KEY,
+      value: deletedIds,
+      updatedAt: new Date().toISOString(),
+    });
+  }
+}
+
+/**
+ * Get all tracked deleted alias mapping IDs
+ */
+export async function getDeletedAliasIds(): Promise<number[]> {
+  const DELETED_ALIASES_KEY = 'deletedAliasIds';
+  const meta = await db.appMeta.get(DELETED_ALIASES_KEY);
+  return (meta?.value as number[]) ?? [];
+}
+
+/**
+ * Filter out deleted alias mappings from an array
+ */
+export async function filterDeletedAliasMappings(aliases: AliasMapping[]): Promise<AliasMapping[]> {
+  const deletedIds = await getDeletedAliasIds();
+
+  if (deletedIds.length === 0) {
+    return aliases;
+  }
+
+  return aliases.filter((alias) => !deletedIds.includes(alias.id!));
+}
+
+/**
+ * Add a meeting profile ID to the deleted profiles list in appMeta
+ */
+async function addDeletedProfileId(profileId: string): Promise<void> {
+  const DELETED_PROFILES_KEY = 'deletedProfileIds';
+
+  // Get existing deleted IDs
+  const existingMeta = await db.appMeta.get(DELETED_PROFILES_KEY);
+  const deletedIds: string[] = existingMeta?.value as string[] ?? [];
+
+  // Add new ID if not already tracked
+  if (!deletedIds.includes(profileId)) {
+    deletedIds.push(profileId);
+    await db.appMeta.put({
+      key: DELETED_PROFILES_KEY,
+      value: deletedIds,
+      updatedAt: new Date().toISOString(),
+    });
+  }
+}
+
+/**
+ * Get all tracked deleted meeting profile IDs
+ */
+export async function getDeletedProfileIds(): Promise<string[]> {
+  const DELETED_PROFILES_KEY = 'deletedProfileIds';
+  const meta = await db.appMeta.get(DELETED_PROFILES_KEY);
+  return (meta?.value as string[]) ?? [];
+}
+
+/**
+ * Filter out deleted meeting profiles from an array
+ */
+export async function filterDeletedMeetingProfiles(profiles: MeetingProfile[]): Promise<MeetingProfile[]> {
+  const deletedIds = await getDeletedProfileIds();
+
+  if (deletedIds.length === 0) {
+    return profiles;
+  }
+
+  return profiles.filter((profile) => !deletedIds.includes(profile.id));
 }
 
 /**
