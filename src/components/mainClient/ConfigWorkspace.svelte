@@ -542,7 +542,6 @@
     header={tableHeader}
     items={filteredRoster}
     itemIdKey="personId"
-    maxHeight="30rem"
     bulkMode={isBulkEditMode || selectedRosterIds.length > 0}
     selectedIds={new Set(selectedRosterIds)}
     clickableRows={true}

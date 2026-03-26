@@ -303,7 +303,6 @@
   filters={archiveFilters}
   items={filteredSessions}
   itemIdKey="id"
-  maxHeight="40rem"
   bulkMode={isSelectionMode}
   selectedIds={selectedSessionIds}
   clickableRows={true}

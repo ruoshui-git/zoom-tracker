@@ -544,7 +544,6 @@
     header={tableHeader}
     items={filteredAliases}
     itemIdKey="id"
-    maxHeight="30rem"
     bulkMode={isBulkEditMode || selectedAliasIds.length > 0}
     selectedIds={new Set(selectedAliasIds)}
     clickableRows={true}

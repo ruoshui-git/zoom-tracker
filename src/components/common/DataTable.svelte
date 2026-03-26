@@ -41,7 +41,6 @@
     items: T[];
     columns: Column<T>[];
     itemIdKey?: string;
-    maxHeight?: string;
     minHeight?: string;
     compact?: boolean;
     clickableRows?: boolean;
@@ -96,7 +95,6 @@
     items = [],
     columns = [],
     itemIdKey = 'id',
-    maxHeight = '24rem',
     minHeight,
     compact = false,
     clickableRows = false,
@@ -226,7 +224,7 @@
   }
 </script>
 
-<div class="data-table-container" style="--table-max-height: {maxHeight}; --table-min-height: {minHeight}">
+<div class="data-table-container" style="--table-min-height: {minHeight}">
   {#if loading}
     <div class="table-loading">
       <div class="loading-spinner"></div>
@@ -499,7 +497,7 @@
   }
 
   .table-wrapper {
-    max-height: var(--table-max-height, 24rem);
+    /* max-height: var(--table-max-height, 24rem); */
     min-height: var(--table-min-height, auto);
     overflow-y: auto;
     overflow-x: hidden;

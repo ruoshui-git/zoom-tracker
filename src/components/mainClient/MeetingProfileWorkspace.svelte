@@ -458,7 +458,6 @@
     header={tableHeader}
     items={filteredProfiles}
     itemIdKey="id"
-    maxHeight="30rem"
     bulkMode={isBulkEditMode || selectedProfileIds.length > 0}
     selectedIds={new Set(selectedProfileIds)}
     clickableRows={true}

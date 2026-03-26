@@ -245,7 +245,6 @@
     filters={tableFilters}
     items={filteredSessions}
     itemIdKey="id"
-    maxHeight="24rem"
     bulkMode={true}
     selectedIds={new Set(selectedSessionIds)}
     showCountBadge={true}
@@ -387,7 +386,6 @@
     <DataTable
       items={analytics.summaries}
       itemIdKey="sessionKey"
-      maxHeight="24rem"
       columns={[
         {
           key: 'meetingLabel',
@@ -466,7 +464,6 @@
       <DataTable
         items={filteredParticipantSummaries}
         itemIdKey="participantKey"
-        maxHeight="24rem"
         clickableRows={true}
         onRowClick={(summary) => {
           selectedParticipantKey = summary.participantKey === selectedParticipantKey ? '' : summary.participantKey;
@@ -577,7 +574,6 @@
           <DataTable
             items={participantDrilldownRows}
             itemIdKey="sessionId"
-            maxHeight="24rem"
             columns={[
               {
                 key: 'meetingLabel',
