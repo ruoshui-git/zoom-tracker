@@ -5,13 +5,11 @@
   import ConfigAliasesPage from './ConfigAliasesPage.svelte';
   import ConfigProfilesPage from './ConfigProfilesPage.svelte';
   import ConfigRosterPage from './ConfigRosterPage.svelte';
-  import MeetingRecordsAnalysisPage from './MeetingRecordsAnalysisPage.svelte';
   import MeetingRecordsRecordsPage from './MeetingRecordsRecordsPage.svelte';
 
   const routes = {
     '/': ClientHomePage,
     '/meeting-records/records': MeetingRecordsRecordsPage,
-    '/meeting-records/analysis': MeetingRecordsAnalysisPage,
     '/config/roster': ConfigRosterPage,
     '/config/profiles': ConfigProfilesPage,
     '/config/aliases': ConfigAliasesPage,

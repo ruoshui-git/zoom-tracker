@@ -9,11 +9,14 @@ import {
   findCanonicalNameConflict,
 } from './config-name-rules';
 import { downloadTextFile, readTextFile } from './file-transfer';
-import type {
-  AliasImportCommitPlan,
-  ConfigImportPreviewResult,
-  RosterImportCommitPlan,
-} from './new-app/contracts';
+import {
+  sanitizeMeetingProfileForFeatureGate,
+  sanitizeMeetingProfilesForFeatureGate,
+} from './meeting-profile-feature-gate';
+export {
+  sanitizeMeetingProfileForFeatureGate,
+  sanitizeMeetingProfilesForFeatureGate,
+} from './meeting-profile-feature-gate';
 import {
   type AttendanceRow,
   DEFAULT_PROFILE,
@@ -64,6 +67,88 @@ function boolFromCell(value: string): boolean {
 export interface ConfigImportCommitSummary {
   importedCount: number;
   kind: 'roster' | 'aliases' | 'profiles';
+}
+
+export interface AliasMappingPreviewRecord
+  extends Pick<AliasMapping, 'zoomName' | 'personId' | 'notes' | 'lastUsedAt'> {
+  canonicalName?: string;
+}
+
+export interface RosterImportCommitPlan {
+  kind: 'roster';
+  operations: Array<
+    | {
+        action: 'put';
+        rowIndex: number;
+        personId: number;
+        record: RosterPerson;
+      }
+    | {
+        action: 'delete';
+        rowIndex: number;
+        personId: number;
+      }
+  >;
+  nextRosterPersonId: number;
+  importedCount: number;
+}
+
+export interface AliasImportCommitPlan {
+  kind: 'aliases';
+  operations: Array<
+    | {
+        action: 'put';
+        rowIndex: number;
+        id?: number;
+        record: AliasMapping;
+      }
+    | {
+        action: 'delete';
+        rowIndex: number;
+        id: number;
+      }
+  >;
+  importedCount: number;
+}
+
+export interface RosterImportPreviewChange {
+  rowIndex: number;
+  action: 'add' | 'update' | 'delete' | 'reject';
+  personId?: number;
+  before?: RosterPerson | null;
+  after?: RosterPerson | null;
+  notes: string[];
+  aliasImpactCount?: number;
+}
+
+export interface AliasImportPreviewChange {
+  rowIndex: number;
+  action: 'add' | 'update' | 'delete' | 'reject';
+  personId?: number;
+  zoomName?: string;
+  before?: AliasMappingPreviewRecord | null;
+  after?: AliasMappingPreviewRecord | null;
+  notes: string[];
+}
+
+export type ConfigImportChange =
+  | RosterImportPreviewChange
+  | AliasImportPreviewChange;
+
+export interface ConfigImportPreviewResult {
+  kind: 'roster' | 'aliases' | 'profiles';
+  summary: {
+    totalRows: number;
+    addCount: number;
+    updateCount: number;
+    deleteCount: number;
+    rejectCount: number;
+    warningCount: number;
+    applicableCount: number;
+  };
+  changes: ConfigImportChange[];
+  warnings: string[];
+  commitPlan?: RosterImportCommitPlan | AliasImportCommitPlan;
 }
 
 export interface AliasBatchMutationSummary {
@@ -139,6 +224,8 @@ export interface ArchiveAnalyticsSummary {
   summaries: ArchiveAnalyticsSessionSummary[];
   participantSummaries: ArchiveAnalyticsParticipantSummary[];
 }
+
+export type ArchiveAnalyticsResult = ArchiveAnalyticsSummary;
 
 export interface SessionExportOptions {
   includeJson?: boolean;
@@ -251,7 +338,9 @@ export const meetingProfilesQuery = liveQuery(async () => {
   const deletedIds: string[] = deletedProfilesMeta?.value as string[] ?? [];
 
   // Filter out deleted meeting profiles
-  return allProfiles.filter((profile) => !deletedIds.includes(profile.id));
+  return sanitizeMeetingProfilesForFeatureGate(
+    allProfiles.filter((profile) => !deletedIds.includes(profile.id))
+  );
 });
 
 export const configDirtyStateQuery = liveQuery(() => getDirtyState());
@@ -439,10 +528,12 @@ export async function importAliasFile(file: File) {
 export async function importMeetingProfilesText(rawText: string) {
   const parsedProfiles = JSON.parse(rawText) as MeetingProfile[];
   const profiles = parsedProfiles.length
-    ? parsedProfiles.map((profile) => ({
-        ...DEFAULT_PROFILE,
-        ...profile,
-      }))
+    ? sanitizeMeetingProfilesForFeatureGate(
+        parsedProfiles.map((profile) => ({
+          ...DEFAULT_PROFILE,
+          ...profile,
+        }))
+      )
     : [DEFAULT_PROFILE];
 
   await db.meetingProfiles.clear();
@@ -513,7 +604,9 @@ export async function exportAliasCsv() {
 
 export async function exportProfilesJson() {
   const allProfiles = await db.meetingProfiles.orderBy('name').toArray();
-  const profiles = await filterDeletedMeetingProfiles(allProfiles);
+  const profiles = sanitizeMeetingProfilesForFeatureGate(
+    await filterDeletedMeetingProfiles(allProfiles)
+  );
   const filename = `meeting-profiles-${DateTime.now().toFormat('yyyyLLdd-HHmmss')}.json`;
   await downloadTextFile(
     filename,
@@ -777,20 +870,22 @@ export async function saveMeetingProfileEntry(args: {
   groupSortOrder?: string[];
   active: boolean;
 }) {
-  await db.meetingProfiles.put({
-    id: args.id || `profile-${Date.now()}`,
-    name: args.name,
-    description: args.description,
-    includedSubgroups: args.includedSubgroups,
-    lateAfterMinutes: args.lateAfterMinutes,
-    returnWindowMinutes: args.returnWindowMinutes,
-    meetingIds: args.meetingIds,
-    topicKeywords: args.topicKeywords,
-    specialParticipants: args.specialParticipants,
-    blacklist: args.blacklist,
-    groupSortOrder: args.groupSortOrder,
-    active: args.active,
-  });
+  await db.meetingProfiles.put(
+    sanitizeMeetingProfileForFeatureGate({
+      id: args.id || `profile-${Date.now()}`,
+      name: args.name,
+      description: args.description,
+      includedSubgroups: args.includedSubgroups,
+      lateAfterMinutes: args.lateAfterMinutes,
+      returnWindowMinutes: args.returnWindowMinutes,
+      meetingIds: args.meetingIds,
+      topicKeywords: args.topicKeywords,
+      specialParticipants: args.specialParticipants,
+      blacklist: args.blacklist,
+      groupSortOrder: args.groupSortOrder,
+      active: args.active,
+    })
+  );
 
   await setDirtyState({ profiles: true });
 }
@@ -939,7 +1034,7 @@ async function buildDerivedRows(session: SessionRecord): Promise<AttendanceRow[]
   const [allRoster, aliasMappings, profiles] = await Promise.all([
     db.rosterPeople.toArray(),
     db.aliasMappings.toArray(),
-    db.meetingProfiles.toArray(),
+    db.meetingProfiles.toArray().then(sanitizeMeetingProfilesForFeatureGate),
   ]);
 
   // Filter out deleted roster people for attendance derivation
@@ -1241,7 +1336,9 @@ export async function ensureActiveSession(args: {
   }
 
   const rosterPeople = await db.rosterPeople.toArray();
-  const profiles = await db.meetingProfiles.toArray();
+  const profiles = sanitizeMeetingProfilesForFeatureGate(
+    await db.meetingProfiles.toArray()
+  );
   const guessedProfile = guessMeetingProfile(
     args.meetingId,
     args.meetingTopic,
@@ -1294,7 +1391,9 @@ export async function startNewSession(args: {
   }
 
   const rosterPeople = await db.rosterPeople.toArray();
-  const profiles = await db.meetingProfiles.toArray();
+  const profiles = sanitizeMeetingProfilesForFeatureGate(
+    await db.meetingProfiles.toArray()
+  );
   const guessedProfile = guessMeetingProfile(
     args.meetingId,
     args.meetingTopic,
@@ -2013,7 +2112,7 @@ export async function exportAllAppData(): Promise<string> {
       db.sessions.toArray(),
       db.rosterPeople.toArray(),
       db.aliasMappings.toArray(),
-      db.meetingProfiles.toArray(),
+      db.meetingProfiles.toArray().then(sanitizeMeetingProfilesForFeatureGate),
       db.appMeta.toArray(),
     ]);
 
@@ -2103,7 +2202,9 @@ export async function importAllAppData(json: string): Promise<{
     counts.aliasMappings = backup.aliasMappings.length;
   }
   if (backup.meetingProfiles.length > 0) {
-    await db.meetingProfiles.bulkAdd(backup.meetingProfiles);
+    await db.meetingProfiles.bulkAdd(
+      sanitizeMeetingProfilesForFeatureGate(backup.meetingProfiles)
+    );
     counts.meetingProfiles = backup.meetingProfiles.length;
   }
   if (backup.appMeta.length > 0) {

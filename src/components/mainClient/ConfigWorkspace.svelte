@@ -5,35 +5,27 @@
   import type {
     AliasMappingPreviewRecord,
     ConfigImportPreviewResult,
-  } from '../../lib/new-app/contracts';
+  } from '../../lib/repository';
   import type { RosterPerson } from '../../lib/models';
   import {
     pickText,
     uiLanguage,
   } from '../../lib/i18n';
   import { buildPinyin } from '../../lib/name-utils';
-  import { NEW_APP_VIEW_REGISTRY } from '../../lib/new-app/contracts';
-  import { frontendArchitecture } from '../../lib/new-app/frontend-architecture';
   import { readTextFile } from '../../lib/file-transfer';
   import { toast } from '../../stores/toast';
   import {
     aliasMappingsQuery,
+    commitConfigImportText,
     configDirtyStateQuery,
     deleteRosterPeopleByIds,
     meetingProfilesQuery,
+    previewConfigImportText,
     rosterPeopleQuery,
     saveRosterPersonEntry,
   } from '../../lib/repository';
 
   type PreviewChange = ConfigImportPreviewResult['changes'][number];
-
-  const view = NEW_APP_VIEW_REGISTRY.find(
-    (entry) => entry.id === 'config-management'
-  );
-
-  if (!view) {
-    throw new Error('config-management view registration is missing.');
-  }
 
   const rosterPeople = rosterPeopleQuery;
   const aliasMappings = aliasMappingsQuery;
@@ -176,9 +168,8 @@
     statusMessage = '';
 
     try {
-      preview = await frontendArchitecture.previewConfigImport({
+      preview = await previewConfigImportText({
         kind: 'roster',
-        filename,
         rawText,
       });
       statusMessage = t(
@@ -211,9 +202,8 @@
     statusMessage = '';
 
     try {
-      const result = await frontendArchitecture.commitConfigImport({
+      const result = await commitConfigImportText({
         kind: 'roster',
-        filename,
         rawText,
         commitPlan: preview.commitPlan,
       });

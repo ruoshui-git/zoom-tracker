@@ -52,11 +52,19 @@ export async function serializeDexieData(): Promise<DexieSyncData> {
     ]);
 
   // Filter out deleted sessions, roster people, aliases, and profiles
-  const { filterDeletedSessions, filterDeletedRosterPeople, filterDeletedAliasMappings, filterDeletedMeetingProfiles } = await import('./repository');
+  const {
+    filterDeletedSessions,
+    filterDeletedRosterPeople,
+    filterDeletedAliasMappings,
+    filterDeletedMeetingProfiles,
+    sanitizeMeetingProfilesForFeatureGate,
+  } = await import('./repository');
   const filteredSessions = await filterDeletedSessions(sessions);
   const filteredRoster = await filterDeletedRosterPeople(rosterPeople);
   const filteredAliases = await filterDeletedAliasMappings(aliasMappings);
-  const filteredProfiles = await filterDeletedMeetingProfiles(meetingProfiles);
+  const filteredProfiles = sanitizeMeetingProfilesForFeatureGate(
+    await filterDeletedMeetingProfiles(meetingProfiles)
+  );
 
   return {
     version: 1,
@@ -83,10 +91,17 @@ export async function serializeConfigData(): Promise<DexieSyncData> {
     ]);
 
   // Filter out deleted roster people, aliases, and profiles before syncing
-  const { filterDeletedRosterPeople, filterDeletedAliasMappings, filterDeletedMeetingProfiles } = await import('./repository');
+  const {
+    filterDeletedRosterPeople,
+    filterDeletedAliasMappings,
+    filterDeletedMeetingProfiles,
+    sanitizeMeetingProfilesForFeatureGate,
+  } = await import('./repository');
   const filteredRoster = await filterDeletedRosterPeople(rosterPeople);
   const filteredAliases = await filterDeletedAliasMappings(aliasMappings);
-  const filteredProfiles = await filterDeletedMeetingProfiles(meetingProfiles);
+  const filteredProfiles = sanitizeMeetingProfilesForFeatureGate(
+    await filterDeletedMeetingProfiles(meetingProfiles)
+  );
 
   return {
     version: 1,
@@ -388,10 +403,15 @@ export async function deserializeDexieData(data: DexieSyncData): Promise<void> {
     let profilesToImport = data.meetingProfiles || [];
     if (profilesToImport.length > 0) {
       try {
-        const { filterDeletedMeetingProfiles } = await import('./repository');
-        profilesToImport = await filterDeletedMeetingProfiles(profilesToImport);
+        const {
+          filterDeletedMeetingProfiles,
+          sanitizeMeetingProfilesForFeatureGate,
+        } = await import('./repository');
+        profilesToImport = sanitizeMeetingProfilesForFeatureGate(
+          await filterDeletedMeetingProfiles(profilesToImport)
+        );
       } catch (error) {
-        console.error('[dexie-sync] Profile filter failed:', error);
+        console.error('[dexie-sync] Profile sanitize failed:', error);
       }
     }
 

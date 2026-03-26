@@ -37,8 +37,8 @@
       </div>
       <p>
         {t(
-          '查看全部会议记录、打开记录详情，并切换到分析标签页。',
-          'Review all records, open details, and switch to the analysis tab.'
+          '查看全部会议记录，并打开记录详情。',
+          'Review all records and open record details.'
         )}
       </p>
       <div class="card-meta">

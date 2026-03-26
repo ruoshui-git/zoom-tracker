@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { serializeCsv } from './csv';
-import type { AliasMapping, RosterPerson } from './models';
+import type { AliasMapping, MeetingProfile, RosterPerson } from './models';
+import { sanitizeMeetingProfilesForFeatureGate } from './meeting-profile-feature-gate';
 import { buildPinyin } from './name-utils';
 import { previewRosterImport, ROSTER_EXPORT_COLUMNS } from './roster-import';
 
@@ -25,6 +26,24 @@ function makeAlias(overrides: Partial<AliasMapping> = {}): AliasMapping {
     personId: 1,
     notes: '',
     lastUsedAt: '2026-03-23T00:00:00.000Z',
+    ...overrides,
+  };
+}
+
+function makeProfile(overrides: Partial<MeetingProfile> = {}): MeetingProfile {
+  return {
+    id: 'profile-1',
+    name: '测试配置',
+    description: 'desc',
+    includedSubgroups: ['一组'],
+    lateAfterMinutes: 10,
+    returnWindowMinutes: 8,
+    meetingIds: ['123'],
+    topicKeywords: ['学习'],
+    specialParticipants: ['张三'],
+    blacklist: ['李四'],
+    groupSortOrder: ['一组'],
+    active: true,
     ...overrides,
   };
 }
@@ -214,5 +233,32 @@ describe('serializeCsv', () => {
     expect(csv.trim()).toBe(
       'id,canonicalName/姓名，pinyin/拼音，group/分组，active/启用，delete/删除'
     );
+  });
+});
+
+describe('sanitizeMeetingProfilesForFeatureGate', () => {
+  it('strips future-only profile fields for imported profiles in MVP mode', () => {
+    const sanitized = sanitizeMeetingProfilesForFeatureGate([makeProfile()]);
+
+    expect(sanitized[0]).toMatchObject({
+      name: '测试配置',
+      specialParticipants: [],
+      blacklist: [],
+      includedSubgroups: ['一组'],
+      meetingIds: ['123'],
+    });
+  });
+
+  it('strips future-only profile fields for exported profiles in MVP mode', () => {
+    const sanitized = sanitizeMeetingProfilesForFeatureGate([
+      makeProfile({
+        specialParticipants: ['王五', '赵六'],
+        blacklist: ['访客A'],
+      }),
+    ]);
+
+    expect(sanitized[0].specialParticipants).toEqual([]);
+    expect(sanitized[0].blacklist).toEqual([]);
+    expect(sanitized[0].groupSortOrder).toEqual(['一组']);
   });
 });

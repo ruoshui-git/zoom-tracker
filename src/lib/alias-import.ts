@@ -3,7 +3,7 @@ import type {
   AliasImportPreviewChange,
   AliasMappingPreviewRecord,
   ConfigImportPreviewResult,
-} from './new-app/contracts';
+} from './repository';
 import { parseCsvToObjects } from './csv';
 import {
   findAliasCollisionWithRoster,

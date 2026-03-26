@@ -10,11 +10,6 @@ export const MEETING_RECORD_TABS: ClientSectionTab[] = [
     labelZh: '记录',
     labelEn: 'Records',
   },
-  {
-    href: '/client/meeting-records/analysis',
-    labelZh: '分析',
-    labelEn: 'Analysis',
-  },
 ];
 
 export const CONFIG_TABS: ClientSectionTab[] = [

@@ -1,26 +1,16 @@
-<script lang="ts">
+  <script lang="ts">
   import { DateTime } from 'luxon';
   import { push } from 'svelte-spa-router';
   import DataTable from '../common/DataTable.svelte';
-  import type { ArchiveAnalyticsResult } from '../../lib/new-app/contracts';
-  import {
-    getWorkspaceSummary,
-    getWorkspaceTitle,
-    pickText,
-    uiLanguage,
-  } from '../../lib/i18n';
+  import type { ArchiveAnalyticsResult } from '../../lib/repository';
+  import { pickText, uiLanguage } from '../../lib/i18n';
   import { normalizeName } from '../../lib/name-utils';
-  import { NEW_APP_VIEW_REGISTRY } from '../../lib/new-app/contracts';
-  import { frontendArchitecture } from '../../lib/new-app/frontend-architecture';
-  import { sessionListQuery } from '../../lib/repository';
+  import {
+    computeArchiveAnalyticsSummary,
+    sessionListQuery,
+  } from '../../lib/repository';
   import { getLiveStatusLabel, getMatchStatusLabel } from '../../lib/session-labels';
   import { openMeetingRecordDetail } from '../../stores/client-navigation';
-
-  const view = NEW_APP_VIEW_REGISTRY.find((entry) => entry.id === 'archive-analytics');
-
-  if (!view) {
-    throw new Error('archive-analytics view registration is missing.');
-  }
 
   const sessionRecords = sessionListQuery;
 
@@ -90,9 +80,7 @@
     errorMessage = '';
 
     try {
-      analytics = await frontendArchitecture.computeArchiveAnalytics({
-        sessionIds: selectedSessionIds,
-      });
+      analytics = await computeArchiveAnalyticsSummary(selectedSessionIds);
     } catch (error) {
       console.error(error);
       analytics = null;

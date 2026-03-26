@@ -53,7 +53,7 @@ The app has been migrated from a legacy localStorage-based tracker to a modern D
 - Real-time participant change detection with debouncing
 - Duplicate name detection and warnings
 - Session lifecycle management (start, append events, finalize, mark for export)
-- **Tab-based Meeting UI** using `svelte-spa-router` with dedicated tabs for Current Status, Manual Attendance, Entry/Exit Log, Operations, and Raise Hand Tracking
+- **Tab-based Meeting UI** using `svelte-spa-router` with dedicated tabs for Current Status, Manual Attendance, Entry/Exit Log, and Raise Hand Tracking
 - **Meeting runtime helper layer** so tab components can call Zoom SDK / repository actions directly without prop-drilling from `Meeting.svelte`
 
 ### Main Client Features
@@ -167,11 +167,11 @@ The product should be organized around four surfaces:
   - Status: `AttendanceLiveTab.svelte`
   - Manual snapshots: `ManualAttendanceTab.svelte`
   - Event log: `EntryExitLogTab.svelte`
-  - Operations: `OperationsTab.svelte`
   - Raise hand: `RaiseHandTab.svelte`
 - Main client archive view in [src/components/mainClient/Client.svelte](src/components/mainClient/Client.svelte)
 - Dexie DB in [src/database/db.ts](src/database/db.ts)
 - Shared session/archive logic in [src/lib/repository.ts](src/lib/repository.ts) and [src/lib/session-engine.ts](src/lib/session-engine.ts)
+- Feature gate config in [src/config/app-config.ts](src/config/app-config.ts) controls whether future-only surfaces stay hidden for MVP
 - Chinese session labels in [src/lib/session-labels.ts](src/lib/session-labels.ts)
 - [src/stores/zoom.ts](src/stores/zoom.ts) holds `userRole`
 - Manual snapshots handled in [src/components/meeting/tabs/ManualAttendanceTab.svelte](src/components/meeting/tabs/ManualAttendanceTab.svelte)
@@ -184,7 +184,7 @@ The product should be organized around four surfaces:
   - Roster import: [src/lib/roster-import.ts](src/lib/roster-import.ts)
   - Alias import: [src/lib/alias-import.ts](src/lib/alias-import.ts)
   - Name validation rules: [src/lib/config-name-rules.ts](src/lib/config-name-rules.ts)
-- **Frontend architecture**: [src/lib/new-app/contracts.ts](src/lib/new-app/contracts.ts) defines workspace contracts
+- **Profile sanitization**: [src/lib/meeting-profile-feature-gate.ts](src/lib/meeting-profile-feature-gate.ts) strips future-only profile fields in MVP mode before save/import/export/sync
 
 ## Current Data Model (Implemented)
 

@@ -17,13 +17,16 @@
   import ChipFilter from '../../common/ChipFilter.svelte';
   import SessionReconciliationPanel from '../../common/SessionReconciliationPanel.svelte';
   import {
+    changeProfileAction,
     changeModeAction,
     clearSessionReconciliationAction,
     createProvisionalPersonAndMatchAction,
+    endCurrentSessionAction,
     formatDuplicateAwareZoomName,
     getCurrentProfileForSession,
     markSessionZoomNameAsGuestAction,
     matchSessionZoomNameAction,
+    refreshLatestRosterAction,
     splitSessionZoomNameAction,
   } from '../meeting-runtime';
 
@@ -313,6 +316,26 @@
           {/if}
         </div>
         <div class="header-actions">
+          {#if ($meetingProfiles?.length ?? 0) > 1}
+            <label class="profile-select">
+              <span>{t('会议配置', 'Meeting Profile')}</span>
+              <select
+                value={session.selectedProfileId ?? ''}
+                onchange={(event) =>
+                  runBusy(() =>
+                    changeProfileAction(
+                      (event.currentTarget as HTMLSelectElement).value
+                    )
+                  )}
+                disabled={isBusy}
+              >
+                <option value="">{t('默认配置', 'Default Profile')}</option>
+                {#each $meetingProfiles ?? [] as profile}
+                  <option value={profile.id}>{profile.name}</option>
+                {/each}
+              </select>
+            </label>
+          {/if}
           <div class="mode-switcher">
             <button
               type="button"
@@ -331,8 +354,24 @@
               {t('花名册模式', 'Roster Mode')}
             </button>
           </div>
+          <button
+            type="button"
+            class="secondary-button"
+            onclick={() => runBusy(refreshLatestRosterAction)}
+            disabled={isBusy}
+          >
+            {t('刷新当前名单', 'Refresh Current Roster')}
+          </button>
           <button type="button" class="export-button" onclick={handleExport}>
             {t('导出 JSON / CSV', 'Export JSON / CSV')}
+          </button>
+          <button
+            type="button"
+            class="danger-button"
+            onclick={() => runBusy(endCurrentSessionAction)}
+            disabled={isBusy}
+          >
+            {t('结束当前会议记录', 'End Current Session')}
           </button>
         </div>
       </div>
@@ -663,6 +702,23 @@
     align-items: flex-end;
   }
 
+  .profile-select {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    min-width: 13rem;
+    font-size: 0.9rem;
+  }
+
+  .profile-select select {
+    min-height: 2.4rem;
+    padding: 0.35rem 0.6rem;
+    border: 1px solid #cbd5e1;
+    border-radius: 10px;
+    background: #ffffff;
+    color: #1f2937;
+  }
+
   .mode-switcher {
     display: flex;
     gap: 0.5rem;
@@ -677,6 +733,23 @@
 
   .export-button {
     align-self: flex-end;
+  }
+
+  .secondary-button,
+  .danger-button {
+    align-self: flex-end;
+  }
+
+  .secondary-button {
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    color: #1f2937;
+  }
+
+  .danger-button {
+    border: 1px solid #b42318;
+    background: #ffffff;
+    color: #b42318;
   }
 
   .summary-grid {

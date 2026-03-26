@@ -6,11 +6,9 @@
     rosterPeopleQuery,
   } from '../../../lib/repository';
   import {
-    getWorkspaceTitle,
     pickText,
     uiLanguage,
   } from '../../../lib/i18n';
-  import { NEW_APP_VIEW_REGISTRY } from '../../../lib/new-app/contracts';
   import { getSessionModeLabel } from '../../../lib/session-labels';
   import SpecialParticipantsPanel from '../SpecialParticipantsPanel.svelte';
   import {
@@ -27,9 +25,6 @@
   const activeSession = activeSessionQuery;
   const meetingProfiles = meetingProfilesQuery;
   const rosterPeople = rosterPeopleQuery;
-  const view = NEW_APP_VIEW_REGISTRY.find(
-    (entry) => entry.id === 'meeting-operations'
-  );
 
   let isBusy = $state(false);
 
@@ -127,7 +122,7 @@
   <section class="workspace-card">
     <div class="workspace-header">
       <div>
-        <h2>{view ? getWorkspaceTitle(view.id, $uiLanguage) : t('操作面板', 'Operations')}</h2>
+        <h2>{t('操作面板', 'Operations')}</h2>
         <p>{t('快捷操作、会议配置切换和特殊参与者处理。', 'Quick actions, profile switching, and special participant handling.')}</p>
       </div>
       <span>{getSessionModeLabel(session.mode, $uiLanguage)}</span>

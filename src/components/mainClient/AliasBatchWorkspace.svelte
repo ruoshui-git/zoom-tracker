@@ -8,34 +8,21 @@
     AliasImportPreviewChange,
     AliasMappingPreviewRecord,
     ConfigImportPreviewResult,
-  } from '../../lib/new-app/contracts';
+  } from '../../lib/repository';
   import type { AliasMapping } from '../../lib/models';
-  import {
-    getWorkspaceSummary,
-    getWorkspaceTitle,
-    pickText,
-    uiLanguage,
-  } from '../../lib/i18n';
+  import { pickText, uiLanguage } from '../../lib/i18n';
   import { readTextFile } from '../../lib/file-transfer';
-  import { NEW_APP_VIEW_REGISTRY } from '../../lib/new-app/contracts';
-  import { frontendArchitecture } from '../../lib/new-app/frontend-architecture';
   import { toast } from '../../stores/toast';
   import {
     aliasMappingsQuery,
+    commitConfigImportText,
     configDirtyStateQuery,
     deleteAliasMappingEntries,
     deleteAliasMappingEntry,
+    previewConfigImportText,
     rosterPeopleQuery,
     saveAliasMappingEntry,
   } from '../../lib/repository';
-
-  const view = NEW_APP_VIEW_REGISTRY.find(
-    (entry) => entry.id === 'alias-batch-review'
-  );
-
-  if (!view) {
-    throw new Error('alias-batch-review view registration is missing.');
-  }
 
   const aliasMappings = aliasMappingsQuery;
   const rosterPeople = rosterPeopleQuery;
@@ -349,9 +336,8 @@
     errorMessage = '';
 
     try {
-      const result = await frontendArchitecture.previewConfigImport({
+      const result = await previewConfigImportText({
         kind: 'aliases',
-        filename,
         rawText,
       });
       if (result.kind !== 'aliases') {
@@ -386,9 +372,8 @@
     errorMessage = '';
 
     try {
-      const result = await frontendArchitecture.commitConfigImport({
+      const result = await commitConfigImportText({
         kind: 'aliases',
-        filename,
         rawText,
         commitPlan: preview.commitPlan,
       });

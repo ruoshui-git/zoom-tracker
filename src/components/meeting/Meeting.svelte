@@ -58,11 +58,6 @@
       en: 'Entry/Exit Log',
     },
     {
-      href: '/tracker/operations',
-      zh: '操作面板',
-      en: 'Operations',
-    },
-    {
       href: '/tracker/raise-hand',
       zh: '举手跟踪',
       en: 'Raise Hand',

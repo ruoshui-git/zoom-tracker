@@ -8,7 +8,6 @@
     uiLanguage,
   } from '../../lib/i18n';
   import { readTextFile } from '../../lib/file-transfer';
-  import { NEW_APP_VIEW_REGISTRY } from '../../lib/new-app/contracts';
   import { toast } from '../../stores/toast';
   import {
     meetingProfilesQuery,
@@ -18,14 +17,6 @@
     deleteMeetingProfiles,
     importMeetingProfilesText,
   } from '../../lib/repository';
-
-  const view = NEW_APP_VIEW_REGISTRY.find(
-    (entry) => entry.id === 'meeting-profiles'
-  );
-
-  if (!view) {
-    throw new Error('meeting-profiles view registration is missing.');
-  }
 
   const meetingProfiles = meetingProfilesQuery;
   const dirtyState = configDirtyStateQuery;
@@ -68,8 +59,6 @@
   let draftReturnWindowMinutes = $state('8');
   let draftMeetingIds = $state('');
   let draftTopicKeywords = $state('');
-  let draftSpecialParticipants = $state('');
-  let draftBlacklist = $state('');
   let draftGroupSortOrder = $state('');
   let draftActive = $state(true);
 
@@ -105,8 +94,6 @@
     draftReturnWindowMinutes = '8';
     draftMeetingIds = '';
     draftTopicKeywords = '';
-    draftSpecialParticipants = '';
-    draftBlacklist = '';
     draftGroupSortOrder = '';
     draftActive = true;
     profileFormError = '';
@@ -123,8 +110,6 @@
     draftReturnWindowMinutes = String(profile.returnWindowMinutes);
     draftMeetingIds = profile.meetingIds.join(', ');
     draftTopicKeywords = profile.topicKeywords.join(', ');
-    draftSpecialParticipants = profile.specialParticipants.join(', ');
-    draftBlacklist = profile.blacklist.join(', ');
     draftGroupSortOrder = (profile.groupSortOrder || []).join('\n');
     draftActive = profile.active;
     isEditorOpen = true;
@@ -139,8 +124,6 @@
     draftReturnWindowMinutes = '8';
     draftMeetingIds = '';
     draftTopicKeywords = '';
-    draftSpecialParticipants = '';
-    draftBlacklist = '';
     draftGroupSortOrder = '';
     draftActive = true;
     isEditorOpen = true;
@@ -194,8 +177,8 @@
         returnWindowMinutes: returnWindow,
         meetingIds: parseCommaSeparated(draftMeetingIds),
         topicKeywords: parseCommaSeparated(draftTopicKeywords),
-        specialParticipants: parseCommaSeparated(draftSpecialParticipants),
-        blacklist: parseCommaSeparated(draftBlacklist),
+        specialParticipants: [],
+        blacklist: [],
         groupSortOrder: draftGroupSortOrder.split('\n').map(s => s.trim()).filter(s => s.length > 0),
         active: draftActive,
       });
@@ -421,8 +404,8 @@
           returnWindowMinutes: bulkEditReturnWindowMinutes ? parseInt(bulkEditReturnWindowMinutes, 10) : profile.returnWindowMinutes,
           meetingIds: profile.meetingIds,
           topicKeywords: profile.topicKeywords,
-          specialParticipants: profile.specialParticipants,
-          blacklist: profile.blacklist,
+          specialParticipants: [],
+          blacklist: [],
           active: bulkEditActive !== null ? bulkEditActive : profile.active,
         };
 
@@ -519,11 +502,6 @@
         key: 'returnWindowMinutes',
         title: t('返回 (分钟)', 'Return (min)'),
         width: '90px',
-      },
-      {
-        key: 'specialParticipants',
-        title: t('特殊参与者', 'Special Participants'),
-        render: (profile) => profile.specialParticipants.join(', ') || '—',
       },
       {
         key: 'active',
@@ -654,30 +632,6 @@
             type="text"
             disabled={isBusy}
             placeholder={t('用逗号分隔的关键词，用于自动匹配会议（可选）', 'Comma-separated keywords for auto-matching meetings (optional)')}
-          />
-        </label>
-      </div>
-
-      <div class="form-field full-width">
-        <label>
-          <span class="field-label">{t('特殊参与者', 'Special Participants')}</span>
-          <input
-            bind:value={draftSpecialParticipants}
-            type="text"
-            disabled={isBusy}
-            placeholder={t('用逗号分隔的姓名，这些人员不受批量操作影响（可选）', 'Comma-separated names exempt from bulk operations (optional)')}
-          />
-        </label>
-      </div>
-
-      <div class="form-field full-width">
-        <label>
-          <span class="field-label">{t('黑名单', 'Blacklist')}</span>
-          <input
-            bind:value={draftBlacklist}
-            type="text"
-            disabled={isBusy}
-            placeholder={t('用逗号分隔的姓名，这些人将被自动移入等候室（可选）', 'Comma-separated names to auto-move to waiting room (optional)')}
           />
         </label>
       </div>

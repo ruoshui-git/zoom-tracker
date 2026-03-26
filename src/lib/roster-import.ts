@@ -2,7 +2,7 @@ import type {
   ConfigImportPreviewResult,
   RosterImportCommitPlan,
   RosterImportPreviewChange,
-} from './new-app/contracts';
+} from './repository';
 import { parseCsvToObjects } from './csv';
 import {
   findAliasCollisionWithCanonicalName,

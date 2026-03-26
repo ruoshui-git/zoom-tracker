@@ -1,5 +1,9 @@
 import zoomSdk from '@zoom/appssdk';
 import { get } from 'svelte/store';
+import {
+  enableProfileBlacklist,
+  enableProfileSpecialParticipants,
+} from '../../config/app-config';
 import { toast } from '../../stores/toast';
 import { pickText, uiLanguage } from '../../lib/i18n';
 import type {
@@ -284,6 +288,10 @@ export async function captureRaiseHandListAction() {
 }
 
 export async function checkAndHandleBlacklistAction() {
+  if (!enableProfileBlacklist) {
+    return 0;
+  }
+
   const runtime = requireRuntime();
   const session = runtime.getActiveSession();
   const profile = getCurrentProfile(session);
@@ -320,6 +328,11 @@ export async function checkAndHandleBlacklistAction() {
 }
 
 export async function muteAllExceptSpecialParticipantsAction() {
+  if (!enableProfileSpecialParticipants) {
+    toast.info(t('MVP 版本暂不提供该功能。', 'This feature is hidden in the MVP build.'));
+    return;
+  }
+
   const runtime = requireRuntime();
   const session = runtime.getActiveSession();
   const profile = getCurrentProfile(session);
@@ -344,6 +357,11 @@ export async function muteAllExceptSpecialParticipantsAction() {
 }
 
 export async function requestVideoExceptSpecialParticipantsAction() {
+  if (!enableProfileSpecialParticipants) {
+    toast.info(t('MVP 版本暂不提供该功能。', 'This feature is hidden in the MVP build.'));
+    return;
+  }
+
   const runtime = requireRuntime();
   const session = runtime.getActiveSession();
   const profile = getCurrentProfile(session);
@@ -368,6 +386,11 @@ export async function requestVideoExceptSpecialParticipantsAction() {
 }
 
 export async function moveBlacklistToWaitingRoomAction() {
+  if (!enableProfileBlacklist) {
+    toast.info(t('MVP 版本暂不提供该功能。', 'This feature is hidden in the MVP build.'));
+    return;
+  }
+
   const runtime = requireRuntime();
   const session = runtime.getActiveSession();
   const profile = getCurrentProfile(session);
@@ -402,6 +425,11 @@ export async function moveBlacklistToWaitingRoomAction() {
 }
 
 export async function removeBlacklistAction() {
+  if (!enableProfileBlacklist) {
+    toast.info(t('MVP 版本暂不提供该功能。', 'This feature is hidden in the MVP build.'));
+    return;
+  }
+
   const runtime = requireRuntime();
   const session = runtime.getActiveSession();
   const profile = getCurrentProfile(session);
