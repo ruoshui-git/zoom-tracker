@@ -210,10 +210,9 @@
   );
 </script>
 
-<section class="workspace-card">
   {#snippet tableHeader()}
-    <h2>{getWorkspaceTitle(view.id, $uiLanguage)}</h2>
-    <p>{getWorkspaceSummary(view.id, $uiLanguage)}</p>
+    <h2>{t('会议记录分析', 'Meeting Record Analysis')}</h2>
+    <p>{t('分析会议记录并查看参与者统计信息', 'Analyze meeting records and view participant statistics')}</p>
   {/snippet}
 
   {#snippet tableFilters()}
@@ -663,17 +662,8 @@
       {/if}
     </section>
   {/if}
-</section>
 
 <style>
-  .workspace-card {
-    margin-top: 1rem;
-    padding: 1rem;
-    border: 1px solid #d6dfeb;
-    border-radius: 16px;
-    background: #ffffff;
-    color: #1f2937;
-  }
 
   .participant-header {
     display: flex;
