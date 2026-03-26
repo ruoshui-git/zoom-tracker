@@ -476,6 +476,9 @@
     width: 100%;
     box-sizing: border-box;
     min-width: 20rem;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
   }
 
   .message-banner {
@@ -500,28 +503,41 @@
     display: flex;
     flex-wrap: wrap;
     gap: 0.5rem;
-    margin-top: 1rem;
+    padding: 0.75rem 1rem;
+    background: linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%);
+    border: 1px solid #c7d2fe;
+    border-radius: 12px;
+    box-shadow:
+      0 1px 3px rgba(0, 0, 0, 0.08),
+      inset 0 1px 0 rgba(255, 255, 255, 0.6);
   }
 
   .meeting-tab-link {
-    padding: 0.6rem 0.9rem;
-    border: 1px solid #d6dfeb;
-    border-radius: 999px;
-    background: #ffffff;
+    padding: 0.65rem 1rem;
+    border: 1px solid #c7d2fe;
+    border-radius: 8px;
+    background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
     color: #1f2937;
     text-decoration: none;
-    transition: all 0.16s ease;
+    font-weight: 500;
+    font-size: 0.9rem;
+    transition: all 0.15s ease;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
   }
 
   .meeting-tab-link:hover {
     border-color: #0b5cab;
     color: #0b5cab;
+    background: linear-gradient(180deg, #f0f7ff 0%, #e8f2ff 100%);
+    box-shadow: 0 2px 4px rgba(11, 92, 171, 0.12);
+    transform: translateY(-1px);
   }
 
   .meeting-tab-link:global(.active) {
-    background: #0b5cab;
+    background: linear-gradient(180deg, #0b5cab 0%, #094a8a 100%);
     color: #ffffff;
-    border-color: #0b5cab;
+    border-color: #094a8a;
+    box-shadow: 0 2px 4px rgba(11, 92, 171, 0.25);
   }
 
   .meeting-router-shell {
