@@ -31,4 +31,7 @@ export default defineConfig({
     hmr: false,
   },
   plugins: [svelte()],
+  build: {
+    chunkSizeWarningLimit: 600,
+  },
 })
