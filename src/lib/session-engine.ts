@@ -201,10 +201,7 @@ function profileAppliesToPerson(profile: MeetingProfile, person: RosterPerson): 
   const subgroupMatch =
     profile.includedSubgroups.length === 0 ||
     profile.includedSubgroups.includes(person.group);
-  const tierMatch =
-    profile.includedAttendanceTiers.length === 0 ||
-    profile.includedAttendanceTiers.includes(person.attendanceLevel);
-  return subgroupMatch && tierMatch;
+  return subgroupMatch;
 }
 
 function ensureObservedState(
@@ -399,7 +396,6 @@ function buildRowsForObservedState(args: {
         canonicalName: person.canonicalName,
         pinyin: person.pinyin,
         group: person.group,
-        attendanceLevel: person.attendanceLevel,
         matchStatus: 'split',
         isExpected,
         hasBeenSeen: true,
@@ -427,7 +423,6 @@ function buildRowsForObservedState(args: {
         canonicalName: match.person.canonicalName,
         pinyin: match.person.pinyin,
         group: match.person.group,
-        attendanceLevel: match.person.attendanceLevel,
         matchStatus: 'matched',
         isExpected,
         hasBeenSeen: true,
@@ -532,7 +527,6 @@ export function deriveAttendanceRows(
         canonicalName: person.canonicalName,
         pinyin: person.pinyin,
         group: person.group,
-        attendanceLevel: person.attendanceLevel,
         matchStatus: 'matched',
         isExpected: true,
         hasBeenSeen: false,

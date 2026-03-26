@@ -8,7 +8,6 @@ function makePerson(overrides: Partial<RosterPerson> = {}): RosterPerson {
     canonicalName: '张三',
     pinyin: 'zhangsan',
     group: '',
-    attendanceLevel: '',
     active: true,
     provisional: false,
     createdAt: '2026-03-23T00:00:00.000Z',

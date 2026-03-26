@@ -14,8 +14,8 @@ Current development can optimize for a clean-slate fresh install. The app is not
 
 **`roster.csv`**
 - Chinese headers by default (bilingual support)
-- Supported headers: `id`, `canonicalName/姓名`, `pinyin/拼音`, `group/分组`, `attendanceLevel/出席层级`, `active/启用`, `delete/删除`
-- Export columns: `id`, `canonicalName/姓名`, `pinyin/拼音`, `group/分组`, `attendanceLevel/出席层级`, `active/启用`, `delete/删除`
+- Supported headers: `id`, `canonicalName/姓名`, `pinyin/拼音`, `group/分组`, `active/启用`, `delete/删除`
+- Export columns: `id`, `canonicalName/姓名`, `pinyin/拼音`, `group/分组`, `active/启用`, `delete/删除`
 - Import rules:
   - `id`: Positive integer. If provided, updates existing person. If omitted, auto-generates new ID
   - `canonicalName/姓名`: Required when adding new person. Must be unique across roster and aliases
@@ -188,7 +188,6 @@ The product should be organized around four surfaces:
   canonicalName: string;      // Unique canonical name (Chinese)
   pinyin: string;             // Pinyin (auto-generated or manual)
   group: string;              // Group/subgroup (e.g., "美国 - 加州")
-  attendanceLevel: string;    // "1" (regular), "2" (infrequent), "3" (super infrequent)
   active: boolean;            // Whether person is active in roster
   provisional?: boolean;      // Provisional entry (added during meeting)
   createdAt: string;          // ISO timestamp
@@ -214,7 +213,6 @@ The product should be organized around four surfaces:
   name: string;               // Profile name (Chinese)
   description?: string;       // Optional description
   includedSubgroups: string[]; // Group patterns to include (supports wildcards)
-  includedAttendanceTiers: string[]; // Attendance levels to include
   lateAfterMinutes: number;   // Minutes before marking as late (default: 10)
   returnWindowMinutes: number; // Minutes to allow return before marking as returned (default: 8)
   meetingIds: string[];       // Zoom meeting IDs associated with profile

@@ -23,7 +23,7 @@ export class MySubClassedDexie extends Dexie {
     this.version(1).stores({
       sessions:
         '++id, sessionId, isActive, needsExport, startedAt, endedAt, meetingUUID, meetingId, selectedProfileId',
-      rosterPeople: '&personId, canonicalName, pinyin, group, attendanceLevel, active',
+      rosterPeople: '&personId, canonicalName, pinyin, group, active',
       aliasMappings: '++id, zoomName, personId, [zoomName+personId], lastUsedAt',
       meetingProfiles: '&id, name, active',
       appMeta: '&key',

@@ -183,7 +183,6 @@
           currentStatus: row.currentStatus,
           matchStatus: row.matchStatus,
           group: row.group ?? '',
-          attendanceLevel: row.attendanceLevel ?? '',
           firstJoinAt: row.firstJoinAt,
           lastSeenAt: row.lastSeenAt,
           totalPresenceMinutes: row.totalPresenceMinutes,

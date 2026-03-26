@@ -167,7 +167,6 @@ export interface ArchiveAnalyticsParticipantSummary {
   personId?: number;
   canonicalName?: string;
   group?: string;
-  attendanceLevel?: string;
   zoomNames: string[];
   sessionCount: number;
   presentCount: number;

@@ -10,7 +10,6 @@ function makePerson(overrides: Partial<RosterPerson> = {}): RosterPerson {
     canonicalName: '张三',
     pinyin: 'zhangsan',
     group: '一组',
-    attendanceLevel: 'A',
     active: true,
     provisional: false,
     createdAt: '2026-03-23T00:00:00.000Z',
@@ -50,7 +49,7 @@ describe('previewRosterImport', () => {
 
   it('creates a new row with the next generated integer id', () => {
     const preview = previewRosterImport({
-      rawText: 'canonicalName/姓名,active\n王五,',
+      rawText: 'canonicalName/姓名，active\n王五，',
       existingRoster: [],
       aliasMappings: [],
       nextRosterPersonId: 5,
@@ -75,7 +74,6 @@ describe('previewRosterImport', () => {
       canonicalName: '旧名',
       pinyin: 'jiuming',
       group: '旧组',
-      attendanceLevel: '旧层级',
       active: true,
     });
 
@@ -93,7 +91,6 @@ describe('previewRosterImport', () => {
       canonicalName: '旧名',
       pinyin: 'jiuming',
       group: '旧组',
-      attendanceLevel: '旧层级',
       active: false,
     });
   });
@@ -163,7 +160,7 @@ describe('previewRosterImport', () => {
 
   it('accepts bilingual headers', () => {
     const preview = previewRosterImport({
-      rawText: '姓名,拼音,分组,出席层级,启用\n赵六,zhaoliu,二组,B,否',
+      rawText: '姓名，拼音，分组，启用\n赵六，zhaoliu，二组，否',
       existingRoster: [],
       aliasMappings: [],
       nextRosterPersonId: 1,
@@ -175,7 +172,6 @@ describe('previewRosterImport', () => {
       canonicalName: '赵六',
       pinyin: 'zhaoliu',
       group: '二组',
-      attendanceLevel: 'B',
       active: false,
     });
   });
@@ -216,7 +212,7 @@ describe('serializeCsv', () => {
     );
 
     expect(csv.trim()).toBe(
-      'id,canonicalName/姓名,pinyin/拼音,group/分组,attendanceLevel/出席层级,active/启用,delete/删除'
+      'id,canonicalName/姓名，pinyin/拼音，group/分组，active/启用，delete/删除'
     );
   });
 });

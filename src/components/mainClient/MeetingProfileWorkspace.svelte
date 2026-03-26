@@ -66,7 +66,6 @@
   let draftName = $state('');
   let draftDescription = $state('');
   let draftSubgroups = $state('');
-  let draftAttendanceTiers = $state('');
   let draftLateAfterMinutes = $state('10');
   let draftReturnWindowMinutes = $state('8');
   let draftMeetingIds = $state('');
@@ -104,7 +103,6 @@
     draftName = '';
     draftDescription = '';
     draftSubgroups = '';
-    draftAttendanceTiers = '';
     draftLateAfterMinutes = '10';
     draftReturnWindowMinutes = '8';
     draftMeetingIds = '';
@@ -123,7 +121,6 @@
     draftName = profile.name;
     draftDescription = profile.description || '';
     draftSubgroups = profile.includedSubgroups.join(', ');
-    draftAttendanceTiers = profile.includedAttendanceTiers.join(', ');
     draftLateAfterMinutes = String(profile.lateAfterMinutes);
     draftReturnWindowMinutes = String(profile.returnWindowMinutes);
     draftMeetingIds = profile.meetingIds.join(', ');
@@ -140,7 +137,6 @@
     draftName = '';
     draftDescription = '';
     draftSubgroups = '';
-    draftAttendanceTiers = '';
     draftLateAfterMinutes = '10';
     draftReturnWindowMinutes = '8';
     draftMeetingIds = '';
@@ -196,7 +192,6 @@
         name: draftName,
         description: draftDescription || undefined,
         includedSubgroups: parseCommaSeparated(draftSubgroups),
-        includedAttendanceTiers: parseCommaSeparated(draftAttendanceTiers),
         lateAfterMinutes: lateAfter,
         returnWindowMinutes: returnWindow,
         meetingIds: parseCommaSeparated(draftMeetingIds),
@@ -424,7 +419,6 @@
           name: profile.name,
           description: profile.description,
           includedSubgroups: profile.includedSubgroups,
-          includedAttendanceTiers: profile.includedAttendanceTiers,
           lateAfterMinutes: bulkEditLateAfterMinutes ? parseInt(bulkEditLateAfterMinutes, 10) : profile.lateAfterMinutes,
           returnWindowMinutes: bulkEditReturnWindowMinutes ? parseInt(bulkEditReturnWindowMinutes, 10) : profile.returnWindowMinutes,
           meetingIds: profile.meetingIds,
@@ -545,12 +539,6 @@
             render: (profile) => profile.includedSubgroups.join(', ') || '—',
           },
           {
-            key: 'includedAttendanceTiers',
-            title: t('出席层级', 'Attendance Levels'),
-            filterable: false,
-            render: (profile) => profile.includedAttendanceTiers.join(', ') || '—',
-          },
-          {
             key: 'lateAfterMinutes',
             title: t('迟到 (分钟)', 'Late (min)'),
             width: '90px',
@@ -653,18 +641,6 @@
             type="text"
             disabled={isBusy}
             placeholder={t('用逗号分隔，例如：特殊，美国 -*, 加拿大-*', 'Comma-separated, e.g., Special, US-*, Canada-*')}
-          />
-        </label>
-      </div>
-
-      <div class="form-field">
-        <label>
-          <span class="field-label">{t('出席层级', 'Attendance Levels')}</span>
-          <input
-            bind:value={draftAttendanceTiers}
-            type="text"
-            disabled={isBusy}
-            placeholder={t('用逗号分隔，例如：1, 2', 'Comma-separated, e.g., 1, 2')}
           />
         </label>
       </div>

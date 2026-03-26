@@ -54,7 +54,6 @@
   let rosterCanonicalNameFilter = $state('');
   let rosterPinyinFilter = $state('');
   let rosterGroupFilter = $state('');
-  let rosterAttendanceLevelFilter = $state('');
   let rosterActiveFilter = $state('');
   let selectedRosterIds = $state<number[]>([]);
   let editingRosterPerson = $state<RosterPerson | null>(null);
@@ -62,7 +61,6 @@
   let rosterDraftCanonicalName = $state('');
   let rosterDraftPinyin = $state('');
   let rosterDraftGroup = $state('');
-  let rosterDraftAttendanceLevel = $state('');
   let rosterDraftActive = $state(true);
   let pendingDeletePerson = $state<RosterPerson | null>(null);
   let pendingDeleteAliasCount = $state(0);
@@ -74,7 +72,6 @@
   let isBulkEditMode = $state(false);
   let isBulkEditOpen = $state(false);
   let bulkEditGroup = $state('');
-  let bulkEditAttendanceLevel = $state('');
   let bulkEditActive = $state<boolean | null>(null);
 
   // Import panel state
@@ -118,9 +115,6 @@
     const canonicalNameFilter = rosterCanonicalNameFilter.trim().toLowerCase();
     const pinyinFilter = rosterPinyinFilter.trim().toLowerCase();
     const groupFilter = rosterGroupFilter.trim().toLowerCase();
-    const attendanceLevelFilter = rosterAttendanceLevelFilter
-      .trim()
-      .toLowerCase();
     const activeFilter = rosterActiveFilter.trim().toLowerCase();
 
     return [...($rosterPeople ?? [])]
@@ -136,10 +130,6 @@
           (!pinyinFilter ||
             person.pinyin.toLowerCase().includes(pinyinFilter)) &&
           (!groupFilter || person.group.toLowerCase().includes(groupFilter)) &&
-          (!attendanceLevelFilter ||
-            person.attendanceLevel
-              .toLowerCase()
-              .includes(attendanceLevelFilter)) &&
           (!activeFilter || activeTokens.includes(activeFilter))
         );
       });
@@ -303,9 +293,6 @@
       record.group
         ? `${t('分组', 'Group')}: ${record.group}`
         : t('分组: 空', 'Group: blank'),
-      record.attendanceLevel
-        ? `${t('出席层级', 'Attendance Level')}: ${record.attendanceLevel}`
-        : t('出席层级: 空', 'Attendance Level: blank'),
       record.active ? t('启用', 'Active') : t('停用', 'Inactive'),
       record.provisional ? t('临时人员', 'Provisional') : '',
     ]
@@ -329,7 +316,6 @@
     rosterDraftCanonicalName = '';
     rosterDraftPinyin = '';
     rosterDraftGroup = '';
-    rosterDraftAttendanceLevel = '';
     rosterDraftActive = true;
     rosterFormError = '';
     rosterFieldErrors = {};
@@ -341,7 +327,6 @@
     rosterDraftCanonicalName = person.canonicalName;
     rosterDraftPinyin = person.pinyin;
     rosterDraftGroup = person.group;
-    rosterDraftAttendanceLevel = person.attendanceLevel;
     rosterDraftActive = person.active;
     isRosterEditorOpen = true;
   }
@@ -371,7 +356,6 @@
         canonicalName: rosterDraftCanonicalName,
         pinyin: rosterDraftPinyin,
         group: rosterDraftGroup,
-        attendanceLevel: rosterDraftAttendanceLevel,
         active: rosterDraftActive,
       });
       toast.success(editingRosterPerson
@@ -500,7 +484,6 @@
       return;
     }
     bulkEditGroup = '';
-    bulkEditAttendanceLevel = '';
     bulkEditActive = null;
     isBulkEditOpen = true;
   }
@@ -508,7 +491,6 @@
   function closeBulkEditPanel() {
     isBulkEditOpen = false;
     bulkEditGroup = '';
-    bulkEditAttendanceLevel = '';
     bulkEditActive = null;
   }
 
@@ -528,7 +510,6 @@
           canonicalName: person.canonicalName,
           pinyin: person.pinyin,
           group: bulkEditGroup || person.group,
-          attendanceLevel: bulkEditAttendanceLevel || person.attendanceLevel,
           active: bulkEditActive !== null ? bulkEditActive : person.active,
         };
 
@@ -650,13 +631,6 @@
             filterPlaceholder: t('筛选分组', 'Filter group'),
           },
           {
-            key: 'attendanceLevel',
-            title: t('出席层级', 'Attendance Level'),
-            width: '90px',
-            filterable: true,
-            filterPlaceholder: t('筛选层级', 'Filter level'),
-          },
-          {
             key: 'active',
             title: t('启用', 'Active'),
             width: '80px',
@@ -677,7 +651,6 @@
           else if (key === 'canonicalName') rosterCanonicalNameFilter = value;
           else if (key === 'pinyin') rosterPinyinFilter = value;
           else if (key === 'group') rosterGroupFilter = value;
-          else if (key === 'attendanceLevel') rosterAttendanceLevelFilter = value;
           else if (key === 'active') rosterActiveFilter = value;
         }}
         emptyMessage={t(
@@ -690,7 +663,6 @@
           rosterDraftCanonicalName = '';
           rosterDraftPinyin = '';
           rosterDraftGroup = '';
-          rosterDraftAttendanceLevel = '';
           rosterDraftActive = true;
           isRosterEditorOpen = true;
         }}
@@ -773,21 +745,6 @@
         </label>
       </div>
 
-      <div class="form-field">
-        <label>
-          <span class="field-label">{t('出席层级', 'Attendance Level')}</span>
-          <input
-            bind:value={rosterDraftAttendanceLevel}
-            type="text"
-            disabled={isBusy}
-            placeholder={t('例如：1, 2, 3', 'e.g., 1, 2, 3')}
-          />
-          <span class="field-hint">
-            {t('1 = 例行，2 = 不常来，3 = 极少来。会议配置可设定包含哪些层级。', '1 = Regular, 2 = Infrequent, 3 = Super infrequent. Meeting profiles define which levels to include.')}
-          </span>
-        </label>
-      </div>
-
       <div class="form-field full-width">
         <label class="checkbox-field">
           <input
@@ -864,21 +821,6 @@
         </label>
       </div>
 
-      <div class="form-field">
-        <label>
-          <span class="field-label">{t('出席层级', 'Attendance Level')}</span>
-          <input
-            bind:value={bulkEditAttendanceLevel}
-            type="text"
-            disabled={isBusy}
-            placeholder={t('留空保持原值', 'Leave blank to keep original')}
-          />
-          <span class="field-hint">
-            {t('1 = 例行，2 = 不常来，3 = 极少来', '1 = Regular, 2 = Infrequent, 3 = Super infrequent')}
-          </span>
-        </label>
-      </div>
-
       <div class="form-field full-width">
         <label>
           <span class="field-label">{t('启用状态', 'Active Status')}</span>
@@ -934,8 +876,8 @@
     <ul class="rule-list">
       <li>
         {t(
-          '支持表头：id、canonicalName/姓名、pinyin/拼音、group/分组、attendanceLevel/出席层级、active/启用、delete/删除。',
-          'Supported headers: id, canonicalName/姓名, pinyin/拼音, group/分组, attendanceLevel/出席层级, active/启用, delete/删除.'
+          '支持表头：id、canonicalName/姓名、pinyin/拼音、group/分组、active/启用、delete/删除。',
+          'Supported headers: id, canonicalName/姓名, pinyin/拼音, group/分组,  active/启用, delete/删除.'
         )}
       </li>
       <li>

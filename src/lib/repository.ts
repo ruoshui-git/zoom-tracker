@@ -101,7 +101,6 @@ export interface ArchiveAnalyticsParticipantSummary {
   personId?: number;
   canonicalName?: string;
   group?: string;
-  attendanceLevel?: string;
   zoomNames: string[];
   sessionCount: number;
   presentCount: number;
@@ -619,7 +618,6 @@ export async function saveRosterPersonEntry(args: {
   canonicalName: string;
   pinyin?: string;
   group?: string;
-  attendanceLevel?: string;
   active: boolean;
 }) {
   const canonicalName = args.canonicalName.trim();
@@ -643,7 +641,6 @@ export async function saveRosterPersonEntry(args: {
         args.pinyin?.trim() ||
         (canonicalName !== existing.canonicalName ? buildPinyin(canonicalName) : existing.pinyin),
       group: args.group?.trim() ?? '',
-      attendanceLevel: args.attendanceLevel?.trim() ?? '',
       active: args.active,
       updatedAt: new Date().toISOString(),
     });
@@ -659,7 +656,6 @@ export async function saveRosterPersonEntry(args: {
       canonicalName,
       pinyin: args.pinyin?.trim() || buildPinyin(canonicalName),
       group: args.group?.trim() ?? '',
-      attendanceLevel: args.attendanceLevel?.trim() ?? '',
       active: args.active,
       createdAt: now,
       updatedAt: now,
@@ -729,7 +725,6 @@ export async function saveMeetingProfileEntry(args: {
   name: string;
   description?: string;
   includedSubgroups: string[];
-  includedAttendanceTiers: string[];
   lateAfterMinutes: number;
   returnWindowMinutes: number;
   meetingIds: string[];
@@ -744,7 +739,6 @@ export async function saveMeetingProfileEntry(args: {
     name: args.name,
     description: args.description,
     includedSubgroups: args.includedSubgroups,
-    includedAttendanceTiers: args.includedAttendanceTiers,
     lateAfterMinutes: args.lateAfterMinutes,
     returnWindowMinutes: args.returnWindowMinutes,
     meetingIds: args.meetingIds,
@@ -1065,7 +1059,6 @@ export async function computeArchiveAnalyticsSummary(
         personId: row.personId,
         canonicalName: row.canonicalName,
         group: row.group,
-        attendanceLevel: row.attendanceLevel,
         zoomNames: [...new Set([...row.zoomNames, row.zoomName])].sort((left, right) =>
           left.localeCompare(right, 'zh-CN')
         ),
@@ -1578,7 +1571,6 @@ export async function createProvisionalPersonAndMatch(args: {
   zoomName: string;
   canonicalName: string;
   group?: string;
-  attendanceLevel?: string;
   notes?: string;
 }) {
   const session = await db.sessions.get(args.sessionId);
@@ -1598,7 +1590,6 @@ export async function createProvisionalPersonAndMatch(args: {
     canonicalName,
     pinyin: buildPinyin(canonicalName),
     group: args.group?.trim() ?? '',
-    attendanceLevel: args.attendanceLevel?.trim() ?? '',
     active: true,
     provisional: true,
     createdAt: now,
@@ -1695,7 +1686,6 @@ function buildSessionSummaryRows(rows: AttendanceRow[]) {
     姓名: row.canonicalName ?? '未匹配',
     Zoom名称: row.zoomNames.join(' / ') || row.zoomName,
     组别: row.group ?? '',
-    出席层级: row.attendanceLevel ?? '',
     角色: row.role ?? '',
     当前状态: getLiveStatusLabel(row.currentStatus),
     当前所在位置: getParticipantLocationLabel(row.currentLocation),
@@ -1757,7 +1747,6 @@ function buildSessionExportArtifacts(
         { key: '姓名', label: '姓名' },
         { key: 'Zoom名称', label: 'Zoom名称' },
         { key: '组别', label: '组别' },
-        { key: '出席层级', label: '出席层级' },
         { key: '角色', label: '角色' },
         { key: '当前状态', label: '当前状态' },
         { key: '当前所在位置', label: '当前所在位置' },

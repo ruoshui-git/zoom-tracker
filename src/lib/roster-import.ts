@@ -16,7 +16,6 @@ type RosterImportColumn =
   | 'canonicalName'
   | 'pinyin'
   | 'group'
-  | 'attendanceLevel'
   | 'active'
   | 'delete';
 
@@ -31,9 +30,6 @@ const HEADER_ALIASES: Record<string, RosterImportColumn> = {
   分组: 'group',
   group: 'group',
   'group/分组': 'group',
-  出席层级: 'attendanceLevel',
-  attendancelevel: 'attendanceLevel',
-  'attendancelevel/出席层级': 'attendanceLevel',
   启用: 'active',
   active: 'active',
   'active/启用': 'active',
@@ -50,7 +46,6 @@ export const ROSTER_EXPORT_COLUMNS: Array<{
   { key: 'canonicalName', label: 'canonicalName/姓名' },
   { key: 'pinyin', label: 'pinyin/拼音' },
   { key: 'group', label: 'group/分组' },
-  { key: 'attendanceLevel', label: 'attendanceLevel/出席层级' },
   { key: 'active', label: 'active/启用' },
   { key: 'delete', label: 'delete/删除' },
 ];
@@ -108,7 +103,6 @@ function hasRecordChanges(before: RosterPerson, after: RosterPerson): boolean {
     before.canonicalName !== after.canonicalName ||
     before.pinyin !== after.pinyin ||
     before.group !== after.group ||
-    before.attendanceLevel !== after.attendanceLevel ||
     before.active !== after.active
   );
 }
@@ -166,7 +160,6 @@ export function previewRosterImport(args: {
     const canonicalName = String(row.canonicalName ?? '').trim();
     const pinyin = String(row.pinyin ?? '').trim();
     const group = String(row.group ?? '').trim();
-    const attendanceLevel = String(row.attendanceLevel ?? '').trim();
 
     if (explicitId === null) {
       changes.push({
@@ -266,7 +259,6 @@ export function previewRosterImport(args: {
             ? buildPinyin(canonicalName)
             : existing.pinyin),
         group: group || existing.group,
-        attendanceLevel: attendanceLevel || existing.attendanceLevel,
         active: activeValue ?? existing.active,
         updatedAt: now,
       };
@@ -363,7 +355,6 @@ export function previewRosterImport(args: {
       canonicalName,
       pinyin: pinyin || buildPinyin(canonicalName),
       group,
-      attendanceLevel,
       active: activeValue ?? true,
       provisional: false,
       createdAt: now,

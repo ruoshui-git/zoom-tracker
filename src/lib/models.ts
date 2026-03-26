@@ -97,7 +97,6 @@ export interface AttendanceRow {
   canonicalName?: string;
   pinyin?: string;
   group?: string;
-  attendanceLevel?: string;
   currentLocation?: ParticipantLocation;
   matchStatus: MatchStatus;
   isExpected: boolean;
@@ -120,7 +119,6 @@ export interface MeetingProfile {
   name: string;
   description?: string;
   includedSubgroups: string[];
-  includedAttendanceTiers: string[];
   lateAfterMinutes: number;
   returnWindowMinutes: number;
   meetingIds: string[];
@@ -136,7 +134,6 @@ export interface RosterPerson {
   canonicalName: string;
   pinyin: string;
   group: string;
-  attendanceLevel: string;
   active: boolean;
   provisional?: boolean;
   createdAt: string;
@@ -195,7 +192,6 @@ export const DEFAULT_PROFILE: MeetingProfile = {
   name: '全部人员',
   description: '未选择专用会议配置时的默认设置',
   includedSubgroups: [],
-  includedAttendanceTiers: [],
   lateAfterMinutes: DEFAULT_LATE_AFTER_MINUTES,
   returnWindowMinutes: DEFAULT_RETURN_WINDOW_MINUTES,
   meetingIds: [],
