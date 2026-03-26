@@ -4,6 +4,7 @@
     AliasMapping,
     AttendanceRow,
     MatchStatus,
+    MeetingProfile,
     RosterPerson,
     SessionEvent,
     SessionRecord,
@@ -19,12 +20,13 @@
   } from '../../lib/session-labels';
   import { buildPinyin } from '../../lib/name-utils';
   import { eventTypeLabels } from '../../lib/event-type-labels';
-  import SessionReconciliationPanel from '../common/SessionReconciliationPanel.svelte';
+  import ChipFilter, { type ChipType, type Chip } from '../common/ChipFilter.svelte';
 
   type LiveSessionDashboardProps = {
     session: SessionRecord;
     rosterPeople: RosterPerson[];
     aliasMappings: AliasMapping[];
+    currentProfile?: MeetingProfile;
     isBusy?: boolean;
     onTakeManualSnapshot: () => Promise<void>;
     onMatch: (zoomName: string, personId: number) => Promise<void>;
@@ -35,19 +37,27 @@
   };
 
   const statusPriority: Record<string, number> = {
-    unmatched: 0,
-    missing: 1,
-    late: 2,
-    leftEarly: 3,
-    returnedAfterLongAbsence: 4,
-    guest: 5,
-    present: 6,
+    missing: 0,
+    late: 1,
+    leftEarly: 2,
+    returnedAfterLongAbsence: 3,
+    present: 4,
+  };
+
+  const statusColors: Record<string, string> = {
+    present: '#e8f5e9',
+    late: '#c8e6c9',
+    returnedAfterLongAbsence: '#c8e6c9',
+    leftEarly: '#ffe0b2',
+    waitingRoom: '#fff9c4',
+    missing: '#ffcdd2',
   };
 
   let {
     session,
     rosterPeople,
     aliasMappings,
+    currentProfile,
     isBusy = false,
     onTakeManualSnapshot,
     onMatch,
@@ -59,7 +69,6 @@
 
   let exportMessage = $state('');
   let isDashboardOpen = $state(true);
-  let isReconciliationOpen = $state(true);
   let isLiveStatusOpen = $state(true);
   let isSnapshotsOpen = $state(false);
   let isEventLogOpen = $state(false);
@@ -73,7 +82,17 @@
 
   // Live status table filter state
   let liveStatusSearch = $state('');
-  let liveStatusFilter = $state<'all' | 'present' | 'missing' | 'late' | 'leftEarly' | 'returnedAfterLongAbsence' | 'unmatched' | 'guest'>('all');
+
+  // Chip filter state
+  let statusFilterActive = $state(true);
+  let groupFilterActive = $state(true);
+  let statusExpanded = $state(true);
+  let groupExpanded = $state(true);
+  let selectedStatuses = $state<string[]>(['present', 'late', 'missing', 'leftEarly', 'returnedAfterLongAbsence']);
+  let selectedGroups = $state<string[]>([]);
+  let statusChipOrder = $state<string[]>(['present', 'late', 'returnedAfterLongAbsence', 'leftEarly', 'missing']);
+  let groupChipOrder = $state<string[]>([]);
+  let pinyinSortAscending = $state(true);
 
   let startTime = $derived(DateTime.fromISO(session.startedAt));
   let endTime = $derived(
@@ -152,29 +171,142 @@
     snapshots: session.manualSnapshots.length,
   }));
 
-  let sortedRows = $derived.by(() =>
-    [...session.derivedRows].sort((left, right) => {
-      const priorityDiff =
-        (statusPriority[left.currentStatus] ?? 99) -
-        (statusPriority[right.currentStatus] ?? 99);
-      if (priorityDiff !== 0) {
-        return priorityDiff;
+  // Get all unique groups from roster people
+  let allGroups = $derived.by(() => {
+    const groups = new Set<string>();
+    for (const person of rosterPeople) {
+      if (person.group) {
+        groups.add(person.group);
+      }
+    }
+    return Array.from(groups).sort((a, b) => a.localeCompare(b, 'zh-CN'));
+  });
+
+  // Initialize group chip order from profile or alphabetically
+  $effect(() => {
+    if (currentProfile?.groupSortOrder && currentProfile.groupSortOrder.length > 0) {
+      // Use profile's defined order first, then undefined groups alphabetically
+      const definedGroups = currentProfile.groupSortOrder;
+      const undefinedGroups = allGroups.filter(g => !definedGroups.includes(g));
+      groupChipOrder = [...definedGroups, ...undefinedGroups];
+    } else if (allGroups.length > 0 && groupChipOrder.length === 0) {
+      groupChipOrder = [...allGroups];
+    }
+  });
+
+  // Auto-select all groups when entering roster mode or groups change
+  $effect(() => {
+    if (isRosterMode && allGroups.length > 0) {
+      // If no groups are selected (bypass state), auto-select all
+      if (selectedGroups.length === 0) {
+        selectedGroups = [...allGroups];
+      }
+    }
+  });
+
+  // Filter rows: only matched rows (exclude unmatched, guest, ambiguous)
+  let matchedRows = $derived.by(() => {
+    return session.derivedRows.filter(row => {
+      // Only show matched rows in roster mode
+      if (isRosterMode && !row.canonicalName) {
+        return false;
+      }
+      // Exclude unmatched, guest, ambiguous
+      if (['unmatched', 'guest', 'ambiguous'].includes(row.matchStatus)) {
+        return false;
+      }
+      return true;
+    });
+  });
+
+  // Sort rows: Status > Group > Name (fixed priority)
+  let sortedRows = $derived.by(() => {
+    const rows = [...matchedRows];
+
+    return rows.sort((left, right) => {
+      // Level 1: Status sort (only if filter is active)
+      if (statusFilterActive) {
+        const leftStatusIndex = statusChipOrder.indexOf(left.currentStatus);
+        const rightStatusIndex = statusChipOrder.indexOf(right.currentStatus);
+        const leftStatusSelected = selectedStatuses.includes(left.currentStatus);
+        const rightStatusSelected = selectedStatuses.includes(right.currentStatus);
+
+        // Selected statuses come first
+        if (leftStatusSelected && !rightStatusSelected) return -1;
+        if (!leftStatusSelected && rightStatusSelected) return 1;
+
+        // Within selected/unselected, use chip order
+        if (leftStatusSelected && rightStatusSelected) {
+          if (leftStatusIndex !== rightStatusIndex) {
+            return leftStatusIndex - rightStatusIndex;
+          }
+        } else if (!leftStatusSelected && !rightStatusSelected) {
+          if (leftStatusIndex !== rightStatusIndex) {
+            return leftStatusIndex - rightStatusIndex;
+          }
+        }
       }
 
-      const leftLabel = left.canonicalName ?? left.zoomName;
-      const rightLabel = right.canonicalName ?? right.zoomName;
-      return leftLabel.localeCompare(rightLabel, 'zh-CN');
-    })
-  );
+      // Level 2: Group sort (only if filter is active and roster mode)
+      if (isRosterMode && groupFilterActive) {
+        const leftGroup = left.group || '';
+        const rightGroup = right.group || '';
+        const leftGroupIndex = groupChipOrder.indexOf(leftGroup);
+        const rightGroupIndex = groupChipOrder.indexOf(rightGroup);
+        const leftGroupSelected = selectedGroups.includes(leftGroup);
+        const rightGroupSelected = selectedGroups.includes(rightGroup);
 
+        // Selected groups come first
+        if (leftGroupSelected && !rightGroupSelected) return -1;
+        if (!leftGroupSelected && rightGroupSelected) return 1;
+
+        // Within selected/unselected, use chip order
+        if (leftGroupSelected && rightGroupSelected) {
+          if (leftGroupIndex !== rightGroupIndex) {
+            return leftGroupIndex - rightGroupIndex;
+          }
+        } else if (!leftGroupSelected && !rightGroupSelected) {
+          if (leftGroupIndex !== rightGroupIndex) {
+            return leftGroupIndex - rightGroupIndex;
+          }
+        }
+      }
+
+      // Level 3: Name (pinyin) - always applies as tertiary sort
+      const leftPinyin = left.pinyin || buildPinyin(left.canonicalName || left.zoomName);
+      const rightPinyin = right.pinyin || buildPinyin(right.canonicalName || right.zoomName);
+      const compare = leftPinyin.localeCompare(rightPinyin, 'zh-CN');
+      return pinyinSortAscending ? compare : -compare;
+    });
+  });
+
+  // Filter rows based on chip selection (deselect = filter out)
   let filteredRows = $derived.by(() => {
     const normalizedSearch = liveStatusSearch.trim().toLowerCase();
     return sortedRows.filter((row) => {
-      // Filter by status
-      if (liveStatusFilter !== 'all' && row.currentStatus !== liveStatusFilter) {
-        return false;
+      // 1. Status filter (if active)
+      if (statusFilterActive) {
+        if (selectedStatuses.length === 0) {
+          return false; // No selection = show nothing
+        }
+        if (!selectedStatuses.includes(row.currentStatus)) {
+          return false; // Deselected = filter out
+        }
       }
-      // Filter by search text (name/pinyin/canonical name)
+      // else: bypass = show all statuses
+
+      // 2. Group filter (if active and roster mode)
+      if (isRosterMode && groupFilterActive) {
+        if (selectedGroups.length === 0) {
+          return false; // No selection = show nothing
+        }
+        if (!selectedGroups.includes(row.group || '')) {
+          return false; // Deselected = filter out
+        }
+      }
+      // else: bypass = show all groups
+
+      // 3. Search filter
       if (normalizedSearch) {
         const zoomNameLower = row.zoomName.toLowerCase();
         const canonicalNameLower = (row.canonicalName ?? '').toLowerCase();
@@ -189,6 +321,7 @@
           return false;
         }
       }
+
       return true;
     });
   });
@@ -343,30 +476,6 @@
     </div>
   {/if}
 
-
-  {#if isRosterMode}
-    <details class="subpanel" bind:open={isReconciliationOpen}>
-      <summary class="generic-summary">
-        <div>
-          <h3>{t('用户名/实名匹配', 'Name Matching')}</h3>
-          <span>{summary.unresolved} {t('条待处理', 'pending item(s)')}</span>
-        </div>
-      </summary>
-
-      <SessionReconciliationPanel
-        {session}
-        {rosterPeople}
-        {aliasMappings}
-        {isBusy}
-        {onMatch}
-        {onMarkGuest}
-        {onCreateProvisional}
-        {onClearDecision}
-        {onSplit}
-      />
-    </details>
-  {/if}
-
   <details class="subpanel" bind:open={isLiveStatusOpen}>
     <summary class="generic-summary">
       <div>
@@ -390,6 +499,69 @@
       </button>
     </summary>
 
+    <div class="chip-filter-section">
+      {#key statusChipOrder} 
+        <ChipFilter
+          title={t('状态筛选', 'Status Filter')}
+          chips={statusChipOrder.map(id => ({
+            id,
+            label: getLiveStatusLabel(id, $uiLanguage),
+            count: matchedRows.filter(r => r.currentStatus === id).length,
+            color: statusColors[id],
+            type: 'status' as const
+          }))}
+          selected={selectedStatuses}
+          isExpanded={statusExpanded}
+          showReset={true}
+          isActive={statusFilterActive}
+          onSelectedChange={(selected) => { selectedStatuses = selected; }}
+          onReorder={(newOrder) => { statusChipOrder = newOrder; }}
+          onSelectAll={() => { selectedStatuses = ['present', 'late', 'missing', 'leftEarly', 'returnedAfterLongAbsence']; }}
+          onInvertOrder={() => { statusChipOrder = [...statusChipOrder].reverse(); }}
+          onIsActiveChange={(active) => { statusFilterActive = active; }}
+          onToggleExpand={() => { statusExpanded = !statusExpanded; }}
+          onReset={() => {
+            statusFilterActive = true;
+            statusExpanded = true;
+            selectedStatuses = ['present', 'late', 'missing', 'leftEarly', 'returnedAfterLongAbsence'];
+            statusChipOrder = ['present', 'late', 'returnedAfterLongAbsence', 'leftEarly', 'missing'];
+          }}
+        />
+      {/key}
+    </div>
+
+    {#if isRosterMode}
+      <div class="chip-filter-section">
+        {#key groupChipOrder}
+          <ChipFilter
+            title={t('分组筛选', 'Group Filter')}
+            chips={groupChipOrder.map(id => ({
+              id,
+              label: id || t('未分组', 'Ungrouped'),
+              count: matchedRows.filter(r => (r.group || '') === id).length,
+              type: 'group' as const
+            }))}
+            selected={selectedGroups}
+            isExpanded={groupExpanded}
+            showReset={true}
+            isActive={groupFilterActive}
+            onSelectedChange={(selected) => { selectedGroups = selected; }}
+            onReorder={(newOrder) => { groupChipOrder = newOrder; }}
+            onSelectAll={() => { selectedGroups = [...allGroups]; }}
+            onInvertOrder={() => { groupChipOrder = [...groupChipOrder].reverse(); }}
+            onIsActiveChange={(active) => { groupFilterActive = active; }}
+            onToggleExpand={() => { groupExpanded = !groupExpanded; }}
+            onReset={() => {
+              groupFilterActive = true;
+              groupExpanded = true;
+              selectedGroups = [...allGroups];
+              groupChipOrder = [...allGroups];
+            }}
+          />
+        {/key}
+      </div>
+    {/if}
+
     <div class="table-filters">
       <input
         type="text"
@@ -397,21 +569,17 @@
         placeholder={t('搜索姓名/拼音...', 'Search by name/pinyin...')}
         bind:value={liveStatusSearch}
       />
-      <select bind:value={liveStatusFilter} class="filter-select">
-        <option value="all">{t('全部状态', 'All Statuses')}</option>
-        <option value="present">{t('在场', 'Present')}</option>
-        <option value="missing">{t('缺席', 'Missing')}</option>
-        <option value="late">{t('迟到', 'Late')}</option>
-        <option value="leftEarly">{t('早退', 'Left Early')}</option>
-        <option value="returnedAfterLongAbsence">{t('返回', 'Returned')}</option>
-        <option value="unmatched">{t('未匹配', 'Unmatched')}</option>
-        <option value="guest">{t('来宾', 'Guest')}</option>
-      </select>
-      <button type="button" class="clear-filters" onclick={() => { liveStatusSearch = ''; liveStatusFilter = 'all'; }}>
-        {t('清除筛选', 'Clear Filters')}
+      <button type="button" class="sort-direction-btn" onclick={() => { pinyinSortAscending = !pinyinSortAscending; }} title={pinyinSortAscending ? t('点击改为降序', 'Click for descending') : t('点击改为升序', 'Click for ascending')}>
+        {pinyinSortAscending ? 'A→Z' : 'Z→A'}
       </button>
+      <button type="button" class="clear-filters" onclick={() => { liveStatusSearch = ''; }}>
+        {t('清除搜索', 'Clear Search')}
+      </button>
+    </div>
+
+    <div class="result-bar">
       <span class="result-count">
-        {filteredRows.length} / {sortedRows.length}
+        {t('显示', 'Showing')} <strong>{filteredRows.length}</strong> / {matchedRows.length} {t('人', 'participants')}
       </span>
     </div>
 
@@ -421,15 +589,15 @@
           <tr>
             {#if isRosterMode}
               <th scope="col">{t('姓名', 'Name')}</th>
+            {:else}
+              <th scope="col">{t('Zoom 名称', 'Zoom Name')}</th>
             {/if}
-            <th scope="col">{t('Zoom 名称', 'Zoom Name')}</th>
             <th scope="col">{t('状态', 'Status')}</th>
             {#if isRosterMode}
-              <th scope="col">{t('匹配', 'Match')}</th>
-            {/if}
-            <th scope="col">{t('位置', 'Location')}</th>
-            {#if isRosterMode}
+              <th scope="col">{t('位置', 'Location')}</th>
               <th scope="col">{t('组别', 'Group')}</th>
+            {:else}
+              <th scope="col">{t('位置', 'Location')}</th>
             {/if}
             <th scope="col">{t('首次进入', 'First Join')}</th>
             <th scope="col">{t('最后进入/退出', 'Last Entry/Exit')}</th>
@@ -438,7 +606,7 @@
         </thead>
         <tbody>
           {#each filteredRows as row}
-            <tr class={`status-${row.currentStatus}`}>
+            <tr class={`status-${row.currentStatus}`} style="background-color: {statusColors[row.currentStatus] || 'white'};">
               {#if isRosterMode}
                 <td>
                   <strong>{row.canonicalName ?? t('未匹配', 'Unmatched')}</strong>
@@ -446,12 +614,12 @@
                     <div class="row-note">{t('疑似共用账号名', 'Possible Shared Account Name')}</div>
                   {/if}
                 </td>
+              {:else}
+                <td>
+                  <strong>{formatZoomName(row)}</strong>
+                </td>
               {/if}
-              <td>{formatZoomName(row)}</td>
               <td>{getLiveStatusLabel(row.currentStatus, $uiLanguage)}</td>
-              {#if isRosterMode}
-                <td>{getMatchStatusLabel(row.matchStatus, $uiLanguage)}</td>
-              {/if}
               <td>{getParticipantLocationLabel(row.currentLocation, $uiLanguage)}</td>
               {#if isRosterMode}
                 <td>{row.group ?? ''}</td>
@@ -858,10 +1026,64 @@
     align-items: center;
   }
 
+  .chip-filter-section {
+    margin: 0.75rem 0;
+    padding: 0.75rem;
+    background: #ffffff;
+    border: 1px solid #e5e7eb;
+    border-radius: 10px;
+  }
+
+  .result-bar {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    margin: 0.5rem 0;
+    padding: 0.5rem 0.75rem;
+    background: #f6f8fa;
+    border-radius: 8px;
+  }
+
   .result-count {
+    font-size: 1rem;
+    color: #24292f;
+    font-weight: 500;
+  }
+
+  .result-count strong {
+    font-size: 1.1rem;
+    color: #0969da;
+    margin: 0 0.25rem;
+  }
+
+  .table-filters {
+    display: flex;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    margin: 0.75rem 0;
+    padding: 0.75rem;
+    background: #ffffff;
+    border: 1px solid #e5e7eb;
+    border-radius: 10px;
+    color: #1f2937;
+    align-items: center;
+  }
+
+  .sort-direction-btn {
+    padding: 0.4rem 0.6rem;
     font-size: 0.85rem;
-    color: #667085;
-    margin-left: auto;
+    border: 1px solid #d0d7de;
+    border-radius: 6px;
+    background: #f6f8fa;
+    color: #24292f;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    white-space: nowrap;
+  }
+
+  .sort-direction-btn:hover {
+    background: #eef1f4;
+    border-color: #a3a9b0;
   }
 
   .search-input {

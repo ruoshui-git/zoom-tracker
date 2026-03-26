@@ -73,6 +73,7 @@
   let draftTopicKeywords = $state('');
   let draftSpecialParticipants = $state('');
   let draftBlacklist = $state('');
+  let draftGroupSortOrder = $state('');
   let draftActive = $state(true);
 
   function t(zh: string, en: string) {
@@ -110,6 +111,7 @@
     draftTopicKeywords = '';
     draftSpecialParticipants = '';
     draftBlacklist = '';
+    draftGroupSortOrder = '';
     draftActive = true;
     profileFormError = '';
     profileFieldErrors = {};
@@ -128,6 +130,7 @@
     draftTopicKeywords = profile.topicKeywords.join(', ');
     draftSpecialParticipants = profile.specialParticipants.join(', ');
     draftBlacklist = profile.blacklist.join(', ');
+    draftGroupSortOrder = (profile.groupSortOrder || []).join('\n');
     draftActive = profile.active;
     isEditorOpen = true;
   }
@@ -144,6 +147,7 @@
     draftTopicKeywords = '';
     draftSpecialParticipants = '';
     draftBlacklist = '';
+    draftGroupSortOrder = '';
     draftActive = true;
     isEditorOpen = true;
   }
@@ -199,6 +203,7 @@
         topicKeywords: parseCommaSeparated(draftTopicKeywords),
         specialParticipants: parseCommaSeparated(draftSpecialParticipants),
         blacklist: parseCommaSeparated(draftBlacklist),
+        groupSortOrder: draftGroupSortOrder.split('\n').map(s => s.trim()).filter(s => s.length > 0),
         active: draftActive,
       });
 
@@ -735,6 +740,18 @@
             disabled={isBusy}
             placeholder={t('用逗号分隔的姓名，这些人将被自动移入等候室（可选）', 'Comma-separated names to auto-move to waiting room (optional)')}
           />
+        </label>
+      </div>
+
+      <div class="form-field full-width">
+        <label>
+          <span class="field-label">{t('分组排序顺序', 'Group Sort Order')}</span>
+          <textarea
+            bind:value={draftGroupSortOrder}
+            rows="5"
+            disabled={isBusy}
+            placeholder={t('每行一个分组名称，按期望的排序顺序排列（可选）&#10;例如：&#10;美国 - 加州&#10;美国 - 纽约&#10;加拿大 - 多伦多', 'One group name per line, in desired sort order (optional)&#10;e.g.:&#10;US - California&#10;US - New York&#10;Canada - Toronto')}
+          ></textarea>
         </label>
       </div>
 

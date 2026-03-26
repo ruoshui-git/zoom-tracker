@@ -459,6 +459,7 @@ This repo has a Dexie-centered live dashboard + archive workflow for Chinese-spe
 
 **Reusable Components:**
 - **DataTable** (`src/components/common/DataTable.svelte`): Reusable table with bulk selection, multi-column filtering, clickable rows, height-limited scrolling, built-in "+" Add button, and auto-checkbox display for booleans. Use for all data tables.
+- **ChipFilter** (`src/components/common/ChipFilter.svelte`): Draggable chip-based filter component with dnd-kit integration. Features expandable/collapsible sections, Active/Bypass toggle, custom cursor-following tooltip with debounce, and bilingual support. Used for status and group filtering in LiveSessionDashboard.
 - **Toast** (`src/components/common/Toast.svelte` + `src/stores/toast.ts`): Global notification system. Use `toast.success()`, `toast.error()`, `toast.info()`, `toast.warning()` for all user feedback. Auto-dismisses after 5s, pauses on hover, shows progress bar.
 - **SlideOverPanel** (`src/components/common/SlideOverPanel.svelte`): Slide-in panel for forms and details. Use for edit forms, import flows, and detail views.
 - **ConfirmDialog** (`src/components/common/ConfirmDialog.svelte`): Confirmation dialog for destructive actions.
@@ -469,6 +470,7 @@ This repo has a Dexie-centered live dashboard + archive workflow for Chinese-spe
 - `src/lib/repository.ts`: Database operations and queries (includes `saveRosterPersonEntry` with create/update support)
 - `src/lib/dexie-sync.ts`: Sync serialization/deserialization helpers
 - `src/lib/name-utils.ts`: Name utilities including `buildPinyin` for auto-generating pinyin
+- `src/components/common/ChipFilter.svelte`: Draggable chip filter component with dnd-kit integration
 - `src/components/meeting/SpecialParticipantsPanel.svelte`: Live meeting admin controls
 - `src/components/meeting/RaiseHandPanel.svelte`: Raise hand tracking component
 - `src/stores/toast.ts`: Global toast notification store

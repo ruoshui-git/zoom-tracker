@@ -40,6 +40,7 @@
   import Loading from './Loading.svelte';
   import MeetingOperationsWorkspace from './MeetingOperationsWorkspace.svelte';
   import RaiseHandPanel from './RaiseHandPanel.svelte';
+  import SessionReconciliationPanel from '../common/SessionReconciliationPanel.svelte';
   import SpecialParticipantsPanel from './SpecialParticipantsPanel.svelte';
 
   type MeetingContextLike = {
@@ -1216,6 +1217,11 @@
         session={$activeSession}
         rosterPeople={$rosterPeople ?? []}
         aliasMappings={$aliasMappings ?? []}
+        currentProfile={
+          $activeSession?.selectedProfileId
+            ? ($meetingProfiles ?? []).find((p) => p.id === $activeSession?.selectedProfileId)
+            : undefined
+        }
         {isBusy}
         onTakeManualSnapshot={takeManualSnapshot}
         onMatch={applyManualMatch}
@@ -1278,6 +1284,18 @@
             onRequestVideoExceptSP={requestVideoExceptSP}
             onMoveBlacklistToWaitingRoom={moveBlacklistToWaitingRoom}
             onRemoveBlacklist={removeBlacklist}
+          />
+
+          <SessionReconciliationPanel
+            session={$activeSession}
+            rosterPeople={$rosterPeople ?? []}
+            aliasMappings={$aliasMappings ?? []}
+            {isBusy}
+            onMatch={applyManualMatch}
+            onMarkGuest={markAsGuest}
+            onCreateProvisional={createProvisionalPerson}
+            onClearDecision={clearDecision}
+            onSplit={splitDecision}
           />
 
           <RaiseHandPanel

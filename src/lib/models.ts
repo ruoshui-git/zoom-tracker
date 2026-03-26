@@ -127,6 +127,7 @@ export interface MeetingProfile {
   topicKeywords: string[];
   specialParticipants: string[];
   blacklist: string[];
+  groupSortOrder?: string[];  // Optional ordered list of group names/patterns for sorting
   active: boolean;
 }
 
@@ -201,6 +202,7 @@ export const DEFAULT_PROFILE: MeetingProfile = {
   topicKeywords: [],
   specialParticipants: [],
   blacklist: [],
+  groupSortOrder: [],
   active: true,
 };
 

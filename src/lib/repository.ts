@@ -736,6 +736,7 @@ export async function saveMeetingProfileEntry(args: {
   topicKeywords: string[];
   specialParticipants: string[];
   blacklist: string[];
+  groupSortOrder?: string[];
   active: boolean;
 }) {
   await db.meetingProfiles.put({
@@ -750,6 +751,7 @@ export async function saveMeetingProfileEntry(args: {
     topicKeywords: args.topicKeywords,
     specialParticipants: args.specialParticipants,
     blacklist: args.blacklist,
+    groupSortOrder: args.groupSortOrder,
     active: args.active,
   });
 

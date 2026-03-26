@@ -37,6 +37,8 @@
     "vitest": "^4.1.1"
   },
   "dependencies": {
+    "@dnd-kit/helpers": "^0.3.2",
+    "@dnd-kit/svelte": "^0.3.2",
     "@zoom/appssdk": "^0.16.37",
     "debug": "^4.3.4",
     "dexie": "4.0.1-beta.1",
