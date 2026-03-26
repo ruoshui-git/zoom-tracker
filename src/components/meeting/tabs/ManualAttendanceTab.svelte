@@ -1,0 +1,275 @@
+<script lang="ts">
+  import { DateTime } from 'luxon';
+  import type { MatchStatus, SnapshotParticipant } from '../../../lib/models';
+  import { activeSessionQuery } from '../../../lib/repository';
+  import { pickText, uiLanguage } from '../../../lib/i18n';
+  import {
+    getMatchStatusLabel,
+    getParticipantLocationLabel,
+  } from '../../../lib/session-labels';
+  import { takeManualSnapshotAction } from '../meeting-runtime';
+
+  const activeSession = activeSessionQuery;
+
+  let isBusy = $state(false);
+  let expandedSnapshotId = $state<string | null>(null);
+  let previousSnapshotCount = $state(0);
+  let previousLatestSnapshotId = $state<string | null>(null);
+
+  function t(zh: string, en: string) {
+    return pickText($uiLanguage, zh, en);
+  }
+
+  let session = $derived($activeSession);
+  let sortedSnapshots = $derived.by(() =>
+    [...(session?.manualSnapshots ?? [])].sort((left, right) =>
+      right.timestamp.localeCompare(left.timestamp)
+    )
+  );
+
+  function formatSnapshotParticipant(participant: SnapshotParticipant) {
+    return participant.matchedCanonicalName
+      ? participant.matchedCanonicalName : participant.screenName;
+  }
+
+  function getSnapshotMatchLabel(participant: SnapshotParticipant) {
+    return getMatchStatusLabel(participant.matchStatus as MatchStatus, $uiLanguage);
+  }
+
+  function formatSnapshotTime(value: string) {
+    return DateTime.fromISO(value).toFormat('yyyy-LL-dd HH:mm:ss');
+  }
+
+  function handleSnapshotToggle(snapshotId: string, isOpen: boolean) {
+    expandedSnapshotId = isOpen
+      ? snapshotId
+      : expandedSnapshotId === snapshotId
+        ? null
+        : expandedSnapshotId;
+  }
+
+  $effect(() => {
+    const latestSnapshotId = session?.manualSnapshots.at(-1)?.id ?? null;
+    const snapshotCount = session?.manualSnapshots.length ?? 0;
+
+    if (
+      snapshotCount > previousSnapshotCount ||
+      (latestSnapshotId && latestSnapshotId !== previousLatestSnapshotId)
+    ) {
+      expandedSnapshotId = latestSnapshotId;
+    }
+
+    previousSnapshotCount = snapshotCount;
+    previousLatestSnapshotId = latestSnapshotId;
+  });
+
+  async function handleTakeManualSnapshot() {
+    isBusy = true;
+    try {
+      await takeManualSnapshotAction();
+    } catch (error) {
+      console.error(error);
+    } finally {
+      isBusy = false;
+    }
+  }
+</script>
+
+{#if session}
+  <section class="panel-shell">
+    <div class="panel-header">
+      <div>
+        <h2>{t('手动考勤', 'Manual Attendance')}</h2>
+        <!-- <p>{t('用于捕捉和回看手动考勤记录。', 'Capture and review manual attendance records.')}</p> -->
+      </div>
+      <button type="button" onclick={handleTakeManualSnapshot} disabled={isBusy}>
+        {t('捕捉当前名单', 'Capture Attendance')}
+      </button>
+    </div>
+
+    {#if sortedSnapshots.length > 0}
+      <div class="snapshot-list">
+        {#each sortedSnapshots as snapshot}
+          <details
+            class="snapshot-item"
+            open={expandedSnapshotId === snapshot.id}
+            ontoggle={(event) =>
+              handleSnapshotToggle(snapshot.id, (event.currentTarget as HTMLDetailsElement).open)}
+          >
+            <summary class="snapshot-summary">
+              <div>
+                <strong>{formatSnapshotTime(snapshot.timestamp)}</strong>
+                <span>{t('共', 'Total')} {snapshot.participants.length} {t('人', 'participants')}</span>
+              </div>
+            </summary>
+
+            <div class="snapshot-table-shell">
+              <div class="snapshot-table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th scope="col">{t('序号', 'Index')}</th>
+                      <th scope="col">{t('姓名', 'Name')}</th>
+                      <th scope="col">{t('位置', 'Location')}</th>
+                      <!-- <th scope="col">{t('匹配状态', 'Match Status')}</th> -->
+                      <!-- <th scope="col">{t('参与者 ID', 'Participant ID')}</th> -->
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {#each snapshot.participants as participant, index}
+                      <tr>
+                        <td>{index + 1}</td>
+                        <td>{formatSnapshotParticipant(participant)}</td>
+                        <td>{getParticipantLocationLabel(participant.location, $uiLanguage)}</td>
+                        <!-- <td>{getSnapshotMatchLabel(participant)}</td> -->
+                        <!-- <td>{participant.participantUUID}</td> -->
+                      </tr>
+                    {/each}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </details>
+        {/each}
+      </div>
+    {:else}
+      <p class="empty-note">{t('暂无手动考勤记录。', 'No manual attendance records yet.')}</p>
+    {/if}
+  </section>
+{:else}
+  <div class="empty-state">
+    <p>{t('当前还没有正在进行的会议记录。', 'There is no active meeting record yet.')}</p>
+  </div>
+{/if}
+
+<style>
+  .panel-shell {
+    margin-top: 1rem;
+    padding: 1rem;
+    border: 1px solid #d1d9e6;
+    border-radius: 18px;
+    background: #fffdf7;
+    color: #1f2937;
+  }
+
+  .panel-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+  }
+
+  .panel-header h2 {
+    margin: 0;
+  }
+
+  .snapshot-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    margin: 1rem 0 0;
+  }
+
+  .snapshot-item {
+    border-radius: 12px;
+    background: #ffffff;
+    border: 1px solid #e6dcc8;
+    color: #1f2937;
+  }
+
+  .snapshot-item summary {
+    cursor: pointer;
+    list-style: none;
+  }
+
+  .snapshot-item summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .snapshot-item > summary::after {
+    content: '▸';
+    color: #667085;
+    font-size: 1.5rem;
+    transition: transform 0.16s ease;
+  }
+
+  .snapshot-item[open] > summary::after {
+    transform: rotate(90deg);
+  }
+
+  .snapshot-summary {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 1rem;
+    padding: 0.75rem;
+  }
+
+  .snapshot-summary div {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+  }
+
+  .snapshot-summary strong,
+  .snapshot-summary span {
+    margin: 0;
+  }
+
+  .snapshot-table-shell {
+    padding: 0 0.75rem 0.75rem;
+  }
+
+  .snapshot-table-wrap {
+    max-height: 20rem;
+    overflow: auto;
+    border: 1px solid #e5e7eb;
+    border-radius: 10px;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    background: #ffffff;
+  }
+
+  th,
+  td {
+    border: 1px solid #e5e7eb;
+    padding: 0.55rem;
+    vertical-align: top;
+  }
+
+  th {
+    background: #f8fafc;
+  }
+
+  button {
+    padding: 0.4rem 0.8rem;
+    border: 1px solid #d0d7de;
+    border-radius: 6px;
+    background: #f6f8fa;
+    color: #1f2937;
+    font-size: 0.9rem;
+    cursor: pointer;
+  }
+
+  button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+
+  .empty-note,
+  .empty-state {
+    padding: 1rem;
+    color: #667085;
+  }
+
+  .empty-state {
+    margin-top: 1rem;
+    border-radius: 12px;
+    border: 1px dashed #d6dfeb;
+    background: #ffffff;
+  }
+</style>

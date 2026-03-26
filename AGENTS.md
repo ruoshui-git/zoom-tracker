@@ -53,6 +53,8 @@ The app has been migrated from a legacy localStorage-based tracker to a modern D
 - Real-time participant change detection with debouncing
 - Duplicate name detection and warnings
 - Session lifecycle management (start, append events, finalize, mark for export)
+- **Tab-based Meeting UI** using `svelte-spa-router` with dedicated tabs for Current Status, Manual Attendance, Entry/Exit Log, Operations, and Raise Hand Tracking
+- **Meeting runtime helper layer** so tab components can call Zoom SDK / repository actions directly without prop-drilling from `Meeting.svelte`
 
 ### Main Client Features
 - Archive browsing with ISO date/time search and session detail views
@@ -159,13 +161,20 @@ The product should be organized around four surfaces:
 - Svelte + TypeScript frontend with Svelte 5 runes (`$state`, `$derived`, `$effect`)
 - Zoom App SDK integration in [src/App.svelte](src/App.svelte)
 - Meeting view in [src/components/meeting/Meeting.svelte](src/components/meeting/Meeting.svelte)
-- Dedicated live meeting dashboard in [src/components/meeting/LiveSessionDashboard.svelte](src/components/meeting/LiveSessionDashboard.svelte)
+- Meeting tab router in [src/components/meeting/MeetingTabsRouter.svelte](src/components/meeting/MeetingTabsRouter.svelte)
+- Meeting runtime/action bridge in [src/components/meeting/meeting-runtime.ts](src/components/meeting/meeting-runtime.ts)
+- Meeting tabs in `src/components/meeting/tabs/`:
+  - Status: `AttendanceLiveTab.svelte`
+  - Manual snapshots: `ManualAttendanceTab.svelte`
+  - Event log: `EntryExitLogTab.svelte`
+  - Operations: `OperationsTab.svelte`
+  - Raise hand: `RaiseHandTab.svelte`
 - Main client archive view in [src/components/mainClient/Client.svelte](src/components/mainClient/Client.svelte)
 - Dexie DB in [src/database/db.ts](src/database/db.ts)
 - Shared session/archive logic in [src/lib/repository.ts](src/lib/repository.ts) and [src/lib/session-engine.ts](src/lib/session-engine.ts)
 - Chinese session labels in [src/lib/session-labels.ts](src/lib/session-labels.ts)
 - [src/stores/zoom.ts](src/stores/zoom.ts) holds `userRole`
-- Manual snapshots handled in [src/components/meeting/Meeting.svelte](src/components/meeting/Meeting.svelte)
+- Manual snapshots handled in [src/components/meeting/tabs/ManualAttendanceTab.svelte](src/components/meeting/tabs/ManualAttendanceTab.svelte)
 - Active-speaker timeline removed from core product
 - **Config workspaces**:
   - Roster management: [src/components/mainClient/ConfigWorkspace.svelte](src/components/mainClient/ConfigWorkspace.svelte)
@@ -462,6 +471,7 @@ This repo has a Dexie-centered live dashboard + archive workflow for Chinese-spe
 - **SlideOverPanel** (`src/components/common/SlideOverPanel.svelte`): Slide-in panel for forms and details. Use for edit forms, import flows, and detail views.
 - **ConfirmDialog** (`src/components/common/ConfirmDialog.svelte`): Confirmation dialog for destructive actions.
 - **RaiseHandPanel** (`src/components/meeting/RaiseHandPanel.svelte`): Standalone raise hand tracking with 3 sections (current hands, history with search, captured snapshots). Uses `receivedAt` + sequence for stable event ordering.
+- **Meeting runtime helper** (`src/components/meeting/meeting-runtime.ts`): Central bridge for Meeting-tab actions that need Zoom SDK access plus repository writes. Tabs import this directly instead of receiving action props from `Meeting.svelte`.
 
 **Key Files:**
 - `src/lib/models.ts`: TypeScript interfaces for all data models (includes `RaiseHandEntry`, `RaiseHandCapture`)

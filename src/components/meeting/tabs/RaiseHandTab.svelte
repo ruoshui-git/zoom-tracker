@@ -1,0 +1,75 @@
+<script lang="ts">
+  import { activeSessionQuery } from '../../../lib/repository';
+  import { pickText, uiLanguage } from '../../../lib/i18n';
+  import RaiseHandPanel from '../RaiseHandPanel.svelte';
+  import { captureRaiseHandListAction } from '../meeting-runtime';
+
+  const activeSession = activeSessionQuery;
+
+  let isBusy = $state(false);
+
+  function t(zh: string, en: string) {
+    return pickText($uiLanguage, zh, en);
+  }
+
+  let session = $derived($activeSession);
+
+  async function handleCapture() {
+    isBusy = true;
+    try {
+      await captureRaiseHandListAction();
+    } catch (error) {
+      console.error(error);
+    } finally {
+      isBusy = false;
+    }
+  }
+</script>
+
+{#if session}
+  <section class="panel-shell">
+    <div class="panel-header">
+      <div>
+        <h2>{t('举手跟踪', 'Raise Hand Tracking')}</h2>
+        <p>{t('查看当前举手、历史记录和已捕捉列表。', 'Monitor active hands, history, and captured lists.')}</p>
+      </div>
+    </div>
+
+    <RaiseHandPanel
+      raiseHandEntries={session.raiseHandEntries ?? []}
+      raiseHandCaptures={session.raiseHandCaptures ?? []}
+      participants={session.latestRoster ?? []}
+      {isBusy}
+      onCapture={handleCapture}
+    />
+  </section>
+{:else}
+  <div class="empty-state">
+    <p>{t('当前还没有正在进行的会议记录。', 'There is no active meeting record yet.')}</p>
+  </div>
+{/if}
+
+<style>
+  .panel-shell {
+    margin-top: 1rem;
+    padding: 1rem;
+    border: 1px solid #d1d9e6;
+    border-radius: 18px;
+    background: #fffdf7;
+    color: #1f2937;
+  }
+
+  .panel-header h2,
+  .panel-header p {
+    margin: 0;
+  }
+
+  .empty-state {
+    margin-top: 1rem;
+    padding: 1rem;
+    border-radius: 12px;
+    border: 1px dashed #d6dfeb;
+    background: #ffffff;
+    color: #475467;
+  }
+</style>

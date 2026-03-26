@@ -1,0 +1,461 @@
+import zoomSdk from '@zoom/appssdk';
+import { toast } from '../../stores/toast';
+import type {
+  MeetingProfile,
+  SessionMode,
+  SessionRecord,
+  ZoomParticipantRecord,
+} from '../../lib/models';
+import { buildPinyin } from '../../lib/name-utils';
+import {
+  captureManualSnapshot,
+  captureRaiseHandList,
+  clearSessionReconciliation,
+  createProvisionalPersonAndMatch,
+  finalizeSession,
+  markSessionZoomNameAsGuest,
+  matchSessionZoomName,
+  replaceLatestRoster,
+  setSessionMode,
+  setSessionProfile,
+  splitSessionZoomName,
+} from '../../lib/repository';
+
+type MeetingRuntimeContext = {
+  getCurrentSessionId: () => number | null;
+  getActiveSession: () => SessionRecord | undefined;
+  getMeetingProfiles: () => MeetingProfile[];
+  getCurrentParticipants: () => Promise<ZoomParticipantRecord[]>;
+  getCurrentUserUUID: () => Promise<string | null>;
+  hasRosterLoaded: () => boolean;
+  flushPendingEvents: () => Promise<void>;
+  onSessionEnded: () => void;
+};
+
+let runtimeContext: MeetingRuntimeContext | null = null;
+
+function t(zh: string, _en: string) {
+  return zh;
+}
+
+function requireRuntime() {
+  if (!runtimeContext) {
+    throw new Error('Meeting runtime is not ready yet.');
+  }
+
+  return runtimeContext;
+}
+
+function requireSessionId() {
+  const runtime = requireRuntime();
+  const sessionId = runtime.getCurrentSessionId();
+  if (!sessionId) {
+    throw new Error('当前还没有正在进行的会议记录。');
+  }
+
+  return sessionId;
+}
+
+function getCurrentProfile(session?: SessionRecord) {
+  const runtime = requireRuntime();
+  if (!session?.selectedProfileId) {
+    return undefined;
+  }
+
+  return runtime
+    .getMeetingProfiles()
+    .find((profile) => profile.id === session.selectedProfileId);
+}
+
+function getActionableParticipants(args: {
+  participants: ZoomParticipantRecord[];
+  specialNames?: string[];
+  blacklist?: string[];
+  currentUserUUID?: string | null;
+}) {
+  const specialNames = args.specialNames ?? [];
+  const blacklist = args.blacklist ?? [];
+  return args.participants.filter((participant) => {
+    const isSpecial = specialNames.some((name) =>
+      participant.screenName.includes(name)
+    );
+    const isBlacklisted = blacklist.some((name) =>
+      participant.screenName.includes(name)
+    );
+    const isMyself =
+      Boolean(args.currentUserUUID) &&
+      participant.participantUUID === args.currentUserUUID;
+    return (
+      !isSpecial &&
+      !isBlacklisted &&
+      !isMyself &&
+      participant.location === 'meeting'
+    );
+  });
+}
+
+export function registerMeetingRuntime(context: MeetingRuntimeContext) {
+  runtimeContext = context;
+}
+
+export function clearMeetingRuntime() {
+  runtimeContext = null;
+}
+
+export function mapMeetingParticipant(
+  participant: {
+    participantUUID?: string;
+    screenName?: string;
+    role?: string;
+  },
+  location: ZoomParticipantRecord['location']
+): ZoomParticipantRecord {
+  const screenName = participant.screenName?.trim() || t('未命名用户', 'Unnamed User');
+  return {
+    participantUUID:
+      participant.participantUUID?.trim() ||
+      `${location}-${screenName}-${Math.random().toString(36).slice(2, 8)}`,
+    screenName,
+    screenNamePinyin: buildPinyin(screenName),
+    role: participant.role ?? '',
+    location,
+  };
+}
+
+export function sortMeetingParticipants(
+  left: ZoomParticipantRecord,
+  right: ZoomParticipantRecord
+) {
+  if (left.location !== right.location) {
+    return left.location === 'meeting' ? -1 : 1;
+  }
+
+  return left.screenNamePinyin.localeCompare(right.screenNamePinyin, 'zh-CN');
+}
+
+export async function getCurrentMeetingParticipants(): Promise<
+  ZoomParticipantRecord[]
+> {
+  const [meetingParticipants, waitingRoomParticipants] = await Promise.all([
+    zoomSdk.getMeetingParticipants(),
+    zoomSdk.getWaitingRoomParticipants(),
+  ]);
+
+  return meetingParticipants.participants
+    .map((participant) => mapMeetingParticipant(participant, 'meeting'))
+    .concat(
+      waitingRoomParticipants.participants.map((participant) =>
+        mapMeetingParticipant(participant, 'waiting-room')
+      )
+    )
+    .sort(sortMeetingParticipants);
+}
+
+export async function getCurrentMeetingUserUUID(): Promise<string | null> {
+  try {
+    const userContext = await zoomSdk.getUserContext();
+    return userContext.participantUUID || null;
+  } catch (error) {
+    console.error('Failed to get current user UUID:', error);
+    return null;
+  }
+}
+
+export async function refreshLatestRosterAction() {
+  const runtime = requireRuntime();
+  const sessionId = requireSessionId();
+
+  await runtime.flushPendingEvents();
+  const participants = await runtime.getCurrentParticipants();
+  await replaceLatestRoster(sessionId, participants);
+  await checkAndHandleBlacklistAction();
+
+  toast.success(
+    `已刷新当前名单，共 ${participants.length} 人。`
+  );
+}
+
+export async function takeManualSnapshotAction() {
+  const runtime = requireRuntime();
+  const sessionId = requireSessionId();
+
+  await runtime.flushPendingEvents();
+  const participants = await runtime.getCurrentParticipants();
+  const snapshot = await captureManualSnapshot(sessionId, participants);
+
+  toast.success(
+    `已记录手动考勤名单：${snapshot.timestamp}，共 ${snapshot.participants.length} 人。`
+  );
+}
+
+export async function changeModeAction(mode: SessionMode) {
+  const runtime = requireRuntime();
+  const sessionId = requireSessionId();
+
+  if (mode === 'roster' && !runtime.hasRosterLoaded()) {
+    throw new Error('当前尚未导入花名册，不能切换到花名册模式。');
+  }
+
+  await setSessionMode(sessionId, mode);
+  toast.success(
+    mode === 'roster' ? '已切换到花名册模式。' : '已切换到通用模式。'
+  );
+}
+
+export async function changeProfileAction(profileId: string) {
+  const sessionId = requireSessionId();
+  await setSessionProfile(sessionId, profileId || undefined);
+  toast.success(profileId ? '已更新会议配置。' : '已清除会议配置。');
+}
+
+export async function endCurrentSessionAction() {
+  const runtime = requireRuntime();
+  const sessionId = requireSessionId();
+
+  await runtime.flushPendingEvents();
+  await finalizeSession(sessionId);
+  runtime.onSessionEnded();
+  toast.success('已结束当前会议记录，并标记为待下载。');
+}
+
+export async function matchSessionZoomNameAction(
+  zoomName: string,
+  personId: number
+) {
+  const sessionId = requireSessionId();
+  await matchSessionZoomName({
+    sessionId,
+    zoomName,
+    personId,
+  });
+}
+
+export async function markSessionZoomNameAsGuestAction(zoomName: string) {
+  const sessionId = requireSessionId();
+  await markSessionZoomNameAsGuest({
+    sessionId,
+    zoomName,
+  });
+}
+
+export async function createProvisionalPersonAndMatchAction(
+  zoomName: string,
+  canonicalName: string
+) {
+  const sessionId = requireSessionId();
+  await createProvisionalPersonAndMatch({
+    sessionId,
+    zoomName,
+    canonicalName,
+  });
+}
+
+export async function clearSessionReconciliationAction(zoomName: string) {
+  const sessionId = requireSessionId();
+  await clearSessionReconciliation({
+    sessionId,
+    zoomName,
+  });
+}
+
+export async function splitSessionZoomNameAction(
+  zoomName: string,
+  personIds: number[]
+) {
+  const sessionId = requireSessionId();
+  await splitSessionZoomName({
+    sessionId,
+    zoomName,
+    personIds,
+  });
+}
+
+export async function captureRaiseHandListAction() {
+  const runtime = requireRuntime();
+  const sessionId = requireSessionId();
+  const session = runtime.getActiveSession();
+
+  await captureRaiseHandList(sessionId, session?.raiseHandEntries ?? []);
+  toast.success('已捕捉举手列表。');
+}
+
+export async function checkAndHandleBlacklistAction() {
+  const runtime = requireRuntime();
+  const session = runtime.getActiveSession();
+  const profile = getCurrentProfile(session);
+  const blacklist = profile?.blacklist || [];
+  if (blacklist.length === 0) {
+    return 0;
+  }
+
+  const myUUID = await runtime.getCurrentUserUUID();
+  let movedCount = 0;
+  for (const participant of session?.latestRoster ?? []) {
+    const isBlacklisted = blacklist.some((name) =>
+      participant.screenName.includes(name)
+    );
+    const isMyself =
+      Boolean(myUUID) && participant.participantUUID === myUUID;
+
+    if (isBlacklisted && !isMyself && participant.location === 'meeting') {
+      try {
+        await zoomSdk.putParticipantToWaitingRoom({
+          participantUUID: participant.participantUUID,
+        });
+        movedCount += 1;
+      } catch (error) {
+        console.error(
+          `Failed to handle blacklisted participant ${participant.screenName}:`,
+          error
+        );
+      }
+    }
+  }
+
+  return movedCount;
+}
+
+export async function muteAllExceptSpecialParticipantsAction() {
+  const runtime = requireRuntime();
+  const session = runtime.getActiveSession();
+  const profile = getCurrentProfile(session);
+  const participants = session?.latestRoster || [];
+  const myUUID = await runtime.getCurrentUserUUID();
+
+  const participantUUIDs = getActionableParticipants({
+    participants,
+    specialNames: profile?.specialParticipants,
+    blacklist: profile?.blacklist,
+    currentUserUUID: myUUID,
+  }).map((participant) => participant.participantUUID);
+
+  if (participantUUIDs.length > 0) {
+    await zoomSdk.toggleParticipantMediaAudio({
+      participantUUIDs,
+      audio: false,
+    });
+  }
+
+  toast.success('已静音所有普通参与者。');
+}
+
+export async function requestVideoExceptSpecialParticipantsAction() {
+  const runtime = requireRuntime();
+  const session = runtime.getActiveSession();
+  const profile = getCurrentProfile(session);
+  const participants = session?.latestRoster || [];
+  const myUUID = await runtime.getCurrentUserUUID();
+
+  const participantUUIDs = getActionableParticipants({
+    participants,
+    specialNames: profile?.specialParticipants,
+    blacklist: profile?.blacklist,
+    currentUserUUID: myUUID,
+  }).map((participant) => participant.participantUUID);
+
+  if (participantUUIDs.length > 0) {
+    await zoomSdk.toggleParticipantMediaVideo({
+      participantUUIDs,
+      video: true,
+    });
+  }
+
+  toast.success('已请求所有普通参与者开启视频。');
+}
+
+export async function moveBlacklistToWaitingRoomAction() {
+  const runtime = requireRuntime();
+  const session = runtime.getActiveSession();
+  const profile = getCurrentProfile(session);
+  const blacklist = profile?.blacklist || [];
+  const myUUID = await runtime.getCurrentUserUUID();
+  let movedCount = 0;
+
+  for (const participant of session?.latestRoster || []) {
+    const isBlacklisted = blacklist.some((name) =>
+      participant.screenName.includes(name)
+    );
+    const isMyself =
+      Boolean(myUUID) && participant.participantUUID === myUUID;
+    if (isBlacklisted && !isMyself && participant.location === 'meeting') {
+      try {
+        await zoomSdk.putParticipantToWaitingRoom({
+          participantUUID: participant.participantUUID,
+        });
+        movedCount += 1;
+      } catch (error) {
+        console.error(
+          `Failed to move blacklisted ${participant.screenName} to waiting room:`,
+          error
+        );
+      }
+    }
+  }
+
+  toast.success(
+    movedCount > 0 ? '已将黑名单人员移入等候室。' : '当前没有可处理的黑名单人员。'
+  );
+}
+
+export async function removeBlacklistAction() {
+  const runtime = requireRuntime();
+  const session = runtime.getActiveSession();
+  const profile = getCurrentProfile(session);
+  const blacklist = profile?.blacklist || [];
+  const myUUID = await runtime.getCurrentUserUUID();
+  let removedCount = 0;
+
+  for (const participant of session?.latestRoster || []) {
+    const isBlacklisted = blacklist.some((name) =>
+      participant.screenName.includes(name)
+    );
+    const isMyself =
+      Boolean(myUUID) && participant.participantUUID === myUUID;
+    if (isBlacklisted && !isMyself && participant.location === 'meeting') {
+      try {
+        await zoomSdk.removeParticipant({
+          participantUUID: participant.participantUUID,
+        });
+        removedCount += 1;
+      } catch (error) {
+        console.error(
+          `Failed to remove blacklisted ${participant.screenName} from meeting:`,
+          error
+        );
+      }
+    }
+  }
+
+  toast.success(
+    removedCount > 0 ? '已将黑名单人员移除会议。' : '当前没有可处理的黑名单人员。'
+  );
+}
+
+export function getShortParticipantSuffix(participantUUID: string) {
+  const compact = participantUUID.replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
+  return compact.slice(-4) || participantUUID.slice(-4).toLowerCase();
+}
+
+export function formatDuplicateAwareZoomName(args: {
+  zoomName: string;
+  participantUUID?: string;
+  duplicateCount: number;
+  zoomNames?: string[];
+}) {
+  if (args.duplicateCount > 1 && args.participantUUID) {
+    return `${args.zoomName} · ${getShortParticipantSuffix(args.participantUUID)}`;
+  }
+
+  return args.zoomNames?.join(' / ') || args.zoomName;
+}
+
+export function getCurrentProfileForSession(
+  session: SessionRecord | undefined,
+  profiles: MeetingProfile[]
+) {
+  if (!session?.selectedProfileId) {
+    return undefined;
+  }
+
+  return profiles.find((profile) => profile.id === session.selectedProfileId);
+}
