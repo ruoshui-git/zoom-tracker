@@ -4,8 +4,6 @@
   import DataTable from '../common/DataTable.svelte';
   import type { MeetingProfile } from '../../lib/models';
   import {
-    getWorkspaceSummary,
-    getWorkspaceTitle,
     pickText,
     uiLanguage,
   } from '../../lib/i18n';
@@ -449,7 +447,6 @@
   }
 </script>
 
-<section class="workspace-card">
   {#snippet tableHeader()}
     <h2>{t('会议配置', 'Meeting Profiles')}</h2>
     <span class="dirty-indicator">
@@ -554,7 +551,6 @@
     addButtonText={t('添加配置', 'Add Profile')}
   >
   </DataTable>
-</section>
 
 <SlideOverPanel
   isOpen={isEditorOpen}
@@ -929,14 +925,6 @@
 />
 
 <style>
-  .workspace-card {
-    margin-top: 1rem;
-    padding: 1rem;
-    border: 1px solid #d6dfeb;
-    border-radius: 16px;
-    background: #ffffff;
-    color: #1f2937;
-  }
 
   .button-row {
     display: flex;

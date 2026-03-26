@@ -8,13 +8,10 @@
   } from '../../lib/new-app/contracts';
   import type { RosterPerson } from '../../lib/models';
   import {
-    getWorkspaceSummary,
-    getWorkspaceTitle,
     pickText,
     uiLanguage,
   } from '../../lib/i18n';
   import { buildPinyin } from '../../lib/name-utils';
-  import { registerFailedExportAttempt } from '../../lib/export-queue';
   import { NEW_APP_VIEW_REGISTRY } from '../../lib/new-app/contracts';
   import { frontendArchitecture } from '../../lib/new-app/frontend-architecture';
   import { readTextFile } from '../../lib/file-transfer';
@@ -534,7 +531,6 @@
   }
 </script>
 
-<section class="workspace-card">
   {#snippet tableHeader()}
     <h2>{t('花名册', 'Roster')}</h2>
     <span class="dirty-indicator">
@@ -654,7 +650,6 @@
     }}
   >
   </DataTable>
-</section>
 
 <SlideOverPanel
   isOpen={isRosterEditorOpen}
@@ -1082,16 +1077,6 @@
 />
 
 <style>
-  .workspace-card {
-    margin-top: 1rem;
-    padding: 1rem;
-    border: 1px solid #d6dfeb;
-    border-radius: 16px;
-    background: #ffffff;
-    color: #1f2937;
-  }
-
-  .workspace-header,
   .subpanel-header,
   .button-row,
   .bundle-row,
@@ -1181,7 +1166,6 @@
     background: #fff3f2;
   }
 
-  .summary-card small,
   .panel-note {
     color: #667085;
   }
@@ -1370,10 +1354,6 @@
     color: #667085;
     margin-left: auto;
     transition: transform 0.18s ease;
-  }
-
-  details:not([open]) > .panel-summary::after {
-    transform: rotate(-90deg);
   }
 
   .panel-summary::-webkit-details-marker {
@@ -1593,23 +1573,6 @@
     display: flex;
     justify-content: flex-end;
     gap: 0.5rem;
-  }
-
-  .action-button-row button {
-    padding: 0.5rem 1rem;
-    background: #0b5cab;
-    color: #ffffff;
-    border: 1px solid #0b5cab;
-    border-radius: 6px;
-    font-size: 0.875rem;
-    font-weight: 500;
-    cursor: pointer;
-    transition: all 0.2s ease;
-  }
-
-  .action-button-row button:hover:not(:disabled) {
-    background: #0a4a8a;
-    border-color: #0a4a8a;
   }
 
   .import-form {

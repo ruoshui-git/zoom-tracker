@@ -1,8 +1,6 @@
 <script lang="ts">
   import { DateTime } from 'luxon';
-  import { link } from 'svelte-spa-router';
-  import ConfirmDialog from '../common/ConfirmDialog.svelte';
-  import SlideOverPanel from '../common/SlideOverPanel.svelte';
+  import { push } from 'svelte-spa-router';
   import DataTable from '../common/DataTable.svelte';
   import type { ArchiveAnalyticsResult } from '../../lib/new-app/contracts';
   import {
@@ -16,6 +14,7 @@
   import { frontendArchitecture } from '../../lib/new-app/frontend-architecture';
   import { sessionListQuery } from '../../lib/repository';
   import { getLiveStatusLabel, getMatchStatusLabel } from '../../lib/session-labels';
+  import { openMeetingRecordDetail } from '../../stores/client-navigation';
 
   const view = NEW_APP_VIEW_REGISTRY.find((entry) => entry.id === 'archive-analytics');
 
@@ -46,10 +45,6 @@
       return matchesMode && matchesStartTime;
     });
   });
-
-  function isSelected(id?: number) {
-    return typeof id === 'number' && selectedSessionIds.includes(id);
-  }
 
   function toggleSelection(id?: number, checked = false) {
     if (typeof id !== 'number') {
@@ -121,6 +116,29 @@
       ? `person:${args.personId}`
       : `zoom:${normalizeName(args.zoomName)}`;
   }
+
+  async function handleOpenArchive(sessionId: number) {
+    openMeetingRecordDetail(sessionId);
+    await push('/client/meeting-records/records');
+  }
+
+  $effect(() => {
+    (
+      window as Window & {
+        openMeetingRecordFromAnalytics?: (sessionId: number) => void;
+      }
+    ).openMeetingRecordFromAnalytics = (sessionId: number) => {
+      void handleOpenArchive(sessionId);
+    };
+
+    return () => {
+      delete (
+        window as Window & {
+          openMeetingRecordFromAnalytics?: (sessionId: number) => void;
+        }
+      ).openMeetingRecordFromAnalytics;
+    };
+  });
 
   let filteredParticipantSummaries = $derived.by(() => {
     const keyword = participantSearchText.trim().toLowerCase();
@@ -630,7 +648,15 @@
                 title: t('操作', 'Action'),
                 filterable: false,
                 render: (row) => {
-                  return `<a href="/client/records/${row.sessionId}" use:link>${t('打开档案', 'Open Archive')}</a>`;
+                  return `
+                    <button
+                      type="button"
+                      class="archive-link-button"
+                      onclick="window.openMeetingRecordFromAnalytics?.(${row.sessionId})"
+                    >
+                      ${t('打开档案', 'Open Archive')}
+                    </button>
+                  `;
                 },
               },
             ]}
@@ -730,5 +756,15 @@
     border-radius: 14px;
     background: #fffdf7;
     color: #1f2937;
+  }
+
+  :global(.archive-link-button) {
+    padding: 0;
+    border: none;
+    background: transparent;
+    color: #0b5cab;
+    cursor: pointer;
+    font: inherit;
+    text-decoration: underline;
   }
 </style>

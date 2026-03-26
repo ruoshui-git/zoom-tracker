@@ -159,10 +159,6 @@
     return personNameById.get(personId) ?? t('未知人员', 'Unknown person');
   }
 
-  function isSelected(id?: number) {
-    return typeof id === 'number' && selectedAliasIds.includes(id);
-  }
-
   function toggleSelection(id?: number, checked = false) {
     if (typeof id !== 'number') {
       return;
@@ -419,10 +415,6 @@
     invalidatePreview();
   }
 
-  function openSingleDeleteDialog(alias: AliasMapping) {
-    pendingDeleteAlias = alias;
-    isSingleDeleteDialogOpen = true;
-  }
 
   function cancelSingleDelete() {
     pendingDeleteAlias = null;
@@ -541,7 +533,6 @@
   }
 </script>
 
-<section class="workspace-card">
   {#snippet tableHeader()}
     <h2>{t('Zoom 名称与实名匹配', 'Zoom Name Matching')}</h2>
     <span class="dirty-indicator">
@@ -657,7 +648,6 @@
     addButtonText={t('添加匹配', 'Add Matching')}
   >
   </DataTable>
-</section>
 
 <SlideOverPanel
   isOpen={isAliasEditorOpen}
@@ -1083,14 +1073,6 @@
 />
 
 <style>
-  .workspace-card {
-    margin-top: 1rem;
-    padding: 1rem;
-    border: 1px solid #d6dfeb;
-    border-radius: 16px;
-    background: #ffffff;
-    color: #1f2937;
-  }
 
   .workspace-header,
   .subpanel-header,
@@ -1168,10 +1150,6 @@
   .summary-card.alert {
     border-color: #f0b6b2;
     background: #fff3f2;
-  }
-
-  .summary-card small {
-    color: #667085;
   }
 
   .control-grid {
@@ -1261,10 +1239,6 @@
     color: #667085;
     margin-left: auto;
     transition: transform 0.18s ease;
-  }
-
-  details:not([open]) > .panel-summary::after {
-    transform: rotate(-90deg);
   }
 
   .panel-summary::-webkit-details-marker {
@@ -1581,23 +1555,6 @@
     display: flex;
     justify-content: flex-end;
     gap: 0.5rem;
-  }
-
-  .action-button-row button {
-    padding: 0.5rem 1rem;
-    background: #0b5cab;
-    color: #ffffff;
-    border: 1px solid #0b5cab;
-    border-radius: 6px;
-    font-size: 0.875rem;
-    font-weight: 500;
-    cursor: pointer;
-    transition: all 0.2s ease;
-  }
-
-  .action-button-row button:hover:not(:disabled) {
-    background: #0a4a8a;
-    border-color: #0a4a8a;
   }
 
   .import-form {
