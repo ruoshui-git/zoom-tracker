@@ -1,5 +1,7 @@
 import zoomSdk from '@zoom/appssdk';
+import { get } from 'svelte/store';
 import { toast } from '../../stores/toast';
+import { pickText, uiLanguage } from '../../lib/i18n';
 import type {
   MeetingProfile,
   SessionMode,
@@ -34,8 +36,8 @@ type MeetingRuntimeContext = {
 
 let runtimeContext: MeetingRuntimeContext | null = null;
 
-function t(zh: string, _en: string) {
-  return zh;
+function t(zh: string, en: string) {
+  return pickText(get(uiLanguage), zh, en);
 }
 
 function requireRuntime() {
@@ -50,7 +52,7 @@ function requireSessionId() {
   const runtime = requireRuntime();
   const sessionId = runtime.getCurrentSessionId();
   if (!sessionId) {
-    throw new Error('当前还没有正在进行的会议记录。');
+    throw new Error(t('当前还没有正在进行的会议记录。', 'No active meeting session found.'));
   }
 
   return sessionId;
@@ -171,7 +173,7 @@ export async function refreshLatestRosterAction() {
   await checkAndHandleBlacklistAction();
 
   toast.success(
-    `已刷新当前名单，共 ${participants.length} 人。`
+    t('已刷新当前名单，共 {count} 人。', 'Roster refreshed with {count} participants.').replace('{count}', participants.length.toString())
   );
 }
 
@@ -184,7 +186,9 @@ export async function takeManualSnapshotAction() {
   const snapshot = await captureManualSnapshot(sessionId, participants);
 
   toast.success(
-    `已记录手动考勤名单：${snapshot.timestamp}，共 ${snapshot.participants.length} 人。`
+    t('已记录手动考勤名单：{timestamp}，共 {count} 人。', 'Manual snapshot recorded: {timestamp}, {count} participants.')
+      .replace('{timestamp}', snapshot.timestamp)
+      .replace('{count}', snapshot.participants.length.toString())
   );
 }
 
@@ -193,19 +197,19 @@ export async function changeModeAction(mode: SessionMode) {
   const sessionId = requireSessionId();
 
   if (mode === 'roster' && !runtime.hasRosterLoaded()) {
-    throw new Error('当前尚未导入花名册，不能切换到花名册模式。');
+    throw new Error(t('当前尚未导入花名册，不能切换到花名册模式。', 'Roster not loaded yet, cannot switch to roster mode.'));
   }
 
   await setSessionMode(sessionId, mode);
   toast.success(
-    mode === 'roster' ? '已切换到花名册模式。' : '已切换到通用模式。'
+    mode === 'roster' ? t('已切换到花名册模式。', 'Switched to roster mode.') : t('已切换到通用模式。', 'Switched to generic mode.')
   );
 }
 
 export async function changeProfileAction(profileId: string) {
   const sessionId = requireSessionId();
   await setSessionProfile(sessionId, profileId || undefined);
-  toast.success(profileId ? '已更新会议配置。' : '已清除会议配置。');
+  toast.success(profileId ? t('已更新会议配置。', 'Meeting profile updated.') : t('已清除会议配置。', 'Meeting profile cleared.'));
 }
 
 export async function endCurrentSessionAction() {
@@ -215,7 +219,7 @@ export async function endCurrentSessionAction() {
   await runtime.flushPendingEvents();
   await finalizeSession(sessionId);
   runtime.onSessionEnded();
-  toast.success('已结束当前会议记录，并标记为待下载。');
+  toast.success(t('已结束当前会议记录，并标记为待下载。', 'Session ended and marked for export.'));
 }
 
 export async function matchSessionZoomNameAction(
@@ -276,7 +280,7 @@ export async function captureRaiseHandListAction() {
   const session = runtime.getActiveSession();
 
   await captureRaiseHandList(sessionId, session?.raiseHandEntries ?? []);
-  toast.success('已捕捉举手列表。');
+  toast.success(t('已捕捉举手列表。', 'Raise hand list captured.'));
 }
 
 export async function checkAndHandleBlacklistAction() {
@@ -336,7 +340,7 @@ export async function muteAllExceptSpecialParticipantsAction() {
     });
   }
 
-  toast.success('已静音所有普通参与者。');
+  toast.success(t('已静音所有普通参与者。', 'Muted all regular participants.'));
 }
 
 export async function requestVideoExceptSpecialParticipantsAction() {
@@ -360,7 +364,7 @@ export async function requestVideoExceptSpecialParticipantsAction() {
     });
   }
 
-  toast.success('已请求所有普通参与者开启视频。');
+  toast.success(t('已请求所有普通参与者开启视频。', 'Requested video from all regular participants.'));
 }
 
 export async function moveBlacklistToWaitingRoomAction() {
@@ -393,7 +397,7 @@ export async function moveBlacklistToWaitingRoomAction() {
   }
 
   toast.success(
-    movedCount > 0 ? '已将黑名单人员移入等候室。' : '当前没有可处理的黑名单人员。'
+    movedCount > 0 ? t('已将黑名单人员移入等候室。', 'Blacklisted participants moved to waiting room.') : t('当前没有可处理的黑名单人员。', 'No blacklisted participants to process.')
   );
 }
 
@@ -427,7 +431,7 @@ export async function removeBlacklistAction() {
   }
 
   toast.success(
-    removedCount > 0 ? '已将黑名单人员移除会议。' : '当前没有可处理的黑名单人员。'
+    removedCount > 0 ? t('已将黑名单人员移除会议。', 'Blacklisted participants removed from meeting.') : t('当前没有可处理的黑名单人员。', 'No blacklisted participants to process.')
   );
 }
 
