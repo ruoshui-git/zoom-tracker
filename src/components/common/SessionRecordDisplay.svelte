@@ -26,6 +26,7 @@
     getSessionModeLabel,
   } from '../../lib/session-labels';
   import { eventTypeLabels } from '../../lib/event-type-labels';
+  import { toast } from '../../stores/toast';
   import SessionReconciliationPanel from './SessionReconciliationPanel.svelte';
   import ConfirmDialog from './ConfirmDialog.svelte';
 
@@ -44,8 +45,6 @@
   }
 
   let { session, onDeleted }: { session: SessionRecord; onDeleted?: () => void } = $props();
-  let exportMessage = $state('');
-  let deleteMessage = $state('');
   let isBusy = $state(false);
   
   // Delete confirmation dialog state
@@ -171,51 +170,51 @@
   async function handleExport() {
     try {
       await exportSessionArtifacts(Number(session.id));
-      exportMessage = t(
+      toast.success(t(
         '导出文件已上传，并尝试打开 Zoom 下载页。若没有弹出，可到页面上方的导出中心托盘重新打开。',
         'Export files were uploaded and the Zoom download page was opened. If nothing popped up, reopen it from the export tray at the top.'
-      );
+      ));
     } catch (error) {
       console.error(error);
-      exportMessage = `${t('导出失败：', 'Export failed: ')}${
+      toast.error(`${t('导出失败：', 'Export failed: ')}${
         error instanceof Error ? error.message : String(error)
-      }`;
+      }`);
     }
   }
 
   async function handleExportJson() {
     try {
       await exportSessionArtifacts(Number(session.id), { includeJson: true, includeSummaryCsv: false, includeSnapshotCsv: false });
-      exportMessage = t('JSON 文件已导出。', 'JSON file exported.');
+      toast.success(t('JSON 文件已导出。', 'JSON file exported.'));
     } catch (error) {
       console.error(error);
-      exportMessage = `${t('导出失败：', 'Export failed: ')}${
+      toast.error(`${t('导出失败：', 'Export failed: ')}${
         error instanceof Error ? error.message : String(error)
-      }`;
+      }`);
     }
   }
 
   async function handleExportSummary() {
     try {
       await exportSessionArtifacts(Number(session.id), { includeJson: false, includeSummaryCsv: true, includeSnapshotCsv: false });
-      exportMessage = t('汇总 CSV 文件已导出。', 'Summary CSV file exported.');
+      toast.success(t('汇总 CSV 文件已导出。', 'Summary CSV file exported.'));
     } catch (error) {
       console.error(error);
-      exportMessage = `${t('导出失败：', 'Export failed: ')}${
+      toast.error(`${t('导出失败：', 'Export failed: ')}${
         error instanceof Error ? error.message : String(error)
-      }`;
+      }`);
     }
   }
 
   async function handleExportSnapshots() {
     try {
       await exportSessionArtifacts(Number(session.id), { includeJson: false, includeSummaryCsv: false, includeSnapshotCsv: true });
-      exportMessage = t('手动考勤 CSV 文件已导出。', 'Manual Attendance CSV file exported.');
+      toast.success(t('手动考勤 CSV 文件已导出。', 'Manual Attendance CSV file exported.'));
     } catch (error) {
       console.error(error);
-      exportMessage = `${t('导出失败：', 'Export failed: ')}${
+      toast.error(`${t('导出失败：', 'Export failed: ')}${
         error instanceof Error ? error.message : String(error)
-      }`;
+      }`);
     }
   }
   
@@ -225,29 +224,25 @@
   
   async function confirmDelete() {
     if (!session.id) {
-      deleteMessage = t('删除失败：会话 ID 无效', 'Delete failed: Invalid session ID');
+      toast.error(t('删除失败：会话 ID 无效', 'Delete failed: Invalid session ID'));
       return;
     }
-    
+
     try {
       await deleteSessionById(session.id);
-      deleteMessage = t(
+      toast.success(t(
         `已成功删除会议记录。`,
         `Meeting record deleted successfully.`
-      );
+      ));
       isDeleteDialogOpen = false;
-      
+
       // Notify parent to close panel
       onDeleted?.();
-      
-      setTimeout(() => {
-        deleteMessage = '';
-      }, 5000);
     } catch (error) {
       console.error(error);
-      deleteMessage = `${t('删除失败：', 'Delete failed: ')}${
+      toast.error(`${t('删除失败：', 'Delete failed: ')}${
         error instanceof Error ? error.message : String(error)
-      }`;
+      }`);
     }
   }
   
@@ -378,10 +373,6 @@
       <button type="button" class="btn-delete" onclick={handleDelete}>{t('删除', 'Delete')}</button>
     </div>
   </div>
-
-  {#if exportMessage}
-    <p class="status">{exportMessage}</p>
-  {/if}
 
   <div class="summary-grid">
     <div><strong>{t('模式：', 'Mode: ')}</strong>{getSessionModeLabel(session.mode, $uiLanguage)}</div>
@@ -811,10 +802,6 @@
     border-radius: 12px;
     background: #ffffff;
     border: 1px solid #e6dcc8;
-  }
-
-  .status {
-    color: #0b5cab;
   }
 
   .export-buttons {

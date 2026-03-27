@@ -21,8 +21,6 @@
   import SlideOverPanel from '../common/SlideOverPanel.svelte';
 
   let archiveImportInput: HTMLInputElement | null = null;
-  let archiveStatusMessage = $state('');
-  let deleteStatusMessage = $state('');
   let selectedSessionId = $state<number | null>(null);
   let isPanelOpen = $state(false);
   let sessionSearchDate = $state('');
@@ -103,15 +101,15 @@
 
     try {
       const imported = await importSessionBundles(selectedFiles);
-      archiveStatusMessage = t(
+      toast.success(t(
         `成功导入 ${imported} 份会议记录。`,
         `Imported ${imported} meeting record(s).`
-      );
+      ));
     } catch (error) {
       console.error(error);
-      archiveStatusMessage = `${t('导入失败：', 'Import failed: ')}${
+      toast.error(`${t('导入失败：', 'Import failed: ')}${
         error instanceof Error ? error.message : String(error)
-      }`;
+      }`);
     }
   }
 
@@ -130,10 +128,10 @@
     }
 
     if (!sessionId) {
-      deleteStatusMessage = t(
+      toast.error(t(
         '删除失败：会话 ID 无效',
         'Delete failed: Invalid session ID'
-      );
+      ));
       return;
     }
 
@@ -152,21 +150,18 @@
 
     try {
       await deleteSessionById(sessionId);
-      deleteStatusMessage = t(
+      toast.success(t(
         '已成功删除会议记录。',
         'Meeting record deleted successfully.'
-      );
+      ));
       if (selectedSessionId === sessionId) {
         closePanel();
       }
-      setTimeout(() => {
-        deleteStatusMessage = '';
-      }, 3000);
     } catch (error) {
       console.error('[MeetingRecordsWorkspace] Delete failed:', error);
-      deleteStatusMessage = `${t('删除失败：', 'Delete failed: ')}${
+      toast.error(`${t('删除失败：', 'Delete failed: ')}${
         error instanceof Error ? error.message : String(error)
-      }`;
+      }`);
     }
   }
 
@@ -203,23 +198,24 @@
       }
       selectedSessionIds = new Set();
       isSelectionMode = false;
-      deleteStatusMessage = result.deleted > 0
-        ? t(
-            `成功删除 ${result.deleted} 份会议记录。`,
-            `Successfully deleted ${result.deleted} meeting record(s).`
-          )
-        : '';
-      if (result.failed > 0) {
-        deleteStatusMessage += ` ${t('失败：', 'Failed: ')}${result.failed}`;
+      
+      if (result.deleted > 0) {
+        toast.success(t(
+          `成功删除 ${result.deleted} 份会议记录。`,
+          `Successfully deleted ${result.deleted} meeting record(s).`
+        ));
       }
-      setTimeout(() => {
-        deleteStatusMessage = '';
-      }, 5000);
+      if (result.failed > 0) {
+        toast.warning(t(
+          `失败：${result.failed}`,
+          `Failed: ${result.failed}`
+        ));
+      }
     } catch (error) {
       console.error('[MeetingRecordsWorkspace] Bulk delete failed:', error);
-      deleteStatusMessage = `${t('批量删除失败：', 'Bulk delete failed: ')}${
+      toast.error(`${t('批量删除失败：', 'Bulk delete failed: ')}${
         error instanceof Error ? error.message : String(error)
-      }`;
+      }`);
     }
   }
 
@@ -252,14 +248,6 @@
     selectedSessionIds = new Set();
   }
 </script>
-
-{#if archiveStatusMessage}
-  <p class="archive-status">{archiveStatusMessage}</p>
-{/if}
-
-{#if deleteStatusMessage}
-  <p class="delete-status">{deleteStatusMessage}</p>
-{/if}
 
 {#snippet archiveHeader()}
   <h3>{t('全部会议记录', 'Meeting Records')}</h3>
@@ -490,17 +478,6 @@
 />
 
 <style>
-  .archive-status {
-    margin: 0 0 0.75rem;
-    color: #0b5cab;
-  }
-
-  .delete-status {
-    margin: 0 0 0.75rem;
-    color: #059669;
-    font-weight: 500;
-  }
-
   .archive-toolbar {
     display: flex;
     gap: 0.75rem;

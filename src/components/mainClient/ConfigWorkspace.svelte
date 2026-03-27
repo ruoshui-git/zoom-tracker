@@ -1053,13 +1053,6 @@
         </table>
       </div>
     {/if}
-
-    {#if statusMessage}
-      <p class="status-message">{statusMessage}</p>
-    {/if}
-    {#if errorMessage}
-      <p class="error-message">{errorMessage}</p>
-    {/if}
   </div>
 </SlideOverPanel>
 
@@ -1565,16 +1558,6 @@
     align-items: center;
     gap: 0.5rem;
     min-height: 2.5rem;
-  }
-
-  .status-message {
-    margin-top: 1rem;
-    color: #0b5cab;
-  }
-
-  .error-message {
-    margin-top: 0.75rem;
-    color: #b42318;
   }
 
   .import-button-row {

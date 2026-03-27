@@ -92,13 +92,10 @@
       </div>
       <p>
         {t(
-          '导出或恢复完整应用备份，并为后续设置选项预留空间。',
-          'Export or restore full app backups, with room for future settings.'
+          '导出、恢复完整应用备份，以及更多设置。',
+          'Export or restore full app backups and more settings.'
         )}
       </p>
-      <div class="card-meta">
-        <span>{t('含完整备份/恢复', 'Includes full backup/restore')}</span>
-      </div>
     </a>
   </div>
 
@@ -226,36 +223,24 @@
     gap: 0.75rem;
   }
 
-  .active-meeting-strip,
-  .export-reminder {
+  .active-meeting-strip {
     display: flex;
     gap: 0.75rem;
     flex-wrap: wrap;
     padding: 0.9rem 1rem;
     border-radius: 14px;
     border: 1px solid #d6dfeb;
-    background: #ffffff;
+    background: #f8fbff;
     align-items: center;
     font-size: 0.9rem;
   }
 
-  .active-meeting-strip {
-    background: #f8fbff;
-  }
+.active-meeting-strip strong {
+  font-weight: 600;
+  color: #1f2937;
+}
 
-  .export-reminder {
-    background: #fff9e6;
-    border-color: #f5d66b;
-  }
-
-  .active-meeting-strip strong,
-  .export-reminder strong {
-    font-weight: 600;
-    color: #1f2937;
-  }
-
-  .active-meeting-strip span,
-  .export-reminder span {
-    color: #475467;
-  }
+.active-meeting-strip span {
+  color: #475467;
+}
 </style>

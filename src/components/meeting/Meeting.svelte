@@ -18,6 +18,7 @@
     startNewSession,
   } from '../../lib/repository';
   import { userRole } from '../../stores/zoom';
+  import { toast } from '../../stores/toast';
   import InsufficientPrivilege from './InsufficientPrivilege.svelte';
   import Loading from './Loading.svelte';
   import MeetingTabsRouter from './MeetingTabsRouter.svelte';
@@ -363,15 +364,16 @@
     try {
       await bootstrapNewSession();
       registerListeners();
-      statusMessage = t(
-        '已开始记录会议信息。',
-        'Started meeting information tracking.'
-      );
+      toast.success(t(
+        '已开始新的会议记录。',
+        'Started new meeting record.'
+      ));
     } catch (error) {
       console.error(error);
-      errorMessage = `${t('初始化失败：', 'Failed to initialize: ')}${
+      const errorMsg = `${t('初始化失败：', 'Failed to initialize: ')}${
         error instanceof Error ? error.message : String(error)
       }`;
+      toast.error(errorMsg);
       hasStartedSession = false;
       currentSessionId = null;
     } finally {
@@ -435,13 +437,6 @@
 <div class="meeting-shell">
   {#if $userRole === 'host' || $userRole === 'coHost'}
     {#if initDone}
-      {#if statusMessage}
-        <p class="status-message message-banner">{statusMessage}</p>
-      {/if}
-      {#if errorMessage}
-        <p class="error-message message-banner">{errorMessage}</p>
-      {/if}
-
       <nav
         class="meeting-tab-nav"
         aria-label={t('会议标签导航', 'Meeting tab navigation')}
@@ -474,24 +469,6 @@
     display: flex;
     flex-direction: column;
     align-items: stretch;
-  }
-
-  .message-banner {
-    margin: 1rem 0;
-    padding: 1rem;
-    border: 1px solid #d1d9e6;
-    border-radius: 14px;
-    background: #fffdf7;
-    text-align: left;
-    color: #1f2937;
-  }
-
-  .status-message {
-    color: #0b5cab;
-  }
-
-  .error-message {
-    color: #b42318;
   }
 
   .meeting-tab-nav {

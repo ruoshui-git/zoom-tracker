@@ -2,6 +2,7 @@
   import zoomSdk from '@zoom/appssdk';
   import { onMount } from 'svelte';
   import { pickText, uiLanguage } from '../../lib/i18n';
+  import { toast } from '../../stores/toast';
   import { sessionListQuery, cleanupOrphanedActiveSessions } from '../../lib/repository';
   import MainClientRouter from './MainClientRouter.svelte';
   import type { SyncStatus } from '../../lib/dexie-sync';
@@ -57,9 +58,11 @@
         }
       } catch (error) {
         console.error('[Client.svelte] Sync error:', error);
+        const errorMsg = error instanceof Error ? error.message : String(error);
+        toast.error(`${t('同步失败：', 'Sync failed: ')}${errorMsg}`);
         syncStatus = {
           state: 'error',
-          error: error instanceof Error ? error.message : String(error),
+          error: errorMsg,
         };
       }
       return;

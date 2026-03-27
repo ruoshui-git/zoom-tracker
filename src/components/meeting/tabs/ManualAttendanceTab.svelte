@@ -3,6 +3,7 @@
   import type { MatchStatus, SnapshotParticipant } from '../../../lib/models';
   import { activeSessionQuery } from '../../../lib/repository';
   import { pickText, uiLanguage } from '../../../lib/i18n';
+  import { toast } from '../../../stores/toast';
   import {
     getMatchStatusLabel,
     getParticipantLocationLabel,
@@ -69,6 +70,9 @@
       await takeManualSnapshotAction();
     } catch (error) {
       console.error(error);
+      toast.error(`${t('捕捉失败：', 'Capture failed: ')}${
+        error instanceof Error ? error.message : String(error)
+      }`);
     } finally {
       isBusy = false;
     }

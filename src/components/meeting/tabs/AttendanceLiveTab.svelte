@@ -8,6 +8,7 @@
     rosterPeopleQuery,
   } from '../../../lib/repository';
   import { pickText, uiLanguage } from '../../../lib/i18n';
+  import { toast } from '../../../stores/toast';
   import {
     getLiveStatusLabel,
     getParticipantLocationLabel,
@@ -44,7 +45,6 @@
     missing: '#ffcdd2',
   };
 
-  let exportMessage = $state('');
   let isBusy = $state(false);
   let liveStatusSearch = $state('');
   let statusFilterActive = $state(true);
@@ -284,15 +284,15 @@
 
     try {
       await exportSessionArtifacts(Number(session.id));
-      exportMessage = t(
+      toast.success(t(
         '导出文件已上传，并尝试打开 Zoom 下载页。若没有弹出，可到页面上方的导出中心托盘重新打开。',
         'Export files were uploaded and the Zoom download page was opened. If nothing popped up, reopen it from the export tray at the top.'
-      );
+      ));
     } catch (error) {
       console.error(error);
-      exportMessage = `${t('导出失败：', 'Export failed: ')}${
+      toast.error(`${t('导出失败：', 'Export failed: ')}${
         error instanceof Error ? error.message : String(error)
-      }`;
+      }`);
     }
   }
 </script>
@@ -382,10 +382,6 @@
         {/if}
       </div>
     </div>
-
-    {#if exportMessage}
-      <p class="status-message">{exportMessage}</p>
-    {/if}
 
     {#if simultaneousDuplicates.length > 0}
       <div class="duplicate-warning">
@@ -780,11 +776,6 @@
   .summary-card.alert {
     background: #fff4f4;
     border-color: #f3b2a8;
-  }
-
-  .status-message {
-    margin-top: 0.75rem;
-    color: #0b5cab;
   }
 
   .duplicate-warning {

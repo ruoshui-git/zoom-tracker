@@ -2,6 +2,7 @@
   import { DateTime } from 'luxon';
   import { onDestroy, tick } from 'svelte';
   import { pickText, uiLanguage } from '../../lib/i18n';
+  import { toast } from '../../stores/toast';
   import { openDownloadUrl } from '../../lib/file-transfer';
   import SlideOverPanel from './SlideOverPanel.svelte';
   import {
@@ -61,9 +62,11 @@
       );
     } catch (error) {
       console.error(error);
-      copyMessage = `${t('复制失败：', 'Copy failed: ')}${
+      const errorMsg = `${t('复制失败：', 'Copy failed: ')}${
         error instanceof Error ? error.message : String(error)
       }`;
+      copyMessage = errorMsg;
+      toast.error(errorMsg);
     }
   }
 
@@ -73,13 +76,12 @@
     downloadUrl?: string;
   }) {
     if (!file.downloadUrl) {
-      markExportArtifactFailed(
-        file.id,
-        t(
-          '下载链接还没准备好，请稍后再试。',
-          'The download link is not ready yet. Please try again shortly.'
-        )
+      const errorMsg = t(
+        '下载链接还没准备好，请稍后再试。',
+        'The download link is not ready yet. Please try again shortly.'
       );
+      markExportArtifactFailed(file.id, errorMsg);
+      toast.error(errorMsg);
       return;
     }
 
@@ -97,7 +99,9 @@
       console.error(error);
       const message = error instanceof Error ? error.message : String(error);
       markExportArtifactFailed(file.id, message);
-      copyMessage = `${t('无法开始下载：', 'Could not start the download: ')}${message}`;
+      const errorMsg = `${t('无法开始下载：', 'Could not start the download: ')}${message}`;
+      copyMessage = errorMsg;
+      toast.error(errorMsg);
     }
   }
 

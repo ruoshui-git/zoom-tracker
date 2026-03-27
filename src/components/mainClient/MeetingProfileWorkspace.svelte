@@ -707,13 +707,6 @@
     {#if profileFormError}
       <p class="form-error">{profileFormError}</p>
     {/if}
-
-    {#if statusMessage}
-      <p class="status-message">{statusMessage}</p>
-    {/if}
-    {#if errorMessage}
-      <p class="error-message">{errorMessage}</p>
-    {/if}
   </div>
 </SlideOverPanel>
 
@@ -790,10 +783,6 @@
         {t('确认批量更新', 'Confirm Bulk Update')}
       </button>
     </div>
-
-    {#if errorMessage}
-      <p class="error-message">{errorMessage}</p>
-    {/if}
   </div>
 </SlideOverPanel>
 
@@ -864,13 +853,6 @@
         {t('清空输入', 'Clear Input')}
       </button>
     </div>
-
-    {#if statusMessage}
-      <p class="status-message">{statusMessage}</p>
-    {/if}
-    {#if errorMessage}
-      <p class="error-message">{errorMessage}</p>
-    {/if}
   </div>
 </SlideOverPanel>
 
@@ -949,11 +931,6 @@
     background: #f8fafc;
   }
 
-  .status-message {
-    margin-top: 1rem;
-    color: #0b5cab;
-  }
-
   .form-error {
     margin: 0.5rem 0;
     padding: 0.75rem;
@@ -963,11 +940,6 @@
     color: #b42318;
     font-size: 0.875rem;
     font-weight: 500;
-  }
-
-  .error-message {
-    margin-top: 0.75rem;
-    color: #b42318;
   }
 
   /* Editor Form Styles */

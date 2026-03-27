@@ -799,10 +799,6 @@
     {#if aliasFormError}
       <p class="form-error">{aliasFormError}</p>
     {/if}
-
-    {#if errorMessage}
-      <p class="error-message">{errorMessage}</p>
-    {/if}
   </div>
 </SlideOverPanel>
 
@@ -868,10 +864,6 @@
         {t('确认批量更新', 'Confirm Bulk Update')}
       </button>
     </div>
-
-    {#if errorMessage}
-      <p class="error-message">{errorMessage}</p>
-    {/if}
   </div>
 </SlideOverPanel>
 
@@ -1060,10 +1052,6 @@
           </tbody>
         </table>
       </div>
-    {/if}
-
-    {#if errorMessage}
-      <p class="error-message">{errorMessage}</p>
     {/if}
   </div>
 </SlideOverPanel>
@@ -1579,16 +1567,6 @@
 
   .empty-cell {
     color: #667085;
-  }
-
-  .status-message {
-    margin-top: 1rem;
-    color: #0b5cab;
-  }
-
-  .error-message {
-    margin-top: 0.75rem;
-    color: #b42318;
   }
 
   .import-button-row {

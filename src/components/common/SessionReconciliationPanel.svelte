@@ -8,6 +8,7 @@
     SessionRecord,
   } from '../../lib/models';
   import { pickText, uiLanguage } from '../../lib/i18n';
+  import { toast } from '../../stores/toast';
   import { getMatchStatusLabel } from '../../lib/session-labels';
   import {
     type NameMatchResult,
@@ -200,9 +201,11 @@
       clearLocalInputs(zoomName);
     } catch (error) {
       console.error(error);
-      actionMessage = `${t('处理失败：', 'Action failed: ')}${
+      const errorMsg = `${t('处理失败：', 'Action failed: ')}${
         error instanceof Error ? error.message : String(error)
       }`;
+      actionMessage = errorMsg;
+      toast.error(errorMsg);
     } finally {
       pendingZoomName = null;
     }
