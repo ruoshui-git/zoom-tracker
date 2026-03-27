@@ -24,6 +24,7 @@
     isExpanded?: boolean;
     showReset?: boolean;
     isActive?: boolean;
+    hideEmptyChips?: boolean;
     onSelectAll?: () => void;
     onDeselectAll?: () => void;
     onInvertOrder?: () => void;
@@ -41,6 +42,7 @@
     isExpanded = true,
     showReset = false,
     isActive = true,
+    hideEmptyChips = false,
     onSelectAll,
     onDeselectAll,
     onInvertOrder,
@@ -78,6 +80,14 @@
       onToggleExpand();
     }
   }
+
+  // Filter out chips with count 0 if hideEmptyChips is enabled
+  let visibleChips = $derived.by(() => {
+    if (!hideEmptyChips) {
+      return chips;
+    }
+    return chips.filter(chip => (chip.count ?? 0) > 0);
+  });
 
   // Handle drag end - reorder chips
   function handleDragEnd(event: any) {
@@ -139,7 +149,7 @@
   {#if isExpanded}
     <DragDropProvider onDragEnd={handleDragEnd}>
       <div class="chip-list" role="group" class:bypassed={!isActive}>
-        {#each chips as chip, index}
+        {#each visibleChips as chip, index}
           {@const sortable = createSortable({
             id: chip.id,
             get index() { return index; },

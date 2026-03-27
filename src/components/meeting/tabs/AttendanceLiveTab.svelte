@@ -32,6 +32,7 @@
     refreshLatestRosterAction,
     splitSessionZoomNameAction,
   } from '../meeting-runtime';
+  import Tooltip from '../../common/Tooltip.svelte';
 
   const activeSession = activeSessionQuery;
   const aliasMappings = aliasMappingsQuery;
@@ -94,6 +95,9 @@
   // Reconciliation panel state
   let isReconciliationPanelOpen = $state(false);
 
+  // Filter visibility toggle
+  let showFilters = $state(true);
+
   function t(zh: string, en: string) {
     return pickText($uiLanguage, zh, en);
   }
@@ -152,9 +156,9 @@
         ['missing', 'leftEarly'].includes(row.currentStatus)
       ).length ?? 0,
     unresolved: isRosterMode
-      ? session?.derivedRows.filter((row) =>
+      ? (session?.derivedRows.filter((row) =>
           ['unmatched'].includes(row.matchStatus)
-        ).length ?? 0
+        ).length ?? 0)
       : 0,
   }));
 
@@ -245,7 +249,9 @@
       if (statusFilterActive) {
         const leftStatusIndex = statusChipOrder.indexOf(left.currentStatus);
         const rightStatusIndex = statusChipOrder.indexOf(right.currentStatus);
-        const leftStatusSelected = selectedStatuses.includes(left.currentStatus);
+        const leftStatusSelected = selectedStatuses.includes(
+          left.currentStatus
+        );
         const rightStatusSelected = selectedStatuses.includes(
           right.currentStatus
         );
@@ -329,6 +335,11 @@
       await action();
     } catch (error) {
       console.error(error);
+      toast.error(
+        `${t('操作失败：', 'Operation failed: ')}${
+          error instanceof Error ? error.message : String(error)
+        }`
+      );
     } finally {
       isBusy = false;
     }
@@ -341,15 +352,19 @@
 
     try {
       await exportSessionArtifacts(Number(session.id));
-      toast.success(t(
-        '导出文件已上传，并尝试打开 Zoom 下载页。若没有弹出，可到页面上方的导出中心托盘重新打开。',
-        'Export files were uploaded and the Zoom download page was opened. If nothing popped up, reopen it from the export tray at the top.'
-      ));
+      toast.success(
+        t(
+          '导出文件已上传，并尝试打开 Zoom 下载页。若没有弹出，可到页面上方的导出中心托盘重新打开。',
+          'Export files were uploaded and the Zoom download page was opened. If nothing popped up, reopen it from the export tray at the top.'
+        )
+      );
     } catch (error) {
       console.error(error);
-      toast.error(`${t('导出失败：', 'Export failed: ')}${
-        error instanceof Error ? error.message : String(error)
-      }`);
+      toast.error(
+        `${t('导出失败：', 'Export failed: ')}${
+          error instanceof Error ? error.message : String(error)
+        }`
+      );
     }
   }
 </script>
@@ -369,7 +384,9 @@
             {/if}
           </p>
           {#if currentProfile}
-            <p>{t('当前会议配置：', 'Current profile: ')}{currentProfile.name}</p>
+            <p>
+              {t('当前会议配置：', 'Current profile: ')}{currentProfile.name}
+            </p>
           {/if}
         </div>
         <div class="header-actions">
@@ -415,18 +432,19 @@
       </div>
 
       <div class="summary-grid">
-        {#each [
-          { label: t('总人数', 'Total People'), value: summary.total, class: '' },
-          { label: t('当前在会', 'Currently Present'), value: summary.present, class: 'good' },
-          { label: t('当前缺席', 'Currently Absent'), value: summary.absent, class: 'warn' }
-        ] as card}
+        {#each [{ label: t('总人数', 'Total People'), value: summary.total, class: '' }, { label: t('当前在会', 'Currently Present'), value: summary.present, class: 'good' }, { label: isRosterMode ? t('缺席 + 早退', 'Absent + Left Early') : t('早退', 'Left Early'), value: summary.absent, class: 'warn' }] as card}
           <!-- svelte-ignore a11y_no_noninteractive_element_to_interactive_role -->
-          <article 
-            class="summary-card {card.class} clickable" 
+          <article
+            class="summary-card {card.class} clickable"
             onclick={scrollToTable}
             role="button"
             tabindex="0"
-            onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); scrollToTable(); } }}
+            onkeydown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                scrollToTable();
+              }
+            }}
           >
             <strong>{card.label}</strong>
             <span>{card.value}</span>
@@ -434,12 +452,19 @@
         {/each}
         {#if isRosterMode}
           <!-- svelte-ignore a11y_no_noninteractive_element_to_interactive_role -->
-          <article 
-            class="summary-card alert clickable" 
-            onclick={() => { isReconciliationPanelOpen = true; }}
+          <article
+            class="summary-card alert clickable"
+            onclick={() => {
+              isReconciliationPanelOpen = true;
+            }}
             role="button"
             tabindex="0"
-            onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); isReconciliationPanelOpen = true; } }}
+            onkeydown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                isReconciliationPanelOpen = true;
+              }
+            }}
           >
             <strong>{t('待处理', 'To Process')}</strong>
             <span>{summary.unresolved}</span>
@@ -472,255 +497,284 @@
         </div>
       </div> -->
 
-      <div class="chip-filter-section">
-        {#key statusChipOrder}
-          <ChipFilter
-            title={t('状态筛选', 'Status Filter')}
-            chips={statusChipOrder.map((id) => ({
-              id,
-              label: getLiveStatusLabel(id, $uiLanguage),
-              count: matchedRows.filter((row) => row.currentStatus === id).length,
-              color: statusColors[id],
-              type: 'status' as const,
-            }))}
-            selected={selectedStatuses}
-            isExpanded={statusExpanded}
-            showReset={true}
-            isActive={statusFilterActive}
-            onSelectedChange={(selected) => {
-              selectedStatuses = selected;
-            }}
-            onReorder={(newOrder) => {
-              statusChipOrder = newOrder;
-            }}
-            onSelectAll={() => {
-              selectedStatuses = [
-                'present',
-                'late',
-                'missing',
-                'leftEarly',
-                'returnedAfterLongAbsence',
-              ];
-            }}
-            onInvertOrder={() => {
-              statusChipOrder = [...statusChipOrder].reverse();
-            }}
-            onIsActiveChange={(active) => {
-              statusFilterActive = active;
-            }}
-            onToggleExpand={() => {
-              statusExpanded = !statusExpanded;
-            }}
-            onReset={() => {
-              statusFilterActive = true;
-              statusExpanded = true;
-              selectedStatuses = [
-                'present',
-                'late',
-                'missing',
-                'leftEarly',
-                'returnedAfterLongAbsence',
-              ];
-              statusChipOrder = [
-                'present',
-                'late',
-                'returnedAfterLongAbsence',
-                'leftEarly',
-                'missing',
-              ];
-            }}
-          />
-        {/key}
-      </div>
-
-      {#if isRosterMode}
-        <div class="chip-filter-section">
-          {#key groupChipOrder}
-            <ChipFilter
-              title={t('分组筛选', 'Group Filter')}
-              chips={groupChipOrder.map((id) => ({
-                id,
-                label: id || t('未分组', 'Ungrouped'),
-                count: matchedRows.filter((row) => (row.group || '') === id)
-                  .length,
-                type: 'group' as const,
-              }))}
-              selected={selectedGroups}
-              isExpanded={groupExpanded}
-              showReset={true}
-              isActive={groupFilterActive}
-              onSelectedChange={(selected) => {
-                selectedGroups = selected;
-              }}
-              onReorder={(newOrder) => {
-                groupChipOrder = newOrder;
-              }}
-              onSelectAll={() => {
-                selectedGroups = [...allGroups];
-              }}
-              onInvertOrder={() => {
-                groupChipOrder = [...groupChipOrder].reverse();
-              }}
-              onIsActiveChange={(active) => {
-                groupFilterActive = active;
-              }}
-              onToggleExpand={() => {
-                groupExpanded = !groupExpanded;
-              }}
-              onReset={() => {
-                groupFilterActive = true;
-                groupExpanded = true;
-                selectedGroups = [...allGroups];
-                groupChipOrder = [...allGroups];
-              }}
-            />
-          {/key}
-        </div>
-      {/if}
-
-      <div class="table-filters">
-        <input
-          type="text"
-          class="search-input"
-          placeholder={t('搜索姓名/拼音...', 'Search by name/pinyin...')}
-          bind:value={liveStatusSearch}
-        />
-        <button
-          type="button"
-          class="sort-direction-btn"
-          onclick={() => {
-            pinyinSortAscending = !pinyinSortAscending;
-          }}
-        >
-          {pinyinSortAscending ? 'A→Z' : 'Z→A'}
-        </button>
-        <button
-          type="button"
-          class="clear-filters"
-          onclick={() => {
-            liveStatusSearch = '';
-          }}
-        >
-          {t('清除搜索', 'Clear Search')}
-        </button>
-      </div>
-
       <div class="result-bar">
+        <Tooltip content={t('筛选/排序', 'Filter/Sort')}>
+          <button
+            class="toggle-filters-btn"
+            onclick={() => {
+              showFilters = !showFilters;
+            }}
+          >
+            {showFilters ? '🔽' : '🔼'}
+          </button>
+        </Tooltip>
+        <button
+          type="button"
+          class="secondary-button"
+          onclick={() => runBusy(refreshLatestRosterAction)}
+          disabled={isBusy}
+        >
+          {t('刷新当前名单', 'Refresh Current Roster')}
+        </button>
         <span class="result-count">
           {t('显示', 'Showing')}
           <strong>{filteredRows.length}</strong>
-          / {matchedRows.length} {t('人', 'participants')}
+          / {matchedRows.length}
+          {t('人', 'participants')}
         </span>
         {#if isRosterMode && summary.unresolved > 0}
-          <button 
-            class="unmatched-link" 
-            onclick={() => { isReconciliationPanelOpen = true; }}
+          <button
+            class="unmatched-link"
+            onclick={() => {
+              isReconciliationPanelOpen = true;
+            }}
           >
-            {t('隐藏未匹配', 'Hidden Unmatched')}: 
+            {t('隐藏未匹配', 'Hidden Unmatched')}:
             <strong>{summary.unresolved}</strong>
           </button>
         {/if}
       </div>
+      {#if showFilters}
+        <div class="chip-filter-section">
+          {#key statusChipOrder}
+            <ChipFilter
+              title={t('状态筛选', 'Status Filter')}
+              chips={statusChipOrder.map((id) => ({
+                id,
+                label: getLiveStatusLabel(id, $uiLanguage),
+                count: matchedRows.filter((row) => row.currentStatus === id)
+                  .length,
+                color: statusColors[id],
+                type: 'status' as const,
+              }))}
+              selected={selectedStatuses}
+              isExpanded={statusExpanded}
+              showReset={true}
+              isActive={statusFilterActive}
+              hideEmptyChips={true}
+              onSelectedChange={(selected) => {
+                selectedStatuses = selected;
+              }}
+              onReorder={(newOrder) => {
+                statusChipOrder = newOrder;
+              }}
+              onSelectAll={() => {
+                selectedStatuses = [
+                  'present',
+                  'late',
+                  'missing',
+                  'leftEarly',
+                  'returnedAfterLongAbsence',
+                ];
+              }}
+              onInvertOrder={() => {
+                statusChipOrder = [...statusChipOrder].reverse();
+              }}
+              onIsActiveChange={(active) => {
+                statusFilterActive = active;
+              }}
+              onToggleExpand={() => {
+                statusExpanded = !statusExpanded;
+              }}
+              onReset={() => {
+                statusFilterActive = true;
+                statusExpanded = true;
+                selectedStatuses = [
+                  'present',
+                  'late',
+                  'missing',
+                  'leftEarly',
+                  'returnedAfterLongAbsence',
+                ];
+                statusChipOrder = [
+                  'present',
+                  'late',
+                  'returnedAfterLongAbsence',
+                  'leftEarly',
+                  'missing',
+                ];
+              }}
+            />
+          {/key}
+        </div>
+
+        {#if isRosterMode}
+          <div class="chip-filter-section">
+            {#key groupChipOrder}
+              <ChipFilter
+                title={t('分组筛选', 'Group Filter')}
+                chips={groupChipOrder.map((id) => ({
+                  id,
+                  label: id || t('未分组', 'Ungrouped'),
+                  count: matchedRows.filter((row) => (row.group || '') === id)
+                    .length,
+                  type: 'group' as const,
+                }))}
+                selected={selectedGroups}
+                isExpanded={groupExpanded}
+                showReset={true}
+                isActive={groupFilterActive}
+                hideEmptyChips={true}
+                onSelectedChange={(selected) => {
+                  selectedGroups = selected;
+                }}
+                onReorder={(newOrder) => {
+                  groupChipOrder = newOrder;
+                }}
+                onSelectAll={() => {
+                  selectedGroups = [...allGroups];
+                }}
+                onInvertOrder={() => {
+                  groupChipOrder = [...groupChipOrder].reverse();
+                }}
+                onIsActiveChange={(active) => {
+                  groupFilterActive = active;
+                }}
+                onToggleExpand={() => {
+                  groupExpanded = !groupExpanded;
+                }}
+                onReset={() => {
+                  groupFilterActive = true;
+                  groupExpanded = true;
+                  selectedGroups = [...allGroups];
+                  groupChipOrder = [...allGroups];
+                }}
+              />
+            {/key}
+          </div>
+        {/if}
+
+        <div class="table-filters">
+          <input
+            type="text"
+            class="search-input"
+            placeholder={t('搜索姓名/拼音...', 'Search by name/pinyin...')}
+            bind:value={liveStatusSearch}
+          />
+          <button
+            type="button"
+            class="sort-direction-btn"
+            onclick={() => {
+              pinyinSortAscending = !pinyinSortAscending;
+            }}
+          >
+            {pinyinSortAscending ? 'A→Z' : 'Z→A'}
+          </button>
+          <button
+            type="button"
+            class="clear-filters"
+            onclick={() => {
+              liveStatusSearch = '';
+            }}
+          >
+            {t('清除搜索', 'Clear Search')}
+          </button>
+        </div>
+      {/if}
 
       <div class="table-wrap">
         <table bind:this={tableElement} class:flash={isFlashing}>
           <thead>
             <tr>
-              <th 
-                scope="col" 
+              <th
+                scope="col"
                 style="width: {columnWidths['name']}"
                 class="th-resizable"
               >
-                {isRosterMode ? t('姓名', 'Name') : t('Zoom 名称', 'Zoom Name')}
+                <span
+                  >{isRosterMode
+                    ? t('姓名', 'Name')
+                    : t('Zoom 名称', 'Zoom Name')}</span
+                >
                 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-                <div 
-                  class="th-resize-handle" 
+                <div
+                  class="th-resize-handle"
                   onmousedown={(e) => startColumnResize('name', e)}
                   role="separator"
                   aria-label={t('调整列宽', 'Resize column')}
                 ></div>
               </th>
-              <th 
-                scope="col" 
+              <th
+                scope="col"
                 style="width: {columnWidths['status']}"
                 class="th-resizable"
               >
-                {t('状态', 'Status')}
+                <span>{t('状态', 'Status')}</span>
                 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-                <div 
-                  class="th-resize-handle" 
+                <div
+                  class="th-resize-handle"
                   onmousedown={(e) => startColumnResize('status', e)}
                   role="separator"
                   aria-label={t('调整列宽', 'Resize column')}
                 ></div>
               </th>
-              <th 
-                scope="col" 
+              <th
+                scope="col"
                 style="width: {columnWidths['location']}"
                 class="th-resizable"
               >
-                {t('位置', 'Location')}
+                <span>{t('位置', 'Location')}</span>
                 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-                <div 
-                  class="th-resize-handle" 
+                <div
+                  class="th-resize-handle"
                   onmousedown={(e) => startColumnResize('location', e)}
                   role="separator"
                   aria-label={t('调整列宽', 'Resize column')}
                 ></div>
               </th>
               {#if isRosterMode}
-                <th 
-                  scope="col" 
+                <th
+                  scope="col"
                   style="width: {columnWidths['group']}"
                   class="th-resizable"
                 >
-                  {t('组别', 'Group')}
+                  <span>{t('组别', 'Group')}</span>
                   <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-                  <div 
-                    class="th-resize-handle" 
+                  <div
+                    class="th-resize-handle"
                     onmousedown={(e) => startColumnResize('group', e)}
                     role="separator"
                     aria-label={t('调整列宽', 'Resize column')}
                   ></div>
                 </th>
               {/if}
-              <th 
-                scope="col" 
+              <th
+                scope="col"
                 style="width: {columnWidths['firstJoin']}"
                 class="th-resizable"
               >
-                {t('首次进入', 'First Join')}
+                <span>{t('首次进入', 'First Join')}</span>
                 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-                <div 
-                  class="th-resize-handle" 
+                <div
+                  class="th-resize-handle"
                   onmousedown={(e) => startColumnResize('firstJoin', e)}
                   role="separator"
                   aria-label={t('调整列宽', 'Resize column')}
                 ></div>
               </th>
-              <th 
-                scope="col" 
+              <th
+                scope="col"
                 style="width: {columnWidths['lastSeen']}"
                 class="th-resizable"
               >
-                {t('最后进入/退出', 'Last Entry/Exit')}
+                <span>{t('最后进入/退出', 'Last Entry/Exit')}</span>
                 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-                <div 
-                  class="th-resize-handle" 
+                <div
+                  class="th-resize-handle"
                   onmousedown={(e) => startColumnResize('lastSeen', e)}
                   role="separator"
                   aria-label={t('调整列宽', 'Resize column')}
                 ></div>
               </th>
-              <th 
-                scope="col" 
+              <th
+                scope="col"
                 style="width: {columnWidths['minutes']}"
                 class="th-resizable"
               >
-                {t('在线分钟', 'Minutes Present')}
+                <span>{t('在线分钟', 'Minutes Present')}</span>
                 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-                <div 
-                  class="th-resize-handle" 
+                <div
+                  class="th-resize-handle"
                   onmousedown={(e) => startColumnResize('minutes', e)}
                   role="separator"
                   aria-label={t('调整列宽', 'Resize column')}
@@ -737,11 +791,10 @@
                 <td>
                   {#if isRosterMode}
                     {@const tooltipContent = `${row.canonicalName ?? t('未匹配', 'Unmatched')}${row.canonicalName && row.canonicalName !== row.zoomName ? ` (${row.zoomName})` : ''}${row.sharedName ? ' · ' + t('疑似共用账号名', 'Possible Shared Account Name') : ''}`}
-                    <span 
-                      class="cell-content"
-                      data-tooltip={tooltipContent}
-                    >
-                      <strong>{row.canonicalName ?? t('未匹配', 'Unmatched')}</strong>
+                    <span class="cell-content" data-tooltip={tooltipContent}>
+                      <strong
+                        >{row.canonicalName ?? t('未匹配', 'Unmatched')}</strong
+                      >
                       {#if row.canonicalName && row.canonicalName !== row.zoomName}
                         ({row.zoomName})
                       {/if}
@@ -752,7 +805,7 @@
                       {/if}
                     </span>
                   {:else}
-                    <span 
+                    <span
                       class="cell-content"
                       data-tooltip={formatDuplicateAwareZoomName({
                         zoomName: row.zoomName,
@@ -765,7 +818,8 @@
                         {formatDuplicateAwareZoomName({
                           zoomName: row.zoomName,
                           participantUUID: row.participantUUID,
-                          duplicateCount: duplicateCounts.get(row.zoomName) ?? 0,
+                          duplicateCount:
+                            duplicateCounts.get(row.zoomName) ?? 0,
                           zoomNames: row.zoomNames,
                         })}
                       </strong>
@@ -773,35 +827,45 @@
                   {/if}
                 </td>
                 <td>
-                  <span 
+                  <span
                     class="cell-content"
-                    data-tooltip={getLiveStatusLabel(row.currentStatus, $uiLanguage)}
+                    data-tooltip={getLiveStatusLabel(
+                      row.currentStatus,
+                      $uiLanguage
+                    )}
                   >
                     {getLiveStatusLabel(row.currentStatus, $uiLanguage)}
                   </span>
                 </td>
                 <td>
-                  <span 
-                    class="cell-content"
-                    data-tooltip={getParticipantLocationLabel(row.currentLocation, $uiLanguage)}
+                  <span
+                    class="cell-content waiting-room-highlight"
+                    class:is-waiting-room={row.currentLocation ===
+                      'waiting-room'}
+                    data-tooltip={getParticipantLocationLabel(
+                      row.currentLocation,
+                      $uiLanguage
+                    )}
                   >
-                    {getParticipantLocationLabel(row.currentLocation, $uiLanguage)}
+                    {getParticipantLocationLabel(
+                      row.currentLocation,
+                      $uiLanguage
+                    )}
                   </span>
                 </td>
                 {#if isRosterMode}
                   <td>
-                    <span 
-                      class="cell-content"
-                      data-tooltip={row.group ?? ''}
-                    >
+                    <span class="cell-content" data-tooltip={row.group ?? ''}>
                       {row.group ?? ''}
                     </span>
                   </td>
                 {/if}
                 <td>
-                  <span 
+                  <span
                     class="cell-content"
-                    data-tooltip={row.firstJoinAt ? DateTime.fromISO(row.firstJoinAt).toFormat('HH:mm:ss') : ''}
+                    data-tooltip={row.firstJoinAt
+                      ? DateTime.fromISO(row.firstJoinAt).toFormat('HH:mm:ss')
+                      : ''}
                   >
                     {row.firstJoinAt
                       ? DateTime.fromISO(row.firstJoinAt).toFormat('HH:mm:ss')
@@ -809,9 +873,11 @@
                   </span>
                 </td>
                 <td>
-                  <span 
+                  <span
                     class="cell-content"
-                    data-tooltip={row.lastSeenAt ? DateTime.fromISO(row.lastSeenAt).toFormat('HH:mm:ss') : ''}
+                    data-tooltip={row.lastSeenAt
+                      ? DateTime.fromISO(row.lastSeenAt).toFormat('HH:mm:ss')
+                      : ''}
                   >
                     {row.lastSeenAt
                       ? DateTime.fromISO(row.lastSeenAt).toFormat('HH:mm:ss')
@@ -819,7 +885,7 @@
                   </span>
                 </td>
                 <td>
-                  <span 
+                  <span
                     class="cell-content"
                     data-tooltip={row.totalPresenceMinutes.toString()}
                   >
@@ -834,13 +900,15 @@
       </div>
     </section>
 
-    <SlideOverPanel 
+    <SlideOverPanel
       isOpen={isReconciliationPanelOpen}
       title={t('姓名对照', 'Name Reconciliation')}
-      onClose={() => { isReconciliationPanelOpen = false; }}
+      onClose={() => {
+        isReconciliationPanelOpen = false;
+      }}
     >
       <SessionReconciliationPanel
-        session={session}
+        {session}
         rosterPeople={$rosterPeople ?? []}
         aliasMappings={$aliasMappings ?? []}
         {isBusy}
@@ -861,7 +929,12 @@
   </section>
 {:else}
   <div class="empty-state">
-    <p>{t('当前还没有正在进行的会议记录。', 'There is no active meeting record yet.')}</p>
+    <p>
+      {t(
+        '当前还没有正在进行的会议记录。',
+        'There is no active meeting record yet.'
+      )}
+    </p>
   </div>
 {/if}
 
@@ -887,6 +960,11 @@
     flex-wrap: wrap;
     justify-content: space-between;
     align-items: flex-start;
+  }
+
+  .header-row p,
+  .header-row h2 {
+    margin: 0;
   }
 
   .header-actions {
@@ -954,8 +1032,7 @@
   }
 
   .summary-card 
-  /* ,.subpanel */
-  {
+  /* ,.subpanel */ {
     border-radius: 14px;
     border: 1px solid #e6dcc8;
     background: #ffffff;
@@ -998,7 +1075,9 @@
 
   .summary-card.clickable {
     cursor: pointer;
-    transition: transform 0.15s ease, box-shadow 0.15s ease;
+    transition:
+      transform 0.15s ease,
+      box-shadow 0.15s ease;
   }
 
   .summary-card.clickable:hover {
@@ -1007,8 +1086,12 @@
   }
 
   @keyframes flash-highlight {
-    0% { background-color: #fef3c7; }
-    100% { background-color: #ffffff; }
+    0% {
+      background-color: #fef3c7;
+    }
+    100% {
+      background-color: #ffffff;
+    }
   }
 
   table.flash {
@@ -1083,6 +1166,13 @@
     user-select: none;
   }
 
+  /* Allow text selection on header content */
+  .th-resizable > span,
+  .th-resizable > strong {
+    user-select: text;
+    cursor: text;
+  }
+
   .th-resize-handle {
     position: absolute;
     right: 0;
@@ -1105,6 +1195,14 @@
     border-right-color: #0b5cab;
   }
 
+  /* Waiting Room location highlight */
+  .waiting-room-highlight.is-waiting-room {
+    background-color: #fff9c4;
+    border-radius: 4px;
+    padding: 0.25rem 0.55rem;
+    margin: -0.25rem -0.55rem;
+  }
+
   /* Unmatched link button */
   .unmatched-link {
     margin-left: 1rem;
@@ -1125,6 +1223,24 @@
 
   .unmatched-link strong {
     margin-left: 0.25rem;
+  }
+
+  /* Toggle filters button */
+  .toggle-filters-btn {
+    padding: 0.3rem 0.5rem;
+    border: 1px solid #d0d7de;
+    background: #f6f8fa;
+    color: #24292f;
+    border-radius: 6px;
+    font-size: 0.85rem;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    margin-right: 0.75rem;
+  }
+
+  .toggle-filters-btn:hover {
+    background: #eaeef2;
+    border-color: #0969da;
   }
 
   .row-note {
@@ -1153,7 +1269,7 @@
 
   .result-bar {
     display: flex;
-    justify-content: flex-end;
+    justify-content: flex-start;
     align-items: center;
     margin: 0.5rem 0;
     padding: 0.5rem 0.75rem;
@@ -1165,6 +1281,7 @@
     font-size: 1rem;
     color: #24292f;
     font-weight: 500;
+    margin-left: 1rem;
   }
 
   .result-count strong {
