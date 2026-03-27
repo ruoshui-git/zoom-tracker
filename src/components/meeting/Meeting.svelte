@@ -15,6 +15,7 @@
     meetingProfilesQuery,
     replaceLatestRoster,
     rosterPeopleQuery,
+    setSessionMode,
     startNewSession,
   } from '../../lib/repository';
   import { userRole } from '../../stores/zoom';
@@ -172,6 +173,11 @@
     const participants = await getCurrentMeetingParticipants();
     const session = await startNewSession(metadata);
     currentSessionId = Number(session.id);
+
+    // Auto-select roster mode if roster is loaded
+    if (hasRosterLoaded()) {
+      await setSessionMode(Number(session.id), 'roster');
+    }
 
     const initialEvents = buildInitialEvents(participants);
     if (initialEvents.length > 0) {

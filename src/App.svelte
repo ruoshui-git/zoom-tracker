@@ -6,6 +6,7 @@
   import { onMount } from 'svelte';
   import LanguageToggle from './components/common/LanguageToggle.svelte';
   import Toast from './components/common/Toast.svelte';
+  import Tooltip from './components/common/Tooltip.svelte';
   import { userRole } from './stores/zoom';
   import { toast } from './stores/toast';
   import { pickText, uiLanguage } from './lib/i18n';
@@ -21,6 +22,38 @@
   let peerContext = $state<string | undefined>(undefined);
   let syncStatus = $state<{ state: string; errorCode?: string }>({
     state: 'idle',
+  });
+
+  // Expand/Popout state
+  let isAppExpanded = $state(false);
+  let isAppPoppedOut = $state(false);
+  let appWidth = $state(0);
+
+  // Detect initial expand state based on app width
+  // Zoom considers < 346px as collapsed, >= 346px as expanded
+  $effect(() => {
+    if (!isZoom || isMainClient) return;
+
+    const updateExpandState = () => {
+      const width = document.body.clientWidth || window.innerWidth;
+      appWidth = width;
+      // Use 346px as the threshold (Zoom's default collapsed width)
+      isAppExpanded = width >= 346;
+      console.log('[App.svelte] App width check:', width, 'expanded:', isAppExpanded);
+    };
+
+    // Initial check
+    updateExpandState();
+
+    // Set up resize observer to track changes
+    const resizeObserver = new ResizeObserver(() => {
+      updateExpandState();
+    });
+    resizeObserver.observe(document.body);
+
+    return () => {
+      resizeObserver.disconnect();
+    };
   });
 
   // Heartbeat-based connection tracking
@@ -116,6 +149,12 @@
             'removeAllFeedbackReaction',
             'setFeedbackReaction',
             'removeFeedbackReaction',
+
+            // Window management
+            'expandApp',
+            'onExpandApp',
+            'appPopout',
+            'onAppPopout',
           ],
         });
         isZoom = true;
@@ -201,8 +240,22 @@
       void handleSyncMessage(message);
     };
 
+    // Expand/Collapse event handler
+    const handleExpandApp = (event: any) => {
+      console.log('[App.svelte] App expand/collapse event:', event);
+      isAppExpanded = event.action === 'expand';
+    };
+
+    // Popout/Dock event handler
+    const handleAppPopout = (event: any) => {
+      console.log('[App.svelte] App popout event:', event);
+      isAppPoppedOut = event.action === 'undock';
+    };
+
     zoomSdk.onConnect(handleConnect);
     zoomSdk.onMessage(handleMessage);
+    zoomSdk.onExpandApp(handleExpandApp);
+    zoomSdk.onAppPopout(handleAppPopout);
   });
 
   const routes = {
@@ -215,6 +268,34 @@
 
   function t(zh: string, en: string) {
     return pickText($uiLanguage, zh, en);
+  }
+
+  // Toggle app expand/collapse
+  async function toggleAppExpand() {
+    if (!isZoom || isMainClient) return;
+    console.log('[App.svelte] Toggling app expand, currently expanded:', isAppExpanded);
+    try {
+      const action = isAppExpanded ? 'collapse' : 'expand';
+      await zoomSdk.expandApp({ action });
+      // State will be updated by event handler
+    } catch (error) {
+      console.error('Failed to toggle app expand:', error);
+      toast.error(t('切换窗口大小失败', 'Failed to toggle window size'));
+    }
+  }
+
+  // Toggle app popout/dock
+  async function toggleAppPopout() {
+    if (!isZoom || isMainClient) return;
+
+    try {
+      const action = isAppPoppedOut ? 'dock' : 'undock';
+      await zoomSdk.appPopout({ action });
+      // State will be updated by event handler
+    } catch (error) {
+      console.error('Failed to toggle app popout:', error);
+      toast.error(t('切换窗口模式失败', 'Failed to toggle window mode'));
+    }
   }
 
   // Send heartbeat message (called from Meeting client)
@@ -565,6 +646,41 @@
           >{t('未连接', 'Not connected')}</span
         >
       {/if}
+      {#if isZoom && !isMainClient}
+        <div class="window-controls">
+          <Tooltip 
+            content={isAppExpanded 
+              ? t('折叠窗口', 'Collapse Window') 
+              : t('展开窗口', 'Expand Window')}
+            position="bottom"
+          >
+            <button
+              class="window-control-btn"
+              onclick={toggleAppExpand}
+            >
+              {isAppExpanded 
+                ? t('折叠', 'Collapse') 
+                : t('展开', 'Expand')}
+            </button>
+          </Tooltip>
+          
+          <Tooltip 
+            content={isAppPoppedOut 
+              ? t('合并回主窗口', 'Merge to Main Window') 
+              : t('弹出为独立窗口', 'Popout Window')}
+            position="bottom"
+          >
+            <button
+              class="window-control-btn"
+              onclick={toggleAppPopout}
+            >
+              {isAppPoppedOut 
+                ? t('合并', 'Merge') 
+                : t('弹出', 'Popout')}
+            </button>
+          </Tooltip>
+        </div>
+      {/if}
       <LanguageToggle />
     </div>
   </div>
@@ -614,6 +730,27 @@
     display: flex;
     align-items: center;
     gap: 0.75rem;
+  }
+
+  .window-controls {
+    display: flex;
+    gap: 0.5rem;
+  }
+
+  .window-control-btn {
+    padding: 0.4rem 0.75rem;
+    border: 1px solid #0b5cab;
+    background: #ffffff;
+    color: #0b5cab;
+    font-size: 0.8rem;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+
+  .window-control-btn:hover {
+    background: #0b5cab;
+    color: #ffffff;
   }
 
   .sync-button {

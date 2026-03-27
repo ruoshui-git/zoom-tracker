@@ -16,7 +16,9 @@
   } from '../../../lib/session-labels';
   import { buildPinyin } from '../../../lib/name-utils';
   import ChipFilter from '../../common/ChipFilter.svelte';
+  import SlideOverPanel from '../../common/SlideOverPanel.svelte';
   import SessionReconciliationPanel from '../../common/SessionReconciliationPanel.svelte';
+  import TableTooltip from '../../common/TableTooltip.svelte';
   import {
     changeProfileAction,
     changeModeAction,
@@ -69,6 +71,29 @@
   let groupChipOrder = $state<string[]>([]);
   let pinyinSortAscending = $state(true);
 
+  // Column widths for resizable columns
+  let columnWidths = $state<Record<string, string>>({
+    name: '8ch',
+    status: '10ch',
+    location: '10ch',
+    group: '12ch',
+    firstJoin: '10ch',
+    lastSeen: '12ch',
+    minutes: '8ch',
+  });
+
+  // Column resize state
+  let resizingColumn = $state<string | null>(null);
+  let resizeStartX = 0;
+  let resizeStartWidth = 0;
+
+  // Table reference for scroll-to functionality
+  let tableElement: HTMLTableElement | null = $state(null);
+  let isFlashing = $state(false);
+
+  // Reconciliation panel state
+  let isReconciliationPanelOpen = $state(false);
+
   function t(zh: string, en: string) {
     return pickText($uiLanguage, zh, en);
   }
@@ -119,21 +144,12 @@
   let summary = $derived.by(() => ({
     total: session?.derivedRows.length ?? 0,
     present:
-      session?.derivedRows.filter((row) => row.currentStatus === 'present')
-        .length ?? 0,
-    attention:
       session?.derivedRows.filter((row) =>
-        isRosterMode
-          ? [
-              'missing',
-              'late',
-              'leftEarly',
-              'returnedAfterLongAbsence',
-              'unmatched',
-            ].includes(row.currentStatus)
-          : ['leftEarly', 'returnedAfterLongAbsence'].includes(
-              row.currentStatus
-            )
+        ['present', 'late'].includes(row.currentStatus)
+      ).length ?? 0,
+    absent:
+      session?.derivedRows.filter((row) =>
+        ['missing', 'leftEarly'].includes(row.currentStatus)
       ).length ?? 0,
     unresolved: isRosterMode
       ? session?.derivedRows.filter((row) =>
@@ -141,6 +157,47 @@
         ).length ?? 0
       : 0,
   }));
+
+  // Start column resize
+  function startColumnResize(column: string, event: MouseEvent) {
+    resizingColumn = column;
+    resizeStartX = event.clientX;
+    const currentWidth = columnWidths[column];
+    // Parse current width (could be in ch or px)
+    if (currentWidth?.endsWith('ch')) {
+      // Approximate: 1ch ≈ 8px for Chinese characters
+      resizeStartWidth = Math.round(parseFloat(currentWidth) * 8);
+    } else {
+      resizeStartWidth = parseInt(currentWidth) || 96;
+    }
+
+    document.addEventListener('mousemove', handleColumnResize);
+    document.addEventListener('mouseup', stopColumnResize);
+    event.preventDefault();
+    event.stopPropagation();
+  }
+
+  function handleColumnResize(event: MouseEvent) {
+    if (!resizingColumn) return;
+    const deltaX = event.clientX - resizeStartX;
+    const newWidth = Math.max(60, resizeStartWidth + deltaX); // min 60px
+    columnWidths[resizingColumn] = `${newWidth}px`;
+  }
+
+  function stopColumnResize() {
+    resizingColumn = null;
+    document.removeEventListener('mousemove', handleColumnResize);
+    document.removeEventListener('mouseup', stopColumnResize);
+  }
+
+  // Scroll to table with visual feedback
+  function scrollToTable() {
+    tableElement?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    isFlashing = true;
+    setTimeout(() => {
+      isFlashing = false;
+    }, 1500);
+  }
 
   let allGroups = $derived.by(() => {
     const groups = new Set<string>();
@@ -358,24 +415,32 @@
       </div>
 
       <div class="summary-grid">
-        <article class="summary-card">
-          <strong>{t('总人数', 'Total People')}</strong>
-          <span>{summary.total}</span>
-        </article>
-        <article class="summary-card good">
-          <strong>{t('当前在会', 'Currently Present')}</strong>
-          <span>{summary.present}</span>
-        </article>
-        <article class="summary-card warn">
-          <strong>
-            {isRosterMode
-              ? t('需注意', 'Needs Attention')
-              : t('离开 / 返回', 'Left / Returned')}
-          </strong>
-          <span>{summary.attention}</span>
-        </article>
+        {#each [
+          { label: t('总人数', 'Total People'), value: summary.total, class: '' },
+          { label: t('当前在会', 'Currently Present'), value: summary.present, class: 'good' },
+          { label: t('当前缺席', 'Currently Absent'), value: summary.absent, class: 'warn' }
+        ] as card}
+          <!-- svelte-ignore a11y_no_noninteractive_element_to_interactive_role -->
+          <article 
+            class="summary-card {card.class} clickable" 
+            onclick={scrollToTable}
+            role="button"
+            tabindex="0"
+            onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); scrollToTable(); } }}
+          >
+            <strong>{card.label}</strong>
+            <span>{card.value}</span>
+          </article>
+        {/each}
         {#if isRosterMode}
-          <article class="summary-card alert">
+          <!-- svelte-ignore a11y_no_noninteractive_element_to_interactive_role -->
+          <article 
+            class="summary-card alert clickable" 
+            onclick={() => { isReconciliationPanelOpen = true; }}
+            role="button"
+            tabindex="0"
+            onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); isReconciliationPanelOpen = true; } }}
+          >
             <strong>{t('待处理', 'To Process')}</strong>
             <span>{summary.unresolved}</span>
           </article>
@@ -546,23 +611,121 @@
           <strong>{filteredRows.length}</strong>
           / {matchedRows.length} {t('人', 'participants')}
         </span>
+        {#if isRosterMode && summary.unresolved > 0}
+          <button 
+            class="unmatched-link" 
+            onclick={() => { isReconciliationPanelOpen = true; }}
+          >
+            {t('隐藏未匹配', 'Hidden Unmatched')}: 
+            <strong>{summary.unresolved}</strong>
+          </button>
+        {/if}
       </div>
 
       <div class="table-wrap">
-        <table>
+        <table bind:this={tableElement} class:flash={isFlashing}>
           <thead>
             <tr>
-              <th scope="col">
+              <th 
+                scope="col" 
+                style="width: {columnWidths['name']}"
+                class="th-resizable"
+              >
                 {isRosterMode ? t('姓名', 'Name') : t('Zoom 名称', 'Zoom Name')}
+                <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+                <div 
+                  class="th-resize-handle" 
+                  onmousedown={(e) => startColumnResize('name', e)}
+                  role="separator"
+                  aria-label={t('调整列宽', 'Resize column')}
+                ></div>
               </th>
-              <th scope="col">{t('状态', 'Status')}</th>
-              <th scope="col">{t('位置', 'Location')}</th>
+              <th 
+                scope="col" 
+                style="width: {columnWidths['status']}"
+                class="th-resizable"
+              >
+                {t('状态', 'Status')}
+                <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+                <div 
+                  class="th-resize-handle" 
+                  onmousedown={(e) => startColumnResize('status', e)}
+                  role="separator"
+                  aria-label={t('调整列宽', 'Resize column')}
+                ></div>
+              </th>
+              <th 
+                scope="col" 
+                style="width: {columnWidths['location']}"
+                class="th-resizable"
+              >
+                {t('位置', 'Location')}
+                <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+                <div 
+                  class="th-resize-handle" 
+                  onmousedown={(e) => startColumnResize('location', e)}
+                  role="separator"
+                  aria-label={t('调整列宽', 'Resize column')}
+                ></div>
+              </th>
               {#if isRosterMode}
-                <th scope="col">{t('组别', 'Group')}</th>
+                <th 
+                  scope="col" 
+                  style="width: {columnWidths['group']}"
+                  class="th-resizable"
+                >
+                  {t('组别', 'Group')}
+                  <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+                  <div 
+                    class="th-resize-handle" 
+                    onmousedown={(e) => startColumnResize('group', e)}
+                    role="separator"
+                    aria-label={t('调整列宽', 'Resize column')}
+                  ></div>
+                </th>
               {/if}
-              <th scope="col">{t('首次进入', 'First Join')}</th>
-              <th scope="col">{t('最后进入/退出', 'Last Entry/Exit')}</th>
-              <th scope="col">{t('在线分钟', 'Minutes Present')}</th>
+              <th 
+                scope="col" 
+                style="width: {columnWidths['firstJoin']}"
+                class="th-resizable"
+              >
+                {t('首次进入', 'First Join')}
+                <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+                <div 
+                  class="th-resize-handle" 
+                  onmousedown={(e) => startColumnResize('firstJoin', e)}
+                  role="separator"
+                  aria-label={t('调整列宽', 'Resize column')}
+                ></div>
+              </th>
+              <th 
+                scope="col" 
+                style="width: {columnWidths['lastSeen']}"
+                class="th-resizable"
+              >
+                {t('最后进入/退出', 'Last Entry/Exit')}
+                <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+                <div 
+                  class="th-resize-handle" 
+                  onmousedown={(e) => startColumnResize('lastSeen', e)}
+                  role="separator"
+                  aria-label={t('调整列宽', 'Resize column')}
+                ></div>
+              </th>
+              <th 
+                scope="col" 
+                style="width: {columnWidths['minutes']}"
+                class="th-resizable"
+              >
+                {t('在线分钟', 'Minutes Present')}
+                <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+                <div 
+                  class="th-resize-handle" 
+                  onmousedown={(e) => startColumnResize('minutes', e)}
+                  role="separator"
+                  aria-label={t('调整列宽', 'Resize column')}
+                ></div>
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -573,50 +736,109 @@
               >
                 <td>
                   {#if isRosterMode}
-                    <strong>{row.canonicalName ?? t('未匹配', 'Unmatched')}</strong>
-                    {#if row.canonicalName && row.canonicalName !== row.zoomName}
+                    {@const tooltipContent = `${row.canonicalName ?? t('未匹配', 'Unmatched')}${row.canonicalName && row.canonicalName !== row.zoomName ? ` (${row.zoomName})` : ''}${row.sharedName ? ' · ' + t('疑似共用账号名', 'Possible Shared Account Name') : ''}`}
+                    <span 
+                      class="cell-content"
+                      data-tooltip={tooltipContent}
+                    >
+                      <strong>{row.canonicalName ?? t('未匹配', 'Unmatched')}</strong>
+                      {#if row.canonicalName && row.canonicalName !== row.zoomName}
                         ({row.zoomName})
-                    {/if}
-                    {#if row.sharedName}
-                      <div class="row-note">
-                        {t('疑似共用账号名', 'Possible Shared Account Name')}
-                      </div>
-                    {/if}
+                      {/if}
+                      {#if row.sharedName}
+                        <div class="row-note">
+                          {t('疑似共用账号名', 'Possible Shared Account Name')}
+                        </div>
+                      {/if}
+                    </span>
                   {:else}
-                    <strong>
-                      {formatDuplicateAwareZoomName({
+                    <span 
+                      class="cell-content"
+                      data-tooltip={formatDuplicateAwareZoomName({
                         zoomName: row.zoomName,
                         participantUUID: row.participantUUID,
                         duplicateCount: duplicateCounts.get(row.zoomName) ?? 0,
                         zoomNames: row.zoomNames,
                       })}
-                    </strong>
+                    >
+                      <strong>
+                        {formatDuplicateAwareZoomName({
+                          zoomName: row.zoomName,
+                          participantUUID: row.participantUUID,
+                          duplicateCount: duplicateCounts.get(row.zoomName) ?? 0,
+                          zoomNames: row.zoomNames,
+                        })}
+                      </strong>
+                    </span>
                   {/if}
                 </td>
-                <td>{getLiveStatusLabel(row.currentStatus, $uiLanguage)}</td>
-                <td>{getParticipantLocationLabel(row.currentLocation, $uiLanguage)}</td>
+                <td>
+                  <span 
+                    class="cell-content"
+                    data-tooltip={getLiveStatusLabel(row.currentStatus, $uiLanguage)}
+                  >
+                    {getLiveStatusLabel(row.currentStatus, $uiLanguage)}
+                  </span>
+                </td>
+                <td>
+                  <span 
+                    class="cell-content"
+                    data-tooltip={getParticipantLocationLabel(row.currentLocation, $uiLanguage)}
+                  >
+                    {getParticipantLocationLabel(row.currentLocation, $uiLanguage)}
+                  </span>
+                </td>
                 {#if isRosterMode}
-                  <td>{row.group ?? ''}</td>
+                  <td>
+                    <span 
+                      class="cell-content"
+                      data-tooltip={row.group ?? ''}
+                    >
+                      {row.group ?? ''}
+                    </span>
+                  </td>
                 {/if}
                 <td>
-                  {row.firstJoinAt
-                    ? DateTime.fromISO(row.firstJoinAt).toFormat('HH:mm:ss')
-                    : ''}
+                  <span 
+                    class="cell-content"
+                    data-tooltip={row.firstJoinAt ? DateTime.fromISO(row.firstJoinAt).toFormat('HH:mm:ss') : ''}
+                  >
+                    {row.firstJoinAt
+                      ? DateTime.fromISO(row.firstJoinAt).toFormat('HH:mm:ss')
+                      : ''}
+                  </span>
                 </td>
                 <td>
-                  {row.lastSeenAt
-                    ? DateTime.fromISO(row.lastSeenAt).toFormat('HH:mm:ss')
-                    : ''}
+                  <span 
+                    class="cell-content"
+                    data-tooltip={row.lastSeenAt ? DateTime.fromISO(row.lastSeenAt).toFormat('HH:mm:ss') : ''}
+                  >
+                    {row.lastSeenAt
+                      ? DateTime.fromISO(row.lastSeenAt).toFormat('HH:mm:ss')
+                      : ''}
+                  </span>
                 </td>
-                <td>{row.totalPresenceMinutes}</td>
+                <td>
+                  <span 
+                    class="cell-content"
+                    data-tooltip={row.totalPresenceMinutes.toString()}
+                  >
+                    {row.totalPresenceMinutes}
+                  </span>
+                </td>
               </tr>
             {/each}
           </tbody>
         </table>
+        <TableTooltip targetTable={tableElement} />
       </div>
     </section>
 
-    {#if isRosterMode}
+    <SlideOverPanel 
+      isOpen={isReconciliationPanelOpen}
+      title={t('姓名对照', 'Name Reconciliation')}
+      onClose={() => { isReconciliationPanelOpen = false; }}
+    >
       <SessionReconciliationPanel
         session={session}
         rosterPeople={$rosterPeople ?? []}
@@ -635,7 +857,7 @@
         onSplit={(zoomName, personIds) =>
           runBusy(() => splitSessionZoomNameAction(zoomName, personIds))}
       />
-    {/if}
+    </SlideOverPanel>
   </section>
 {:else}
   <div class="empty-state">
@@ -781,6 +1003,25 @@
     border-color: #f3b2a8;
   }
 
+  .summary-card.clickable {
+    cursor: pointer;
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+  }
+
+  .summary-card.clickable:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.12);
+  }
+
+  @keyframes flash-highlight {
+    0% { background-color: #fef3c7; }
+    100% { background-color: #ffffff; }
+  }
+
+  table.flash {
+    animation: flash-highlight 1.5s ease-out;
+  }
+
   .duplicate-warning {
     padding: 0.75rem 1rem;
     margin: 0.75rem 0;
@@ -809,6 +1050,7 @@
     border-collapse: collapse;
     background: #ffffff;
     color: #1f2937;
+    table-layout: fixed; /* Fixed layout to respect column widths */
   }
 
   th,
@@ -820,6 +1062,72 @@
 
   th {
     background: #f8fafc;
+    white-space: normal; /* Headers can wrap */
+  }
+
+  td {
+    white-space: nowrap; /* Cells do not wrap */
+    overflow: hidden; /* Clip content with ellipsis */
+    position: relative;
+    max-width: 0; /* Allow cell to respect column width */
+  }
+
+  .cell-content {
+    display: inline-block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+    vertical-align: top;
+  }
+
+  /* Resizable column headers */
+  .th-resizable {
+    position: relative;
+    user-select: none;
+  }
+
+  .th-resize-handle {
+    position: absolute;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    width: 8px;
+    cursor: col-resize;
+    z-index: 1;
+    transition: background-color 0.15s;
+    border-right: 2px solid transparent;
+  }
+
+  .th-resize-handle:hover {
+    background: rgba(11, 92, 171, 0.2);
+    border-right-color: #0b5cab;
+  }
+
+  .th-resize-handle:active {
+    background: rgba(11, 92, 171, 0.3);
+    border-right-color: #0b5cab;
+  }
+
+  /* Unmatched link button */
+  .unmatched-link {
+    margin-left: 1rem;
+    padding: 0.3rem 0.6rem;
+    border: 1px solid #0b5cab;
+    background: #ffffff;
+    color: #0b5cab;
+    border-radius: 6px;
+    font-size: 0.85rem;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+
+  .unmatched-link:hover {
+    background: #0b5cab;
+    color: #ffffff;
+  }
+
+  .unmatched-link strong {
+    margin-left: 0.25rem;
   }
 
   .row-note {

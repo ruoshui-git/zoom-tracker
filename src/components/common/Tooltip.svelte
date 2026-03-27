@@ -83,7 +83,11 @@
 >
   {@render children()}
   {#if showTooltip}
-    <div class="tooltip-content" class:cursor={position === 'cursor'}>
+    <div 
+      class="tooltip-content" 
+      class:cursor={position === 'cursor'}
+      style={position === 'cursor' ? `left: ${tooltipX}px; top: ${tooltipY}px;` : ''}
+    >
       {content}
     </div>
   {/if}
@@ -91,8 +95,8 @@
 
 <style>
   .tooltip-wrapper {
-    position: relative;
-    display: inline-block;
+    position: static; /* Don't create positioning context */
+    display: contents; /* Don't create extra box */
   }
 
   .tooltip-content {
@@ -106,10 +110,10 @@
     pointer-events: none;
     white-space: nowrap;
     box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
-    transform: translateX(-50%);
   }
-
-  .tooltip-content.cursor {
-    transform: none;
+  
+  .tooltip-content:not(.cursor) {
+    /* For bottom/top positions, center horizontally */
+    transform: translateX(-50%);
   }
 </style>
