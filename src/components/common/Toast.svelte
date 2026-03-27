@@ -164,6 +164,7 @@
     border-left: 4px solid;
     pointer-events: auto;
     animation: slideIn 0.2s ease-out;
+    position: relative;
   }
 
   @keyframes slideIn {
