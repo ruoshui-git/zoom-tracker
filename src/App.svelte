@@ -604,7 +604,7 @@
     text-align: center;
     padding: 10px;
     /* Width based on viewport, constrained by max */
-    width: 80vw;
+    width: 90vw;
     max-width: 1024px;
     box-sizing: border-box;
     margin: 0 auto;
@@ -619,6 +619,7 @@
   }
 
   .app-header h1 {
+    font-size: 2.5em;
     margin: 0;
     text-align: left;
   }
