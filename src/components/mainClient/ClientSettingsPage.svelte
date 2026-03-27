@@ -180,18 +180,6 @@
         </label>
       </div>
     </article>
-
-    <article class="settings-card muted">
-      <div class="card-header">
-        <h3>{t('更多设置', 'More Settings')}</h3>
-        <p>
-          {t(
-            '后续的应用设置项会继续放在这里，当前先保留占位。',
-            'Future app settings will be added here later; this section is intentionally reserved for now.'
-          )}
-        </p>
-      </div>
-    </article>
   </section>
 
   {#if statusMessage}
@@ -238,11 +226,7 @@
     border-color: #f0b6b2;
     background: #fff8f7;
   }
-
-  .settings-card.muted {
-    background: #f8fbff;
-  }
-
+  
   .card-header h3,
   .card-header p {
     margin: 0;
