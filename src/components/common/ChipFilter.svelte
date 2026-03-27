@@ -5,14 +5,14 @@
     id: string;
     label: string;
     count?: number;
-    color?: string;  // For status chips
+    color?: string; // For status chips
     type: ChipType;
   }
 </script>
 
 <script lang="ts">
   import { pickText, uiLanguage } from '../../lib/i18n';
-  import { DragDropProvider } from '@dnd-kit/svelte';
+  import { DragDropProvider, DragOverlay } from '@dnd-kit/svelte';
   import { createSortable } from '@dnd-kit/svelte/sortable';
   import { move } from '@dnd-kit/helpers';
   import Tooltip from './Tooltip.svelte';
@@ -63,7 +63,7 @@
 
   function toggleSelection(chipId: string) {
     if (isSelected(chipId)) {
-      onSelectedChange(selected.filter(id => id !== chipId));
+      onSelectedChange(selected.filter((id) => id !== chipId));
     } else {
       onSelectedChange([...selected, chipId]);
     }
@@ -86,21 +86,21 @@
     if (!hideEmptyChips) {
       return chips;
     }
-    return chips.filter(chip => (chip.count ?? 0) > 0);
+    return chips.filter((chip) => (chip.count ?? 0) > 0);
   });
 
   // Handle drag end - reorder chips
   function handleDragEnd(event: any) {
     if (event.canceled) return;
-    
+
     const newChips = move(chips, event);
     onReorder(newChips.map((c) => c.id));
   }
 </script>
 
 <div class="chip-filter">
-  <div 
-    class="chip-header" 
+  <div
+    class="chip-header"
     onclick={handleHeaderClick}
     onkeydown={(event: KeyboardEvent) => {
       if (event.key === 'Enter' || event.key === ' ') {
@@ -112,36 +112,71 @@
     aria-expanded={isExpanded}
     tabindex="0"
   >
-    <button type="button" class="expand-btn" onclick={(e) => { e.stopPropagation(); onToggleExpand?.(); }} aria-expanded={isExpanded}>
+    <button
+      type="button"
+      class="expand-btn"
+      onclick={(e) => {
+        e.stopPropagation();
+        onToggleExpand?.();
+      }}
+      aria-expanded={isExpanded}
+    >
       <span class="expand-icon">{isExpanded ? '▼' : '▶'}</span>
       <span class="chip-title">{title}</span>
     </button>
     <!-- svelte-ignore a11y_click_events_have_key_events -->
     <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
     <div class="chip-actions" onclick={(e) => e.stopPropagation()} role="group">
-      <label class="toggle-switch" title={isActive ? t('点击绕过筛选', 'Click to bypass filter') : t('点击启用筛选', 'Click to enable filter')}>
-        <input
-          type="checkbox"
-          checked={isActive}
-          onchange={toggleIsActive}
-        />
+      <label
+        class="toggle-switch"
+        title={isActive
+          ? t('点击绕过筛选', 'Click to bypass filter')
+          : t('点击启用筛选', 'Click to enable filter')}
+      >
+        <input type="checkbox" checked={isActive} onchange={toggleIsActive} />
         <span class="toggle-slider"></span>
         <span class="toggle-label">{t('启用筛选', 'Enable Filter')}</span>
       </label>
       {#if onSelectAll}
-        <button type="button" class="action-btn" onclick={(e) => { e.stopPropagation(); onSelectAll?.(); }} title={t('全选', 'Select All')}>
+        <button
+          type="button"
+          class="action-btn"
+          onclick={(e) => {
+            e.stopPropagation();
+            onSelectAll?.();
+          }}
+          title={t('全选', 'Select All')}
+        >
           {t('全选', 'Select All')}
         </button>
       {/if}
       {#if onInvertOrder}
-        <button type="button" class="action-btn" onclick={(e) => { e.stopPropagation(); onInvertOrder?.(); }} title={t('反转顺序', 'Invert Order')}>
-          ↕️
-        </button>
+        <Tooltip content={t('反转顺序', 'Invert Order')}>
+          <button
+            type="button"
+            class="action-btn"
+            onclick={(e) => {
+              e.stopPropagation();
+              onInvertOrder?.();
+            }}
+          >
+            ↕️
+          </button>
+        </Tooltip>
       {/if}
       {#if showReset && onReset}
-        <button type="button" class="action-btn reset-btn" onclick={(e) => { e.stopPropagation(); onReset?.(); }} title={t('重置筛选', 'Reset Filter')}>
-          🔄
-        </button>
+        <Tooltip content={t('重置筛选', 'Reset Filter')}>
+          <button
+            type="button"
+            class="action-btn reset-btn"
+            onclick={(e) => {
+              e.stopPropagation();
+              onReset?.();
+            }}
+          >
+            🔄
+          </button>
+        </Tooltip>
       {/if}
     </div>
   </div>
@@ -152,13 +187,19 @@
         {#each visibleChips as chip, index}
           {@const sortable = createSortable({
             id: chip.id,
-            get index() { return index; },
-            disabled: !isActive
+            get index() {
+              return index;
+            },
+            disabled: !isActive,
           })}
           <Tooltip content={t('拖动排序', 'Drag to reorder')} position="cursor">
             <div
               {@attach sortable.attach}
-              class="chip {isSelected(chip.id) ? 'selected' : ''} {sortable.isDragging ? 'dragging' : ''} {!isActive ? 'disabled' : ''}"
+              class="chip {isSelected(chip.id)
+                ? 'selected'
+                : ''} {sortable.isDragging ? 'dragging-shadow' : ''} {!isActive
+                ? 'disabled'
+                : ''}"
               role="checkbox"
               aria-checked={isSelected(chip.id)}
               tabindex={isActive ? 0 : -1}
@@ -173,7 +214,10 @@
             >
               <span class="drag-handle" role="button" tabindex="0">⋮⋮</span>
               {#if chip.color}
-                <span class="color-indicator" style="background-color: {chip.color}"></span>
+                <span
+                  class="color-indicator"
+                  style="background-color: {chip.color}"
+                ></span>
               {/if}
               <span class="chip-label">{chip.label}</span>
               {#if chip.count !== undefined}
@@ -182,17 +226,41 @@
             </div>
           </Tooltip>
         {/each}
+        <DragOverlay>
+          {#snippet children(source: any)}
+            {@const localChip = chips.find((c) => c.id === source.id)}
+            <div class="chip selected dragging">
+              <span class="drag-handle" role="button" tabindex="0">⋮⋮</span>
+              {#if localChip?.color}
+                <span
+                  class="color-indicator"
+                  style="background-color: {localChip.color}"
+                ></span>
+              {/if}
+              <span class="chip-label">{localChip?.label}</span>
+              {#if localChip?.count !== undefined}
+                <span class="chip-count">({localChip?.count})</span>
+              {/if}
+            </div>
+          {/snippet}
+        </DragOverlay>
       </div>
     </DragDropProvider>
   {/if}
 
   {#if !isActive}
     <p class="bypass-note">
-      {t('⚠️ 筛选已绕过，将显示全部项目', '⚠️ Filter bypassed, showing all items')}
+      {t(
+        '⚠️ 筛选已绕过，将显示全部项目',
+        '⚠️ Filter bypassed, showing all items'
+      )}
     </p>
   {:else if selected.length === 0}
     <p class="bypass-note">
-      {t('⚠️ 未选择任何筛选，将不显示任何项目', '⚠️ No filters selected, showing no items')}
+      {t(
+        '⚠️ 未选择任何筛选，将不显示任何项目',
+        '⚠️ No filters selected, showing no items'
+      )}
     </p>
   {/if}
 </div>
@@ -369,9 +437,20 @@
 
   .chip.dragging {
     border-style: dashed;
-    opacity: 0.5;
+    opacity: 0.8;
     z-index: 1000;
     cursor: grabbing;
+  }
+
+  .chip.dragging-shadow {
+    /* opacity: 0.5; */
+    color: #a3a9b0;
+    border: none;
+    /* background: #a3a9b0;
+    border-color: #a3a9b0; */
+  }
+  :global(.chip.dragging-shadow span) {
+    visibility: hidden;
   }
 
   .chip.disabled {
