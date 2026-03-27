@@ -66,7 +66,9 @@
 
     <a href="/client/config/roster" class="home-card" use:link>
       <div class="card-topline">
-        <span class="card-label">{t('考勤配置', 'Attendance Configuration')}</span>
+        <span class="card-label"
+          >{t('考勤配置', 'Attendance Configuration')}</span
+        >
         <span class="card-count">{$rosterPeople?.length ?? 0}</span>
       </div>
       <p>
@@ -77,7 +79,8 @@
       </p>
       <div class="card-meta grouped">
         <span>{t('花名册', 'Roster')}: {$rosterPeople?.length ?? 0}</span>
-        <span>{t('会议配置', 'Profiles')}: {$meetingProfiles?.length ?? 0}</span>
+        <span>{t('会议配置', 'Profiles')}: {$meetingProfiles?.length ?? 0}</span
+        >
         <span>{t('名称匹配', 'Matching')}: {$aliasMappings?.length ?? 0}</span>
       </div>
     </a>
@@ -121,7 +124,7 @@
     </div>
   {/if}
 
-  {#if sessionsNeedingExport.length > 0}
+  <!-- {#if sessionsNeedingExport.length > 0}
     <div class="export-reminder">
       <strong>{t('下载提醒', 'Download Reminder')}</strong>
       <span>
@@ -131,7 +134,7 @@
         )}
       </span>
     </div>
-  {/if}
+  {/if} -->
 </section>
 
 <style>
@@ -166,7 +169,11 @@
     border: 1px solid #d6dfeb;
     border-radius: 18px;
     background:
-      radial-gradient(circle at top right, rgba(11, 92, 171, 0.08), transparent 42%),
+      radial-gradient(
+        circle at top right,
+        rgba(11, 92, 171, 0.08),
+        transparent 42%
+      ),
       linear-gradient(180deg, #ffffff 0%, #f8fbff 100%);
     color: #1f2937;
     text-decoration: none;
