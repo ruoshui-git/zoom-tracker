@@ -7,6 +7,7 @@ import { parseCsvToObjects } from './csv';
 import {
   findAliasCollisionWithCanonicalName,
   findCanonicalNameConflict,
+  validateRosterNames,
 } from './config-name-rules';
 import type { AliasMapping, RosterPerson } from './models';
 import { buildPinyin } from './name-utils';
@@ -149,6 +150,50 @@ export function previewRosterImport(args: {
   const seenExplicitIds = new Set<number>();
   const usedIds = new Set(args.existingRoster.map((person) => person.personId));
   let nextRosterPersonId = args.nextRosterPersonId;
+
+  // First pass: validate that the final roster will have unique names
+  // Build a map of all roster entries after import
+  const finalRosterMap = new Map(args.existingRoster.map(p => [p.personId, p]));
+  for (const [index, rawRow] of parsedRows.entries()) {
+    const row = remapRosterImportRow(rawRow);
+    const explicitId = parseOptionalPositiveInteger(row.id);
+    const deleteFlag = parseOptionalBoolean(row.delete);
+    const canonicalName = String(row.canonicalName ?? '').trim();
+
+    if (deleteFlag === true && explicitId != null) {
+      finalRosterMap.delete(explicitId);
+    } else if (canonicalName) {
+      const personId = explicitId ?? (nextRosterPersonId + index);
+      finalRosterMap.set(personId, { personId, canonicalName } as RosterPerson);
+    }
+  }
+  
+  const validationErrors = validateRosterNames([...finalRosterMap.values()]);
+  if (validationErrors.length > 0) {
+    // Reject entire import if there are duplicate names
+    for (const error of validationErrors) {
+      warnings.push(error.message);
+    }
+    return {
+      kind: 'roster',
+      summary: {
+        totalRows: parsedRows.length,
+        addCount: 0,
+        updateCount: 0,
+        deleteCount: 0,
+        rejectCount: parsedRows.length,
+        warningCount: validationErrors.length,
+        applicableCount: 0,
+      },
+      changes: parsedRows.map((_, index) => ({
+        rowIndex: index + 1,
+        action: 'reject' as const,
+        notes: ['导入被拒绝：花名册中存在重复的姓名。所有姓名必须唯一。'],
+      })),
+      warnings,
+      commitPlan: undefined,
+    };
+  }
 
   for (const [index, rawRow] of parsedRows.entries()) {
     const rowIndex = index + 1;

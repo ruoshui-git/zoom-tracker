@@ -22,7 +22,6 @@ const matchStatusLabels: Record<MatchStatus, { zh: string; en: string }> = {
   'not-applicable': { zh: '不适用', en: 'N/A' },
   matched: { zh: '已匹配', en: 'Matched' },
   unmatched: { zh: '未匹配', en: 'Unmatched' },
-  ambiguous: { zh: '待确认', en: 'To Confirm' },
   guest: { zh: '来宾', en: 'Guest' },
   split: { zh: '多人共用', en: 'Shared' },
 };

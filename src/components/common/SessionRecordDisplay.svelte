@@ -80,7 +80,7 @@
     missing: session.derivedRows.filter((row) => row.currentStatus === 'missing').length,
     late: session.derivedRows.filter((row) => row.currentStatus === 'late').length,
     unresolved: session.derivedRows.filter((row) =>
-      ['unmatched', 'ambiguous'].includes(row.matchStatus)
+      ['unmatched'].includes(row.matchStatus)
     ).length,
     guests: session.derivedRows.filter((row) => row.matchStatus === 'guest').length,
     snapshots: session.manualSnapshots.length,

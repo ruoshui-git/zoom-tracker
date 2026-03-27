@@ -59,7 +59,7 @@
   let reconciliationItems = $derived.by(() => {
     const byZoomName = new Map<string, ReconciliationItem>();
     for (const row of session.derivedRows) {
-      if (!['unmatched', 'ambiguous'].includes(row.matchStatus)) {
+      if (!['unmatched'].includes(row.matchStatus)) {
         continue;
       }
 

@@ -153,7 +153,7 @@
       ).length ?? 0,
     unresolved: isRosterMode
       ? session?.derivedRows.filter((row) =>
-          ['unmatched', 'ambiguous'].includes(row.matchStatus)
+          ['unmatched'].includes(row.matchStatus)
         ).length ?? 0
       : 0,
   }));
@@ -232,7 +232,7 @@
       if (isRosterMode && !row.canonicalName) {
         return false;
       }
-      if (['unmatched', 'guest', 'ambiguous'].includes(row.matchStatus)) {
+      if (['unmatched', 'guest'].includes(row.matchStatus)) {
         return false;
       }
       return true;
@@ -460,7 +460,7 @@
     {/if}
 
     <section class="subpanel">
-      <div class="generic-summary">
+      <!-- <div class="generic-summary">
         <div>
           <h3>{t('当前状态表', 'Current Status Table')}</h3>
           <span>
@@ -470,7 +470,7 @@
             {session.meetingTopic ?? t('未知', 'Unknown')}
           </span>
         </div>
-      </div>
+      </div> -->
 
       <div class="chip-filter-section">
         {#key statusChipOrder}
@@ -881,20 +881,12 @@
     border-bottom: 1px solid #d1d9e6;
   }
 
-  .header-row,
-  .generic-summary {
+  .header-row {
     display: flex;
     gap: 0.75rem;
     flex-wrap: wrap;
     justify-content: space-between;
     align-items: flex-start;
-  }
-
-  .header-row h2,
-  .header-row p,
-  .generic-summary h3,
-  .generic-summary span {
-    margin: 0;
   }
 
   .header-actions {
@@ -961,8 +953,9 @@
     margin: 0.8rem 0 0;
   }
 
-  .summary-card,
-  .subpanel {
+  .summary-card 
+  /* ,.subpanel */
+  {
     border-radius: 14px;
     border: 1px solid #e6dcc8;
     background: #ffffff;
@@ -1036,8 +1029,12 @@
   }
 
   .subpanel {
-    padding: 1rem;
+    /* padding: 0.5rem; */
     margin-top: 1rem;
+    /* border-radius: 14px; */
+    /* border: 1px solid #e6dcc8; */
+    /* background: #ffffff; */
+    color: #1f2937;
   }
 
   .table-wrap {

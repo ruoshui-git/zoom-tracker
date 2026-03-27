@@ -124,7 +124,12 @@ export function matchZoomNameToRoster(
     return { matchStatus: 'matched', person: candidates[0] };
   }
   if (candidates.length > 1) {
-    return { matchStatus: 'ambiguous', people: candidates };
+    // This is a data validation error - roster/alias names must be unique
+    throw new Error(
+      `Data validation error: Multiple roster matches for Zoom name "${zoomName}". ` +
+      `Candidates: ${candidates.map(c => c.canonicalName).join(', ')}. ` +
+      `Please fix roster/alias data to ensure all names are unique.`
+    );
   }
 
   return { matchStatus: 'unmatched' };
@@ -459,17 +464,8 @@ function buildRowsForObservedState(args: {
       matchStatus: match.matchStatus,
       isExpected: false,
       hasBeenSeen: true,
-      currentStatus:
-        mode === 'generic'
-          ? baseStatus
-          : match.matchStatus === 'ambiguous'
-            ? 'unmatched'
-            : baseStatus,
+      currentStatus: baseStatus,
       wasLate: false,
-      notes:
-        match.matchStatus === 'ambiguous'
-          ? '匹配到多个候选人，请手动确认'
-          : undefined,
       ...common,
     },
   ];

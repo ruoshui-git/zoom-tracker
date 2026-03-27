@@ -18,19 +18,39 @@ Current development can optimize for a clean-slate fresh install. The app is not
 - Export columns: `id`, `canonicalName/姓名`, `pinyin/拼音`, `group/分组`, `active/启用`, `delete/删除`
 - Import rules:
   - `id`: Positive integer. If provided, updates existing person. If omitted, auto-generates new ID
-  - `canonicalName/姓名`: Required when adding new person. Must be unique across roster and aliases
+  - `canonicalName/姓名`: Required when adding new person. **Must be unique across roster** (validated on import)
   - `pinyin/拼音`: Optional, auto-generated from canonical name if blank
   - `delete/删除`: Boolean (true/false/yes/no/1/0/是/否). If true, deletes person and cascades to aliases
+- **Uniqueness constraint**: All canonical names must be unique (normalized comparison). Import rejected if duplicates detected.
 
 **`zoom-name-matching.csv`** (alias mapping)
 - Chinese headers by default (bilingual support)
 - Supported headers: `id`, `canonicalName/姓名`, `nickname/用户名`, `delete/删除`, `lastUsed/最后使用时间`
 - Export columns: `id`, `canonicalName/姓名`, `nickname/用户名`, `delete/删除`, `lastUsed/最后使用时间`
 - Import rules:
-  - `nickname/用户名`: Required, must be unique across all aliases, cannot conflict with canonical names
+  - `nickname/用户名`: Required, **must be unique across all aliases**, **cannot conflict with canonical names**
   - `id` or `canonicalName/姓名`: One required to resolve roster person
   - `delete/删除`: Boolean. If true, deletes the alias mapping
-  - Aliases cannot collide with canonical names (normalized comparison)
+- **Uniqueness constraints**: 
+  - All alias zoom names must be unique (normalized comparison)
+  - No alias can have the same name as any canonical name (normalized comparison)
+  - Import rejected if duplicates or conflicts detected
+
+**Design Decision: Unique Names Only**
+
+The app enforces strict name uniqueness to eliminate ambiguous matches:
+- **No duplicate canonical names** in roster
+- **No duplicate alias zoom names**
+- **No alias conflicts with canonical names**
+
+This design eliminates the `ambiguous` match status entirely. If multiple matches are detected at runtime (should never happen with valid data), the session engine throws a data validation error.
+
+Validation happens at import time:
+- `validateRosterNames()` - checks for duplicate canonical names
+- `validateAliasNames()` - checks for duplicate aliases and conflicts with canonical names
+- `validateConfigNames()` - combined validation
+
+See `src/lib/config-name-rules.ts` for validation logic.
 
 **`meeting-profiles.json`**
 - English internal keys
