@@ -1,6 +1,7 @@
 <script lang="ts">
   import { activeSessionQuery } from '../../../lib/repository';
   import { pickText, uiLanguage } from '../../../lib/i18n';
+  import { toast } from '../../../stores/toast';
   import RaiseHandPanel from '../RaiseHandPanel.svelte';
   import { captureRaiseHandListAction } from '../meeting-runtime';
 
@@ -20,6 +21,9 @@
       await captureRaiseHandListAction();
     } catch (error) {
       console.error(error);
+      toast.error(`${t('捕捉举手列表失败：', 'Failed to capture raise hand list: ')}${
+        error instanceof Error ? error.message : String(error)
+      }`);
     } finally {
       isBusy = false;
     }
@@ -73,6 +77,10 @@
     border-radius: 18px;
     background: #fffdf7;
     color: #1f2937;
+  }
+
+  .panel-header {
+    text-align: left;
   }
 
   .panel-header h2,

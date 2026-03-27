@@ -133,6 +133,7 @@
     gap: 0.75rem;
     flex-wrap: wrap;
     align-items: flex-start;
+    text-align: left;
   }
 
   .panel-header h2,
