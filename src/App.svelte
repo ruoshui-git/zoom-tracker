@@ -10,6 +10,7 @@
   import { userRole } from './stores/zoom';
   import { toast } from './stores/toast';
   import { pickText, uiLanguage } from './lib/i18n';
+  import { ensureDefaultProfile } from './lib/repository';
   import Meeting from './components/meeting/Meeting.svelte';
   import Install from './components/Install.svelte';
   import Client from './components/mainClient/Client.svelte';
@@ -27,7 +28,6 @@
   // Expand/Popout state
   let isAppExpanded = $state(false);
   let isAppPoppedOut = $state(false);
-  let appWidth = $state(0);
 
   // Detect initial expand state based on app width
   // Zoom considers < 346px as collapsed, >= 346px as expanded
@@ -36,10 +36,14 @@
 
     const updateExpandState = () => {
       const width = document.body.clientWidth || window.innerWidth;
-      appWidth = width;
       // Use 346px as the threshold (Zoom's default collapsed width)
       isAppExpanded = width >= 346;
-      console.log('[App.svelte] App width check:', width, 'expanded:', isAppExpanded);
+      console.log(
+        '[App.svelte] App width check:',
+        width,
+        'expanded:',
+        isAppExpanded
+      );
     };
 
     // Initial check
@@ -106,44 +110,39 @@
 
   onMount(() => {
     (async () => {
+      // Ensure default profile exists before any operations
+      await ensureDefaultProfile();
+
       try {
         const configResponse = await zoomSdk.config({
           size: { width: 480, height: 360 },
           capabilities: [
+            // Download files
             'openUrl',
+
+            // Get context info
             'getRunningContext',
+            'onRunningContextChange',
             'getMeetingContext',
-            'getMeetingParticipants',
+            'onMyUserContextChange',
             'getUserContext',
             'getMeetingUUID',
+
+            // Cross-context communication
             'connect',
             'postMessage',
-            'getWaitingRoomState',
-            'setWaitingRoomState',
-            'putParticipantToWaitingRoom',
-            'admitParticipantFromWaitingRoom',
-            'getWaitingRoomParticipants',
-
-            'toggleParticipantMediaAudio',
-            'toggleParticipantMediaVideo',
-
-            'onParticipantChange',
             'onConnect',
             'onMessage',
-            'onMyUserContextChange',
-            
-            'onMyReaction',
-            'onReaction',
+            'onMeeting',
 
-            'removeParticipant',
-            'putParticipantToWaitingRoom',
-
-            'onIncomingParticipantAudioChange',
+            // Participant info
+            'getMeetingParticipants',
+            'onParticipantChange',
+            'getWaitingRoomParticipants',
             'onWaitingRoomParticipantJoin',
             'onWaitingRoomParticipantLeave',
-            'onRunningContextChange',
 
-            'getSupportedJsApis',
+            // Raise hand tracking
             'onFeedbackReaction',
             'onRemoveFeedbackReaction',
             'removeAllFeedbackReaction',
@@ -155,6 +154,20 @@
             'onExpandApp',
             'appPopout',
             'onAppPopout',
+
+            // not used yet
+            'onIncomingParticipantAudioChange',
+            'getSupportedJsApis',
+            'onMyReaction',
+            'onReaction',
+            'toggleParticipantMediaAudio',
+            'toggleParticipantMediaVideo',
+            'getWaitingRoomState',
+            'setWaitingRoomState',
+            'putParticipantToWaitingRoom',
+            'admitParticipantFromWaitingRoom',
+            'removeParticipant',
+            'putParticipantToWaitingRoom',
           ],
         });
         isZoom = true;
@@ -273,7 +286,10 @@
   // Toggle app expand/collapse
   async function toggleAppExpand() {
     if (!isZoom || isMainClient) return;
-    console.log('[App.svelte] Toggling app expand, currently expanded:', isAppExpanded);
+    console.log(
+      '[App.svelte] Toggling app expand, currently expanded:',
+      isAppExpanded
+    );
     try {
       const action = isAppExpanded ? 'collapse' : 'expand';
       await zoomSdk.expandApp({ action });
@@ -356,7 +372,7 @@
         const wasDisconnected =
           !lastHeartbeatAt ||
           Date.now() - lastHeartbeatAt.getTime() > HEARTBEAT_TIMEOUT_MS;
-        
+
         const wasConnected = lastHeartbeatAt !== undefined;
         lastHeartbeatAt = new Date();
         peerContext = 'inMeeting';
@@ -387,11 +403,13 @@
             // Force reactivity by touching the state (only if we have a heartbeat)
             if (lastHeartbeatAt) {
               lastHeartbeatAt = new Date(lastHeartbeatAt.getTime());
-              
+
               // Check if heartbeat has stopped and auto-end session if needed
               const heartbeatAge = Date.now() - lastHeartbeatAt.getTime();
               if (heartbeatAge > HEARTBEAT_TIMEOUT_MS) {
-                console.log('[App.svelte] Heartbeat timeout detected, ending session in MainClient...');
+                console.log(
+                  '[App.svelte] Heartbeat timeout detected, ending session in MainClient...'
+                );
                 // Mark any active sessions as ended since Meeting is no longer sending heartbeats
                 void autoEndActiveSession();
               }
@@ -411,9 +429,12 @@
       const { db } = await import('./database/db');
       const allSessions = await db.sessions.toArray();
       const activeSessions = allSessions.filter((s) => s.isActive);
-      
+
       for (const session of activeSessions) {
-        console.log('[App.svelte] Auto-ending session due to heartbeat loss:', session.sessionId);
+        console.log(
+          '[App.svelte] Auto-ending session due to heartbeat loss:',
+          session.sessionId
+        );
         session.isActive = false;
         session.endedAt = new Date().toISOString();
         session.needsExport = true; // Mark for export so it's synced when Meeting reconnects
@@ -423,9 +444,13 @@
         }
         await db.sessions.put(session);
       }
-      
+
       if (activeSessions.length > 0) {
-        console.log('[App.svelte] Auto-ended', activeSessions.length, 'sessions');
+        console.log(
+          '[App.svelte] Auto-ended',
+          activeSessions.length,
+          'sessions'
+        );
       }
     } catch (error) {
       console.error('[App.svelte] Auto-end session failed:', error);
@@ -433,11 +458,8 @@
   }
 
   async function pushOwnedSyncData() {
-    const {
-      sendAliasMutations,
-      sendConfigSnapshot,
-      sendSessionUpserts,
-    } = await import('./lib/dexie-sync');
+    const { sendAliasMutations, sendConfigSnapshot, sendSessionUpserts } =
+      await import('./lib/dexie-sync');
     const {
       getConfigSnapshot,
       getPendingAliasMutationMessages,
@@ -518,9 +540,8 @@
           break;
         case 'SESSION_UPSERT':
           if (isMainClient) {
-            const { acked, cleanupEligible } = await applySessionUpsertsFromMeeting(
-              syncMessage.payload as any
-            );
+            const { acked, cleanupEligible } =
+              await applySessionUpsertsFromMeeting(syncMessage.payload as any);
             if (acked.length > 0) {
               await sendSessionAcks(
                 acked.map((ack) => ({
@@ -611,7 +632,7 @@
 
 <main>
   <Toast toasts={$toast} onDismiss={(id) => toast.dismiss(id)} />
-  
+
   <div class="app-header">
     <h1>{t('Zoom 考勤', 'Zoom Attendance')}</h1>
     <div class="header-actions">
@@ -648,35 +669,25 @@
       {/if}
       {#if isZoom && !isMainClient}
         <div class="window-controls">
-          <Tooltip 
-            content={isAppExpanded 
-              ? t('折叠窗口', 'Collapse Window') 
+          <Tooltip
+            content={isAppExpanded
+              ? t('折叠窗口', 'Collapse Window')
               : t('展开窗口', 'Expand Window')}
             position="bottom"
           >
-            <button
-              class="window-control-btn"
-              onclick={toggleAppExpand}
-            >
-              {isAppExpanded 
-                ? t('折叠', 'Collapse') 
-                : t('展开', 'Expand')}
+            <button class="window-control-btn" onclick={toggleAppExpand}>
+              {isAppExpanded ? t('折叠', 'Collapse') : t('展开', 'Expand')}
             </button>
           </Tooltip>
-          
-          <Tooltip 
-            content={isAppPoppedOut 
-              ? t('合并回主窗口', 'Merge to Main Window') 
+
+          <Tooltip
+            content={isAppPoppedOut
+              ? t('合并回主窗口', 'Merge to Main Window')
               : t('弹出为独立窗口', 'Popout Window')}
             position="bottom"
           >
-            <button
-              class="window-control-btn"
-              onclick={toggleAppPopout}
-            >
-              {isAppPoppedOut 
-                ? t('合并', 'Merge') 
-                : t('弹出', 'Popout')}
+            <button class="window-control-btn" onclick={toggleAppPopout}>
+              {isAppPoppedOut ? t('合并', 'Merge') : t('弹出', 'Popout')}
             </button>
           </Tooltip>
         </div>
