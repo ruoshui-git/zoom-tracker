@@ -1,17 +1,15 @@
 <script lang="ts">
   import { pickText, uiLanguage, exportLanguage, setExportLanguage } from '../../lib/i18n';
+  import { toast } from '../../stores/toast';
   import {
     downloadAllAppDataBackup,
     uploadAndImportAllAppData,
   } from '../../lib/repository';
-  import { toast } from '../../stores/toast';
   import ConfirmDialog from '../common/ConfirmDialog.svelte';
   import ClientSecondaryPage from './ClientSecondaryPage.svelte';
 
   let restoreInput: HTMLInputElement | null = null;
   let isBusy = $state(false);
-  let statusMessage = $state('');
-  let errorMessage = $state('');
   let pendingRestoreFile = $state<File | null>(null);
   let isRestoreConfirmOpen = $state(false);
 
@@ -19,23 +17,29 @@
     return pickText($uiLanguage, zh, en);
   }
 
+  function handleLanguageChange(newLanguage: 'zh-CN' | 'en') {
+    setExportLanguage(newLanguage);
+    toast.success(newLanguage === 'zh-CN'
+      ? t('导出语言已设置为中文。', 'Export language set to Chinese.')
+      : t('导出语言已设置为英文。', 'Export language set to English.')
+    );
+  }
+
   async function handleBackupDownload() {
     isBusy = true;
-    errorMessage = '';
 
     try {
       const filename = await downloadAllAppDataBackup();
-      statusMessage = t(
-        `已导出完整应用备份：${filename}`,
+      toast.success(t(
+        `完整备份已导出：${filename}`,
         `Full app backup exported: ${filename}`
-      );
-      toast.success(t('完整备份已导出。', 'Full backup exported.'));
+      ));
     } catch (error) {
       console.error(error);
-      errorMessage = `${t('导出备份失败：', 'Backup export failed: ')}${
+      const errorMsg = `${t('导出备份失败：', 'Backup export failed: ')}${
         error instanceof Error ? error.message : String(error)
       }`;
-      toast.error(errorMessage);
+      toast.error(errorMsg);
     } finally {
       isBusy = false;
     }
@@ -65,22 +69,19 @@
     }
 
     isBusy = true;
-    errorMessage = '';
-    statusMessage = '';
 
     try {
       const counts = await uploadAndImportAllAppData(pendingRestoreFile);
-      statusMessage = t(
-        `已恢复备份。会议记录 ${counts.sessions} 条，花名册 ${counts.rosterPeople} 条，名称匹配 ${counts.aliasMappings} 条，会议配置 ${counts.meetingProfiles} 条。`,
+      toast.success(t(
+        `完整备份已恢复。会议记录 ${counts.sessions} 条，花名册 ${counts.rosterPeople} 条，名称匹配 ${counts.aliasMappings} 条，会议配置 ${counts.meetingProfiles} 条。`,
         `Backup restored. Sessions: ${counts.sessions}, roster: ${counts.rosterPeople}, matching: ${counts.aliasMappings}, profiles: ${counts.meetingProfiles}.`
-      );
-      toast.success(t('完整备份已恢复。', 'Full backup restored.'));
+      ));
     } catch (error) {
       console.error(error);
-      errorMessage = `${t('恢复备份失败：', 'Backup restore failed: ')}${
+      const errorMsg = `${t('恢复备份失败：', 'Backup restore failed: ')}${
         error instanceof Error ? error.message : String(error)
       }`;
-      toast.error(errorMessage);
+      toast.error(errorMsg);
     } finally {
       isBusy = false;
       cancelRestore();
@@ -164,7 +165,7 @@
             name="export-language"
             value="zh-CN"
             checked={$exportLanguage === 'zh-CN'}
-            onchange={() => setExportLanguage('zh-CN')}
+            onchange={() => handleLanguageChange('zh-CN')}
           />
           <span>中文</span>
         </label>
@@ -174,21 +175,13 @@
             name="export-language"
             value="en"
             checked={$exportLanguage === 'en'}
-            onchange={() => setExportLanguage('en')}
+            onchange={() => handleLanguageChange('en')}
           />
           <span>English</span>
         </label>
       </div>
     </article>
   </section>
-
-  {#if statusMessage}
-    <p class="status-message">{statusMessage}</p>
-  {/if}
-
-  {#if errorMessage}
-    <p class="error-message">{errorMessage}</p>
-  {/if}
 </ClientSecondaryPage>
 
 <ConfirmDialog
@@ -284,16 +277,6 @@
     height: 1.1rem;
     cursor: pointer;
     accent-color: #0b5cab;
-  }
-
-  .status-message {
-    margin: 1rem 0 0;
-    color: #0b5cab;
-  }
-
-  .error-message {
-    margin: 1rem 0 0;
-    color: #b42318;
   }
 
   .hidden-input {
