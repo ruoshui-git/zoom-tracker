@@ -15,6 +15,7 @@
   import { DragDropProvider } from '@dnd-kit/svelte';
   import { createSortable } from '@dnd-kit/svelte/sortable';
   import { move } from '@dnd-kit/helpers';
+  import Tooltip from './Tooltip.svelte';
 
   type ChipFilterProps = {
     chips: Chip[];
@@ -50,38 +51,6 @@
     onIsActiveChange,
   }: ChipFilterProps = $props();
 
-  // Tooltip state
-  let tooltipText = $state('');
-  let tooltipX = $state(0);
-  let tooltipY = $state(0);
-  let showTooltip = $state(false);
-  let tooltipTimeoutId: ReturnType<typeof setTimeout> | null = null;
-
-  function showTooltipDelayed(text: string, x: number, y: number) {
-    // Clear any existing timeout
-    if (tooltipTimeoutId) {
-      clearTimeout(tooltipTimeoutId);
-    }
-    
-    // Show tooltip after 3 second delay
-    tooltipTimeoutId = setTimeout(() => {
-      tooltipText = text;
-      tooltipX = x;
-      tooltipY = y;
-      showTooltip = true;
-      tooltipTimeoutId = null;
-    }, 500);
-  }
-
-  function hideTooltip() {
-    // Clear timeout if mouse leaves before tooltip shows
-    if (tooltipTimeoutId) {
-      clearTimeout(tooltipTimeoutId);
-      tooltipTimeoutId = null;
-    }
-    showTooltip = false;
-  }
-
   function t(zh: string, en: string) {
     return pickText($uiLanguage, zh, en);
   }
@@ -107,22 +76,6 @@
   function handleHeaderClick() {
     if (onToggleExpand) {
       onToggleExpand();
-    }
-  }
-
-  function handleMouseEnter(event: MouseEvent, text: string) {
-    showTooltipDelayed(text, event.clientX + 10, event.clientY + 10);
-  }
-
-  function handleMouseLeave() {
-    hideTooltip();
-  }
-
-  function handleMouseMove(event: MouseEvent) {
-    // Only update position if tooltip is already showing
-    if (showTooltip) {
-      tooltipX = event.clientX + 10;
-      tooltipY = event.clientY + 10;
     }
   }
 
@@ -187,38 +140,37 @@
     <DragDropProvider onDragEnd={handleDragEnd}>
       <div class="chip-list" role="group" class:bypassed={!isActive}>
         {#each chips as chip, index}
-          {@const sortable = createSortable({ 
-            id: chip.id, 
+          {@const sortable = createSortable({
+            id: chip.id,
             get index() { return index; },
             disabled: !isActive
           })}
-          <div
-            {@attach sortable.attach}
-            class="chip {isSelected(chip.id) ? 'selected' : ''} {sortable.isDragging ? 'dragging' : ''} {!isActive ? 'disabled' : ''}"
-            role="checkbox"
-            aria-checked={isSelected(chip.id)}
-            tabindex={isActive ? 0 : -1}
-            onmouseenter={(e) => handleMouseEnter(e, t('拖动排序', 'Drag to reorder'))}
-            onmouseleave={handleMouseLeave}
-            onmousemove={handleMouseMove}
-            onclick={() => isActive && toggleSelection(chip.id)}
-            onkeydown={(event: KeyboardEvent) => {
-              if (!isActive) return;
-              if (event.key === 'Enter' || event.key === ' ') {
-                event.preventDefault();
-                toggleSelection(chip.id);
-              }
-            }}
-          >
-            <span class="drag-handle" role="button" tabindex="0">⋮⋮</span>
-            {#if chip.color}
-              <span class="color-indicator" style="background-color: {chip.color}"></span>
-            {/if}
-            <span class="chip-label">{chip.label}</span>
-            {#if chip.count !== undefined}
-              <span class="chip-count">({chip.count})</span>
-            {/if}
-          </div>
+          <Tooltip content={t('拖动排序', 'Drag to reorder')} position="cursor">
+            <div
+              {@attach sortable.attach}
+              class="chip {isSelected(chip.id) ? 'selected' : ''} {sortable.isDragging ? 'dragging' : ''} {!isActive ? 'disabled' : ''}"
+              role="checkbox"
+              aria-checked={isSelected(chip.id)}
+              tabindex={isActive ? 0 : -1}
+              onclick={() => isActive && toggleSelection(chip.id)}
+              onkeydown={(event: KeyboardEvent) => {
+                if (!isActive) return;
+                if (event.key === 'Enter' || event.key === ' ') {
+                  event.preventDefault();
+                  toggleSelection(chip.id);
+                }
+              }}
+            >
+              <span class="drag-handle" role="button" tabindex="0">⋮⋮</span>
+              {#if chip.color}
+                <span class="color-indicator" style="background-color: {chip.color}"></span>
+              {/if}
+              <span class="chip-label">{chip.label}</span>
+              {#if chip.count !== undefined}
+                <span class="chip-count">({chip.count})</span>
+              {/if}
+            </div>
+          </Tooltip>
         {/each}
       </div>
     </DragDropProvider>
@@ -232,12 +184,6 @@
     <p class="bypass-note">
       {t('⚠️ 未选择任何筛选，将不显示任何项目', '⚠️ No filters selected, showing no items')}
     </p>
-  {/if}
-  
-  {#if showTooltip}
-    <div class="custom-tooltip" style="left: {tooltipX}px; top: {tooltipY}px;">
-      {tooltipText}
-    </div>
   {/if}
 </div>
 
@@ -483,18 +429,5 @@
     border-radius: 6px;
     color: #9a3412;
     font-size: 0.85rem;
-  }
-
-  .custom-tooltip {
-    position: fixed;
-    z-index: 9999;
-    padding: 0.4rem 0.6rem;
-    background: #1f2937;
-    color: #ffffff;
-    font-size: 0.85rem;
-    border-radius: 6px;
-    pointer-events: none;
-    white-space: nowrap;
-    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
   }
 </style>
