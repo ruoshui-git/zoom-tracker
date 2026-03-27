@@ -326,6 +326,90 @@ function buildObservedStates(
   return states;
 }
 
+/**
+ * Reconciles observed states with the current participant snapshot.
+ * This ensures status is based on ground truth from Zoom SDK, not just event summation.
+ * Fixes issues with out-of-order events (e.g., waiting room leave/join firing in wrong order).
+ */
+function reconcileStatesWithSnapshot(
+  states: Map<string, ObservedState>,
+  currentParticipants: ZoomParticipantRecord[],
+  returnWindowMinutes: number
+) {
+  const now = new Date().toISOString();
+  const currentByUUID = new Map(
+    currentParticipants.map(p => [p.participantUUID, p])
+  );
+  
+  // Update states for participants currently in meeting/waiting room
+  for (const [uuid, participant] of currentByUUID.entries()) {
+    let state = states.get(uuid);
+    
+    if (state) {
+      // Update existing state with ground truth
+      const wasPresent = state.isPresent;
+      state.isPresent = true;
+      state.currentLocation = participant.location;
+      
+      // If they were marked as left but are actually present, they returned
+      if (!wasPresent && state.lastLeaveAt) {
+        const leaveTime = DateTime.fromISO(state.lastLeaveAt).toMillis();
+        const nowTime = Date.now();
+        const absenceMinutes = (nowTime - leaveTime) / 1000 / 60;
+        
+        if (absenceMinutes > returnWindowMinutes) {
+          state.returnedAfterLongAbsence = true;
+          state.absenceCount += 1;
+        }
+      }
+      
+      // Update presence tracking
+      if (!wasPresent) {
+        state.currentPresenceStartedAt = now;
+        state.lastSeenAt = now;
+      }
+    } else {
+      // Create new state for participant we didn't see events for
+      // (e.g., they joined before tracking started, or events were missed)
+      state = {
+        zoomName: participant.screenName,
+        participantUUID: uuid,
+        participantUUIDs: [uuid],
+        role: participant.role,
+        currentLocation: participant.location,
+        isPresent: true,
+        firstJoinAt: now,
+        lastSeenAt: now,
+        currentPresenceStartedAt: now,
+        totalPresenceMs: 0,
+        absenceCount: 0,
+        returnedAfterLongAbsence: false,
+      };
+      states.set(uuid, state);
+    }
+  }
+  
+  // Mark states for participants NOT currently present
+  for (const [uuid, state] of states.entries()) {
+    if (!currentByUUID.has(uuid)) {
+      // They were seen before but not now - mark as left
+      if (state.isPresent) {
+        state.isPresent = false;
+        state.lastLeaveAt = now;
+        state.currentPresenceStartedAt = undefined;
+        
+        // Add final presence duration
+        if (state.firstJoinAt) {
+          const firstJoinMillis = DateTime.fromISO(state.firstJoinAt).toMillis();
+          const lastLeaveMillis = DateTime.fromISO(state.lastLeaveAt).toMillis();
+          state.totalPresenceMs += lastLeaveMillis - firstJoinMillis;
+        }
+      }
+      state.currentLocation = undefined;
+    }
+  }
+}
+
 function resolveCurrentStatus(
   baseStatus: LiveStatus,
   isExpected: boolean,
@@ -479,11 +563,23 @@ export function deriveAttendanceRows(
 ): AttendanceRow[] {
   const profile = getProfileById(profiles, session.selectedProfileId);
   const referenceTime = session.endedAt ?? new Date().toISOString();
+  
+  // Build states from events (for audit trail and historical data)
   const states = buildObservedStates(
     session.rawEvents,
     profile.returnWindowMinutes || DEFAULT_RETURN_WINDOW_MINUTES,
     referenceTime
   );
+  
+  // Reconcile with current participant snapshot (ground truth)
+  // This fixes issues with out-of-order events and ensures status matches reality
+  if (session.latestRoster && session.latestRoster.length > 0) {
+    reconcileStatesWithSnapshot(
+      states,
+      session.latestRoster,
+      profile.returnWindowMinutes || DEFAULT_RETURN_WINDOW_MINUTES
+    );
+  }
 
   const rows = new Map<string, AttendanceRow>();
   const seenMatchedPersonIds = new Set<number>();
