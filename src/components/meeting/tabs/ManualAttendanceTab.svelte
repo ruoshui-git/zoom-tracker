@@ -29,12 +29,19 @@
   );
 
   function formatSnapshotParticipant(participant: SnapshotParticipant) {
-    return participant.matchedCanonicalName
-      ? participant.matchedCanonicalName : participant.screenName;
+    return (
+      participant.screenName +
+      (participant.matchedCanonicalName !== participant.screenName
+        ? ` (${participant.matchedCanonicalName})`
+        : '')
+    );
   }
 
   function getSnapshotMatchLabel(participant: SnapshotParticipant) {
-    return getMatchStatusLabel(participant.matchStatus as MatchStatus, $uiLanguage);
+    return getMatchStatusLabel(
+      participant.matchStatus as MatchStatus,
+      $uiLanguage
+    );
   }
 
   function formatSnapshotTime(value: string) {
@@ -70,9 +77,11 @@
       await takeManualSnapshotAction();
     } catch (error) {
       console.error(error);
-      toast.error(`${t('捕捉失败：', 'Capture failed: ')}${
-        error instanceof Error ? error.message : String(error)
-      }`);
+      toast.error(
+        `${t('捕捉失败：', 'Capture failed: ')}${
+          error instanceof Error ? error.message : String(error)
+        }`
+      );
     } finally {
       isBusy = false;
     }
@@ -86,7 +95,11 @@
         <h2>{t('手动考勤', 'Manual Attendance')}</h2>
         <!-- <p>{t('用于捕捉和回看手动考勤记录。', 'Capture and review manual attendance records.')}</p> -->
       </div>
-      <button type="button" onclick={handleTakeManualSnapshot} disabled={isBusy}>
+      <button
+        type="button"
+        onclick={handleTakeManualSnapshot}
+        disabled={isBusy}
+      >
         {t('捕捉当前名单', 'Capture Attendance')}
       </button>
     </div>
@@ -98,12 +111,19 @@
             class="snapshot-item"
             open={expandedSnapshotId === snapshot.id}
             ontoggle={(event) =>
-              handleSnapshotToggle(snapshot.id, (event.currentTarget as HTMLDetailsElement).open)}
+              handleSnapshotToggle(
+                snapshot.id,
+                (event.currentTarget as HTMLDetailsElement).open
+              )}
           >
             <summary class="snapshot-summary">
               <div>
                 <strong>{formatSnapshotTime(snapshot.timestamp)}</strong>
-                <span>{t('共', 'Total')} {snapshot.participants.length} {t('人', 'participants')}</span>
+                <span
+                  >{t('共', 'Total')}
+                  {snapshot.participants.length}
+                  {t('人', 'participants')}</span
+                >
               </div>
             </summary>
 
@@ -124,7 +144,12 @@
                       <tr>
                         <td>{index + 1}</td>
                         <td>{formatSnapshotParticipant(participant)}</td>
-                        <td>{getParticipantLocationLabel(participant.location, $uiLanguage)}</td>
+                        <td
+                          >{getParticipantLocationLabel(
+                            participant.location,
+                            $uiLanguage
+                          )}</td
+                        >
                         <!-- <td>{getSnapshotMatchLabel(participant)}</td> -->
                         <!-- <td>{participant.participantUUID}</td> -->
                       </tr>
@@ -137,12 +162,19 @@
         {/each}
       </div>
     {:else}
-      <p class="empty-note">{t('暂无手动考勤记录。', 'No manual attendance records yet.')}</p>
+      <p class="empty-note">
+        {t('暂无手动考勤记录。', 'No manual attendance records yet.')}
+      </p>
     {/if}
   </section>
 {:else}
   <div class="empty-state">
-    <p>{t('当前还没有正在进行的会议记录。', 'There is no active meeting record yet.')}</p>
+    <p>
+      {t(
+        '当前还没有正在进行的会议记录。',
+        'There is no active meeting record yet.'
+      )}
+    </p>
   </div>
 {/if}
 

@@ -574,6 +574,9 @@
                 <td>
                   {#if isRosterMode}
                     <strong>{row.canonicalName ?? t('未匹配', 'Unmatched')}</strong>
+                    {#if row.canonicalName && row.canonicalName !== row.zoomName}
+                        ({row.zoomName})
+                    {/if}
                     {#if row.sharedName}
                       <div class="row-note">
                         {t('疑似共用账号名', 'Possible Shared Account Name')}
