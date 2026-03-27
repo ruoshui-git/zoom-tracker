@@ -53,6 +53,18 @@
     return $sessionRecords?.find((session) => session.id === selectedSessionId) ?? null;
   });
 
+  // Track in-progress session (at most 1 can be active at any time)
+  let inProgressSessionId = $derived.by(() => {
+    return ($sessionRecords ?? []).find(
+      (session) => session.isActive && session.recordSource === 'meeting_live'
+    )?.id;
+  });
+
+  // Check if in-progress session is in current selection
+  let hasInProgressInSelection = $derived.by(() => {
+    return inProgressSessionId !== undefined && selectedSessionIds.has(inProgressSessionId);
+  });
+
   function t(zh: string, en: string) {
     return pickText($uiLanguage, zh, en);
   }
@@ -344,7 +356,12 @@
         label: '删除选中',
         labelEn: 'Delete Selected',
         onClick: handleBulkDelete,
-        disabled: (ids) => ids.length === 0,
+        disabled: (ids) => {
+          // Disabled if no selection, or if only the in-progress session is selected
+          if (ids.length === 0) return true;
+          if (ids.length === 1 && hasInProgressInSelection) return true;
+          return false;
+        },
         variant: 'danger',
       },
     ],
@@ -416,31 +433,13 @@
       exitSelectionMode();
     }
   }}
-  actions={!isSelectionMode
-    ? (session) => {
-        const sessionData = encodeURIComponent(
-          JSON.stringify({
-            id: session.id,
-            sessionId: session.sessionId,
-            meetingTopic: session.meetingTopic,
-          })
-        );
-        return `
-          <button
-            type="button"
-            class="btn-delete-small"
-            ${session.isActive && session.recordSource === 'meeting_live' ? 'disabled' : ''}
-            onclick="event.stopPropagation(); window.handleDeleteSession(JSON.parse(decodeURIComponent('${sessionData}')))"
-            title="${session.isActive && session.recordSource === 'meeting_live'
-              ? t('Meeting Client 中仍在进行，暂时不能删除。', 'This session is still active in Meeting Client.')
-              : t('删除此会议记录', 'Delete this meeting record')}"
-          >
-            ${t('删除', 'Delete')}
-          </button>
-        `;
-      }
-    : undefined}
 />
+
+{#if isSelectionMode && hasInProgressInSelection}
+  <p class="bulk-warning-message">
+    ⚠️ {t('选中的会议中有 1 场正在进行，无法删除。', 'The selected meeting is still in progress and cannot be deleted.')}
+  </p>
+{/if}
 
 <SlideOverPanel
   isOpen={isPanelOpen}
@@ -516,5 +515,15 @@
 
   .hidden-input {
     display: none;
+  }
+
+  .bulk-warning-message {
+    margin: 0.75rem 0 0;
+    padding: 0.5rem 0.75rem;
+    background: #fff9eb;
+    border: 1px solid #edd39c;
+    border-radius: 6px;
+    color: #9a3412;
+    font-size: 0.85rem;
   }
 </style>

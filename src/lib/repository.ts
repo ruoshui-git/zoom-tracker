@@ -2956,7 +2956,7 @@ export async function deleteSessionById(sessionId: number): Promise<void> {
   }
 
   if (shouldBlockSessionDelete(session)) {
-    throw new Error('当前会议仍在 Meeting Client 中进行，不能删除。');
+    throw new Error('当前会议仍在进行中，不能删除。');
   }
 
   await setSessionPolicy({
