@@ -448,7 +448,7 @@
   .floating-open-button {
     position: fixed;
     right: 1rem;
-    bottom: 1rem;
+    bottom: 3rem;
     z-index: 2100;
     min-height: 2.75rem;
     padding: 0.6rem 1rem;
