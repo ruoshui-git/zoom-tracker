@@ -19,6 +19,8 @@
     configDirtyStateQuery,
     deleteAliasMappingEntries,
     deleteAliasMappingEntry,
+    exportAliasCsv,
+    exportSelectedAliasCsv,
     previewConfigImportText,
     rosterPeopleQuery,
     saveAliasMappingEntry,
@@ -377,10 +379,8 @@
         rawText,
         commitPlan: preview.commitPlan,
       });
-      toast.success(t(
-        `已确认导入，共应用 ${result.importedCount} 条变更。`,
-        `Import confirmed. Applied ${result.importedCount} change(s).`
-      ));
+      toast.success(t('名称匹配导入成功。', 'Name matching imported successfully.'));
+      isAliasImportOpen = false;
       preview = null;
       rawText = '';
       filename = '';
@@ -542,6 +542,31 @@
       label: '导入匹配',
       labelEn: 'Import Matching',
       onClick: () => { isAliasImportOpen = true; }
+    }}
+    exportAction={{
+      label: '导出全部',
+      labelEn: 'Export All',
+      onClick: async () => {
+        try {
+          await exportAliasCsv();
+          toast.success(t('名称匹配已导出。', 'Name matching exported.'));
+        } catch (error) {
+          toast.error(t('导出失败。', 'Export failed.'));
+        }
+      },
+    }}
+    exportSelectedAction={{
+      label: '导出选中',
+      labelEn: 'Export Selected',
+      onClick: async (selectedIds: Array<string | number>) => {
+        try {
+          await exportSelectedAliasCsv(selectedIds as number[]);
+          toast.success(t('已导出选中项。', 'Selected items exported.'));
+        } catch (error) {
+          toast.error(t('导出失败。', 'Export failed.'));
+        }
+      },
+      disabled: (ids) => ids.length === 0,
     }}
     onBulkModeToggle={() => { isBulkEditMode = true; }}
     bulkActions={isBulkEditMode || selectedAliasIds.length > 0 ? {
@@ -738,6 +763,21 @@
     </div>
 
     <div class="form-actions">
+      {#if editingAlias}
+        <button
+          type="button"
+          class="btn-danger"
+          onclick={() => {
+            if (editingAlias?.id !== undefined) {
+              pendingDeleteAlias = editingAlias;
+              isSingleDeleteDialogOpen = true;
+            }
+          }}
+          disabled={isBusy}
+        >
+          {t('删除', 'Delete')}
+        </button>
+      {/if}
       <button
         type="button"
         class="btn-cancel"
@@ -1512,6 +1552,29 @@
   .btn-cancel:hover {
     background: #f3f4f6;
     border-color: #9ca3af;
+  }
+
+  .btn-danger {
+    padding: 0.5rem 1rem;
+    border-radius: 6px;
+    border: 1px solid #b42318;
+    background: #ffffff;
+    color: #b42318;
+    font-size: 0.875rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    margin-right: auto;
+  }
+
+  .btn-danger:hover:not(:disabled) {
+    background: #b42318;
+    color: #ffffff;
+  }
+
+  .btn-danger:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
   }
 
   .empty-cell {

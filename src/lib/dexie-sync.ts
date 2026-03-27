@@ -6,6 +6,7 @@ import type {
 } from './models';
 import { db } from '../database/db';
 import zoomSdk from '@zoom/appssdk';
+import { filterDeletedAliasMappings } from './repository';
 
 export interface DexieSyncData {
   version: number;
@@ -16,6 +17,7 @@ export interface DexieSyncData {
   meetingProfiles?: MeetingProfile[];
   appMeta?: Array<{ key: string; value: unknown; updatedAt: string }>;
   syncDirection?: 'config-to-meeting' | 'sessions-to-client' | 'full';
+  deletedAliasIds?: number[];
 }
 
 export interface SyncMessage {
@@ -96,12 +98,16 @@ export async function serializeConfigData(): Promise<DexieSyncData> {
     filterDeletedAliasMappings,
     filterDeletedMeetingProfiles,
     sanitizeMeetingProfilesForFeatureGate,
+    getDeletedAliasIds,
   } = await import('./repository');
   const filteredRoster = await filterDeletedRosterPeople(rosterPeople);
   const filteredAliases = await filterDeletedAliasMappings(aliasMappings);
   const filteredProfiles = sanitizeMeetingProfilesForFeatureGate(
     await filterDeletedMeetingProfiles(meetingProfiles)
   );
+
+  // Include deleted alias IDs for bidirectional sync
+  const deletedAliasIds = await getDeletedAliasIds();
 
   return {
     version: 1,
@@ -110,6 +116,7 @@ export async function serializeConfigData(): Promise<DexieSyncData> {
     aliasMappings: JSON.parse(JSON.stringify(filteredAliases)),
     meetingProfiles: JSON.parse(JSON.stringify(filteredProfiles)),
     appMeta: JSON.parse(JSON.stringify(appMeta)),
+    deletedAliasIds,
     syncDirection: 'config-to-meeting',
   };
 }
@@ -117,35 +124,46 @@ export async function serializeConfigData(): Promise<DexieSyncData> {
 /**
  * Serialize only session data - for Meeting → MainClient
  * Excludes already synced past sessions to save bandwidth
+ * Also includes alias mappings created/modified in Meeting and deletion tracking
  */
 export async function serializeSessionData(): Promise<DexieSyncData> {
   const sessions = await db.sessions.toArray();
-  
+
   // Filter to only include active sessions and recently completed ones
   // that haven't been synced yet (marked with needsExport or recently ended)
   const now = Date.now();
   const recentWindowMs = 5 * 60 * 1000; // 5 minutes
-  
+
   const sessionsToSync = sessions.filter((session) => {
     // Always include active sessions
     if (session.isActive) {
       return true;
     }
-    
+
     // Include recently ended sessions that need export
     if (session.needsExport && session.endedAt) {
       const endedTime = new Date(session.endedAt).getTime();
       return (now - endedTime) < recentWindowMs;
     }
-    
+
     // Include sessions marked for export
     return session.needsExport;
   });
+
+  // Also include alias mappings (for sync back to Main Client)
+  const allAliases = await db.aliasMappings.toArray();
+  const filteredAliases = await filterDeletedAliasMappings(allAliases);
+
+  // Include deleted alias IDs for bidirectional sync
+  const { getDeletedAliasIds } = await import('./repository');
+  const deletedAliasIds = await getDeletedAliasIds();
 
   return {
     version: 1,
     timestamp: new Date().toISOString(),
     sessions: JSON.parse(JSON.stringify(sessionsToSync)),
+    aliasMappings: JSON.parse(JSON.stringify(filteredAliases)),
+    deletedAliasIds,
     syncDirection: 'sessions-to-client',
   };
 }
@@ -213,27 +231,39 @@ export async function deserializeDexieData(data: DexieSyncData): Promise<void> {
     }
 
     // Import deleted alias mapping IDs
+    // Merge from both appMeta and direct field (for bidirectional sync)
     let mergedAliasIds: number[] = [];
     let newDeletedAliasIds: number[] = [];
     try {
       const { getDeletedAliasIds } = await import('./repository');
       const localDeletedAliasIds = await getDeletedAliasIds();
 
+      // Collect remote deleted IDs from both sources
+      const remoteDeletedAliasIds: number[] = [];
+      
+      // From appMeta (config-to-meeting direction)
       const deletedAliasesMeta = data.appMeta?.find(m => m.key === 'deletedAliasIds');
       if (deletedAliasesMeta) {
-        const remoteDeletedAliasIds = deletedAliasesMeta.value as number[];
-        mergedAliasIds = [...new Set([...localDeletedAliasIds, ...remoteDeletedAliasIds])];
+        remoteDeletedAliasIds.push(...(deletedAliasesMeta.value as number[]));
+      }
+      
+      // From direct field (sessions-to-client direction)
+      if (data.deletedAliasIds && data.deletedAliasIds.length > 0) {
+        remoteDeletedAliasIds.push(...data.deletedAliasIds);
+      }
 
-        // Find which deleted IDs are new (not yet tracked locally)
-        newDeletedAliasIds = remoteDeletedAliasIds.filter(id => !localDeletedAliasIds.includes(id));
+      // Merge with local deletions
+      mergedAliasIds = [...new Set([...localDeletedAliasIds, ...remoteDeletedAliasIds])];
 
+      // Find which deleted IDs are new (not yet tracked locally)
+      newDeletedAliasIds = remoteDeletedAliasIds.filter(id => !localDeletedAliasIds.includes(id));
+
+      if (remoteDeletedAliasIds.length > 0) {
         await db.appMeta.put({
           key: 'deletedAliasIds',
           value: mergedAliasIds,
           updatedAt: new Date().toISOString(),
         });
-      } else {
-        mergedAliasIds = localDeletedAliasIds;
       }
     } catch (error) {
       console.error('[dexie-sync] Deleted alias IDs merge failed:', error);
@@ -459,6 +489,44 @@ export async function deserializeDexieData(data: DexieSyncData): Promise<void> {
       } catch (error) {
         console.error('[dexie-sync] Session import failed:', error);
         errors.push(`Sessions: ${error instanceof Error ? error.message : String(error)}`);
+      }
+    }
+
+    // Also import alias mappings from Meeting (for reconciliation changes)
+    // Merge deletion lists from both sides (Meeting + Client)
+    let mergedAliasDeletionIds: number[] = [];
+    if (data.deletedAliasIds && data.deletedAliasIds.length > 0) {
+      try {
+        const { getDeletedAliasIds } = await import('./repository');
+        const localDeletedAliasIds = await getDeletedAliasIds();
+        mergedAliasDeletionIds = [...new Set([...localDeletedAliasIds, ...data.deletedAliasIds])];
+        
+        // Save merged deletion list
+        await db.appMeta.put({
+          key: 'deletedAliasIds',
+          value: mergedAliasDeletionIds,
+          updatedAt: new Date().toISOString(),
+        });
+      } catch (error) {
+        console.error('[dexie-sync] Alias deletion merge failed:', error);
+      }
+    }
+
+    if (data.aliasMappings && data.aliasMappings.length > 0) {
+      let aliasesToImport = data.aliasMappings;
+      try {
+        const { filterDeletedAliasMappings } = await import('./repository');
+        aliasesToImport = await filterDeletedAliasMappings(aliasesToImport);
+      } catch (error) {
+        console.error('[dexie-sync] Alias filter failed:', error);
+      }
+
+      try {
+        await db.aliasMappings.bulkPut(aliasesToImport);
+        console.log('[dexie-sync] Imported', aliasesToImport.length, 'aliases from Meeting');
+      } catch (error) {
+        console.error('[dexie-sync] Alias import failed:', error);
+        errors.push(`Aliases: ${error instanceof Error ? error.message : String(error)}`);
       }
     }
   }

@@ -37,6 +37,20 @@
     onClick: () => void;
   }
 
+  export interface ExportActionConfig {
+    label: string;
+    labelEn: string;
+    onClick: () => void;
+    disabled?: () => boolean;
+  }
+
+  export interface ExportSelectedActionConfig {
+    label: string;
+    labelEn: string;
+    onClick: (selectedIds: Array<string | number>) => void;
+    disabled?: (selectedIds: Array<string | number>) => boolean;
+  }
+
   export interface DataTableProps<T> {
     items: T[];
     columns: Column<T>[];
@@ -63,6 +77,10 @@
 
     // Import action
     importAction?: ImportActionConfig;
+
+    // Export actions
+    exportAction?: ExportActionConfig;
+    exportSelectedAction?: ExportSelectedActionConfig;
 
     // Filtering
     showFilterRow?: boolean;
@@ -113,6 +131,8 @@
     bulkModeToggleLabelEn,
     onBulkModeToggle,
     importAction,
+    exportAction,
+    exportSelectedAction,
     showFilterRow = false,
     showCountBadge = false,
     totalCount,
@@ -252,6 +272,17 @@
                 </button>
               {/if}
 
+              {#if exportAction}
+                <button
+                  type="button"
+                  class="btn-export"
+                  onclick={exportAction.onClick}
+                  disabled={exportAction.disabled?.() ?? false}
+                >
+                  {t(exportAction.label, exportAction.labelEn)}
+                </button>
+              {/if}
+
               {#if showCountBadge}
                 <span class="count-badge">
                   {totalCount && totalCount !== items.length
@@ -299,26 +330,40 @@
               </div>
 
               <div class="bulk-actions-right">
+                {#if exportSelectedAction}
+                  <button
+                    type="button"
+                    class="btn-bulk-action variant-primary"
+                    onclick={() => {
+                      const ids = Array.from(selectedIds);
+                      exportSelectedAction.onClick(ids);
+                    }}
+                    disabled={exportSelectedAction.disabled ? exportSelectedAction.disabled(Array.from(selectedIds)) : selectedCount === 0}
+                  >
+                    {t(exportSelectedAction.label, exportSelectedAction.labelEn)}
+                  </button>
+                {/if}
+
                 {#each bulkActions.primaryActions || [] as action}
                   <button
                     type="button"
-                    class="btn-bulk-action {getActionVariantClass(action.variant)}"
-                    onclick={() => {
-                      const ids = Array.from(selectedIds);
-                      action.onClick(ids);
-                    }}
-                    disabled={action.disabled ? action.disabled(Array.from(selectedIds)) : false}
-                  >
-                    {t(action.label, action.labelEn)}
-                  </button>
-                {/each}
+                      class="btn-bulk-action {getActionVariantClass(action.variant)}"
+                      onclick={() => {
+                        const ids = Array.from(selectedIds);
+                        action.onClick(ids);
+                      }}
+                      disabled={action.disabled ? action.disabled(Array.from(selectedIds)) : false}
+                    >
+                      {t(action.label, action.labelEn)}
+                    </button>
+                  {/each}
+                </div>
               </div>
-            </div>
-          {/if}
-        </div>
-      {/if}
-      
-      <table class="data-table" class:compact>
+            {/if}
+          </div>
+        {/if}
+
+        <table class="data-table" class:compact>
         <thead>
           <tr>
             {#if bulkMode}
@@ -503,16 +548,21 @@
     overflow-x: hidden;
     border: 1px solid #d6dfeb;
     border-radius: 12px;
+    background: #ffffff;
   }
 
   .table-toolbar {
-    border: 1px solid #d6dfeb;
-    border-bottom: none;
+    position: sticky;
+    top: 0;
+    z-index: 10;
     background: #ffffff;
     padding: 0.75rem 1rem;
     display: flex;
     flex-direction: column;
     gap: 0.75rem;
+    border-bottom: 1px solid #e5e7eb;
+    margin: -1px -1px 0 -1px;
+    border-radius: 12px 12px 0 0;
   }
 
   .table-toolbar-main {
@@ -602,6 +652,28 @@
   .btn-import:hover {
     background: #0b5cab;
     color: #ffffff;
+  }
+
+  .btn-export {
+    padding: 0.4rem 0.9rem;
+    border-radius: 6px;
+    border: 1px solid #146c2e;
+    background: #ffffff;
+    color: #146c2e;
+    font-size: 0.85rem;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    flex-shrink: 0;
+  }
+
+  .btn-export:hover:not(:disabled) {
+    background: #146c2e;
+    color: #ffffff;
+  }
+
+  .btn-export:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
   }
 
   .bulk-action-bar {

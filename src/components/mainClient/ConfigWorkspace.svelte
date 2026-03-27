@@ -19,6 +19,8 @@
     commitConfigImportText,
     configDirtyStateQuery,
     deleteRosterPeopleByIds,
+    exportRosterCsv,
+    exportSelectedRosterCsv,
     meetingProfilesQuery,
     previewConfigImportText,
     rosterPeopleQuery,
@@ -207,10 +209,8 @@
         rawText,
         commitPlan: preview.commitPlan,
       });
-      statusMessage = t(
-        `已确认导入，共应用 ${result.importedCount} 条变更。`,
-        `Import confirmed. Applied ${result.importedCount} change(s).`
-      );
+      toast.success(t('花名册导入成功。', 'Roster imported successfully.'));
+      isRosterImportOpen = false;
       preview = null;
       rawText = '';
       filename = '';
@@ -219,6 +219,7 @@
       errorMessage = `${t('导入失败：', 'Import failed: ')}${
         error instanceof Error ? error.message : String(error)
       }`;
+      toast.error(errorMessage);
     } finally {
       isBusy = false;
     }
@@ -545,6 +546,31 @@
       label: '导入花名册',
       labelEn: 'Import Roster',
       onClick: () => { isRosterImportOpen = true; }
+    }}
+    exportAction={{
+      label: '导出全部',
+      labelEn: 'Export All',
+      onClick: async () => {
+        try {
+          await exportRosterCsv();
+          toast.success(t('花名册已导出。', 'Roster exported.'));
+        } catch (error) {
+          toast.error(t('导出失败。', 'Export failed.'));
+        }
+      },
+    }}
+    exportSelectedAction={{
+      label: '导出选中',
+      labelEn: 'Export Selected',
+      onClick: async (selectedIds: Array<string | number>) => {
+        try {
+          await exportSelectedRosterCsv(selectedIds as number[]);
+          toast.success(t('已导出选中项。', 'Selected items exported.'));
+        } catch (error) {
+          toast.error(t('导出失败。', 'Export failed.'));
+        }
+      },
+      disabled: (ids) => ids.length === 0,
     }}
     onBulkModeToggle={() => { isBulkEditMode = true; }}
     bulkActions={isBulkEditMode || selectedRosterIds.length > 0 ? {

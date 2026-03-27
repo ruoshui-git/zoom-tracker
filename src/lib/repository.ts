@@ -50,9 +50,11 @@ import {
 } from './session-engine';
 import { ALIAS_EXPORT_COLUMNS, previewAliasImport } from './alias-import';
 import { previewRosterImport, ROSTER_EXPORT_COLUMNS } from './roster-import';
+import { getRosterExportColumns, getAliasExportColumns, getExportLanguage } from './i18n';
 
 const META_DIRTY_KEY = 'config-dirty-state';
 const META_NEXT_ROSTER_PERSON_ID_KEY = 'next-roster-person-id';
+const META_EXPORT_LANGUAGE_KEY = 'exportLanguage';
 
 function normalizeHeader(value: string): string {
   return value.trim().toLowerCase().replace(/\s+/g, '');
@@ -304,6 +306,25 @@ async function setNextRosterPersonId(value: number) {
   });
 }
 
+/**
+ * Get export language from IndexedDB
+ */
+export async function getExportLanguageFromDexie(): Promise<'zh-CN' | 'en'> {
+  const row = await db.appMeta.get(META_EXPORT_LANGUAGE_KEY);
+  return (row?.value as 'zh-CN' | 'en' | undefined) ?? 'zh-CN';
+}
+
+/**
+ * Set export language in IndexedDB
+ */
+export async function setExportLanguageInDexie(lang: 'zh-CN' | 'en'): Promise<void> {
+  await db.appMeta.put({
+    key: META_EXPORT_LANGUAGE_KEY,
+    value: lang,
+    updatedAt: new Date().toISOString(),
+  });
+}
+
 export const rosterPeopleQuery = liveQuery(async () => {
   // Get all roster people from DB
   const allRoster = await db.rosterPeople.orderBy('canonicalName').toArray();
@@ -551,21 +572,44 @@ export async function exportRosterCsv() {
   const allRoster = await db.rosterPeople.orderBy('canonicalName').toArray();
   // Filter out deleted people for export
   const rosterPeople = await filterDeletedRosterPeople(allRoster);
-  const filename = `roster-${DateTime.now().toFormat('yyyyLLdd-HHmmss')}.csv`;
+  const lang = getExportLanguage();
+  const filename = `roster-${lang === 'en' ? 'en' : 'zh'}-${DateTime.now().toFormat('yyyyLLdd-HHmmss')}.csv`;
   const exportRows = rosterPeople.map((person) => ({
     ...person,
     delete: '',
   }));
+  const columns = getRosterExportColumns();
   const csv = serializeCsv(
     exportRows,
-    ROSTER_EXPORT_COLUMNS as Array<{
-      key: keyof (RosterPerson & { delete: string });
-      label: string;
-    }>
+    columns as Array<{ key: keyof (RosterPerson & { delete: string }); label: string }>
   );
 
   await downloadTextFile(filename, csv, 'text/csv;charset=utf-8');
   await setDirtyState({ roster: false });
+  return filename;
+}
+
+/**
+ * Export selected roster people to CSV
+ */
+export async function exportSelectedRosterCsv(selectedIds: number[]) {
+  const allRoster = await db.rosterPeople.orderBy('canonicalName').toArray();
+  const rosterPeople = await filterDeletedRosterPeople(allRoster);
+  const selectedRoster = rosterPeople.filter((p) => selectedIds.includes(p.personId));
+  
+  const lang = getExportLanguage();
+  const filename = `roster-selected-${lang === 'en' ? 'en' : 'zh'}-${DateTime.now().toFormat('yyyyLLdd-HHmmss')}.csv`;
+  const exportRows = selectedRoster.map((person) => ({
+    ...person,
+    delete: '',
+  }));
+  const columns = getRosterExportColumns();
+  const csv = serializeCsv(
+    exportRows,
+    columns as Array<{ key: keyof (RosterPerson & { delete: string }); label: string }>
+  );
+
+  await downloadTextFile(filename, csv, 'text/csv;charset=utf-8');
   return filename;
 }
 
@@ -581,7 +625,8 @@ export async function exportAliasCsv() {
   const nonDeletedAliases = await filterDeletedAliasMappings(allAliases);
   const aliasMappings = nonDeletedAliases.filter((alias) => rosterPeopleById.has(alias.personId));
 
-  const filename = `zoom-name-matching-${DateTime.now().toFormat('yyyyLLdd-HHmmss')}.csv`;
+  const lang = getExportLanguage();
+  const filename = `zoom-name-matching-${lang === 'en' ? 'en' : 'zh'}-${DateTime.now().toFormat('yyyyLLdd-HHmmss')}.csv`;
   const exportRows = aliasMappings.map((alias) => ({
     personId: alias.personId,
     canonicalName: rosterPeopleById.get(alias.personId)?.canonicalName ?? '',
@@ -589,16 +634,49 @@ export async function exportAliasCsv() {
     delete: '',
     lastUsedAt: alias.lastUsedAt ?? '',
   }));
+  const columns = getAliasExportColumns();
   const csv = serializeCsv(
     exportRows,
-    ALIAS_EXPORT_COLUMNS as Array<{
-      key: keyof (typeof exportRows)[number];
-      label: string;
-    }>
+    columns as Array<{ key: keyof (typeof exportRows)[number]; label: string }>
   );
 
   await downloadTextFile(filename, csv, 'text/csv;charset=utf-8');
   await setDirtyState({ aliases: false });
+  return filename;
+}
+
+/**
+ * Export selected alias mappings to CSV
+ */
+export async function exportSelectedAliasCsv(selectedIds: number[]) {
+  const allRoster = await db.rosterPeople.orderBy('canonicalName').toArray();
+  const rosterPeople = await filterDeletedRosterPeople(allRoster);
+  const rosterPeopleById = new Map(
+    rosterPeople.map((person) => [person.personId, person])
+  );
+
+  const allAliases = await db.aliasMappings.toArray();
+  const nonDeletedAliases = await filterDeletedAliasMappings(allAliases);
+  const aliasMappings = nonDeletedAliases.filter(
+    (alias) => rosterPeopleById.has(alias.personId) && selectedIds.includes(alias.id!)
+  );
+
+  const lang = getExportLanguage();
+  const filename = `zoom-name-matching-selected-${lang === 'en' ? 'en' : 'zh'}-${DateTime.now().toFormat('yyyyLLdd-HHmmss')}.csv`;
+  const exportRows = aliasMappings.map((alias) => ({
+    personId: alias.personId,
+    canonicalName: rosterPeopleById.get(alias.personId)?.canonicalName ?? '',
+    zoomName: alias.zoomName,
+    delete: '',
+    lastUsedAt: alias.lastUsedAt ?? '',
+  }));
+  const columns = getAliasExportColumns();
+  const csv = serializeCsv(
+    exportRows,
+    columns as Array<{ key: keyof (typeof exportRows)[number]; label: string }>
+  );
+
+  await downloadTextFile(filename, csv, 'text/csv;charset=utf-8');
   return filename;
 }
 
@@ -614,6 +692,25 @@ export async function exportProfilesJson() {
     'application/json;charset=utf-8'
   );
   await setDirtyState({ profiles: false });
+  return filename;
+}
+
+/**
+ * Export selected meeting profiles to JSON
+ */
+export async function exportSelectedProfilesJson(selectedIds: string[]) {
+  const allProfiles = await db.meetingProfiles.orderBy('name').toArray();
+  const profiles = sanitizeMeetingProfilesForFeatureGate(
+    await filterDeletedMeetingProfiles(allProfiles)
+  );
+  const selectedProfiles = profiles.filter((p) => selectedIds.includes(p.id));
+  
+  const filename = `meeting-profiles-selected-${DateTime.now().toFormat('yyyyLLdd-HHmmss')}.json`;
+  await downloadTextFile(
+    filename,
+    JSON.stringify(selectedProfiles, null, 2),
+    'application/json;charset=utf-8'
+  );
   return filename;
 }
 
@@ -1383,11 +1480,13 @@ export async function startNewSession(args: {
   const sessions = await db.sessions.toArray();
   const activeSessions = sessions.filter((session) => session.isActive);
 
+  // Close ALL active sessions (safety check - there should only be 0 or 1)
+  // This handles edge cases like app crashes where sessions might not be properly ended
   for (const session of activeSessions) {
     session.isActive = false;
     session.endedAt = new Date().toISOString();
     session.needsExport = true;
-    await saveSession(session);
+    await db.sessions.put(session);
   }
 
   const rosterPeople = await db.rosterPeople.toArray();
@@ -1429,6 +1528,43 @@ export async function startNewSession(args: {
   }
 
   return saveSession(created);
+}
+
+/**
+ * Safety cleanup: Close any active sessions that should not be active.
+ * This handles edge cases like app crashes or browser closes during a meeting.
+ * Keeps the most recently started active session (potentially still in progress).
+ * Call this on app startup to ensure clean state.
+ */
+export async function cleanupOrphanedActiveSessions(): Promise<number> {
+  const sessions = await db.sessions.toArray();
+  const activeSessions = sessions.filter((session) => session.isActive);
+  
+  if (activeSessions.length === 0) {
+    return 0;
+  }
+  
+  // Sort by startedAt descending to find the most recent
+  activeSessions.sort((a, b) => b.startedAt.localeCompare(a.startedAt));
+  
+  // Keep the most recent one (potentially still in progress)
+  const [mostRecent, ...orphaned] = activeSessions;
+  
+  if (orphaned.length === 0) {
+    // Only one active session, keep it
+    return 0;
+  }
+  
+  console.log('[repository] Cleaning up', orphaned.length, 'orphaned active session(s), keeping:', mostRecent.sessionId);
+  
+  for (const session of orphaned) {
+    session.isActive = false;
+    session.endedAt = new Date().toISOString();
+    session.needsExport = true;
+    await db.sessions.put(session);
+  }
+  
+  return orphaned.length;
 }
 
 export async function appendSessionEvents(args: {
@@ -2003,89 +2139,158 @@ export async function prepareSessionExportArtifacts(args: {
   };
 }
 
+/**
+ * Export selected sessions as JSON
+ */
+export async function exportSelectedSessionsJson(selectedIds: number[]) {
+  const sessions = await db.sessions.toArray();
+  const selectedSessions = sessions.filter((s) => selectedIds.includes(s.id!));
+  
+  const filename = `sessions-selected-${DateTime.now().toFormat('yyyyLLdd-HHmmss')}.json`;
+  await downloadTextFile(
+    filename,
+    JSON.stringify(selectedSessions, null, 2),
+    'application/json;charset=utf-8'
+  );
+  return filename;
+}
+
+/**
+ * Export all sessions as JSON
+ */
+export async function exportAllSessionsJson() {
+  const sessions = await db.sessions.toArray();
+  
+  const filename = `sessions-${DateTime.now().toFormat('yyyyLLdd-HHmmss')}.json`;
+  await downloadTextFile(
+    filename,
+    JSON.stringify(sessions, null, 2),
+    'application/json;charset=utf-8'
+  );
+  return filename;
+}
+
 export async function importSessionBundles(files: File[]) {
   let imported = 0;
   const errors: string[] = [];
-  
+
   for (const file of files) {
     try {
       const text = await readTextFile(file);
       let parsed: any;
-      
+
       try {
         parsed = JSON.parse(text);
       } catch (parseError) {
         errors.push(`File "${file.name}": Invalid JSON - ${parseError instanceof Error ? parseError.message : String(parseError)}`);
         continue;
       }
-      
-      // Validate structure
-      const session: Partial<SessionRecord> = 'session' in parsed ? parsed.session : parsed;
-      
-      // Required fields validation
-      if (!session?.sessionId) {
-        errors.push(`File "${file.name}": Missing sessionId field`);
-        continue;
-      }
-      if (!session?.startedAt) {
-        errors.push(`File "${file.name}": Missing startedAt field`);
-        continue;
-      }
-      if (!session?.mode || !['generic', 'roster'].includes(session.mode)) {
-        errors.push(`File "${file.name}": Invalid or missing mode field`);
-        continue;
-      }
-      
-      // Validate arrays exist
-      if (!Array.isArray(session.rawEvents)) {
-        errors.push(`File "${file.name}": rawEvents must be an array`);
-        continue;
-      }
-      if (!Array.isArray(session.manualSnapshots)) {
-        errors.push(`File "${file.name}": manualSnapshots must be an array`);
-        continue;
-      }
-      if (!Array.isArray(session.reconciliationDecisions)) {
-        errors.push(`File "${file.name}": reconciliationDecisions must be an array`);
-        continue;
-      }
-      if (!Array.isArray(session.derivedRows)) {
-        errors.push(`File "${file.name}": derivedRows must be an array`);
-        continue;
-      }
-      
-      const existing = await db.sessions
-        .filter((row) => row.sessionId === session.sessionId)
-        .first();
 
-      if (existing) {
-        console.log(`[repository.ts] Skipping duplicate session: ${session.sessionId}`);
-        continue;
+      // Handle different formats:
+      // 1. Array of sessions (from exportAllSessionsJson/exportSelectedSessionsJson)
+      // 2. Object with session wrapper { session: {...} }
+      // 3. Single session object {...}
+      let sessionsToImport: Partial<SessionRecord>[] = [];
+      
+      if (Array.isArray(parsed)) {
+        // Array format - import each session
+        sessionsToImport = parsed;
+      } else if ('session' in parsed) {
+        // Wrapped format
+        sessionsToImport = [parsed.session];
+      } else {
+        // Single session object
+        sessionsToImport = [parsed];
       }
 
-      await db.sessions.put({
-        ...session,
-        sessionId: session.sessionId!,
-        startedAt: session.startedAt!,
-        mode: session.mode as SessionMode,
-        rawEvents: session.rawEvents!,
-        manualSnapshots: session.manualSnapshots!,
-        reconciliationDecisions: session.reconciliationDecisions!,
-        derivedRows: session.derivedRows!,
-        privilegeAcquiredAt: session.privilegeAcquiredAt || session.startedAt!,
-        latestRoster: session.latestRoster || [],
-        isActive: false,
-        needsExport: false,
-        raiseHandEntries: session.raiseHandEntries || [],
-        raiseHandCaptures: session.raiseHandCaptures || [],
-      });
-      imported += 1;
-      console.log(`[repository.ts] Imported session: ${session.sessionId}`);
+      for (const session of sessionsToImport) {
+        // Required fields validation
+        if (!session?.sessionId) {
+          errors.push(`File "${file.name}": Missing sessionId field`);
+          continue;
+        }
+        if (!session?.startedAt) {
+          errors.push(`File "${file.name}": Missing startedAt field`);
+          continue;
+        }
+        if (!session?.mode || !['generic', 'roster'].includes(session.mode)) {
+          errors.push(`File "${file.name}": Invalid or missing mode field`);
+          continue;
+        }
+
+        // Validate arrays exist
+        if (!Array.isArray(session.rawEvents)) {
+          errors.push(`File "${file.name}": rawEvents must be an array`);
+          continue;
+        }
+        if (!Array.isArray(session.manualSnapshots)) {
+          errors.push(`File "${file.name}": manualSnapshots must be an array`);
+          continue;
+        }
+        if (!Array.isArray(session.reconciliationDecisions)) {
+          errors.push(`File "${file.name}": reconciliationDecisions must be an array`);
+          continue;
+        }
+        if (!Array.isArray(session.derivedRows)) {
+          errors.push(`File "${file.name}": derivedRows must be an array`);
+          continue;
+        }
+
+        // Check if this session was previously deleted
+        const deletedIds = await getDeletedSessionIds();
+        const sessionIdToCheck = session.sessionId!;
+        const sessionIdAlt = String(session.id ?? '');
+        console.log(`[repository.ts] Checking session ${sessionIdToCheck}, deletedIds count: ${deletedIds.length}`);
+        console.log(`[repository.ts] deletedIds.includes(sessionId):`, deletedIds.includes(sessionIdToCheck));
+        console.log(`[repository.ts] deletedIds.includes(id):`, deletedIds.includes(sessionIdAlt));
+        console.log(`[repository.ts] First 5 deletedIds:`, deletedIds.slice(0, 5));
+        
+        const isDeleted = deletedIds.includes(sessionIdToCheck) ||
+                          deletedIds.includes(sessionIdAlt);
+
+        if (isDeleted) {
+          // Restore deleted session: remove from deleted list and import
+          // Use the ID that matched (sessionId or id)
+          const idToRemove = deletedIds.includes(sessionIdAlt) ? sessionIdAlt : sessionIdToCheck;
+          console.log(`[repository.ts] Session ${sessionIdToCheck} is deleted, restoring with id: ${idToRemove}`);
+          await removeDeletedSessionId(idToRemove);
+          console.log(`[repository.ts] Restoring deleted session: ${sessionIdToCheck}`);
+        } else {
+          // Check for existing session (not deleted)
+          const existing = await db.sessions
+            .filter((row) => row.sessionId === session.sessionId)
+            .first();
+
+          if (existing) {
+            console.log(`[repository.ts] Skipping duplicate session: ${session.sessionId}`);
+            continue;
+          }
+        }
+
+        await db.sessions.put({
+          ...session,
+          sessionId: session.sessionId!,
+          startedAt: session.startedAt!,
+          mode: session.mode as SessionMode,
+          rawEvents: session.rawEvents!,
+          manualSnapshots: session.manualSnapshots!,
+          reconciliationDecisions: session.reconciliationDecisions!,
+          derivedRows: session.derivedRows!,
+          privilegeAcquiredAt: session.privilegeAcquiredAt || session.startedAt!,
+          latestRoster: session.latestRoster || [],
+          isActive: false,
+          needsExport: false,
+          raiseHandEntries: session.raiseHandEntries || [],
+          raiseHandCaptures: session.raiseHandCaptures || [],
+        });
+        imported += 1;
+        console.log(`[repository.ts] Imported session: ${session.sessionId}`);
+      }
     } catch (error) {
       errors.push(`File "${file.name}": ${error instanceof Error ? error.message : String(error)}`);
     }
   }
-  
+
   if (errors.length > 0) {
     console.error('[repository.ts] Import errors:', errors);
     throw new Error(`Import failed for some files:\n${errors.join('\n')}`);
@@ -2295,6 +2500,39 @@ export async function getDeletedSessionIds(): Promise<string[]> {
   const DELETED_SESSIONS_KEY = 'deletedSessionIds';
   const meta = await db.appMeta.get(DELETED_SESSIONS_KEY);
   return (meta?.value as string[]) ?? [];
+}
+
+/**
+ * Remove a session ID from the deleted sessions list (for restore)
+ */
+export async function removeDeletedSessionId(sessionId: string): Promise<void> {
+  const DELETED_SESSIONS_KEY = 'deletedSessionIds';
+  const meta = await db.appMeta.get(DELETED_SESSIONS_KEY);
+  const deletedIds: string[] = meta?.value as string[] ?? [];
+
+  console.log(`[repository.ts] removeDeletedSessionId called with: ${sessionId}`);
+  console.log(`[repository.ts] Current deletedIds in appMeta:`, deletedIds);
+  console.log(`[repository.ts] deletedIds.includes(sessionId):`, deletedIds.includes(sessionId));
+  
+  const index = deletedIds.indexOf(sessionId);
+  console.log(`[repository.ts] indexOf result:`, index);
+  
+  if (index > -1) {
+    // Create a new array instead of mutating (for Dexie change detection)
+    const newDeletedIds = deletedIds.filter((id) => id !== sessionId);
+    await db.appMeta.put({
+      key: DELETED_SESSIONS_KEY,
+      value: newDeletedIds,
+      updatedAt: new Date().toISOString(),
+    });
+    console.log(`[repository.ts] Removed session ${sessionId} from deleted list`);
+    console.log(`[repository.ts] New deletedIds:`, newDeletedIds);
+  } else {
+    // Try to find similar IDs (might be format mismatch)
+    const similarIds = deletedIds.filter(id => id.includes(sessionId) || sessionId.includes(id));
+    console.log(`[repository.ts] Session ${sessionId} not found in deleted list`);
+    console.log(`[repository.ts] Similar IDs found:`, similarIds);
+  }
 }
 
 /**

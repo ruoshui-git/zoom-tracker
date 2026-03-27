@@ -25,6 +25,7 @@
     "dotenv": "^16.3.1",
     "eslint": "^8.53.0",
     "eslint-config-prettier": "^9.0.0",
+    "fake-indexeddb": "^6.2.5",
     "husky": "^8.0.3",
     "lint-staged": "^15.0.2",
     "nodemon": "^3.0.1",

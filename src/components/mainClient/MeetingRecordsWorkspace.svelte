@@ -5,9 +5,12 @@
   import {
     deleteSessionById,
     deleteSessionsByIds,
+    exportAllSessionsJson,
+    exportSelectedSessionsJson,
     importSessionBundles,
     sessionListQuery,
   } from '../../lib/repository';
+  import { toast } from '../../stores/toast';
   import {
     clearPendingMeetingRecordDetail,
     pendingMeetingRecordDetailId,
@@ -321,6 +324,31 @@
     onClick: () => {
       archiveImportInput?.click();
     },
+  }}
+  exportAction={{
+    label: '导出全部',
+    labelEn: 'Export All',
+    onClick: async () => {
+      try {
+        await exportAllSessionsJson();
+        toast.success(t('会议记录已导出。', 'Meeting records exported.'));
+      } catch (error) {
+        toast.error(t('导出失败。', 'Export failed.'));
+      }
+    },
+  }}
+  exportSelectedAction={{
+    label: '导出选中',
+    labelEn: 'Export Selected',
+    onClick: async (selectedIds: Array<string | number>) => {
+      try {
+        await exportSelectedSessionsJson(selectedIds as number[]);
+        toast.success(t('已导出选中项。', 'Selected items exported.'));
+      } catch (error) {
+        toast.error(t('导出失败。', 'Export failed.'));
+      }
+    },
+    disabled: (ids) => ids.length === 0,
   }}
   bulkActions={{
     primaryActions: [

@@ -42,7 +42,7 @@
     </div>
   </header>
 
-  {#if tabs.length > 0}
+  {#if tabs.length > 1}
     <nav class="tab-nav" aria-label={t('页面标签', 'Page Tabs')}>
       {#each tabs as tab}
         <a href={tab.href} class="tab-link" use:link use:active>

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { pickText, uiLanguage } from '../../lib/i18n';
+  import { pickText, uiLanguage, exportLanguage, setExportLanguage } from '../../lib/i18n';
   import {
     downloadAllAppDataBackup,
     uploadAndImportAllAppData,
@@ -146,6 +146,41 @@
       </button>
     </article>
 
+    <article class="settings-card">
+      <div class="card-header">
+        <h3>{t('导出语言', 'Export Language')}</h3>
+        <p>
+          {t(
+            '选择导出 CSV 文件时使用的语言。导入时会自动识别中英文表头。',
+            'Select the language for CSV exports. Imports automatically detect both Chinese and English headers.'
+          )}
+        </p>
+      </div>
+
+      <div class="language-selector">
+        <label class="radio-label">
+          <input
+            type="radio"
+            name="export-language"
+            value="zh-CN"
+            checked={$exportLanguage === 'zh-CN'}
+            onchange={() => setExportLanguage('zh-CN')}
+          />
+          <span>中文</span>
+        </label>
+        <label class="radio-label">
+          <input
+            type="radio"
+            name="export-language"
+            value="en"
+            checked={$exportLanguage === 'en'}
+            onchange={() => setExportLanguage('en')}
+          />
+          <span>English</span>
+        </label>
+      </div>
+    </article>
+
     <article class="settings-card muted">
       <div class="card-header">
         <h3>{t('更多设置', 'More Settings')}</h3>
@@ -243,6 +278,28 @@
   .danger-button:disabled {
     opacity: 0.6;
     cursor: not-allowed;
+  }
+
+  .language-selector {
+    display: flex;
+    gap: 1.5rem;
+    align-items: center;
+  }
+
+  .radio-label {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    cursor: pointer;
+    font-size: 0.95rem;
+    color: #374151;
+  }
+
+  .radio-label input[type="radio"] {
+    width: 1.1rem;
+    height: 1.1rem;
+    cursor: pointer;
+    accent-color: #0b5cab;
   }
 
   .status-message {

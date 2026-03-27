@@ -16,6 +16,8 @@
     deleteMeetingProfile,
     deleteMeetingProfiles,
     importMeetingProfilesText,
+    exportProfilesJson,
+    exportSelectedProfilesJson,
   } from '../../lib/repository';
 
   const meetingProfiles = meetingProfilesQuery;
@@ -343,10 +345,7 @@
 
     try {
       const count = await importMeetingProfilesText(rawText);
-      statusMessage = t(
-        `成功导入 ${count} 个会议配置。`,
-        `Successfully imported ${count} meeting profile(s).`
-      );
+      toast.success(t('会议配置导入成功。', 'Meeting profiles imported successfully.'));
       rawText = '';
       filename = '';
       isImportOpen = false;
@@ -355,6 +354,7 @@
       errorMessage = `${t('导入失败：', 'Import failed: ')}${
         error instanceof Error ? error.message : String(error)
       }`;
+      toast.error(errorMessage);
     } finally {
       isBusy = false;
     }
@@ -453,6 +453,31 @@
       label: '导入配置',
       labelEn: 'Import Profiles',
       onClick: () => { isProfileImportOpen = true; }
+    }}
+    exportAction={{
+      label: '导出全部',
+      labelEn: 'Export All',
+      onClick: async () => {
+        try {
+          await exportProfilesJson();
+          toast.success(t('会议配置已导出。', 'Meeting profiles exported.'));
+        } catch (error) {
+          toast.error(t('导出失败。', 'Export failed.'));
+        }
+      },
+    }}
+    exportSelectedAction={{
+      label: '导出选中',
+      labelEn: 'Export Selected',
+      onClick: async (selectedIds: Array<string | number>) => {
+        try {
+          await exportSelectedProfilesJson(selectedIds as string[]);
+          toast.success(t('已导出选中项。', 'Selected items exported.'));
+        } catch (error) {
+          toast.error(t('导出失败。', 'Export failed.'));
+        }
+      },
+      disabled: (ids) => ids.length === 0,
     }}
     onBulkModeToggle={() => { isBulkEditMode = true; }}
     bulkActions={isBulkEditMode || selectedProfileIds.length > 0 ? {
