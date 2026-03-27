@@ -192,18 +192,13 @@
     };
 
     const handleMessage = (event: any) => {
-      // Handle messages in both clients
       const message = event.payload?.message ?? event.message;
       if (!message) return;
 
       if (isMainClient) {
-        // Main Client handles heartbeat from Meeting
         handleHeartbeatMessage(message);
       }
-      // Both clients handle sync requests and sync data
-      handleSyncRequest(message);
-      handleSyncData(message);
-      handleSessionCleanup(message);
+      void handleSyncMessage(message);
     };
 
     zoomSdk.onConnect(handleConnect);
@@ -341,6 +336,10 @@
         session.isActive = false;
         session.endedAt = new Date().toISOString();
         session.needsExport = true; // Mark for export so it's synced when Meeting reconnects
+        if (session.recordSource === 'meeting_live') {
+          session.sessionRevision += 1;
+          session.lastSubmittedAt = undefined;
+        }
         await db.sessions.put(session);
       }
       
@@ -352,130 +351,139 @@
     }
   }
 
-  // Handle incoming sync request
-  async function handleSyncRequest(message: string) {
-    try {
-      const parsed = JSON.parse(message);
-      if (parsed.type === 'SYNC_REQUEST') {
-        console.log('[App.svelte] Received sync request from', parsed.source);
-        
-        // Respond with appropriate data based on who we are
-        // MainClient sends config, Meeting sends sessions
-        const { serializeConfigData, serializeSessionData, sendSyncMessage } =
-          await import('./lib/dexie-sync');
-        
-        if (isMainClient) {
-          // MainClient sends config data to Meeting
-          const data = await serializeConfigData();
-          await sendSyncMessage(data, 'client');
-          console.log('[App.svelte] Sent config data to Meeting');
-        } else {
-          // Meeting sends session data to MainClient
-          const data = await serializeSessionData();
-          await sendSyncMessage(data, 'meeting');
-          console.log('[App.svelte] Sent session data to MainClient');
-        }
-      }
-    } catch (error) {
-      console.warn('[App.svelte] Sync request handling failed:', error);
+  async function pushOwnedSyncData() {
+    const {
+      sendAliasMutations,
+      sendConfigSnapshot,
+      sendSessionUpserts,
+    } = await import('./lib/dexie-sync');
+    const {
+      getConfigSnapshot,
+      getPendingAliasMutationMessages,
+      getPendingMeetingSessionsForSync,
+    } = await import('./lib/repository');
+
+    if (isMainClient) {
+      await sendConfigSnapshot(await getConfigSnapshot(), 'client');
+      return;
+    }
+
+    const [sessions, aliasMutations] = await Promise.all([
+      getPendingMeetingSessionsForSync(),
+      getPendingAliasMutationMessages(),
+    ]);
+
+    if (sessions.length > 0) {
+      await sendSessionUpserts(sessions, 'meeting');
+    }
+    if (aliasMutations.length > 0) {
+      await sendAliasMutations(aliasMutations, 'meeting');
     }
   }
 
-  // Handle incoming sync data
-  async function handleSyncData(message: string) {
-    // Prevent concurrent sync processing
+  async function handleSyncMessage(message: string) {
     if (isSyncing) {
-      console.log(
-        '[App.svelte] Sync data received but sync in progress, ignoring...'
-      );
       return;
     }
 
     try {
-      const { parseSyncMessage, deserializeDexieData } =
-        await import('./lib/dexie-sync');
+      const {
+        parseSyncMessage,
+        sendAliasMutationResults,
+        sendCleanupEligible,
+        sendConfigSnapshot,
+        sendSessionAcks,
+      } = await import('./lib/dexie-sync');
+      const {
+        applyAliasMutationResults,
+        applyAliasMutationSubmission,
+        applyConfigSnapshot,
+        applySessionAcks,
+        applySessionUpsertsFromMeeting,
+        getConfigSnapshot,
+        pruneCleanupEligibleSessions,
+      } = await import('./lib/repository');
       const syncMessage = parseSyncMessage(message);
 
-      if (
-        !syncMessage ||
-        syncMessage.type !== 'DEXIE_SYNC' ||
-        !syncMessage.data
-      ) {
+      if (!syncMessage) {
         return;
       }
 
-      console.log('[App.svelte] Received sync data from', syncMessage.source);
       isSyncing = true;
+      switch (syncMessage.type) {
+        case 'SYNC_HELLO':
+          await pushOwnedSyncData();
+          break;
+        case 'CONFIG_SNAPSHOT':
+          if (!isMainClient) {
+            await applyConfigSnapshot(syncMessage.payload as any);
+          }
+          break;
+        case 'ALIAS_MUTATIONS_SUBMIT':
+          if (isMainClient) {
+            const results = await applyAliasMutationSubmission(
+              syncMessage.payload as any
+            );
+            await sendAliasMutationResults(results, 'client');
+            if (results.some((result) => result.status === 'committed')) {
+              await sendConfigSnapshot(await getConfigSnapshot(), 'client');
+            }
+          }
+          break;
+        case 'ALIAS_MUTATIONS_RESULT':
+          if (!isMainClient) {
+            await applyAliasMutationResults(syncMessage.payload as any);
+          }
+          break;
+        case 'SESSION_UPSERT':
+          if (isMainClient) {
+            const { acked, cleanupEligible } = await applySessionUpsertsFromMeeting(
+              syncMessage.payload as any
+            );
+            if (acked.length > 0) {
+              await sendSessionAcks(
+                acked.map((ack) => ({
+                  originSessionKey: ack.originSessionKey,
+                  ackedRevision: ack.ackedRevision,
+                })),
+                'client'
+              );
+            }
+            if (cleanupEligible.length > 0) {
+              await sendCleanupEligible(cleanupEligible, 'client');
+            }
+          }
+          break;
+        case 'SESSION_ACK':
+          if (!isMainClient) {
+            await applySessionAcks(syncMessage.payload as any);
+          }
+          break;
+        case 'SESSION_CLEANUP_ELIGIBLE':
+          if (!isMainClient) {
+            await pruneCleanupEligibleSessions(syncMessage.payload as any);
+          }
+          break;
+      }
 
-      // Import the data
-      await deserializeDexieData(syncMessage.data);
-      console.log('[App.svelte] Sync data imported successfully');
-
-      // Show success status
       syncStatus = { state: 'sent' };
       setTimeout(() => {
         syncStatus = { state: 'idle' };
       }, 3000);
     } catch (error) {
-      console.error('[App.svelte] Sync data handling failed:', error);
+      console.error('[App.svelte] Sync handling failed:', error);
       syncStatus = { state: 'error', errorCode: 'unknown_error' };
     } finally {
       isSyncing = false;
     }
   }
 
-  // Handle session cleanup request (Client tells Meeting which sessions to delete)
-  async function handleSessionCleanup(message: string) {
-    try {
-      const parsed = JSON.parse(message) as { type: string; sessionIds?: string[]; source: string };
-      if (parsed.type !== 'SESSION_CLEANUP' || !parsed.sessionIds) {
-        return;
-      }
-
-      console.log('[App.svelte] Received cleanup request from Client:', parsed.sessionIds.length, 'sessions');
-
-      // Only delete if we're in Meeting (not MainClient)
-      if (!isMainClient) {
-        const { db } = await import('./database/db');
-        const { deleteSessionById } = await import('./lib/repository');
-        
-        let deletedCount = 0;
-        for (const sessionId of parsed.sessionIds) {
-          try {
-            // Don't delete active sessions
-            const session = await db.sessions.where('sessionId').equals(sessionId).first();
-            if (session && !session.isActive) {
-              if (session.id) {
-                await deleteSessionById(session.id);
-                deletedCount++;
-              }
-            }
-          } catch (error) {
-            console.error('[App.svelte] Failed to delete session', sessionId, error);
-          }
-        }
-
-        console.log('[App.svelte] Deleted', deletedCount, 'sessions');
-
-        // Send acknowledgment back to Client
-        const { sendCleanupAck } = await import('./lib/dexie-sync');
-        await sendCleanupAck(parsed.sessionIds, 'meeting');
-      }
-    } catch (error) {
-      console.error('[App.svelte] Session cleanup failed:', error);
-    }
-  }
-
   async function triggerSync() {
-    // Prevent concurrent syncs
     if (isSyncing) {
-      console.log('[App.svelte] Sync already in progress, skipping...');
       return;
     }
 
-    // Debounce rapid sync requests
     if (lastSyncAt && Date.now() - lastSyncAt.getTime() < SYNC_DEBOUNCE_MS) {
-      console.log('[App.svelte] Sync debounced, skipping...');
       return;
     }
 
@@ -492,36 +500,14 @@
     syncStatus = { state: 'sending' };
 
     try {
-      const { serializeConfigData, serializeSessionData, sendSyncMessage } =
-        await import('./lib/dexie-sync');
-
-      // Step 1: Request data from the other client first
-      console.log('[App.svelte] Requesting sync from peer...');
-      await zoomSdk.postMessage({
-        message: JSON.stringify({
-          type: 'SYNC_REQUEST',
-          timestamp: new Date().toISOString(),
-          source: isMainClient ? 'client' : 'meeting',
-        }),
-      });
-
-      // Small delay to allow peer to prepare
-      await new Promise((resolve) => setTimeout(resolve, 500));
-
-      // Step 2: Send our directional data
-      // MainClient sends config, Meeting sends sessions
-      console.log('[App.svelte] Sending our data...');
-      const data = isMainClient
-        ? await serializeConfigData()
-        : await serializeSessionData();
-      await sendSyncMessage(data, isMainClient ? 'client' : 'meeting');
+      const { sendSyncHello } = await import('./lib/dexie-sync');
+      await sendSyncHello(isMainClient ? 'client' : 'meeting');
+      await pushOwnedSyncData();
 
       syncStatus = { state: 'sent' };
       setTimeout(() => {
         syncStatus = { state: 'idle' };
       }, 3000);
-
-      console.log('[App.svelte] One-way sync initiated');
     } catch (error) {
       console.error(error);
       const errorMsg = error instanceof Error ? error.message : String(error);

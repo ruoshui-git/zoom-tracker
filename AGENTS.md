@@ -42,7 +42,7 @@ Current development can optimize for a clean-slate fresh install. The app is not
 The app has been migrated from a legacy localStorage-based tracker to a modern Dexie/IndexedDB-centered architecture with live dashboards and comprehensive archive management.
 
 ### Core Architecture & Data Model
-- Implemented new Dexie schema with tables for `sessions`, `rosterPeople`, `aliasMappings`, `meetingProfiles`, and `appMeta`
+- Implemented Dexie schema centered on Main-owned config, Meeting-owned live capture, and Main-owned archive policy
 - Added shared TypeScript models, name utilities, CSV handling, file transfer, session engine, and repository logic
 - Established frontend architecture scaffolding with contracts for workspaces and services
 
@@ -88,7 +88,7 @@ The app has been migrated from a legacy localStorage-based tracker to a modern D
 - Retired old-format viewers and legacy components
 - Migrated from localStorage to Dexie for all session data
 
-## Architecture Update: IndexedDB Isolation
+## Architecture Update: IndexedDB Isolation and Ownership Model
 
 **Important**: Zoom has changed app isolation since v1 of this app. IndexedDB is **no longer shared** between Meeting and Main Client webview instances.
 
@@ -98,23 +98,46 @@ The app has been migrated from a legacy localStorage-based tracker to a modern D
 - Data written in Meeting does NOT automatically appear in Main Client
 
 **Solution implemented**:
-- Implemented Zoom `postMessage` API for bidirectional sync between webviews
-- Created `src/lib/dexie-sync.ts` with serialization/deserialization helpers
+- Implemented Zoom `postMessage` API transport with typed sync envelopes in `src/lib/dexie-sync.ts`
 - Added heartbeat-based connection detection (15s interval, 45s timeout)
 - Added "Sync Data" button in app header (visible when connected)
 - Auto-sync on first connection between clients
-- Two-way sync: Meeting sends session data, Main Client sends config data
-- Uses `bulkPut` for upserts (handles duplicate records gracefully)
-- Sync debouncing (3s) and concurrency prevention
+- Config sync is **Main -> Meeting snapshot replacement only**
+- Session sync is **Meeting -> Main revisioned upsert only**
+- Alias changes created in Meeting go through an outbox and Main-side review/commit flow
+- Session cleanup is retention-only and keyed by `originSessionKey + ackedRevision`
 - Connection status shows in header: "已连接" (Connected) / "未连接" (Disconnected)
 - Error messages properly translate and update on language change
+
+## Data Ownership Rules
+
+These rules are mandatory. Do not bypass them for convenience.
+
+- `MainClient` is the only durable writer for config:
+  - `rosterPeople`
+  - `aliasMappings`
+  - `meetingProfiles`
+- `MeetingClient` must never write durable aliases directly.
+- `MeetingClient` owns live capture for active sessions, but `MainClient` owns session archive policy.
+- `originSessionKey` is the only cross-client identity for a logical session.
+- `sessionRevision` is Meeting-owned and must increase on every material live-session change.
+- `sessionPolicies` in Main control whether a session is:
+  - `accepted`
+  - `suppressed`
+  - `imported_authoritative`
+- Main delete/reimport/restore behavior must update `sessionPolicies`; do not reintroduce deleted-id tombstones.
+- Config sync is snapshot replace only. Do not reintroduce generic bidirectional `bulkPut` table sync.
+- Alias writes from Meeting must go through `aliasMutationOutbox` -> Main validation -> commit or review item.
+- Session cleanup is retention only. Correctness must not depend on cleanup ever running.
+- Full backup restore in Main must be blocked while a live `meeting_live` session exists.
+- Imported session copies in Main win over later Meeting updates for the same `originSessionKey`.
 
 **Design rationale**:
 - No server involvement (keeps architecture simple)
 - Minimal user friction (just open both clients, sync is automatic)
-- Meeting remains the "source of truth" for session data
-- Config (roster/aliases) flows from Main Client to Meeting
-- Graceful handling of large data (512KB chunking for Zoom message limit)
+- No shared ownership of the same durable table across clients
+- Main user actions such as delete, import, and restore must remain authoritative
+- Graceful handling of large payloads still uses chunking for the Zoom message limit
 
 ## Product Direction
 The product should be organized around four surfaces:
@@ -171,6 +194,7 @@ The product should be organized around four surfaces:
 - Main client archive view in [src/components/mainClient/Client.svelte](src/components/mainClient/Client.svelte)
 - Dexie DB in [src/database/db.ts](src/database/db.ts)
 - Shared session/archive logic in [src/lib/repository.ts](src/lib/repository.ts) and [src/lib/session-engine.ts](src/lib/session-engine.ts)
+- Ownership-aware sync helpers in [src/lib/dexie-sync.ts](src/lib/dexie-sync.ts) and [src/lib/sync-policy.ts](src/lib/sync-policy.ts)
 - Feature gate config in [src/config/app-config.ts](src/config/app-config.ts) controls whether future-only surfaces stay hidden for MVP
 - Chinese session labels in [src/lib/session-labels.ts](src/lib/session-labels.ts)
 - [src/stores/zoom.ts](src/stores/zoom.ts) holds `userRole`
@@ -179,6 +203,7 @@ The product should be organized around four surfaces:
 - **Config workspaces**:
   - Roster management: [src/components/mainClient/ConfigWorkspace.svelte](src/components/mainClient/ConfigWorkspace.svelte)
   - Alias batch review: [src/components/mainClient/AliasBatchWorkspace.svelte](src/components/mainClient/AliasBatchWorkspace.svelte)
+  - Sync review: [src/components/mainClient/SyncReviewWorkspace.svelte](src/components/mainClient/SyncReviewWorkspace.svelte)
   - Archive analytics: [src/components/mainClient/ArchiveAnalyticsWorkspace.svelte](src/components/mainClient/ArchiveAnalyticsWorkspace.svelte)
 - **Import/Export**:
   - Roster import: [src/lib/roster-import.ts](src/lib/roster-import.ts)
@@ -237,6 +262,9 @@ The product should be organized around four surfaces:
 {
   id?: number;                // Auto-incremented DB ID
   sessionId: string;          // Zoom meeting session ID
+  originSessionKey: string;   // Stable cross-client identity
+  sessionRevision: number;    // Meeting-owned monotonic revision
+  recordSource: 'meeting_live' | 'main_import' | 'main_restore';
   startedAt: string;          // ISO timestamp
   endedAt?: string;           // ISO timestamp
   isActive: boolean;          // Whether session is currently active
@@ -254,8 +282,21 @@ The product should be organized around four surfaces:
   reconciliationDecisions: ReconciliationDecision[]; // User reconciliation choices
   derivedRows: AttendanceRow[]; // Computed attendance rows
   exportedAt?: string;        // ISO timestamp of export
+  lastSubmittedAt?: string;   // Sync bookkeeping for Meeting-owned sessions
 }
 ```
+
+### Sync-Specific Models
+
+- `SessionPolicy`
+  - keyed by `originSessionKey`
+  - stores Main archive authority: `accepted | suppressed | imported_authoritative`
+- `AliasMutationOutboxItem`
+  - Meeting-owned pending durable alias request
+- `AliasMutationReviewItem`
+  - Main-owned rejected alias mutation requiring review
+- `SessionSyncAck`
+  - Main ack state for revisioned Meeting session sync
 
 **`ManualSnapshot`**
 ```typescript
@@ -448,15 +489,8 @@ The product should be organized around four surfaces:
 - 📋 **Keyboard shortcuts** - For common bulk actions
 
 ### Future Work (Sync & Session Management)
-- 📋 **Improve data sync model**
-  - One-way config sync: MainClient → Meeting
-  - One-way session sync: Meeting → MainClient
-  - Auto-cleanup: Delete past sessions from Meeting after successful sync
-  - Preserve unsynced active sessions during cleanup
-- 📋 **Session heartbeat detection**
-  - Mark session as ended in MainClient when heartbeat lost
-  - Reopen session if reconnected with same session ID
-  - Handle edge cases: app crash, meeting closed unexpectedly
+- 📋 Manual QA for the new sync review workflow and live restore/delete guardrails
+- 📋 More granular archive tooling on top of `sessionPolicies` if product needs bulk suppress/restore flows
 
 ## Short Description For Another Agent
 This repo has a Dexie-centered live dashboard + archive workflow for Chinese-speaking Zoom meeting operators. The app supports two modes: generic (no roster) and roster-based. Key features include config import/export (roster CSV, alias CSV, profiles JSON), session export/import, live attendance statuses, reconciliation, and manual participant snapshots. The internal schema uses English keys, while user-facing CSV/UI uses Chinese-first bilingual labels.
@@ -464,10 +498,18 @@ This repo has a Dexie-centered live dashboard + archive workflow for Chinese-spe
 **Current Architecture:**
 - Svelte 5 with runes (`$state`, `$derived`, `$effect`)
 - Dexie/IndexedDB for local storage (isolated per webview)
-- Zoom postMessage API for cross-webview sync (Meeting ↔ Main Client)
+- Zoom postMessage API for ownership-aware cross-webview sync
 - Config workspaces: Roster Management, Alias Batch Review, Meeting Profiles, Archive Analytics
 - Import system with preview/confirm workflow and validation rules
 - Meeting profiles determine attendance scope (groups + attendance levels)
+
+**Safe sync mental model:**
+- Main owns durable config and archive policy
+- Meeting owns live session capture
+- Config is snapshot-replaced from Main to Meeting
+- Meeting alias edits are requests, not durable writes
+- Meeting sessions are submitted to Main by `originSessionKey + sessionRevision`
+- Main delete/reimport/restore decisions must flow through `sessionPolicies`
 
 **Reusable Components:**
 - **DataTable** (`src/components/common/DataTable.svelte`): Reusable table with bulk selection, multi-column filtering, clickable rows, height-limited scrolling, built-in "+" Add button, and auto-checkbox display for booleans. Features integrated header snippet support, bulk action bar with custom actions, import button integration, filter toolbar with separator, and selection count badge. Use for all data tables.

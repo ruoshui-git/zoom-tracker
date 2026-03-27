@@ -4,6 +4,7 @@
   import { pickText, uiLanguage } from '../../lib/i18n';
   import {
     activeSessionQuery,
+    aliasMutationReviewItemsQuery,
     sessionListQuery,
     rosterPeopleQuery,
     meetingProfilesQuery,
@@ -15,11 +16,16 @@
   const rosterPeople = rosterPeopleQuery;
   const meetingProfiles = meetingProfilesQuery;
   const aliasMappings = aliasMappingsQuery;
+  const reviewItems = aliasMutationReviewItemsQuery;
 
   let sessionsNeedingExport = $derived(
     ($sessionRecords ?? []).filter(
       (session) => !session.isActive && session.endedAt && session.needsExport
     )
+  );
+
+  let pendingReviewCount = $derived(
+    ($reviewItems ?? []).filter((item) => item.status === 'pending_review').length
   );
 
   function t(zh: string, en: string) {
@@ -98,6 +104,18 @@
       </p>
     </a>
   </div>
+
+  {#if pendingReviewCount > 0}
+    <a href="/client/config/sync-review" class="review-alert" use:link>
+      <strong>{t('同步复核待处理', 'Sync Review Pending')}</strong>
+      <span>
+        {t(
+          `当前有 ${pendingReviewCount} 条来自 Meeting Client 的名称匹配冲突需要处理。`,
+          `${pendingReviewCount} alias mutations from Meeting Client need review.`
+        )}
+      </span>
+    </a>
+  {/if}
 
   {#if $activeSession}
     <div class="active-meeting-strip">
@@ -233,6 +251,18 @@
     background: #f8fbff;
     align-items: center;
     font-size: 0.9rem;
+  }
+
+  .review-alert {
+    display: flex;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    padding: 0.95rem 1rem;
+    border-radius: 14px;
+    border: 1px solid #f0b6b2;
+    background: #fff7f7;
+    color: #7a271a;
+    text-decoration: none;
   }
 
 .active-meeting-strip strong {

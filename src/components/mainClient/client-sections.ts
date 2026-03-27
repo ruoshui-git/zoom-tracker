@@ -28,4 +28,9 @@ export const CONFIG_TABS: ClientSectionTab[] = [
     labelZh: 'Zoom 名称匹配',
     labelEn: 'Zoom Name Matching',
   },
+  {
+    href: '/client/config/sync-review',
+    labelZh: '同步复核',
+    labelEn: 'Sync Review',
+  },
 ];

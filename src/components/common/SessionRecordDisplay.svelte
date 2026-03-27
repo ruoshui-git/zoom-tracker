@@ -91,6 +91,7 @@
   let endTime = $derived(
     session.endedAt ? DateTime.fromISO(session.endedAt) : undefined
   );
+  let canDelete = $derived(!(session.isActive && session.recordSource === 'meeting_live'));
 
   let sortedSnapshots = $derived.by(() =>
     [...session.manualSnapshots].sort((left, right) =>
@@ -370,7 +371,15 @@
       <button type="button" onclick={handleExportJson}>{t('导出 JSON', 'Export JSON')}</button>
       <button type="button" onclick={handleExportSummary}>{t('导出汇总 CSV', 'Export Summary CSV')}</button>
       <button type="button" onclick={handleExportSnapshots}>{t('导出手动记录名单 CSV', 'Export Manual Records CSV')}</button>
-      <button type="button" class="btn-delete" onclick={handleDelete}>{t('删除', 'Delete')}</button>
+      <button
+        type="button"
+        class="btn-delete"
+        onclick={handleDelete}
+        disabled={!canDelete}
+        title={!canDelete ? t('Meeting Client 中仍在进行，暂时不能删除。', 'This session is still active in Meeting Client.') : undefined}
+      >
+        {t('删除', 'Delete')}
+      </button>
     </div>
   </div>
 

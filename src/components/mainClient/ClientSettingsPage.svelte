@@ -3,6 +3,7 @@
   import { toast } from '../../stores/toast';
   import {
     downloadAllAppDataBackup,
+    hasBlockingLiveMeetingSession,
     uploadAndImportAllAppData,
   } from '../../lib/repository';
   import ConfirmDialog from '../common/ConfirmDialog.svelte';
@@ -51,8 +52,23 @@
       return;
     }
 
-    pendingRestoreFile = file;
-    isRestoreConfirmOpen = true;
+    void (async () => {
+      if (await hasBlockingLiveMeetingSession()) {
+        toast.error(
+          t(
+            'Meeting Client 当前仍有正在进行的会议，结束后才能恢复完整备份。',
+            'A live Meeting Client session is still active. End it before restoring a full backup.'
+          )
+        );
+        if (restoreInput) {
+          restoreInput.value = '';
+        }
+        return;
+      }
+
+      pendingRestoreFile = file;
+      isRestoreConfirmOpen = true;
+    })();
   }
 
   function cancelRestore() {

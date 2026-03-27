@@ -19,23 +19,39 @@ export {
 } from './meeting-profile-feature-gate';
 import {
   type AttendanceRow,
+  type AliasMutationMessage,
+  type AliasMutationOutboxItem,
+  type AliasMutationReviewItem,
   DEFAULT_PROFILE,
   DIRTY_STATE_DEFAULT,
   type AliasMapping,
   type ConfigDirtyState,
   type ManualSnapshot,
   type MeetingProfile,
+  type ProcessedAliasMutation,
   type RaiseHandCapture,
   type RaiseHandEntry,
   type ReconciliationDecision,
   type RosterPerson,
+  type SessionDisposition,
   type SessionEvent,
   type SessionExportBundle,
+  type SessionCleanupEligibleMessage,
   type SessionMode,
+  type SessionPolicy,
+  type SessionAckMessage,
   type SessionRecord,
+  type SessionRecordSource,
+  type SessionSyncAck,
   type ZoomParticipantRecord,
 } from './models';
 import { buildPinyin, normalizeName } from './name-utils';
+import {
+  isCleanupEligible,
+  shouldApplySessionUpsert,
+  shouldBlockSessionDelete,
+  validateAliasMutation,
+} from './sync-policy';
 import {
   formatDateTimeForExport,
   getLiveStatusLabel,
@@ -55,6 +71,7 @@ import { getRosterExportColumns, getAliasExportColumns, getExportLanguage } from
 const META_DIRTY_KEY = 'config-dirty-state';
 const META_NEXT_ROSTER_PERSON_ID_KEY = 'next-roster-person-id';
 const META_EXPORT_LANGUAGE_KEY = 'exportLanguage';
+const META_CONFIG_VERSION_KEY = 'configVersion';
 
 function normalizeHeader(value: string): string {
   return value.trim().toLowerCase().replace(/\s+/g, '');
@@ -325,43 +342,90 @@ export async function setExportLanguageInDexie(lang: 'zh-CN' | 'en'): Promise<vo
   });
 }
 
+export async function getConfigVersion(): Promise<number> {
+  const row = await db.appMeta.get(META_CONFIG_VERSION_KEY);
+  return typeof row?.value === 'number' ? row.value : 0;
+}
+
+async function setConfigVersion(value: number): Promise<void> {
+  await db.appMeta.put({
+    key: META_CONFIG_VERSION_KEY,
+    value,
+    updatedAt: new Date().toISOString(),
+  });
+}
+
+export async function bumpConfigVersion(): Promise<number> {
+  const nextVersion = (await getConfigVersion()) + 1;
+  await setConfigVersion(nextVersion);
+  return nextVersion;
+}
+
+function makeOriginSessionKey() {
+  return `origin-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+function touchSessionRevision(session: SessionRecord) {
+  session.sessionRevision += 1;
+  session.lastSubmittedAt = undefined;
+  return session;
+}
+
+async function getSessionPolicy(
+  originSessionKey: string
+): Promise<SessionPolicy | undefined> {
+  return db.sessionPolicies.get(originSessionKey);
+}
+
+async function setSessionPolicy(args: {
+  originSessionKey: string;
+  effectiveDisposition: SessionDisposition;
+  lastAcceptedRevision: number;
+  blockedReason?: string;
+}) {
+  const nextPolicy: SessionPolicy = {
+    originSessionKey: args.originSessionKey,
+    effectiveDisposition: args.effectiveDisposition,
+    lastAcceptedRevision: args.lastAcceptedRevision,
+    blockedReason: args.blockedReason,
+    updatedAt: new Date().toISOString(),
+  };
+  await db.sessionPolicies.put(nextPolicy);
+  return nextPolicy;
+}
+
+async function ensureSessionAcceptedPolicy(session: SessionRecord) {
+  const current = await getSessionPolicy(session.originSessionKey);
+  if (current) {
+    return current;
+  }
+
+  return setSessionPolicy({
+    originSessionKey: session.originSessionKey,
+    effectiveDisposition: 'accepted',
+    lastAcceptedRevision: session.sessionRevision,
+  });
+}
+
+async function markSessionAsMainAuthoritative(session: SessionRecord) {
+  await setSessionPolicy({
+    originSessionKey: session.originSessionKey,
+    effectiveDisposition: 'imported_authoritative',
+    lastAcceptedRevision: session.sessionRevision,
+  });
+}
+
 export const rosterPeopleQuery = liveQuery(async () => {
-  // Get all roster people from DB
-  const allRoster = await db.rosterPeople.orderBy('canonicalName').toArray();
-
-  // Get deleted IDs from appMeta (this makes liveQuery watch appMeta table too)
-  // Use where().first() for better reactivity tracking by Dexie
-  const deletedRosterMeta = await db.appMeta.where('key').equals('deletedRosterPersonIds').first();
-  const deletedIds: number[] = deletedRosterMeta?.value as number[] ?? [];
-
-  // Filter out deleted roster people
-  return allRoster.filter((person) => !deletedIds.includes(person.personId));
+  return db.rosterPeople.orderBy('canonicalName').toArray();
 });
 
 export const aliasMappingsQuery = liveQuery(async () => {
-  // Get all alias mappings from DB
-  const allAliases = await db.aliasMappings.toArray();
-
-  // Get deleted IDs from appMeta (this makes liveQuery watch appMeta table too)
-  const deletedAliasesMeta = await db.appMeta.where('key').equals('deletedAliasIds').first();
-  const deletedIds: number[] = deletedAliasesMeta?.value as number[] ?? [];
-
-  // Filter out deleted alias mappings
-  return allAliases.filter((alias) => !deletedIds.includes(alias.id!));
+  return db.aliasMappings.toArray();
 });
 
 export const meetingProfilesQuery = liveQuery(async () => {
-  // Get all meeting profiles from DB
   const allProfiles = await db.meetingProfiles.orderBy('name').toArray();
-
-  // Get deleted IDs from appMeta (this makes liveQuery watch appMeta table too)
-  const deletedProfilesMeta = await db.appMeta.where('key').equals('deletedProfileIds').first();
-  const deletedIds: string[] = deletedProfilesMeta?.value as string[] ?? [];
-
-  // Filter out deleted meeting profiles
-  return sanitizeMeetingProfilesForFeatureGate(
-    allProfiles.filter((profile) => !deletedIds.includes(profile.id))
-  );
+  return sanitizeMeetingProfilesForFeatureGate(allProfiles);
 });
 
 export const configDirtyStateQuery = liveQuery(() => getDirtyState());
@@ -374,27 +438,40 @@ export const activeSessionQuery = liveQuery(async () => {
 });
 
 export const sessionListQuery = liveQuery(async () => {
-  // Get all sessions from DB
   const allSessions = await db.sessions.toArray();
-  
-  // Get deleted IDs from appMeta (this makes liveQuery watch appMeta table too)
-  const deletedSessionsMeta = await db.appMeta.get('deletedSessionIds');
-  const deletedIds: string[] = deletedSessionsMeta?.value as string[] ?? [];
-  
-  // Filter out deleted sessions and ensure each session has its numeric id
-  const filteredSessions = allSessions
-    .filter((s) => {
-      // Check if this session is deleted
-      const isDeleted = deletedIds.includes(s.sessionId) || 
-                        deletedIds.includes(String(s.id ?? ''));
-      // Also ensure session has valid id
-      const hasValidId = s.id !== undefined && s.id !== null;
-      return !isDeleted && hasValidId;
-    })
+  const policies = await db.sessionPolicies.toArray();
+  const suppressed = new Set(
+    policies
+      .filter((policy) => policy.effectiveDisposition === 'suppressed')
+      .map((policy) => policy.originSessionKey)
+  );
+
+  return allSessions
+    .filter(
+      (session) =>
+        session.id !== undefined &&
+        session.id !== null &&
+        !suppressed.has(session.originSessionKey)
+    )
     .sort((left, right) => right.startedAt.localeCompare(left.startedAt));
-  
-  return filteredSessions;
 });
+
+export const aliasMutationReviewItemsQuery = liveQuery(async () =>
+  db.aliasMutationReviewItems.orderBy('submittedAt').reverse().toArray()
+);
+
+async function getVisibleSessionsForArchive() {
+  const [sessions, policies] = await Promise.all([
+    db.sessions.toArray(),
+    db.sessionPolicies.toArray(),
+  ]);
+  const suppressed = new Set(
+    policies
+      .filter((policy) => policy.effectiveDisposition === 'suppressed')
+      .map((policy) => policy.originSessionKey)
+  );
+  return sessions.filter((session) => !suppressed.has(session.originSessionKey));
+}
 
 export async function previewConfigImportText(args: {
   kind: 'roster' | 'aliases' | 'profiles';
@@ -490,6 +567,7 @@ async function commitRosterImportPlan(
   });
 
   await setDirtyState({ roster: false });
+  await bumpConfigVersion();
   return normalizedCommitPlan.importedCount;
 }
 
@@ -516,6 +594,7 @@ async function commitAliasImportPlan(
   });
 
   await setDirtyState({ aliases: false });
+  await bumpConfigVersion();
   return normalizedCommitPlan.importedCount;
 }
 
@@ -560,6 +639,7 @@ export async function importMeetingProfilesText(rawText: string) {
   await db.meetingProfiles.clear();
   await db.meetingProfiles.bulkPut(profiles);
   await setDirtyState({ profiles: false });
+  await bumpConfigVersion();
   return profiles.length;
 }
 
@@ -569,9 +649,7 @@ export async function importMeetingProfilesFile(file: File) {
 }
 
 export async function exportRosterCsv() {
-  const allRoster = await db.rosterPeople.orderBy('canonicalName').toArray();
-  // Filter out deleted people for export
-  const rosterPeople = await filterDeletedRosterPeople(allRoster);
+  const rosterPeople = await db.rosterPeople.orderBy('canonicalName').toArray();
   const lang = getExportLanguage();
   const filename = `roster-${lang === 'en' ? 'en' : 'zh'}-${DateTime.now().toFormat('yyyyLLdd-HHmmss')}.csv`;
   const exportRows = rosterPeople.map((person) => ({
@@ -593,8 +671,7 @@ export async function exportRosterCsv() {
  * Export selected roster people to CSV
  */
 export async function exportSelectedRosterCsv(selectedIds: number[]) {
-  const allRoster = await db.rosterPeople.orderBy('canonicalName').toArray();
-  const rosterPeople = await filterDeletedRosterPeople(allRoster);
+  const rosterPeople = await db.rosterPeople.orderBy('canonicalName').toArray();
   const selectedRoster = rosterPeople.filter((p) => selectedIds.includes(p.personId));
   
   const lang = getExportLanguage();
@@ -614,16 +691,14 @@ export async function exportSelectedRosterCsv(selectedIds: number[]) {
 }
 
 export async function exportAliasCsv() {
-  const allRoster = await db.rosterPeople.orderBy('canonicalName').toArray();
-  const rosterPeople = await filterDeletedRosterPeople(allRoster);
+  const rosterPeople = await db.rosterPeople.orderBy('canonicalName').toArray();
   const rosterPeopleById = new Map(
     rosterPeople.map((person) => [person.personId, person])
   );
 
-  const allAliases = await db.aliasMappings.toArray();
-  // Filter out aliases for deleted roster people AND deleted aliases
-  const nonDeletedAliases = await filterDeletedAliasMappings(allAliases);
-  const aliasMappings = nonDeletedAliases.filter((alias) => rosterPeopleById.has(alias.personId));
+  const aliasMappings = (await db.aliasMappings.toArray()).filter((alias) =>
+    rosterPeopleById.has(alias.personId)
+  );
 
   const lang = getExportLanguage();
   const filename = `zoom-name-matching-${lang === 'en' ? 'en' : 'zh'}-${DateTime.now().toFormat('yyyyLLdd-HHmmss')}.csv`;
@@ -649,15 +724,12 @@ export async function exportAliasCsv() {
  * Export selected alias mappings to CSV
  */
 export async function exportSelectedAliasCsv(selectedIds: number[]) {
-  const allRoster = await db.rosterPeople.orderBy('canonicalName').toArray();
-  const rosterPeople = await filterDeletedRosterPeople(allRoster);
+  const rosterPeople = await db.rosterPeople.orderBy('canonicalName').toArray();
   const rosterPeopleById = new Map(
     rosterPeople.map((person) => [person.personId, person])
   );
 
-  const allAliases = await db.aliasMappings.toArray();
-  const nonDeletedAliases = await filterDeletedAliasMappings(allAliases);
-  const aliasMappings = nonDeletedAliases.filter(
+  const aliasMappings = (await db.aliasMappings.toArray()).filter(
     (alias) => rosterPeopleById.has(alias.personId) && selectedIds.includes(alias.id!)
   );
 
@@ -681,9 +753,8 @@ export async function exportSelectedAliasCsv(selectedIds: number[]) {
 }
 
 export async function exportProfilesJson() {
-  const allProfiles = await db.meetingProfiles.orderBy('name').toArray();
   const profiles = sanitizeMeetingProfilesForFeatureGate(
-    await filterDeletedMeetingProfiles(allProfiles)
+    await db.meetingProfiles.orderBy('name').toArray()
   );
   const filename = `meeting-profiles-${DateTime.now().toFormat('yyyyLLdd-HHmmss')}.json`;
   await downloadTextFile(
@@ -699,9 +770,8 @@ export async function exportProfilesJson() {
  * Export selected meeting profiles to JSON
  */
 export async function exportSelectedProfilesJson(selectedIds: string[]) {
-  const allProfiles = await db.meetingProfiles.orderBy('name').toArray();
   const profiles = sanitizeMeetingProfilesForFeatureGate(
-    await filterDeletedMeetingProfiles(allProfiles)
+    await db.meetingProfiles.orderBy('name').toArray()
   );
   const selectedProfiles = profiles.filter((p) => selectedIds.includes(p.id));
   
@@ -878,8 +948,9 @@ export async function saveRosterPersonEntry(args: {
     });
 
     const now = new Date().toISOString();
+    const personId = await getNextRosterPersonId();
     const newPerson: RosterPerson = {
-      personId: (await db.rosterPeople.count()) + 1,
+      personId,
       canonicalName,
       pinyin: args.pinyin?.trim() || buildPinyin(canonicalName),
       group: args.group?.trim() ?? '',
@@ -889,9 +960,11 @@ export async function saveRosterPersonEntry(args: {
     };
 
     await db.rosterPeople.add(newPerson);
+    await setNextRosterPersonId(personId + 1);
   }
 
   await setDirtyState({ roster: true });
+  await bumpConfigVersion();
 }
 
 export async function saveAliasMappingEntry(args: {
@@ -929,11 +1002,13 @@ export async function saveAliasMappingEntry(args: {
   });
 
   await setDirtyState({ aliases: true });
+  await bumpConfigVersion();
 }
 
 export async function deleteAliasMappingEntry(id: number) {
   await db.aliasMappings.delete(id);
   await setDirtyState({ aliases: true });
+  await bumpConfigVersion();
 }
 
 export async function deleteAliasMappingEntries(ids: number[]) {
@@ -944,12 +1019,8 @@ export async function deleteAliasMappingEntries(ids: number[]) {
 
   await db.aliasMappings.bulkDelete(uniqueIds);
   
-  // Track deleted alias IDs for sync purposes
-  for (const aliasId of uniqueIds) {
-    await addDeletedAliasId(aliasId);
-  }
-  
   await setDirtyState({ aliases: true });
+  await bumpConfigVersion();
   return uniqueIds.length;
 }
 
@@ -985,11 +1056,13 @@ export async function saveMeetingProfileEntry(args: {
   );
 
   await setDirtyState({ profiles: true });
+  await bumpConfigVersion();
 }
 
 export async function deleteMeetingProfile(id: string) {
   await db.meetingProfiles.delete(id);
   await setDirtyState({ profiles: true });
+  await bumpConfigVersion();
 }
 
 export async function deleteMeetingProfiles(ids: string[]) {
@@ -1000,12 +1073,8 @@ export async function deleteMeetingProfiles(ids: string[]) {
 
   await db.meetingProfiles.bulkDelete(uniqueIds);
   
-  // Track deleted profile IDs for sync purposes
-  for (const profileId of uniqueIds) {
-    await addDeletedProfileId(profileId);
-  }
-  
   await setDirtyState({ profiles: true });
+  await bumpConfigVersion();
   return uniqueIds.length;
 }
 
@@ -1037,14 +1106,10 @@ export async function deleteRosterPeopleByIds(personIds: number[]) {
     }
   });
 
-  // Track deleted roster person IDs for sync purposes
-  for (const personId of uniquePersonIds) {
-    await addDeletedRosterPersonId(personId);
-  }
-
   await setDirtyState(
     deletedAliasCount > 0 ? { roster: true, aliases: true } : { roster: true }
   );
+  await bumpConfigVersion();
   return {
     deletedRosterCount: uniquePersonIds.length,
     deletedAliasCount,
@@ -1134,12 +1199,9 @@ async function buildDerivedRows(session: SessionRecord): Promise<AttendanceRow[]
     db.meetingProfiles.toArray().then(sanitizeMeetingProfilesForFeatureGate),
   ]);
 
-  // Filter out deleted roster people for attendance derivation
-  const rosterPeople = await filterDeletedRosterPeople(allRoster);
-
   return deriveAttendanceRows(
     session,
-    rosterPeople,
+    allRoster,
     aliasMappings,
     profiles.length > 0 ? profiles : [DEFAULT_PROFILE]
   );
@@ -1166,6 +1228,7 @@ export async function recomputeActiveSessionDerivedRows(): Promise<void> {
 
 async function saveSession(session: SessionRecord) {
   session.derivedRows = await buildDerivedRows(session);
+  await ensureSessionAcceptedPolicy(session);
   await db.sessions.put(session);
   return session;
 }
@@ -1174,6 +1237,9 @@ function markSessionChangedForReexport(session: SessionRecord) {
   if (!session.isActive) {
     session.needsExport = true;
     session.exportedAt = undefined;
+  }
+  if (session.recordSource === 'meeting_live') {
+    touchSessionRevision(session);
   }
   return session;
 }
@@ -1192,35 +1258,27 @@ function upsertDecision(
     .concat(nextDecision);
 }
 
-async function upsertAliasMapping(args: {
+function makeAliasMutationId() {
+  return `alias-mutation-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+export async function queueAliasMutation(args: {
   zoomName: string;
   personId: number;
   notes?: string;
 }) {
   const now = new Date().toISOString();
-  const zoomName = args.zoomName.trim();
-  const normalizedZoomName = normalizeName(zoomName);
-  const rosterPeople = await db.rosterPeople.toArray();
-  if (
-    findAliasCollisionWithRoster({
-      zoomName,
-      roster: rosterPeople,
-    })
-  ) {
-    return;
-  }
-  const existingAliases = await db.aliasMappings.toArray();
-  const existing = existingAliases.find(
-    (alias) => normalizeName(alias.zoomName) === normalizedZoomName
-  );
-
-  await db.aliasMappings.put({
-    id: existing?.id,
-    zoomName,
+  const item: AliasMutationOutboxItem = {
+    mutationId: makeAliasMutationId(),
+    zoomName: args.zoomName.trim(),
     personId: args.personId,
-    notes: args.notes ?? existing?.notes ?? '',
-    lastUsedAt: now,
-  });
+    notes: args.notes?.trim() ?? '',
+    baseConfigVersion: await getConfigVersion(),
+    createdAt: now,
+    status: 'pending',
+  };
+  await db.aliasMutationOutbox.put(item);
+  return item;
 }
 
 async function removeSessionManagedAliasesForZoomName(zoomName: string) {
@@ -1445,6 +1503,9 @@ export async function ensureActiveSession(args: {
 
   const session: SessionRecord = {
     sessionId: `session-${Date.now()}`,
+    originSessionKey: makeOriginSessionKey(),
+    sessionRevision: 0,
+    recordSource: 'meeting_live',
     startedAt: now,
     isActive: true,
     needsExport: false,
@@ -1502,6 +1563,9 @@ export async function startNewSession(args: {
 
   const session: SessionRecord = {
     sessionId: `session-${Date.now()}`,
+    originSessionKey: makeOriginSessionKey(),
+    sessionRevision: 0,
+    recordSource: 'meeting_live',
     startedAt: now,
     isActive: true,
     needsExport: false,
@@ -1579,11 +1643,17 @@ export async function appendSessionEvents(args: {
 
   const updatedRawEvents = [...session.rawEvents, ...args.events];
   const updatedRoster = args.latestRoster ?? session.latestRoster;
+  const nextRevision = session.recordSource === 'meeting_live'
+    ? session.sessionRevision + 1
+    : session.sessionRevision;
 
   // Compute derived rows from plain object (avoid Dexie internal properties)
   const plainSession = {
     id: session.id,
     sessionId: session.sessionId,
+    originSessionKey: session.originSessionKey,
+    sessionRevision: session.sessionRevision,
+    recordSource: session.recordSource,
     startedAt: session.startedAt,
     endedAt: session.endedAt,
     isActive: session.isActive,
@@ -1603,6 +1673,7 @@ export async function appendSessionEvents(args: {
     exportedAt: session.exportedAt,
     raiseHandEntries: session.raiseHandEntries,
     raiseHandCaptures: session.raiseHandCaptures,
+    lastSubmittedAt: session.lastSubmittedAt,
   };
 
   const derivedRows = await buildDerivedRows(plainSession);
@@ -1612,6 +1683,8 @@ export async function appendSessionEvents(args: {
     rawEvents: JSON.parse(JSON.stringify(updatedRawEvents)),
     latestRoster: JSON.parse(JSON.stringify(updatedRoster)),
     derivedRows: JSON.parse(JSON.stringify(derivedRows)),
+    sessionRevision: nextRevision,
+    lastSubmittedAt: undefined,
   });
 
   return db.sessions.get(args.sessionId);
@@ -1630,6 +1703,9 @@ export async function replaceLatestRoster(
   const plainSession = {
     id: session.id,
     sessionId: session.sessionId,
+    originSessionKey: session.originSessionKey,
+    sessionRevision: session.sessionRevision,
+    recordSource: session.recordSource,
     startedAt: session.startedAt,
     endedAt: session.endedAt,
     isActive: session.isActive,
@@ -1649,14 +1725,20 @@ export async function replaceLatestRoster(
     exportedAt: session.exportedAt,
     raiseHandEntries: session.raiseHandEntries,
     raiseHandCaptures: session.raiseHandCaptures,
+    lastSubmittedAt: session.lastSubmittedAt,
   };
 
   const derivedRows = await buildDerivedRows(plainSession);
+  const nextRevision = session.recordSource === 'meeting_live'
+    ? session.sessionRevision + 1
+    : session.sessionRevision;
 
   // Serialize to ensure plain JSON-compatible storage
   await db.sessions.update(sessionId, {
     latestRoster: JSON.parse(JSON.stringify(participants)),
     derivedRows: JSON.parse(JSON.stringify(derivedRows)),
+    sessionRevision: nextRevision,
+    lastSubmittedAt: undefined,
   });
 
   return db.sessions.get(sessionId);
@@ -1691,6 +1773,9 @@ export async function captureManualSnapshot(
   const plainSession = {
     id: session.id,
     sessionId: session.sessionId,
+    originSessionKey: session.originSessionKey,
+    sessionRevision: session.sessionRevision,
+    recordSource: session.recordSource,
     startedAt: session.startedAt,
     endedAt: session.endedAt,
     isActive: session.isActive,
@@ -1710,15 +1795,21 @@ export async function captureManualSnapshot(
     exportedAt: session.exportedAt,
     raiseHandEntries: session.raiseHandEntries,
     raiseHandCaptures: session.raiseHandCaptures,
+    lastSubmittedAt: session.lastSubmittedAt,
   };
 
   const derivedRows = await buildDerivedRows(plainSession);
+  const nextRevision = session.recordSource === 'meeting_live'
+    ? session.sessionRevision + 1
+    : session.sessionRevision;
 
   // Serialize to ensure plain JSON-compatible storage
   await db.sessions.update(sessionId, {
     latestRoster: JSON.parse(JSON.stringify(participants)),
     manualSnapshots: JSON.parse(JSON.stringify(plainSession.manualSnapshots)),
     derivedRows: JSON.parse(JSON.stringify(derivedRows)),
+    sessionRevision: nextRevision,
+    lastSubmittedAt: undefined,
   });
 
   return snapshot;
@@ -1735,6 +1826,11 @@ export async function appendRaiseHandEntry(
 
   await db.sessions.update(sessionId, {
     raiseHandEntries: [...session.raiseHandEntries, entry],
+    sessionRevision:
+      session.recordSource === 'meeting_live'
+        ? session.sessionRevision + 1
+        : session.sessionRevision,
+    lastSubmittedAt: undefined,
   });
 }
 
@@ -1776,6 +1872,11 @@ export async function captureRaiseHandList(
 
   await db.sessions.update(sessionId, {
     raiseHandCaptures: [...session.raiseHandCaptures, capture],
+    sessionRevision:
+      session.recordSource === 'meeting_live'
+        ? session.sessionRevision + 1
+        : session.sessionRevision,
+    lastSubmittedAt: undefined,
   });
 
   return capture;
@@ -1844,12 +1945,15 @@ export async function matchSessionZoomName(args: {
     session.reconciliationDecisions,
     decision
   );
-  await upsertAliasMapping({
+  await queueAliasMutation({
     zoomName: args.zoomName,
     personId: person.personId,
     notes: args.notes,
   });
   await setDirtyState({ aliases: true });
+  if (!session.isActive) {
+    await markSessionAsMainAuthoritative(session);
+  }
   markSessionChangedForReexport(session);
   return saveSession(session);
 }
@@ -1873,6 +1977,9 @@ export async function markSessionZoomNameAsGuest(args: {
     notes: args.notes,
     createdAt: new Date().toISOString(),
   });
+  if (!session.isActive) {
+    await markSessionAsMainAuthoritative(session);
+  }
   markSessionChangedForReexport(session);
   return saveSession(session);
 }
@@ -1918,12 +2025,15 @@ export async function createProvisionalPersonAndMatch(args: {
     notes: args.notes,
     createdAt: now,
   });
-  await upsertAliasMapping({
+  await queueAliasMutation({
     zoomName: args.zoomName,
     personId: provisionalPerson.personId,
     notes: args.notes,
   });
   await setDirtyState({ roster: true, aliases: true });
+  if (!session.isActive) {
+    await markSessionAsMainAuthoritative(session);
+  }
   markSessionChangedForReexport(session);
   return saveSession(session);
 }
@@ -1966,6 +2076,9 @@ export async function splitSessionZoomName(args: {
     createdAt: new Date().toISOString(),
   });
   await setDirtyState({ aliases: true });
+  if (!session.isActive) {
+    await markSessionAsMainAuthoritative(session);
+  }
   markSessionChangedForReexport(session);
   return saveSession(session);
 }
@@ -1987,6 +2100,9 @@ export async function clearSessionReconciliation(args: {
   await removeSessionManagedAliasesForZoomName(args.zoomName);
 
   await setDirtyState({ aliases: true });
+  if (!session.isActive) {
+    await markSessionAsMainAuthoritative(session);
+  }
   markSessionChangedForReexport(session);
   return saveSession(session);
 }
@@ -2143,7 +2259,7 @@ export async function prepareSessionExportArtifacts(args: {
  * Export selected sessions as JSON
  */
 export async function exportSelectedSessionsJson(selectedIds: number[]) {
-  const sessions = await db.sessions.toArray();
+  const sessions = await getVisibleSessionsForArchive();
   const selectedSessions = sessions.filter((s) => selectedIds.includes(s.id!));
   
   const filename = `sessions-selected-${DateTime.now().toFormat('yyyyLLdd-HHmmss')}.json`;
@@ -2159,7 +2275,7 @@ export async function exportSelectedSessionsJson(selectedIds: number[]) {
  * Export all sessions as JSON
  */
 export async function exportAllSessionsJson() {
-  const sessions = await db.sessions.toArray();
+  const sessions = await getVisibleSessionsForArchive();
   
   const filename = `sessions-${DateTime.now().toFormat('yyyyLLdd-HHmmss')}.json`;
   await downloadTextFile(
@@ -2209,6 +2325,10 @@ export async function importSessionBundles(files: File[]) {
           errors.push(`File "${file.name}": Missing sessionId field`);
           continue;
         }
+        if (!session?.originSessionKey) {
+          errors.push(`File "${file.name}": Missing originSessionKey field`);
+          continue;
+        }
         if (!session?.startedAt) {
           errors.push(`File "${file.name}": Missing startedAt field`);
           continue;
@@ -2236,40 +2356,13 @@ export async function importSessionBundles(files: File[]) {
           continue;
         }
 
-        // Check if this session was previously deleted
-        const deletedIds = await getDeletedSessionIds();
-        const sessionIdToCheck = session.sessionId!;
-        const sessionIdAlt = String(session.id ?? '');
-        console.log(`[repository.ts] Checking session ${sessionIdToCheck}, deletedIds count: ${deletedIds.length}`);
-        console.log(`[repository.ts] deletedIds.includes(sessionId):`, deletedIds.includes(sessionIdToCheck));
-        console.log(`[repository.ts] deletedIds.includes(id):`, deletedIds.includes(sessionIdAlt));
-        console.log(`[repository.ts] First 5 deletedIds:`, deletedIds.slice(0, 5));
-        
-        const isDeleted = deletedIds.includes(sessionIdToCheck) ||
-                          deletedIds.includes(sessionIdAlt);
-
-        if (isDeleted) {
-          // Restore deleted session: remove from deleted list and import
-          // Use the ID that matched (sessionId or id)
-          const idToRemove = deletedIds.includes(sessionIdAlt) ? sessionIdAlt : sessionIdToCheck;
-          console.log(`[repository.ts] Session ${sessionIdToCheck} is deleted, restoring with id: ${idToRemove}`);
-          await removeDeletedSessionId(idToRemove);
-          console.log(`[repository.ts] Restoring deleted session: ${sessionIdToCheck}`);
-        } else {
-          // Check for existing session (not deleted)
-          const existing = await db.sessions
-            .filter((row) => row.sessionId === session.sessionId)
-            .first();
-
-          if (existing) {
-            console.log(`[repository.ts] Skipping duplicate session: ${session.sessionId}`);
-            continue;
-          }
-        }
-
-        await db.sessions.put({
+        const normalizedSession: SessionRecord = {
           ...session,
           sessionId: session.sessionId!,
+          originSessionKey: session.originSessionKey!,
+          sessionRevision:
+            typeof session.sessionRevision === 'number' ? session.sessionRevision : 0,
+          recordSource: 'main_import',
           startedAt: session.startedAt!,
           mode: session.mode as SessionMode,
           rawEvents: session.rawEvents!,
@@ -2282,6 +2375,23 @@ export async function importSessionBundles(files: File[]) {
           needsExport: false,
           raiseHandEntries: session.raiseHandEntries || [],
           raiseHandCaptures: session.raiseHandCaptures || [],
+        };
+
+        const existing = await db.sessions
+          .where('originSessionKey')
+          .equals(normalizedSession.originSessionKey)
+          .first();
+
+        if (existing?.id !== undefined) {
+          normalizedSession.id = existing.id;
+        }
+
+        await db.sessions.put(normalizedSession);
+        await setSessionPolicy({
+          originSessionKey: normalizedSession.originSessionKey,
+          effectiveDisposition: 'imported_authoritative',
+          lastAcceptedRevision: normalizedSession.sessionRevision,
+          blockedReason: 'imported_in_main',
         });
         imported += 1;
         console.log(`[repository.ts] Imported session: ${session.sessionId}`);
@@ -2305,19 +2415,41 @@ export interface AppDataBackup {
   version: number;
   backedUpAt: string;
   sessions: SessionRecord[];
+  sessionPolicies: SessionPolicy[];
   rosterPeople: RosterPerson[];
   aliasMappings: AliasMapping[];
   meetingProfiles: MeetingProfile[];
+  aliasMutationReviewItems: AliasMutationReviewItem[];
+  processedAliasMutations: ProcessedAliasMutation[];
   appMeta: Array<{ key: string; value: unknown; updatedAt: string }>;
 }
 
+export async function hasBlockingLiveMeetingSession(): Promise<boolean> {
+  const sessions = await db.sessions.toArray();
+  return sessions.some(
+    (session) => session.isActive && session.recordSource === 'meeting_live'
+  );
+}
+
 export async function exportAllAppData(): Promise<string> {
-  const [sessions, rosterPeople, aliasMappings, meetingProfiles, appMeta] =
+  const [
+    sessions,
+    sessionPolicies,
+    rosterPeople,
+    aliasMappings,
+    meetingProfiles,
+    aliasMutationReviewItems,
+    processedAliasMutations,
+    appMeta,
+  ] =
     await Promise.all([
       db.sessions.toArray(),
+      db.sessionPolicies.toArray(),
       db.rosterPeople.toArray(),
       db.aliasMappings.toArray(),
       db.meetingProfiles.toArray().then(sanitizeMeetingProfilesForFeatureGate),
+      db.aliasMutationReviewItems.toArray(),
+      db.processedAliasMutations.toArray(),
       db.appMeta.toArray(),
     ]);
 
@@ -2325,9 +2457,12 @@ export async function exportAllAppData(): Promise<string> {
     version: 1,
     backedUpAt: new Date().toISOString(),
     sessions: JSON.parse(JSON.stringify(sessions)),
+    sessionPolicies: JSON.parse(JSON.stringify(sessionPolicies)),
     rosterPeople: JSON.parse(JSON.stringify(rosterPeople)),
     aliasMappings: JSON.parse(JSON.stringify(aliasMappings)),
     meetingProfiles: JSON.parse(JSON.stringify(meetingProfiles)),
+    aliasMutationReviewItems: JSON.parse(JSON.stringify(aliasMutationReviewItems)),
+    processedAliasMutations: JSON.parse(JSON.stringify(processedAliasMutations)),
     appMeta: JSON.parse(JSON.stringify(appMeta)),
   };
 
@@ -2343,11 +2478,18 @@ export async function downloadAllAppDataBackup(): Promise<string> {
 
 export async function importAllAppData(json: string): Promise<{
   sessions: number;
+  sessionPolicies: number;
   rosterPeople: number;
   aliasMappings: number;
   meetingProfiles: number;
+  aliasMutationReviewItems: number;
+  processedAliasMutations: number;
   appMeta: number;
 }> {
+  if (await hasBlockingLiveMeetingSession()) {
+    throw new Error('Meeting Client 仍有正在进行的会议，当前不能恢复完整备份。');
+  }
+
   let backup: AppDataBackup;
   
   try {
@@ -2366,6 +2508,9 @@ export async function importAllAppData(json: string): Promise<{
   if (!Array.isArray(backup.sessions)) {
     throw new Error('Missing or invalid sessions array');
   }
+  if (!Array.isArray(backup.sessionPolicies)) {
+    throw new Error('Missing or invalid sessionPolicies array');
+  }
   if (!Array.isArray(backup.rosterPeople)) {
     throw new Error('Missing or invalid rosterPeople array');
   }
@@ -2375,28 +2520,49 @@ export async function importAllAppData(json: string): Promise<{
   if (!Array.isArray(backup.meetingProfiles)) {
     throw new Error('Missing or invalid meetingProfiles array');
   }
+  if (!Array.isArray(backup.aliasMutationReviewItems)) {
+    throw new Error('Missing or invalid aliasMutationReviewItems array');
+  }
+  if (!Array.isArray(backup.processedAliasMutations)) {
+    throw new Error('Missing or invalid processedAliasMutations array');
+  }
 
   // Clear existing data
   await Promise.all([
     db.sessions.clear(),
+    db.sessionPolicies.clear(),
     db.rosterPeople.clear(),
     db.aliasMappings.clear(),
     db.meetingProfiles.clear(),
+    db.aliasMutationReviewItems.clear(),
+    db.processedAliasMutations.clear(),
     db.appMeta.clear(),
   ]);
 
   // Import new data
   const counts = {
     sessions: 0,
+    sessionPolicies: 0,
     rosterPeople: 0,
     aliasMappings: 0,
     meetingProfiles: 0,
+    aliasMutationReviewItems: 0,
+    processedAliasMutations: 0,
     appMeta: 0,
   };
 
   if (backup.sessions.length > 0) {
-    await db.sessions.bulkAdd(backup.sessions);
+    await db.sessions.bulkAdd(
+      backup.sessions.map((session) => ({
+        ...session,
+        recordSource: session.recordSource ?? 'main_restore',
+      }))
+    );
     counts.sessions = backup.sessions.length;
+  }
+  if (backup.sessionPolicies.length > 0) {
+    await db.sessionPolicies.bulkAdd(backup.sessionPolicies);
+    counts.sessionPolicies = backup.sessionPolicies.length;
   }
   if (backup.rosterPeople.length > 0) {
     await db.rosterPeople.bulkAdd(backup.rosterPeople);
@@ -2412,6 +2578,14 @@ export async function importAllAppData(json: string): Promise<{
     );
     counts.meetingProfiles = backup.meetingProfiles.length;
   }
+  if (backup.aliasMutationReviewItems.length > 0) {
+    await db.aliasMutationReviewItems.bulkAdd(backup.aliasMutationReviewItems);
+    counts.aliasMutationReviewItems = backup.aliasMutationReviewItems.length;
+  }
+  if (backup.processedAliasMutations.length > 0) {
+    await db.processedAliasMutations.bulkAdd(backup.processedAliasMutations);
+    counts.processedAliasMutations = backup.processedAliasMutations.length;
+  }
   if (backup.appMeta.length > 0) {
     await db.appMeta.bulkAdd(backup.appMeta);
     counts.appMeta = backup.appMeta.length;
@@ -2423,6 +2597,340 @@ export async function importAllAppData(json: string): Promise<{
   }
 
   return counts;
+}
+
+export async function getConfigSnapshot() {
+  const [configVersion, rosterPeople, aliasMappings, meetingProfiles] =
+    await Promise.all([
+      getConfigVersion(),
+      db.rosterPeople.orderBy('canonicalName').toArray(),
+      db.aliasMappings.toArray(),
+      db.meetingProfiles.toArray().then(sanitizeMeetingProfilesForFeatureGate),
+    ]);
+
+  return {
+    configVersion,
+    rosterPeople: JSON.parse(JSON.stringify(rosterPeople)),
+    aliasMappings: JSON.parse(JSON.stringify(aliasMappings)),
+    meetingProfiles: JSON.parse(JSON.stringify(meetingProfiles)),
+  };
+}
+
+export async function applyConfigSnapshot(snapshot: {
+  configVersion: number;
+  rosterPeople: RosterPerson[];
+  aliasMappings: AliasMapping[];
+  meetingProfiles: MeetingProfile[];
+}) {
+  const currentVersion = await getConfigVersion();
+  if (snapshot.configVersion <= currentVersion) {
+    return false;
+  }
+
+  await db.transaction(
+    'rw',
+    db.rosterPeople,
+    db.aliasMappings,
+    db.meetingProfiles,
+    db.appMeta,
+    async () => {
+      await db.rosterPeople.clear();
+      await db.aliasMappings.clear();
+      await db.meetingProfiles.clear();
+      if (snapshot.rosterPeople.length > 0) {
+        await db.rosterPeople.bulkPut(snapshot.rosterPeople);
+      }
+      if (snapshot.aliasMappings.length > 0) {
+        await db.aliasMappings.bulkPut(snapshot.aliasMappings);
+      }
+      if (snapshot.meetingProfiles.length > 0) {
+        await db.meetingProfiles.bulkPut(
+          sanitizeMeetingProfilesForFeatureGate(snapshot.meetingProfiles)
+        );
+      }
+      await setConfigVersion(snapshot.configVersion);
+    }
+  );
+
+  return true;
+}
+
+export async function getPendingAliasMutationMessages(): Promise<
+  AliasMutationMessage[]
+> {
+  const pending = await db.aliasMutationOutbox
+    .filter((item) => item.status === 'pending' || item.status === 'submitted')
+    .toArray();
+
+  const submittedAt = new Date().toISOString();
+  await Promise.all(
+    pending.map((item) =>
+      db.aliasMutationOutbox.update(item.mutationId, {
+        status: 'submitted',
+        submittedAt,
+      })
+    )
+  );
+
+  return pending.map((item) => ({
+    mutationId: item.mutationId,
+    zoomName: item.zoomName,
+    personId: item.personId,
+    notes: item.notes,
+    baseConfigVersion: item.baseConfigVersion,
+    createdAt: item.createdAt,
+  }));
+}
+
+export async function applyAliasMutationSubmission(
+  mutations: AliasMutationMessage[]
+) {
+  const results: Array<{
+    mutationId: string;
+    status: 'committed' | 'rejected';
+    configVersionAfterCommit?: number;
+    rejectionCode?: string;
+    rejectionMessage?: string;
+  }> = [];
+
+  for (const mutation of mutations) {
+    const processed = await db.processedAliasMutations.get(mutation.mutationId);
+    if (processed) {
+      results.push({
+        mutationId: mutation.mutationId,
+        status: 'committed',
+      });
+      continue;
+    }
+
+    const [rosterPeople, aliasMappings] = await Promise.all([
+      db.rosterPeople.toArray(),
+      db.aliasMappings.toArray(),
+    ]);
+    const validation = validateAliasMutation({
+      mutation,
+      rosterPeople,
+      aliasMappings,
+    });
+
+    if (!validation.ok) {
+      const reviewItem: AliasMutationReviewItem = {
+        mutationId: mutation.mutationId,
+        sourceClient: 'meeting',
+        zoomName: mutation.zoomName,
+        personId: mutation.personId,
+        notes: mutation.notes,
+        baseConfigVersion: mutation.baseConfigVersion,
+        submittedAt: mutation.createdAt,
+        status: 'pending_review',
+        rejectionCode: validation.rejectionCode,
+        rejectionMessage: validation.rejectionMessage,
+      };
+      await db.aliasMutationReviewItems.put(reviewItem);
+      await db.processedAliasMutations.put({
+        mutationId: mutation.mutationId,
+        processedAt: new Date().toISOString(),
+      });
+      results.push({
+        mutationId: mutation.mutationId,
+        status: 'rejected',
+        rejectionCode: validation.rejectionCode,
+        rejectionMessage: validation.rejectionMessage,
+      });
+      continue;
+    }
+
+    const normalizedName = normalizeName(mutation.zoomName);
+    const existing = aliasMappings.find(
+      (entry) => normalizeName(entry.zoomName) === normalizedName
+    );
+    await saveAliasMappingEntry({
+      id: existing?.id,
+      zoomName: mutation.zoomName,
+      personId: mutation.personId,
+      notes: mutation.notes,
+      lastUsedAt: new Date().toISOString(),
+    });
+    const configVersionAfterCommit = await getConfigVersion();
+    await db.processedAliasMutations.put({
+      mutationId: mutation.mutationId,
+      processedAt: new Date().toISOString(),
+    });
+    results.push({
+      mutationId: mutation.mutationId,
+      status: 'committed',
+      configVersionAfterCommit,
+    });
+  }
+
+  return results;
+}
+
+export async function applyAliasMutationResults(
+  results: Array<{
+    mutationId: string;
+    status: 'committed' | 'rejected';
+    rejectionCode?: string;
+    rejectionMessage?: string;
+  }>
+) {
+  await Promise.all(
+    results.map((result) =>
+      db.aliasMutationOutbox.update(result.mutationId, {
+        status: result.status,
+        rejectionCode: result.rejectionCode,
+        rejectionMessage: result.rejectionMessage,
+        resolvedAt: new Date().toISOString(),
+      })
+    )
+  );
+}
+
+export async function approveAliasMutationReview(args: {
+  mutationId: string;
+  zoomName: string;
+  personId: number;
+  notes?: string;
+}) {
+  await saveAliasMappingEntry({
+    zoomName: args.zoomName,
+    personId: args.personId,
+    notes: args.notes,
+    lastUsedAt: new Date().toISOString(),
+  });
+  await db.aliasMutationReviewItems.update(args.mutationId, {
+    status: 'approved',
+    reviewedAt: new Date().toISOString(),
+    zoomName: args.zoomName,
+    personId: args.personId,
+    notes: args.notes?.trim() ?? '',
+  });
+}
+
+export async function dismissAliasMutationReview(mutationId: string) {
+  await db.aliasMutationReviewItems.update(mutationId, {
+    status: 'dismissed',
+    reviewedAt: new Date().toISOString(),
+  });
+}
+
+export async function getPendingMeetingSessionsForSync(): Promise<SessionRecord[]> {
+  const [sessions, acks] = await Promise.all([
+    db.sessions
+      .filter((session) => session.recordSource === 'meeting_live')
+      .toArray(),
+    db.sessionSyncAcks.toArray(),
+  ]);
+  const ackMap = new Map(acks.map((ack) => [ack.originSessionKey, ack.ackedRevision]));
+
+  return sessions.filter((session) => {
+    const ackedRevision = ackMap.get(session.originSessionKey) ?? -1;
+    return session.sessionRevision > ackedRevision;
+  });
+}
+
+export async function applySessionUpsertsFromMeeting(
+  sessions: SessionRecord[]
+): Promise<{
+  acked: SessionSyncAck[];
+  cleanupEligible: SessionCleanupEligibleMessage[];
+}> {
+  const acked: SessionSyncAck[] = [];
+  const cleanupEligible: SessionCleanupEligibleMessage[] = [];
+
+  for (const incomingSession of sessions) {
+    const existingSession = await db.sessions
+      .where('originSessionKey')
+      .equals(incomingSession.originSessionKey)
+      .first();
+    const policy = await getSessionPolicy(incomingSession.originSessionKey);
+
+    if (
+      !shouldApplySessionUpsert({
+        policy,
+        existingSession,
+        incoming: { session: incomingSession },
+      })
+    ) {
+      continue;
+    }
+
+    const sessionToStore: SessionRecord = {
+      ...incomingSession,
+      id: existingSession?.id,
+      recordSource: existingSession?.recordSource ?? 'meeting_live',
+      isActive: incomingSession.isActive,
+    };
+    await db.sessions.put(sessionToStore);
+    const nextPolicy = await setSessionPolicy({
+      originSessionKey: sessionToStore.originSessionKey,
+      effectiveDisposition: 'accepted',
+      lastAcceptedRevision: sessionToStore.sessionRevision,
+    });
+    const ack: SessionSyncAck = {
+      originSessionKey: sessionToStore.originSessionKey,
+      ackedRevision: sessionToStore.sessionRevision,
+      cleanupEligibleRevision: sessionToStore.isActive
+        ? undefined
+        : sessionToStore.sessionRevision,
+      updatedAt: new Date().toISOString(),
+    };
+    await db.sessionSyncAcks.put(ack);
+    acked.push(ack);
+    if (
+      !sessionToStore.isActive &&
+      nextPolicy.effectiveDisposition === 'accepted'
+    ) {
+      cleanupEligible.push({
+        originSessionKey: sessionToStore.originSessionKey,
+        ackedRevision: sessionToStore.sessionRevision,
+      });
+    }
+  }
+
+  return { acked, cleanupEligible };
+}
+
+export async function applySessionAcks(acks: SessionAckMessage[]) {
+  await Promise.all(
+    acks.map(async (ack) => {
+      await db.sessionSyncAcks.put({
+        originSessionKey: ack.originSessionKey,
+        ackedRevision: ack.ackedRevision,
+        updatedAt: new Date().toISOString(),
+      });
+      const session = await db.sessions
+        .where('originSessionKey')
+        .equals(ack.originSessionKey)
+        .first();
+      if (
+        session &&
+        session.recordSource === 'meeting_live' &&
+        session.sessionRevision <= ack.ackedRevision
+      ) {
+        await db.sessions.update(session.id!, {
+          lastSubmittedAt: new Date().toISOString(),
+        });
+      }
+    })
+  );
+}
+
+export async function pruneCleanupEligibleSessions(
+  entries: SessionCleanupEligibleMessage[]
+) {
+  for (const entry of entries) {
+    const session = await db.sessions
+      .where('originSessionKey')
+      .equals(entry.originSessionKey)
+      .first();
+    if (!session) {
+      continue;
+    }
+    if (isCleanupEligible({ session, ack: entry })) {
+      await db.sessions.delete(session.id!);
+    }
+  }
 }
 
 export async function uploadAndImportAllAppData(file: File): Promise<{
@@ -2441,252 +2949,23 @@ export async function uploadAndImportAllAppData(file: File): Promise<{
  * Tracks the deleted session ID to prevent it from coming back via sync.
  */
 export async function deleteSessionById(sessionId: number): Promise<void> {
-  // Get the session to find all zoomNames that have reconciliation decisions
   const session = await db.sessions.get(sessionId);
   if (!session) {
     console.error('[repository] Session not found:', sessionId);
     throw new Error(`Session ${sessionId} not found`);
   }
 
-  // Delete the session
-  await db.sessions.delete(sessionId);
-  
-  // Track the deleted session ID to prevent it from coming back via sync
-  await trackDeletedSessionId(sessionId);
-}
-
-/**
- * Track a deleted session ID in appMeta to prevent it from being re-imported via sync
- */
-async function trackDeletedSessionId(sessionDbId: number): Promise<void> {
-  // Get the session to find its sessionId string (might already be deleted)
-  const session = await db.sessions.get(sessionDbId);
-  if (!session) {
-    // Session already deleted, use the db id as string
-    await addDeletedSessionId(String(sessionDbId));
-    return;
-  }
-  
-  // Track by both sessionId string and db id
-  await addDeletedSessionId(session.sessionId);
-  await addDeletedSessionId(String(sessionDbId));
-}
-
-/**
- * Add a session ID to the deleted sessions list in appMeta
- */
-async function addDeletedSessionId(sessionId: string): Promise<void> {
-  const DELETED_SESSIONS_KEY = 'deletedSessionIds';
-  
-  // Get existing deleted IDs
-  const existingMeta = await db.appMeta.get(DELETED_SESSIONS_KEY);
-  const deletedIds: string[] = existingMeta?.value as string[] ?? [];
-  
-  // Add new ID if not already tracked
-  if (!deletedIds.includes(sessionId)) {
-    deletedIds.push(sessionId);
-    await db.appMeta.put({
-      key: DELETED_SESSIONS_KEY,
-      value: deletedIds,
-      updatedAt: new Date().toISOString(),
-    });
-  }
-}
-
-/**
- * Get all tracked deleted session IDs
- */
-export async function getDeletedSessionIds(): Promise<string[]> {
-  const DELETED_SESSIONS_KEY = 'deletedSessionIds';
-  const meta = await db.appMeta.get(DELETED_SESSIONS_KEY);
-  return (meta?.value as string[]) ?? [];
-}
-
-/**
- * Remove a session ID from the deleted sessions list (for restore)
- */
-export async function removeDeletedSessionId(sessionId: string): Promise<void> {
-  const DELETED_SESSIONS_KEY = 'deletedSessionIds';
-  const meta = await db.appMeta.get(DELETED_SESSIONS_KEY);
-  const deletedIds: string[] = meta?.value as string[] ?? [];
-
-  console.log(`[repository.ts] removeDeletedSessionId called with: ${sessionId}`);
-  console.log(`[repository.ts] Current deletedIds in appMeta:`, deletedIds);
-  console.log(`[repository.ts] deletedIds.includes(sessionId):`, deletedIds.includes(sessionId));
-  
-  const index = deletedIds.indexOf(sessionId);
-  console.log(`[repository.ts] indexOf result:`, index);
-  
-  if (index > -1) {
-    // Create a new array instead of mutating (for Dexie change detection)
-    const newDeletedIds = deletedIds.filter((id) => id !== sessionId);
-    await db.appMeta.put({
-      key: DELETED_SESSIONS_KEY,
-      value: newDeletedIds,
-      updatedAt: new Date().toISOString(),
-    });
-    console.log(`[repository.ts] Removed session ${sessionId} from deleted list`);
-    console.log(`[repository.ts] New deletedIds:`, newDeletedIds);
-  } else {
-    // Try to find similar IDs (might be format mismatch)
-    const similarIds = deletedIds.filter(id => id.includes(sessionId) || sessionId.includes(id));
-    console.log(`[repository.ts] Session ${sessionId} not found in deleted list`);
-    console.log(`[repository.ts] Similar IDs found:`, similarIds);
-  }
-}
-
-/**
- * Filter out deleted sessions from a sessions array
- */
-export async function filterDeletedSessions(sessions: SessionRecord[]): Promise<SessionRecord[]> {
-  const deletedIds = await getDeletedSessionIds();
-  console.log('[repository] filterDeletedSessions: input=', sessions.length, 'deletedIds=', deletedIds.length);
-
-  if (deletedIds.length === 0) {
-    console.log('[repository] No deleted IDs, returning all sessions');
-    return sessions;
+  if (shouldBlockSessionDelete(session)) {
+    throw new Error('当前会议仍在 Meeting Client 中进行，不能删除。');
   }
 
-  const filtered = sessions.filter((session) => {
-    const isDeleted = deletedIds.includes(session.sessionId) ||
-                      deletedIds.includes(String(session.id ?? ''));
-    if (isDeleted) {
-      console.log('[repository] Filtering out deleted session:', session.sessionId, session.id);
-    }
-    return !isDeleted;
+  await setSessionPolicy({
+    originSessionKey: session.originSessionKey,
+    effectiveDisposition: 'suppressed',
+    lastAcceptedRevision: session.sessionRevision,
+    blockedReason: 'deleted_in_main',
   });
-
-  console.log('[repository] filterDeletedSessions: output=', filtered.length, 'filtered=', sessions.length - filtered.length);
-  return filtered;
-}
-
-/**
- * Add a roster person ID to the deleted roster list in appMeta
- */
-async function addDeletedRosterPersonId(personId: number): Promise<void> {
-  const DELETED_ROSTER_KEY = 'deletedRosterPersonIds';
-
-  // Get existing deleted IDs
-  const existingMeta = await db.appMeta.get(DELETED_ROSTER_KEY);
-  const deletedIds: number[] = existingMeta?.value as number[] ?? [];
-
-  // Add new ID if not already tracked
-  if (!deletedIds.includes(personId)) {
-    deletedIds.push(personId);
-    await db.appMeta.put({
-      key: DELETED_ROSTER_KEY,
-      value: deletedIds,
-      updatedAt: new Date().toISOString(),
-    });
-  }
-}
-
-/**
- * Get all tracked deleted roster person IDs
- */
-export async function getDeletedRosterPersonIds(): Promise<number[]> {
-  const DELETED_ROSTER_KEY = 'deletedRosterPersonIds';
-  const meta = await db.appMeta.get(DELETED_ROSTER_KEY);
-  return (meta?.value as number[]) ?? [];
-}
-
-/**
- * Filter out deleted roster people from a roster array
- */
-export async function filterDeletedRosterPeople(roster: RosterPerson[]): Promise<RosterPerson[]> {
-  const deletedIds = await getDeletedRosterPersonIds();
-
-  if (deletedIds.length === 0) {
-    return roster;
-  }
-
-  return roster.filter((person) => !deletedIds.includes(person.personId));
-}
-
-/**
- * Add an alias mapping ID to the deleted aliases list in appMeta
- */
-async function addDeletedAliasId(aliasId: number): Promise<void> {
-  const DELETED_ALIASES_KEY = 'deletedAliasIds';
-
-  // Get existing deleted IDs
-  const existingMeta = await db.appMeta.get(DELETED_ALIASES_KEY);
-  const deletedIds: number[] = existingMeta?.value as number[] ?? [];
-
-  // Add new ID if not already tracked
-  if (!deletedIds.includes(aliasId)) {
-    deletedIds.push(aliasId);
-    await db.appMeta.put({
-      key: DELETED_ALIASES_KEY,
-      value: deletedIds,
-      updatedAt: new Date().toISOString(),
-    });
-  }
-}
-
-/**
- * Get all tracked deleted alias mapping IDs
- */
-export async function getDeletedAliasIds(): Promise<number[]> {
-  const DELETED_ALIASES_KEY = 'deletedAliasIds';
-  const meta = await db.appMeta.get(DELETED_ALIASES_KEY);
-  return (meta?.value as number[]) ?? [];
-}
-
-/**
- * Filter out deleted alias mappings from an array
- */
-export async function filterDeletedAliasMappings(aliases: AliasMapping[]): Promise<AliasMapping[]> {
-  const deletedIds = await getDeletedAliasIds();
-
-  if (deletedIds.length === 0) {
-    return aliases;
-  }
-
-  return aliases.filter((alias) => !deletedIds.includes(alias.id!));
-}
-
-/**
- * Add a meeting profile ID to the deleted profiles list in appMeta
- */
-async function addDeletedProfileId(profileId: string): Promise<void> {
-  const DELETED_PROFILES_KEY = 'deletedProfileIds';
-
-  // Get existing deleted IDs
-  const existingMeta = await db.appMeta.get(DELETED_PROFILES_KEY);
-  const deletedIds: string[] = existingMeta?.value as string[] ?? [];
-
-  // Add new ID if not already tracked
-  if (!deletedIds.includes(profileId)) {
-    deletedIds.push(profileId);
-    await db.appMeta.put({
-      key: DELETED_PROFILES_KEY,
-      value: deletedIds,
-      updatedAt: new Date().toISOString(),
-    });
-  }
-}
-
-/**
- * Get all tracked deleted meeting profile IDs
- */
-export async function getDeletedProfileIds(): Promise<string[]> {
-  const DELETED_PROFILES_KEY = 'deletedProfileIds';
-  const meta = await db.appMeta.get(DELETED_PROFILES_KEY);
-  return (meta?.value as string[]) ?? [];
-}
-
-/**
- * Filter out deleted meeting profiles from an array
- */
-export async function filterDeletedMeetingProfiles(profiles: MeetingProfile[]): Promise<MeetingProfile[]> {
-  const deletedIds = await getDeletedProfileIds();
-
-  if (deletedIds.length === 0) {
-    return profiles;
-  }
-
-  return profiles.filter((profile) => !deletedIds.includes(profile.id));
+  await db.sessions.delete(sessionId);
 }
 
 /**

@@ -53,6 +53,9 @@ function makeSessionRecord(overrides: Partial<SessionRecord> = {}): SessionRecor
   return {
     id: 1,
     sessionId: 'session-test-1',
+    originSessionKey: 'origin-test-1',
+    sessionRevision: 1,
+    recordSource: 'meeting_live',
     startedAt: '2026-03-26T10:00:00.000Z',
     endedAt: '2026-03-26T11:00:00.000Z',
     isActive: false,

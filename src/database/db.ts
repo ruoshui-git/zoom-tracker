@@ -2,9 +2,14 @@ import Dexie, { type Table } from 'dexie';
 
 import type {
   AliasMapping,
+  AliasMutationOutboxItem,
+  AliasMutationReviewItem,
   MeetingProfile,
+  ProcessedAliasMutation,
   RosterPerson,
+  SessionPolicy,
   SessionRecord,
+  SessionSyncAck,
 } from '../lib/models';
 
 if (process.env.NODE_ENV !== 'production') {
@@ -16,16 +21,26 @@ export class MySubClassedDexie extends Dexie {
   rosterPeople!: Table<RosterPerson>;
   aliasMappings!: Table<AliasMapping>;
   meetingProfiles!: Table<MeetingProfile>;
+  sessionPolicies!: Table<SessionPolicy>;
+  aliasMutationOutbox!: Table<AliasMutationOutboxItem>;
+  aliasMutationReviewItems!: Table<AliasMutationReviewItem>;
+  processedAliasMutations!: Table<ProcessedAliasMutation>;
+  sessionSyncAcks!: Table<SessionSyncAck>;
   appMeta!: Table<{ key: string; value: unknown; updatedAt: string }>;
 
   constructor() {
-    super('trackerDatabaseV3');
+    super('trackerDatabaseV4');
     this.version(1).stores({
       sessions:
-        '++id, sessionId, isActive, needsExport, startedAt, endedAt, meetingUUID, meetingId, selectedProfileId',
+        '++id, originSessionKey, sessionId, sessionRevision, recordSource, isActive, needsExport, startedAt, endedAt, meetingUUID, meetingId, selectedProfileId',
       rosterPeople: '&personId, canonicalName, pinyin, group, active',
       aliasMappings: '++id, zoomName, personId, [zoomName+personId], lastUsedAt',
       meetingProfiles: '&id, name, active',
+      sessionPolicies: '&originSessionKey, effectiveDisposition, lastAcceptedRevision',
+      aliasMutationOutbox: '&mutationId, status, createdAt, baseConfigVersion',
+      aliasMutationReviewItems: '&mutationId, status, submittedAt, rejectionCode',
+      processedAliasMutations: '&mutationId, processedAt',
+      sessionSyncAcks: '&originSessionKey, ackedRevision, cleanupEligibleRevision',
       appMeta: '&key',
     });
   }

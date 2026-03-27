@@ -148,9 +148,30 @@ export interface AliasMapping {
   lastUsedAt?: string;
 }
 
+export type SessionRecordSource = 'meeting_live' | 'main_import' | 'main_restore';
+
+export type SessionDisposition =
+  | 'accepted'
+  | 'suppressed'
+  | 'imported_authoritative';
+
+export type AliasMutationStatus =
+  | 'pending'
+  | 'submitted'
+  | 'committed'
+  | 'rejected';
+
+export type AliasMutationReviewStatus =
+  | 'pending_review'
+  | 'approved'
+  | 'dismissed';
+
 export interface SessionRecord {
   id?: number;
   sessionId: string;
+  originSessionKey: string;
+  sessionRevision: number;
+  recordSource: SessionRecordSource;
   startedAt: string;
   endedAt?: string;
   isActive: boolean;
@@ -170,12 +191,99 @@ export interface SessionRecord {
   exportedAt?: string;
   raiseHandEntries: RaiseHandEntry[];
   raiseHandCaptures: RaiseHandCapture[];
+  lastSubmittedAt?: string;
 }
 
 export interface SessionExportBundle {
   version: 1;
   exportedAt: string;
   session: SessionRecord;
+}
+
+export interface SessionPolicy {
+  originSessionKey: string;
+  effectiveDisposition: SessionDisposition;
+  lastAcceptedRevision: number;
+  blockedReason?: string;
+  updatedAt: string;
+}
+
+export interface SessionSyncAck {
+  originSessionKey: string;
+  ackedRevision: number;
+  cleanupEligibleRevision?: number;
+  updatedAt: string;
+}
+
+export interface AliasMutationOutboxItem {
+  mutationId: string;
+  zoomName: string;
+  personId: number;
+  notes: string;
+  baseConfigVersion: number;
+  createdAt: string;
+  status: AliasMutationStatus;
+  submittedAt?: string;
+  resolvedAt?: string;
+  rejectionCode?: string;
+  rejectionMessage?: string;
+}
+
+export interface AliasMutationReviewItem {
+  mutationId: string;
+  sourceClient: 'meeting';
+  zoomName: string;
+  personId: number;
+  notes: string;
+  baseConfigVersion: number;
+  submittedAt: string;
+  status: AliasMutationReviewStatus;
+  rejectionCode: string;
+  rejectionMessage: string;
+  reviewedAt?: string;
+}
+
+export interface ProcessedAliasMutation {
+  mutationId: string;
+  processedAt: string;
+}
+
+export interface ConfigSnapshotMessage {
+  configVersion: number;
+  rosterPeople: RosterPerson[];
+  aliasMappings: AliasMapping[];
+  meetingProfiles: MeetingProfile[];
+}
+
+export interface AliasMutationMessage {
+  mutationId: string;
+  zoomName: string;
+  personId: number;
+  notes: string;
+  baseConfigVersion: number;
+  createdAt: string;
+}
+
+export interface AliasMutationResultMessage {
+  mutationId: string;
+  status: 'committed' | 'rejected';
+  configVersionAfterCommit?: number;
+  rejectionCode?: string;
+  rejectionMessage?: string;
+}
+
+export interface SessionUpsertMessage {
+  session: SessionRecord;
+}
+
+export interface SessionAckMessage {
+  originSessionKey: string;
+  ackedRevision: number;
+}
+
+export interface SessionCleanupEligibleMessage {
+  originSessionKey: string;
+  ackedRevision: number;
 }
 
 export interface ConfigDirtyState {

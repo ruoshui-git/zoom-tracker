@@ -5,6 +5,7 @@
   import ConfigAliasesPage from './ConfigAliasesPage.svelte';
   import ConfigProfilesPage from './ConfigProfilesPage.svelte';
   import ConfigRosterPage from './ConfigRosterPage.svelte';
+  import ConfigSyncReviewPage from './ConfigSyncReviewPage.svelte';
   import MeetingRecordsRecordsPage from './MeetingRecordsRecordsPage.svelte';
 
   const routes = {
@@ -13,6 +14,7 @@
     '/config/roster': ConfigRosterPage,
     '/config/profiles': ConfigProfilesPage,
     '/config/aliases': ConfigAliasesPage,
+    '/config/sync-review': ConfigSyncReviewPage,
     '/settings': ClientSettingsPage,
     '/*': ClientHomePage,
   };

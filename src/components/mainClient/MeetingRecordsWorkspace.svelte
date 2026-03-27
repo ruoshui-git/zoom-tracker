@@ -429,8 +429,11 @@
           <button
             type="button"
             class="btn-delete-small"
+            ${session.isActive && session.recordSource === 'meeting_live' ? 'disabled' : ''}
             onclick="event.stopPropagation(); window.handleDeleteSession(JSON.parse(decodeURIComponent('${sessionData}')))"
-            title="${t('删除此会议记录', 'Delete this meeting record')}"
+            title="${session.isActive && session.recordSource === 'meeting_live'
+              ? t('Meeting Client 中仍在进行，暂时不能删除。', 'This session is still active in Meeting Client.')
+              : t('删除此会议记录', 'Delete this meeting record')}"
           >
             ${t('删除', 'Delete')}
           </button>
