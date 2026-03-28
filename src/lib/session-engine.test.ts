@@ -1,0 +1,341 @@
+import { describe, expect, it } from 'vitest';
+
+import type {
+  MeetingProfile,
+  RosterPerson,
+  SessionParticipant,
+  SessionRecord,
+  ZoomParticipantRecord,
+} from './models';
+import {
+  applyRosterObservationToSessionParticipants,
+  buildMovementEvent,
+  buildRosterObservation,
+  deriveAttendanceRows,
+} from './session-engine';
+
+function makeProfile(overrides: Partial<MeetingProfile> = {}): MeetingProfile {
+  return {
+    id: 'default-profile',
+    name: 'Default',
+    includedSubgroups: [],
+    lateAfterMinutes: 10,
+    returnWindowMinutes: 8,
+    meetingIds: [],
+    topicKeywords: [],
+    specialParticipants: [],
+    blacklist: [],
+    active: true,
+    isDefault: true,
+    ...overrides,
+  };
+}
+
+function makeRosterPerson(
+  personId: number,
+  canonicalName: string,
+  group = '一组'
+): RosterPerson {
+  return {
+    personId,
+    canonicalName,
+    pinyin: canonicalName,
+    group,
+    active: true,
+    createdAt: '2026-03-27T09:00:00.000Z',
+    updatedAt: '2026-03-27T09:00:00.000Z',
+  };
+}
+
+function makeParticipant(
+  participantUUID: string,
+  screenName: string,
+  location: ZoomParticipantRecord['location'] = 'meeting'
+): ZoomParticipantRecord {
+  return {
+    participantUUID,
+    screenName,
+    screenNamePinyin: screenName,
+    role: 'participant',
+    location,
+  };
+}
+
+function makeSessionRecord(overrides: Partial<SessionRecord> = {}): SessionRecord {
+  return {
+    sessionId: 'session-test',
+    originSessionKey: 'origin-test',
+    sessionRevision: 1,
+    recordSource: 'meeting_live',
+    startedAt: '2026-03-27T10:00:00.000Z',
+    endedAt: undefined,
+    isActive: true,
+    needsExport: false,
+    mode: 'generic',
+    privilegeAcquiredAt: '2026-03-27T10:00:00.000Z',
+    movementEvents: [],
+    sessionParticipants: [],
+    rosterObservations: [],
+    nameChangeEvents: [],
+    latestRoster: [],
+    manualSnapshots: [],
+    reconciliationDecisions: [],
+    derivedRows: [],
+    raiseHandEntries: [],
+    raiseHandCaptures: [],
+    lateThresholdMinutes: 10,
+    returnWindowMinutes: 8,
+    ...overrides,
+  };
+}
+
+function findParticipantByUUID(
+  participants: SessionParticipant[],
+  participantUUID: string
+) {
+  return participants.find((participant) =>
+    participant.participantUUIDs.includes(participantUUID)
+  );
+}
+
+describe('session-engine participant identity', () => {
+  it('records a UUID-stable rename without creating a fake second attendee', () => {
+    const initialParticipant = makeParticipant('uuid-1', '张三');
+    const initialObservation = buildRosterObservation(
+      [initialParticipant],
+      '2026-03-27T10:00:00.000Z'
+    );
+    const initialApplied = applyRosterObservationToSessionParticipants({
+      sessionParticipants: [],
+      observation: initialObservation,
+    });
+    const sessionParticipantId =
+      initialApplied.sessionParticipants[0].sessionParticipantId;
+
+    const renamedParticipant = makeParticipant('uuid-1', '张三改名后');
+    const renamedObservation = buildRosterObservation(
+      [renamedParticipant],
+      '2026-03-27T10:05:00.000Z'
+    );
+    const renamedApplied = applyRosterObservationToSessionParticipants({
+      sessionParticipants: initialApplied.sessionParticipants,
+      observation: renamedObservation,
+    });
+
+    const session = makeSessionRecord({
+      movementEvents: [
+        buildMovementEvent({
+          participant: initialParticipant,
+          type: 'join',
+          timestamp: '2026-03-27T10:00:00.000Z',
+          sessionParticipantId,
+        }),
+      ],
+      sessionParticipants: renamedApplied.sessionParticipants,
+      rosterObservations: [initialObservation, renamedObservation],
+      nameChangeEvents: renamedApplied.nameChangeEvents,
+      latestRoster: renamedObservation.participants,
+    });
+
+    const rows = deriveAttendanceRows(session, [], [], [makeProfile()]);
+
+    expect(renamedApplied.nameChangeEvents).toHaveLength(1);
+    expect(renamedApplied.nameChangeEvents[0]).toMatchObject({
+      previousScreenName: '张三',
+      nextScreenName: '张三改名后',
+      sessionParticipantId,
+    });
+    expect(rows).toHaveLength(1);
+    expect(rows[0].sessionParticipantId).toBe(sessionParticipantId);
+    expect(rows[0].zoomName).toBe('张三改名后');
+    expect(rows[0].zoomNames).toEqual(['张三', '张三改名后']);
+    expect(rows[0].absenceCount).toBe(0);
+    expect(rows[0].currentStatus).toBe('present');
+  });
+
+  it('reuses the same session participant when a unique inactive name rejoins with a new UUID', () => {
+    const firstObservation = buildRosterObservation(
+      [makeParticipant('uuid-1', '李四')],
+      '2026-03-27T10:00:00.000Z'
+    );
+    const firstApplied = applyRosterObservationToSessionParticipants({
+      sessionParticipants: [],
+      observation: firstObservation,
+    });
+    const sessionParticipantId =
+      firstApplied.sessionParticipants[0].sessionParticipantId;
+
+    const leaveObservation = buildRosterObservation([], '2026-03-27T10:04:00.000Z');
+    const afterLeave = applyRosterObservationToSessionParticipants({
+      sessionParticipants: firstApplied.sessionParticipants,
+      observation: leaveObservation,
+    });
+
+    const rejoinObservation = buildRosterObservation(
+      [makeParticipant('uuid-2', '李四')],
+      '2026-03-27T10:08:00.000Z'
+    );
+    const afterRejoin = applyRosterObservationToSessionParticipants({
+      sessionParticipants: afterLeave.sessionParticipants,
+      observation: rejoinObservation,
+    });
+
+    expect(afterRejoin.sessionParticipants).toHaveLength(1);
+    expect(afterRejoin.participantIdsByUUID.get('uuid-2')).toBe(sessionParticipantId);
+    expect(afterRejoin.sessionParticipants[0]).toMatchObject({
+      sessionParticipantId,
+      currentParticipantUUID: 'uuid-2',
+      participantUUIDs: ['uuid-1', 'uuid-2'],
+      identityResolution: 'name_rejoin',
+    });
+  });
+
+  it('does not stitch a new UUID onto an inactive duplicate when the same name is already active', () => {
+    const duplicateObservation = buildRosterObservation(
+      [makeParticipant('uuid-old', 'Alex'), makeParticipant('uuid-active', 'Alex')],
+      '2026-03-27T10:00:00.000Z'
+    );
+    const duplicateApplied = applyRosterObservationToSessionParticipants({
+      sessionParticipants: [],
+      observation: duplicateObservation,
+    });
+    const oldParticipantId =
+      duplicateApplied.participantIdsByUUID.get('uuid-old') ?? '';
+
+    const afterOneLeavesObservation = buildRosterObservation(
+      [makeParticipant('uuid-active', 'Alex')],
+      '2026-03-27T10:03:00.000Z'
+    );
+    const afterOneLeaves = applyRosterObservationToSessionParticipants({
+      sessionParticipants: duplicateApplied.sessionParticipants,
+      observation: afterOneLeavesObservation,
+    });
+
+    const ambiguousRejoinObservation = buildRosterObservation(
+      [makeParticipant('uuid-active', 'Alex'), makeParticipant('uuid-new', 'Alex')],
+      '2026-03-27T10:06:00.000Z'
+    );
+    const ambiguousRejoin = applyRosterObservationToSessionParticipants({
+      sessionParticipants: afterOneLeaves.sessionParticipants,
+      observation: ambiguousRejoinObservation,
+    });
+
+    expect(ambiguousRejoin.sessionParticipants).toHaveLength(3);
+    expect(ambiguousRejoin.participantIdsByUUID.get('uuid-new')).not.toBe(
+      oldParticipantId
+    );
+    expect(findParticipantByUUID(ambiguousRejoin.sessionParticipants, 'uuid-new'))
+      .toMatchObject({ hasAmbiguousName: true });
+  });
+
+  it('keeps tracking stable after an initially duplicated name later becomes unique', () => {
+    const duplicateObservation = buildRosterObservation(
+      [makeParticipant('uuid-1', 'Alex'), makeParticipant('uuid-2', 'Alex')],
+      '2026-03-27T10:00:00.000Z'
+    );
+    const duplicateApplied = applyRosterObservationToSessionParticipants({
+      sessionParticipants: [],
+      observation: duplicateObservation,
+    });
+
+    const renamedObservation = buildRosterObservation(
+      [makeParticipant('uuid-1', 'Alex'), makeParticipant('uuid-2', 'Ben')],
+      '2026-03-27T10:05:00.000Z'
+    );
+    const renamedApplied = applyRosterObservationToSessionParticipants({
+      sessionParticipants: duplicateApplied.sessionParticipants,
+      observation: renamedObservation,
+    });
+
+    const benParticipantId =
+      renamedApplied.participantIdsByUUID.get('uuid-2') ?? '';
+    const session = makeSessionRecord({
+      movementEvents: renamedObservation.participants.map((participant) =>
+        buildMovementEvent({
+          participant:
+            participant.participantUUID === 'uuid-2'
+              ? makeParticipant('uuid-2', 'Alex')
+              : participant,
+          type: 'join',
+          timestamp: '2026-03-27T10:00:00.000Z',
+          sessionParticipantId:
+            renamedApplied.participantIdsByUUID.get(participant.participantUUID) ?? '',
+        })
+      ),
+      sessionParticipants: renamedApplied.sessionParticipants,
+      rosterObservations: [duplicateObservation, renamedObservation],
+      nameChangeEvents: renamedApplied.nameChangeEvents,
+      latestRoster: renamedObservation.participants,
+    });
+
+    const rows = deriveAttendanceRows(session, [], [], [makeProfile()]);
+    const benRow = rows.find((row) => row.sessionParticipantId === benParticipantId);
+
+    expect(renamedApplied.nameChangeEvents).toHaveLength(1);
+    expect(benRow).toBeDefined();
+    expect(benRow?.zoomName).toBe('Ben');
+    expect(benRow?.zoomNames).toEqual(['Alex', 'Ben']);
+    expect(rows).toHaveLength(2);
+  });
+
+  it('rebinds the participant history to the roster person matched by the current name', () => {
+    const rosterPeople = [
+      makeRosterPerson(1, '张三'),
+      makeRosterPerson(2, '李四'),
+    ];
+    const initialParticipant = makeParticipant('uuid-1', '张三');
+    const initialObservation = buildRosterObservation(
+      [initialParticipant],
+      '2026-03-27T10:00:00.000Z'
+    );
+    const initialApplied = applyRosterObservationToSessionParticipants({
+      sessionParticipants: [],
+      observation: initialObservation,
+    });
+    const sessionParticipantId =
+      initialApplied.sessionParticipants[0].sessionParticipantId;
+
+    const renamedParticipant = makeParticipant('uuid-1', '李四');
+    const renamedObservation = buildRosterObservation(
+      [renamedParticipant],
+      '2026-03-27T10:05:00.000Z'
+    );
+    const renamedApplied = applyRosterObservationToSessionParticipants({
+      sessionParticipants: initialApplied.sessionParticipants,
+      observation: renamedObservation,
+    });
+
+    const session = makeSessionRecord({
+      mode: 'roster',
+      movementEvents: [
+        buildMovementEvent({
+          participant: initialParticipant,
+          type: 'join',
+          timestamp: '2026-03-27T10:00:00.000Z',
+          sessionParticipantId,
+        }),
+      ],
+      sessionParticipants: renamedApplied.sessionParticipants,
+      rosterObservations: [initialObservation, renamedObservation],
+      nameChangeEvents: renamedApplied.nameChangeEvents,
+      latestRoster: renamedObservation.participants,
+    });
+
+    const rows = deriveAttendanceRows(session, rosterPeople, [], [makeProfile()]);
+    const matchedRow = rows.find((row) => row.sessionParticipantId === sessionParticipantId);
+    const missingOldPersonRow = rows.find((row) => row.personId === 1);
+
+    expect(matchedRow).toMatchObject({
+      personId: 2,
+      canonicalName: '李四',
+      zoomName: '李四',
+      currentStatus: 'present',
+      matchStatus: 'matched',
+    });
+    expect(missingOldPersonRow).toMatchObject({
+      personId: 1,
+      canonicalName: '张三',
+      currentStatus: 'missing',
+    });
+  });
+});

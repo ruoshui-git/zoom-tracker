@@ -1,5 +1,10 @@
 import { get, writable } from 'svelte/store';
 
+import {
+  getExportLanguageFromDexie,
+  setExportLanguageInDexie,
+} from './export-language-store';
+
 export type UiLanguage = 'zh-CN' | 'en';
 export type ExportLanguage = 'zh-CN' | 'en';
 
@@ -22,17 +27,13 @@ export const exportLanguage = writable<ExportLanguage>('zh-CN');
 // Initialize export language from Dexie
 if (typeof window !== 'undefined') {
   // Initialize from Dexie when available
-  import('./repository').then(({ getExportLanguageFromDexie }) => {
-    getExportLanguageFromDexie().then((lang) => {
-      exportLanguage.set(lang);
-    });
+  getExportLanguageFromDexie().then((lang) => {
+    exportLanguage.set(lang);
   });
   
   // Subscribe to changes and persist to Dexie
   exportLanguage.subscribe((value) => {
-    import('./repository').then(({ setExportLanguageInDexie }) => {
-      setExportLanguageInDexie(value);
-    });
+    void setExportLanguageInDexie(value);
   });
 }
 

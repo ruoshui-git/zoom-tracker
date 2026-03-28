@@ -62,9 +62,14 @@ import {
 } from './session-labels';
 import {
   annotateSnapshotParticipants,
+  applyRosterObservationToSessionParticipants,
+  buildMovementEvent,
+  buildRosterObservation,
+  describeLatestRebindingTarget,
   deriveAttendanceRows,
   getProfileById,
   guessMeetingProfile,
+  resolveSessionParticipantForRecord,
 } from './session-engine';
 import { ALIAS_EXPORT_COLUMNS, previewAliasImport } from './alias-import';
 import { previewRosterImport, ROSTER_EXPORT_COLUMNS } from './roster-import';
@@ -1315,10 +1320,22 @@ function upsertDecision(
   decisions: ReconciliationDecision[],
   nextDecision: ReconciliationDecision
 ) {
-  const normalizedZoomName = normalizeName(nextDecision.zoomName);
   return decisions
-    .filter((decision) => normalizeName(decision.zoomName) !== normalizedZoomName)
+    .filter(
+      (decision) =>
+        decision.sessionParticipantId !== nextDecision.sessionParticipantId
+    )
     .concat(nextDecision);
+}
+
+function clearParticipantDecisions(
+  decisions: ReconciliationDecision[],
+  sessionParticipantIds: string[]
+) {
+  const blocked = new Set(sessionParticipantIds);
+  return decisions.filter(
+    (decision) => !blocked.has(decision.sessionParticipantId)
+  );
 }
 
 function makeAliasMutationId() {
@@ -1405,7 +1422,7 @@ export async function computeArchiveAnalyticsSummary(
         totalRows: session.derivedRows.length,
         snapshotCount: session.manualSnapshots.length,
         decisionCount: session.reconciliationDecisions.length,
-        rawEventCount: session.rawEvents.length,
+        rawEventCount: session.movementEvents.length,
         needsExport: session.needsExport,
         ...analytics,
       } satisfies ArchiveAnalyticsSessionSummary;
@@ -1419,7 +1436,7 @@ export async function computeArchiveAnalyticsSummary(
       const participantKey =
         typeof row.personId === 'number'
           ? `person:${row.personId}`
-          : `zoom:${normalizeName(row.zoomName)}`;
+          : `participant:${row.sessionParticipantId ?? normalizeName(row.zoomName)}`;
       const displayName = row.canonicalName || row.zoomNames.join(' / ') || row.zoomName;
       const existing = participantSummaryMap.get(participantKey);
 
@@ -1579,7 +1596,10 @@ export async function ensureActiveSession(args: {
     privilegeAcquiredAt: now,
     guessedProfileId: guessedProfile.profileId,
     selectedProfileId: guessedProfile.profileId,
-    rawEvents: [],
+    movementEvents: [],
+    sessionParticipants: [],
+    rosterObservations: [],
+    nameChangeEvents: [],
     latestRoster: [],
     manualSnapshots: [],
     reconciliationDecisions: [],
@@ -1672,7 +1692,10 @@ export async function startNewSession(args: {
     privilegeAcquiredAt: now,
     guessedProfileId: guessedProfileObj.id,
     selectedProfileId: guessedProfileObj.id,
-    rawEvents: [],
+    movementEvents: [],
+    sessionParticipants: [],
+    rosterObservations: [],
+    nameChangeEvents: [],
     latestRoster: [],
     manualSnapshots: [],
     reconciliationDecisions: [],
@@ -1746,49 +1769,103 @@ export async function appendSessionEvents(args: {
     throw new Error('Session not found.');
   }
 
-  const updatedRawEvents = [...session.rawEvents, ...args.events];
+  let updatedParticipants = session.sessionParticipants;
+  let updatedNameChangeEvents = session.nameChangeEvents;
+  let updatedObservations = session.rosterObservations;
   const updatedRoster = args.latestRoster ?? session.latestRoster;
+  const observationTimestamp =
+    args.events[args.events.length - 1]?.timestamp ?? new Date().toISOString();
+  const activeUUIDs = new Set(updatedRoster.map((participant) => participant.participantUUID));
+  let participantIdsByUUID = new Map<string, string>();
+
+  if (args.latestRoster) {
+    const observation = buildRosterObservation(updatedRoster, observationTimestamp);
+    const observationResult = applyRosterObservationToSessionParticipants({
+      sessionParticipants: updatedParticipants,
+      observation,
+    });
+    updatedParticipants = observationResult.sessionParticipants;
+    updatedObservations = [...session.rosterObservations, observation];
+    updatedNameChangeEvents = [
+      ...session.nameChangeEvents,
+      ...observationResult.nameChangeEvents,
+    ];
+    participantIdsByUUID = observationResult.participantIdsByUUID;
+  } else {
+    for (const participant of updatedParticipants) {
+      for (const participantUUID of participant.participantUUIDs) {
+        participantIdsByUUID.set(participantUUID, participant.sessionParticipantId);
+      }
+    }
+  }
+
+  const updatedMovementEvents = [...session.movementEvents];
+  for (const event of args.events) {
+    let sessionParticipantId = participantIdsByUUID.get(
+      event.participant.participantUUID
+    );
+
+    if (!sessionParticipantId) {
+      const resolved = resolveSessionParticipantForRecord({
+        sessionParticipants: updatedParticipants,
+        participant: event.participant,
+        timestamp: event.timestamp,
+        activeUUIDs,
+      });
+      updatedParticipants = resolved.participants;
+      sessionParticipantId = resolved.participant.sessionParticipantId;
+      for (const participantUUID of resolved.participant.participantUUIDs) {
+        participantIdsByUUID.set(participantUUID, sessionParticipantId);
+      }
+    }
+
+    updatedMovementEvents.push(
+      buildMovementEvent({
+        participant: event.participant,
+        type: event.type,
+        timestamp: event.timestamp,
+        sessionParticipantId,
+      })
+    );
+  }
+
+  const renamedParticipantIds = updatedNameChangeEvents
+    .slice(session.nameChangeEvents.length)
+    .map((event) => event.sessionParticipantId);
+  const updatedDecisions =
+    renamedParticipantIds.length > 0
+      // A participant's latest name is authoritative for roster matching, so a
+      // rename can legitimately rebind the whole meeting history to a new
+      // roster person. Drop stale manual decisions before deriving rows again.
+      ? clearParticipantDecisions(
+          session.reconciliationDecisions,
+          renamedParticipantIds
+        )
+      : session.reconciliationDecisions;
+
   const nextRevision = session.recordSource === 'meeting_live'
     ? session.sessionRevision + 1
     : session.sessionRevision;
 
-  // Compute derived rows from plain object (avoid Dexie internal properties)
-  const plainSession = {
-    id: session.id,
-    sessionId: session.sessionId,
-    originSessionKey: session.originSessionKey,
-    sessionRevision: session.sessionRevision,
-    recordSource: session.recordSource,
-    startedAt: session.startedAt,
-    endedAt: session.endedAt,
-    isActive: session.isActive,
-    needsExport: session.needsExport,
-    mode: session.mode,
-    meetingUUID: session.meetingUUID,
-    meetingId: session.meetingId,
-    meetingTopic: session.meetingTopic,
-    privilegeAcquiredAt: session.privilegeAcquiredAt,
-    guessedProfileId: session.guessedProfileId,
-    selectedProfileId: session.selectedProfileId,
-    rawEvents: updatedRawEvents,
+  const plainSession: SessionRecord = {
+    ...session,
+    movementEvents: updatedMovementEvents,
+    sessionParticipants: updatedParticipants,
+    rosterObservations: updatedObservations,
+    nameChangeEvents: updatedNameChangeEvents,
     latestRoster: updatedRoster,
-    manualSnapshots: session.manualSnapshots,
-    reconciliationDecisions: session.reconciliationDecisions,
-    derivedRows: session.derivedRows,
-    exportedAt: session.exportedAt,
-    raiseHandEntries: session.raiseHandEntries,
-    raiseHandCaptures: session.raiseHandCaptures,
-    lastSubmittedAt: session.lastSubmittedAt,
-    lateThresholdMinutes: session.lateThresholdMinutes,
-    returnWindowMinutes: session.returnWindowMinutes,
+    reconciliationDecisions: updatedDecisions,
   };
 
   const derivedRows = await buildDerivedRows(plainSession);
 
-  // Serialize to ensure plain JSON-compatible storage (required for IndexedDB)
   await db.sessions.update(args.sessionId, {
-    rawEvents: JSON.parse(JSON.stringify(updatedRawEvents)),
+    movementEvents: JSON.parse(JSON.stringify(updatedMovementEvents)),
+    sessionParticipants: JSON.parse(JSON.stringify(updatedParticipants)),
+    rosterObservations: JSON.parse(JSON.stringify(updatedObservations)),
+    nameChangeEvents: JSON.parse(JSON.stringify(updatedNameChangeEvents)),
     latestRoster: JSON.parse(JSON.stringify(updatedRoster)),
+    reconciliationDecisions: JSON.parse(JSON.stringify(updatedDecisions)),
     derivedRows: JSON.parse(JSON.stringify(derivedRows)),
     sessionRevision: nextRevision,
     lastSubmittedAt: undefined,
@@ -1806,35 +1883,29 @@ export async function replaceLatestRoster(
     throw new Error('Session not found.');
   }
 
-  // Compute derived rows from plain object
-  const plainSession = {
-    id: session.id,
-    sessionId: session.sessionId,
-    originSessionKey: session.originSessionKey,
-    sessionRevision: session.sessionRevision,
-    recordSource: session.recordSource,
-    startedAt: session.startedAt,
-    endedAt: session.endedAt,
-    isActive: session.isActive,
-    needsExport: session.needsExport,
-    mode: session.mode,
-    meetingUUID: session.meetingUUID,
-    meetingId: session.meetingId,
-    meetingTopic: session.meetingTopic,
-    privilegeAcquiredAt: session.privilegeAcquiredAt,
-    guessedProfileId: session.guessedProfileId,
-    selectedProfileId: session.selectedProfileId,
-    rawEvents: session.rawEvents,
+  const observation = buildRosterObservation(participants);
+  const observationResult = applyRosterObservationToSessionParticipants({
+    sessionParticipants: session.sessionParticipants,
+    observation,
+  });
+  const renamedParticipantIds = observationResult.nameChangeEvents.map(
+    (event) => event.sessionParticipantId
+  );
+  const plainSession: SessionRecord = {
+    ...session,
     latestRoster: participants,
-    manualSnapshots: session.manualSnapshots,
-    reconciliationDecisions: session.reconciliationDecisions,
-    derivedRows: session.derivedRows,
-    exportedAt: session.exportedAt,
-    raiseHandEntries: session.raiseHandEntries,
-    raiseHandCaptures: session.raiseHandCaptures,
-    lastSubmittedAt: session.lastSubmittedAt,
-    lateThresholdMinutes: session.lateThresholdMinutes,
-    returnWindowMinutes: session.returnWindowMinutes,
+    sessionParticipants: observationResult.sessionParticipants,
+    rosterObservations: [...session.rosterObservations, observation],
+    nameChangeEvents: [...session.nameChangeEvents, ...observationResult.nameChangeEvents],
+    reconciliationDecisions:
+      renamedParticipantIds.length > 0
+        // Rename-driven rebinding uses the participant's current name, so any
+        // prior participant-level manual decision becomes stale here.
+        ? clearParticipantDecisions(
+            session.reconciliationDecisions,
+            renamedParticipantIds
+          )
+        : session.reconciliationDecisions,
   };
 
   const derivedRows = await buildDerivedRows(plainSession);
@@ -1842,9 +1913,12 @@ export async function replaceLatestRoster(
     ? session.sessionRevision + 1
     : session.sessionRevision;
 
-  // Serialize to ensure plain JSON-compatible storage
   await db.sessions.update(sessionId, {
     latestRoster: JSON.parse(JSON.stringify(participants)),
+    sessionParticipants: JSON.parse(JSON.stringify(plainSession.sessionParticipants)),
+    rosterObservations: JSON.parse(JSON.stringify(plainSession.rosterObservations)),
+    nameChangeEvents: JSON.parse(JSON.stringify(plainSession.nameChangeEvents)),
+    reconciliationDecisions: JSON.parse(JSON.stringify(plainSession.reconciliationDecisions)),
     derivedRows: JSON.parse(JSON.stringify(derivedRows)),
     sessionRevision: nextRevision,
     lastSubmittedAt: undefined,
@@ -1870,43 +1944,19 @@ export async function captureManualSnapshot(
   const snapshot: ManualSnapshot = {
     id: `snapshot-${Date.now()}`,
     timestamp: new Date().toISOString(),
-    participants: annotateSnapshotParticipants(
+    participants: annotateSnapshotParticipants({
       participants,
+      sessionParticipants: session.sessionParticipants,
       rosterPeople,
       aliasMappings,
-      session.reconciliationDecisions
-    ),
+      decisions: session.reconciliationDecisions,
+    }),
   };
 
-  // Compute derived rows from plain object
-  const plainSession = {
-    id: session.id,
-    sessionId: session.sessionId,
-    originSessionKey: session.originSessionKey,
-    sessionRevision: session.sessionRevision,
-    recordSource: session.recordSource,
-    startedAt: session.startedAt,
-    endedAt: session.endedAt,
-    isActive: session.isActive,
-    needsExport: session.needsExport,
-    mode: session.mode,
-    meetingUUID: session.meetingUUID,
-    meetingId: session.meetingId,
-    meetingTopic: session.meetingTopic,
-    privilegeAcquiredAt: session.privilegeAcquiredAt,
-    guessedProfileId: session.guessedProfileId,
-    selectedProfileId: session.selectedProfileId,
-    rawEvents: session.rawEvents,
+  const plainSession: SessionRecord = {
+    ...session,
     latestRoster: participants,
     manualSnapshots: [...session.manualSnapshots, snapshot],
-    reconciliationDecisions: session.reconciliationDecisions,
-    derivedRows: session.derivedRows,
-    exportedAt: session.exportedAt,
-    raiseHandEntries: session.raiseHandEntries,
-    raiseHandCaptures: session.raiseHandCaptures,
-    lastSubmittedAt: session.lastSubmittedAt,
-    lateThresholdMinutes: session.lateThresholdMinutes,
-    returnWindowMinutes: session.returnWindowMinutes,
   };
 
   const derivedRows = await buildDerivedRows(plainSession);
@@ -1914,7 +1964,6 @@ export async function captureManualSnapshot(
     ? session.sessionRevision + 1
     : session.sessionRevision;
 
-  // Serialize to ensure plain JSON-compatible storage
   await db.sessions.update(sessionId, {
     latestRoster: JSON.parse(JSON.stringify(participants)),
     manualSnapshots: JSON.parse(JSON.stringify(plainSession.manualSnapshots)),
@@ -2069,9 +2118,22 @@ export async function updateSessionSettings(
   await db.sessions.put(session);
 }
 
-export async function matchSessionZoomName(args: {
+function getSessionParticipantById(
+  session: SessionRecord,
+  sessionParticipantId: string
+) {
+  const participant = session.sessionParticipants.find(
+    (candidate) => candidate.sessionParticipantId === sessionParticipantId
+  );
+  if (!participant) {
+    throw new Error('Session participant not found.');
+  }
+  return participant;
+}
+
+export async function matchSessionParticipant(args: {
   sessionId: number;
-  zoomName: string;
+  sessionParticipantId: string;
   personId: number;
   notes?: string;
 }) {
@@ -2085,10 +2147,16 @@ export async function matchSessionZoomName(args: {
     throw new Error('Roster person not found.');
   }
 
+  const participant = getSessionParticipantById(
+    session,
+    args.sessionParticipantId
+  );
   const now = new Date().toISOString();
   const decision: ReconciliationDecision = {
     id: makeDecisionId(),
-    zoomName: args.zoomName,
+    sessionParticipantId: args.sessionParticipantId,
+    zoomName: participant.currentScreenName,
+    zoomNameAtDecision: participant.currentScreenName,
     action: 'match',
     personId: person.personId,
     canonicalName: person.canonicalName,
@@ -2101,7 +2169,7 @@ export async function matchSessionZoomName(args: {
     decision
   );
   await queueAliasMutation({
-    zoomName: args.zoomName,
+    zoomName: participant.currentScreenName,
     personId: person.personId,
     notes: args.notes,
   });
@@ -2113,9 +2181,9 @@ export async function matchSessionZoomName(args: {
   return saveSession(session);
 }
 
-export async function markSessionZoomNameAsGuest(args: {
+export async function markSessionParticipantAsGuest(args: {
   sessionId: number;
-  zoomName: string;
+  sessionParticipantId: string;
   notes?: string;
 }) {
   const session = await db.sessions.get(args.sessionId);
@@ -2123,11 +2191,17 @@ export async function markSessionZoomNameAsGuest(args: {
     throw new Error('Session not found.');
   }
 
-  await removeSessionManagedAliasesForZoomName(args.zoomName);
+  const participant = getSessionParticipantById(
+    session,
+    args.sessionParticipantId
+  );
+  await removeSessionManagedAliasesForZoomName(participant.currentScreenName);
 
   session.reconciliationDecisions = upsertDecision(session.reconciliationDecisions, {
     id: makeDecisionId(),
-    zoomName: args.zoomName,
+    sessionParticipantId: args.sessionParticipantId,
+    zoomName: participant.currentScreenName,
+    zoomNameAtDecision: participant.currentScreenName,
     action: 'guest',
     notes: args.notes,
     createdAt: new Date().toISOString(),
@@ -2141,7 +2215,7 @@ export async function markSessionZoomNameAsGuest(args: {
 
 export async function createProvisionalPersonAndMatch(args: {
   sessionId: number;
-  zoomName: string;
+  sessionParticipantId: string;
   canonicalName: string;
   group?: string;
   notes?: string;
@@ -2171,9 +2245,15 @@ export async function createProvisionalPersonAndMatch(args: {
 
   await db.rosterPeople.put(provisionalPerson);
   await setNextRosterPersonId(personId + 1);
+  const participant = getSessionParticipantById(
+    session,
+    args.sessionParticipantId
+  );
   session.reconciliationDecisions = upsertDecision(session.reconciliationDecisions, {
     id: makeDecisionId(),
-    zoomName: args.zoomName,
+    sessionParticipantId: args.sessionParticipantId,
+    zoomName: participant.currentScreenName,
+    zoomNameAtDecision: participant.currentScreenName,
     action: 'provisional',
     personId: provisionalPerson.personId,
     canonicalName: provisionalPerson.canonicalName,
@@ -2181,7 +2261,7 @@ export async function createProvisionalPersonAndMatch(args: {
     createdAt: now,
   });
   await queueAliasMutation({
-    zoomName: args.zoomName,
+    zoomName: participant.currentScreenName,
     personId: provisionalPerson.personId,
     notes: args.notes,
   });
@@ -2193,9 +2273,9 @@ export async function createProvisionalPersonAndMatch(args: {
   return saveSession(session);
 }
 
-export async function splitSessionZoomName(args: {
+export async function splitSessionParticipant(args: {
   sessionId: number;
-  zoomName: string;
+  sessionParticipantId: string;
   personIds: number[];
   notes?: string;
 }) {
@@ -2219,11 +2299,17 @@ export async function splitSessionZoomName(args: {
     throw new Error('One or more selected roster people were not found.');
   }
 
-  await removeSessionManagedAliasesForZoomName(args.zoomName);
+  const participant = getSessionParticipantById(
+    session,
+    args.sessionParticipantId
+  );
+  await removeSessionManagedAliasesForZoomName(participant.currentScreenName);
 
   session.reconciliationDecisions = upsertDecision(session.reconciliationDecisions, {
     id: makeDecisionId(),
-    zoomName: args.zoomName,
+    sessionParticipantId: args.sessionParticipantId,
+    zoomName: participant.currentScreenName,
+    zoomNameAtDecision: participant.currentScreenName,
     action: 'split',
     splitPersonIds: uniquePersonIds,
     splitCanonicalNames: splitPeople.map((person) => person!.canonicalName),
@@ -2240,19 +2326,22 @@ export async function splitSessionZoomName(args: {
 
 export async function clearSessionReconciliation(args: {
   sessionId: number;
-  zoomName: string;
+  sessionParticipantId: string;
 }) {
   const session = await db.sessions.get(args.sessionId);
   if (!session) {
     throw new Error('Session not found.');
   }
 
-  const normalizedZoomName = normalizeName(args.zoomName);
+  const participant = getSessionParticipantById(
+    session,
+    args.sessionParticipantId
+  );
   session.reconciliationDecisions = session.reconciliationDecisions.filter(
-    (decision) => normalizeName(decision.zoomName) !== normalizedZoomName
+    (decision) => decision.sessionParticipantId !== args.sessionParticipantId
   );
 
-  await removeSessionManagedAliasesForZoomName(args.zoomName);
+  await removeSessionManagedAliasesForZoomName(participant.currentScreenName);
 
   await setDirtyState({ aliases: true });
   if (!session.isActive) {
@@ -2307,7 +2396,7 @@ function buildSessionExportArtifacts(
 ) {
   const timestamp = DateTime.fromISO(session.startedAt).toFormat('yyyyLLdd-HHmmss');
   const exportBundle: SessionExportBundle = {
-    version: 1,
+    version: 2,
     exportedAt: new Date().toISOString(),
     session,
   };
@@ -2494,8 +2583,20 @@ export async function importSessionBundles(files: File[]) {
         }
 
         // Validate arrays exist
-        if (!Array.isArray(session.rawEvents)) {
-          errors.push(`File "${file.name}": rawEvents must be an array`);
+        if (!Array.isArray(session.movementEvents)) {
+          errors.push(`File "${file.name}": movementEvents must be an array`);
+          continue;
+        }
+        if (!Array.isArray(session.sessionParticipants)) {
+          errors.push(`File "${file.name}": sessionParticipants must be an array`);
+          continue;
+        }
+        if (!Array.isArray(session.rosterObservations)) {
+          errors.push(`File "${file.name}": rosterObservations must be an array`);
+          continue;
+        }
+        if (!Array.isArray(session.nameChangeEvents)) {
+          errors.push(`File "${file.name}": nameChangeEvents must be an array`);
           continue;
         }
         if (!Array.isArray(session.manualSnapshots)) {
@@ -2520,7 +2621,10 @@ export async function importSessionBundles(files: File[]) {
           recordSource: 'main_import',
           startedAt: session.startedAt!,
           mode: session.mode as SessionMode,
-          rawEvents: session.rawEvents!,
+          movementEvents: session.movementEvents!,
+          sessionParticipants: session.sessionParticipants!,
+          rosterObservations: session.rosterObservations!,
+          nameChangeEvents: session.nameChangeEvents!,
           manualSnapshots: session.manualSnapshots!,
           reconciliationDecisions: session.reconciliationDecisions!,
           derivedRows: session.derivedRows!,
@@ -2611,7 +2715,7 @@ export async function exportAllAppData(): Promise<string> {
     ]);
 
   const backup: AppDataBackup = {
-    version: 1,
+    version: 2,
     backedUpAt: new Date().toISOString(),
     sessions: JSON.parse(JSON.stringify(sessions)),
     sessionPolicies: JSON.parse(JSON.stringify(sessionPolicies)),

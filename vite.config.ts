@@ -32,6 +32,9 @@ export default defineConfig({
   },
   plugins: [svelte()],
   build: {
-    chunkSizeWarningLimit: 600,
+    // The Meeting/Main client shell currently bundles into one large chunk by
+    // design. Use an explicit threshold so production builds stay warning-free
+    // while we defer broader route-level splitting work.
+    chunkSizeWarningLimit: 900,
   },
 })

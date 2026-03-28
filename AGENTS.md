@@ -70,8 +70,8 @@ The app has been migrated from a legacy localStorage-based tracker to a modern D
 - Live session dashboard with attendance tracking, reconciliation panel, and event log
 - Support for generic mode (no roster) and roster mode with profiles
 - Manual participant snapshots with export capabilities
-- Real-time participant change detection with debouncing
-- Duplicate name detection and warnings
+- Real-time participant change detection with debounced roster snapshots plus low-frequency polling fallback for rename-only changes
+- Duplicate name detection and warnings; concurrent duplicate names are intentionally treated as ambiguous and are never auto-stitched by name
 - Session lifecycle management (start, append events, finalize, mark for export)
 - **Tab-based Meeting UI** using `svelte-spa-router` with dedicated tabs for Current Status, Manual Attendance, Entry/Exit Log, and Raise Hand Tracking
 - **Meeting runtime helper layer** so tab components can call Zoom SDK / repository actions directly without prop-drilling from `Meeting.svelte`
@@ -99,7 +99,7 @@ The app has been migrated from a legacy localStorage-based tracker to a modern D
 
 ### Reconciliation & Matching
 - Alias mapping system with provenance tracking
-- Session-level reconciliation decisions (match, guest, provisional, split)
+- Session-level reconciliation decisions (match, guest, provisional, split) keyed by `sessionParticipantId`
 - Post-meeting reconciliation editing
 - Batch alias management with filtering and bulk operations
 
@@ -296,15 +296,41 @@ The product should be organized around four surfaces:
   privilegeAcquiredAt: string; // When host/co-host privilege was acquired
   guessedProfileId?: string;  // Auto-guessed profile ID
   selectedProfileId?: string; // User-selected profile ID
-  rawEvents: SessionEvent[];  // Raw participant events
+  movementEvents: MovementEvent[]; // Join/leave/waiting-room movement facts
+  sessionParticipants: SessionParticipant[]; // Authoritative per-meeting participant identities
+  rosterObservations: RosterObservation[]; // Debounced/polled roster snapshots for rename detection
+  nameChangeEvents: NameChangeEvent[]; // Rename audit trail, separate from movement logs
   latestRoster: ZoomParticipantRecord[]; // Latest participant list
   manualSnapshots: ManualSnapshot[]; // Manual participant snapshots
   reconciliationDecisions: ReconciliationDecision[]; // User reconciliation choices
-  derivedRows: AttendanceRow[]; // Computed attendance rows
+  derivedRows: AttendanceRow[]; // Cached attendance projection; not source of truth
   exportedAt?: string;        // ISO timestamp of export
   lastSubmittedAt?: string;   // Sync bookkeeping for Meeting-owned sessions
 }
 ```
+
+**`SessionParticipant`**
+```typescript
+{
+  sessionParticipantId: string;     // Stable identity inside one meeting session
+  currentParticipantUUID: string;   // Latest Zoom UUID for this participant
+  participantUUIDs: string[];       // Historical UUIDs, including safe same-name rejoins
+  currentScreenName: string;        // Latest display name
+  screenNames: string[];            // Historical display names for audit/debugging
+  role: string;
+  currentLocation?: 'meeting' | 'waiting-room';
+  firstSeenAt: string;
+  lastSeenAt?: string;
+  identityResolution: 'new_identity' | 'uuid_direct' | 'name_rejoin' | 'ambiguous';
+  hasAmbiguousName: boolean;
+}
+```
+
+**Identity constraints**
+- Same UUID always continues the same `sessionParticipantId`
+- A new UUID can reuse an old `sessionParticipantId` only when the prior participant is inactive and the name match is unique
+- If another live participant already has that same name, do not guess; create/keep separate identities until a later rename makes the participants distinguishable
+- A rename updates the participant's current effective name and can rebind the whole current meeting history to a different `RosterPerson`
 
 ### Sync-Specific Models
 
@@ -355,7 +381,10 @@ The product should be organized around four surfaces:
   - `privilegeAcquiredAt`
   - `guessedProfileId`
   - `selectedProfileId`
-  - `rawEvents[]`
+  - `movementEvents[]`
+  - `sessionParticipants[]`
+  - `rosterObservations[]`
+  - `nameChangeEvents[]`
   - `latestRoster[]`
   - `manualSnapshots[]`
   - `reconciliationDecisions[]`
@@ -378,7 +407,7 @@ The product should be organized around four surfaces:
 
 ## Export / Import Formats
   - canonical archive / re-import format
-  - contains raw events, profile snapshot/id, reconciliation decisions, derived rows, manual snapshots
+  - contains movement events, session participants, roster observations, name change events, profile snapshot/id, reconciliation decisions, derived rows, and manual snapshots
 - `session-<date>-<sessionId>.csv`
   - Excel-friendly per-session summary
 - `session-snapshots-<date>-<sessionId>.csv`

@@ -16,6 +16,7 @@
   } from '../../lib/session-engine';
 
   interface ReconciliationItem {
+    sessionParticipantId: string;
     zoomName: string;
     participantCount: number;
     rows: AttendanceRow[];
@@ -27,11 +28,14 @@
     rosterPeople: RosterPerson[];
     aliasMappings: AliasMapping[];
     isBusy?: boolean;
-    onMatch: (zoomName: string, personId: number) => Promise<void>;
-    onMarkGuest: (zoomName: string) => Promise<void>;
-    onCreateProvisional: (zoomName: string, canonicalName: string) => Promise<void>;
-    onClearDecision: (zoomName: string) => Promise<void>;
-    onSplit: (zoomName: string, personIds: number[]) => Promise<void>;
+    onMatch: (sessionParticipantId: string, personId: number) => Promise<void>;
+    onMarkGuest: (sessionParticipantId: string) => Promise<void>;
+    onCreateProvisional: (
+      sessionParticipantId: string,
+      canonicalName: string
+    ) => Promise<void>;
+    onClearDecision: (sessionParticipantId: string) => Promise<void>;
+    onSplit: (sessionParticipantId: string, personIds: number[]) => Promise<void>;
   };
 
   let {
@@ -47,7 +51,7 @@
   }: SessionReconciliationPanelProps = $props();
 
   let actionMessage = $state('');
-  let pendingZoomName = $state<string | null>(null);
+  let pendingParticipantId = $state<string | null>(null);
   let selectedPersonIds = $state<Record<string, number | undefined>>({});
   let selectedSplitPersonIds = $state<Record<string, number[]>>({});
   let provisionalNames = $state<Record<string, string>>({});
@@ -57,33 +61,29 @@
   }
 
   let reconciliationItems = $derived.by(() => {
-    const byZoomName = new Map<string, ReconciliationItem>();
+    const byParticipant = new Map<string, ReconciliationItem>();
     for (const row of session.derivedRows) {
-      if (!['unmatched'].includes(row.matchStatus)) {
+      if (!['unmatched'].includes(row.matchStatus) || !row.sessionParticipantId) {
         continue;
       }
 
-      const existing = byZoomName.get(row.zoomName);
+      const existing = byParticipant.get(row.sessionParticipantId);
       if (existing) {
         existing.rows.push(row);
         existing.participantCount += 1;
         continue;
       }
 
-      byZoomName.set(row.zoomName, {
+      byParticipant.set(row.sessionParticipantId, {
+        sessionParticipantId: row.sessionParticipantId,
         zoomName: row.zoomName,
         participantCount: 1,
         rows: [row],
-        match: matchZoomNameToRoster(
-          row.zoomName,
-          rosterPeople,
-          aliasMappings,
-          session.reconciliationDecisions
-        ),
+        match: matchZoomNameToRoster(row.zoomName, rosterPeople, aliasMappings),
       });
     }
 
-    return [...byZoomName.values()].sort((left, right) =>
+    return [...byParticipant.values()].sort((left, right) =>
       left.zoomName.localeCompare(right.zoomName, 'zh-CN')
     );
   });
@@ -109,38 +109,38 @@
     }
   }
 
-  function setSelectedPersonId(zoomName: string, value: number | undefined) {
+  function setSelectedPersonId(participantKey: string, value: number | undefined) {
     selectedPersonIds = {
       ...selectedPersonIds,
-      [zoomName]: value,
+      [participantKey]: value,
     };
   }
 
-  function getSelectedPersonId(zoomName: string, fallback?: number) {
-    return Object.prototype.hasOwnProperty.call(selectedPersonIds, zoomName)
-      ? selectedPersonIds[zoomName]
+  function getSelectedPersonId(participantKey: string, fallback?: number) {
+    return Object.prototype.hasOwnProperty.call(selectedPersonIds, participantKey)
+      ? selectedPersonIds[participantKey]
       : fallback;
   }
 
-  function getSelectedSplitIds(zoomName: string, fallback: number[] = []) {
-    return Object.prototype.hasOwnProperty.call(selectedSplitPersonIds, zoomName)
-      ? selectedSplitPersonIds[zoomName]
+  function getSelectedSplitIds(participantKey: string, fallback: number[] = []) {
+    return Object.prototype.hasOwnProperty.call(selectedSplitPersonIds, participantKey)
+      ? selectedSplitPersonIds[participantKey]
       : fallback;
   }
 
-  function setSplitPersonIds(zoomName: string, values: number[]) {
+  function setSplitPersonIds(participantKey: string, values: number[]) {
     selectedSplitPersonIds = {
       ...selectedSplitPersonIds,
-      [zoomName]: [...new Set(values)],
+      [participantKey]: [...new Set(values)],
     };
   }
 
-  function toggleSplitPersonId(zoomName: string, personId: number, checked: boolean) {
-    const current = getSelectedSplitIds(zoomName);
+  function toggleSplitPersonId(participantKey: string, personId: number, checked: boolean) {
+    const current = getSelectedSplitIds(participantKey);
     const next = checked
       ? [...current, personId]
       : current.filter((value) => value !== personId);
-    setSplitPersonIds(zoomName, next);
+    setSplitPersonIds(participantKey, next);
   }
 
   function readOptionalPersonId(value: string) {
@@ -153,52 +153,52 @@
     return Number.isSafeInteger(personId) && personId > 0 ? personId : undefined;
   }
 
-  function setProvisionalName(zoomName: string, value: string) {
+  function setProvisionalName(participantKey: string, value: string) {
     provisionalNames = {
       ...provisionalNames,
-      [zoomName]: value,
+      [participantKey]: value,
     };
   }
 
-  function clearLocalInputs(zoomName: string) {
+  function clearLocalInputs(participantKey: string) {
     selectedPersonIds = {
       ...selectedPersonIds,
-      [zoomName]: undefined,
+      [participantKey]: undefined,
     };
     selectedSplitPersonIds = {
       ...selectedSplitPersonIds,
-      [zoomName]: [],
+      [participantKey]: [],
     };
     provisionalNames = {
       ...provisionalNames,
-      [zoomName]: '',
+      [participantKey]: '',
     };
   }
 
   function seedInputsFromDecision(decision: ReconciliationDecision) {
     if (decision.personId) {
-      setSelectedPersonId(decision.zoomName, decision.personId);
+      setSelectedPersonId(decision.sessionParticipantId, decision.personId);
     }
     if (decision.splitPersonIds?.length) {
-      setSplitPersonIds(decision.zoomName, decision.splitPersonIds);
+      setSplitPersonIds(decision.sessionParticipantId, decision.splitPersonIds);
     }
     if (decision.canonicalName) {
-      setProvisionalName(decision.zoomName, decision.canonicalName);
+      setProvisionalName(decision.sessionParticipantId, decision.canonicalName);
     }
   }
 
-  async function withPendingZoomName(
-    zoomName: string,
+  async function withPendingParticipant(
+    participantKey: string,
     action: () => Promise<void>,
     successMessage: string
   ) {
-    pendingZoomName = zoomName;
+    pendingParticipantId = participantKey;
     actionMessage = '';
 
     try {
       await action();
       actionMessage = successMessage;
-      clearLocalInputs(zoomName);
+      clearLocalInputs(participantKey);
     } catch (error) {
       console.error(error);
       const errorMsg = `${t('处理失败：', 'Action failed: ')}${
@@ -207,7 +207,7 @@
       actionMessage = errorMsg;
       toast.error(errorMsg);
     } finally {
-      pendingZoomName = null;
+      pendingParticipantId = null;
     }
   }
 </script>
@@ -245,11 +245,11 @@
               {#each item.match.people as person}
                 <button
                   type="button"
-                  disabled={isBusy || pendingZoomName === item.zoomName}
+                  disabled={isBusy || pendingParticipantId === item.sessionParticipantId}
                   onclick={() =>
-                    withPendingZoomName(
-                      item.zoomName,
-                      () => onMatch(item.zoomName, person.personId),
+                    withPendingParticipant(
+                      item.sessionParticipantId,
+                      () => onMatch(item.sessionParticipantId, person.personId),
                       t(
                         `已将 ${item.zoomName} 关联到 ${person.canonicalName}。`,
                         `Linked ${item.zoomName} to ${person.canonicalName}.`
@@ -265,11 +265,11 @@
           {#if rosterPeople.length > 0}
             <div class="manual-match-row">
               <select
-                value={getSelectedPersonId(item.zoomName) ?? ''}
-                disabled={isBusy || pendingZoomName === item.zoomName}
+                value={getSelectedPersonId(item.sessionParticipantId) ?? ''}
+                disabled={isBusy || pendingParticipantId === item.sessionParticipantId}
                 onchange={(event) =>
                   setSelectedPersonId(
-                    item.zoomName,
+                    item.sessionParticipantId,
                     readOptionalPersonId((event.currentTarget as HTMLSelectElement).value)
                   )}
               >
@@ -290,13 +290,17 @@
                 type="button"
                 disabled={
                   isBusy ||
-                  pendingZoomName === item.zoomName ||
-                  getSelectedPersonId(item.zoomName) === undefined
+                  pendingParticipantId === item.sessionParticipantId ||
+                  getSelectedPersonId(item.sessionParticipantId) === undefined
                 }
                 onclick={() =>
-                  withPendingZoomName(
-                    item.zoomName,
-                    () => onMatch(item.zoomName, getSelectedPersonId(item.zoomName)!),
+                  withPendingParticipant(
+                    item.sessionParticipantId,
+                    () =>
+                      onMatch(
+                        item.sessionParticipantId,
+                        getSelectedPersonId(item.sessionParticipantId)!
+                      ),
                     t(
                       `已保存 ${item.zoomName} 的人工匹配结果。`,
                       `Saved the manual match for ${item.zoomName}.`
@@ -315,13 +319,13 @@
                     <input
                       type="checkbox"
                       checked={getSelectedSplitIds(
-                        item.zoomName,
+                        item.sessionParticipantId,
                         item.match.people?.map((person) => person.personId) ?? []
                       ).includes(person.personId)}
-                      disabled={isBusy || pendingZoomName === item.zoomName}
+                      disabled={isBusy || pendingParticipantId === item.sessionParticipantId}
                       onchange={(event) =>
                         toggleSplitPersonId(
-                          item.zoomName,
+                          item.sessionParticipantId,
                           person.personId,
                           (event.currentTarget as HTMLInputElement).checked
                         )}
@@ -339,20 +343,20 @@
                 type="button"
                 disabled={
                   isBusy ||
-                  pendingZoomName === item.zoomName ||
+                  pendingParticipantId === item.sessionParticipantId ||
                   getSelectedSplitIds(
-                    item.zoomName,
+                    item.sessionParticipantId,
                     item.match.people?.map((person) => person.personId) ?? []
                   ).length < 2
                 }
                 onclick={() =>
-                  withPendingZoomName(
-                    item.zoomName,
+                  withPendingParticipant(
+                    item.sessionParticipantId,
                     () =>
                       onSplit(
-                        item.zoomName,
+                        item.sessionParticipantId,
                         getSelectedSplitIds(
-                          item.zoomName,
+                          item.sessionParticipantId,
                           item.match.people?.map((person) => person.personId) ?? []
                         )
                       ),
@@ -371,11 +375,11 @@
             <input
               type="text"
               placeholder={t('新增临时姓名', 'New Provisional Name')}
-              value={provisionalNames[item.zoomName] ?? ''}
-              disabled={isBusy || pendingZoomName === item.zoomName}
+              value={provisionalNames[item.sessionParticipantId] ?? ''}
+              disabled={isBusy || pendingParticipantId === item.sessionParticipantId}
               oninput={(event) =>
                 setProvisionalName(
-                  item.zoomName,
+                  item.sessionParticipantId,
                   (event.currentTarget as HTMLInputElement).value
                 )}
             />
@@ -383,16 +387,16 @@
               type="button"
               disabled={
                 isBusy ||
-                pendingZoomName === item.zoomName ||
-                !(provisionalNames[item.zoomName] ?? '').trim()
+                pendingParticipantId === item.sessionParticipantId ||
+                !(provisionalNames[item.sessionParticipantId] ?? '').trim()
               }
               onclick={() =>
-                withPendingZoomName(
-                  item.zoomName,
+                withPendingParticipant(
+                  item.sessionParticipantId,
                   () =>
                     onCreateProvisional(
-                      item.zoomName,
-                      (provisionalNames[item.zoomName] ?? '').trim()
+                      item.sessionParticipantId,
+                      (provisionalNames[item.sessionParticipantId] ?? '').trim()
                     ),
                   t(
                     `已为 ${item.zoomName} 新增临时人员并完成关联。`,
@@ -404,11 +408,11 @@
             </button>
             <button
               type="button"
-              disabled={isBusy || pendingZoomName === item.zoomName}
+              disabled={isBusy || pendingParticipantId === item.sessionParticipantId}
               onclick={() =>
-                withPendingZoomName(
-                  item.zoomName,
-                  () => onMarkGuest(item.zoomName),
+                withPendingParticipant(
+                  item.sessionParticipantId,
+                  () => onMarkGuest(item.sessionParticipantId),
                   t(`已将 ${item.zoomName} 标记为来宾。`, `Marked ${item.zoomName} as a guest.`)
                 )}
             >
@@ -453,11 +457,11 @@
           {#if rosterPeople.length > 0}
             <div class="manual-match-row">
               <select
-                value={getSelectedPersonId(decision.zoomName, decision.personId) ?? ''}
-                disabled={isBusy || pendingZoomName === decision.zoomName}
+                value={getSelectedPersonId(decision.sessionParticipantId, decision.personId) ?? ''}
+                disabled={isBusy || pendingParticipantId === decision.sessionParticipantId}
                 onchange={(event) =>
                   setSelectedPersonId(
-                    decision.zoomName,
+                    decision.sessionParticipantId,
                     readOptionalPersonId((event.currentTarget as HTMLSelectElement).value)
                   )}
               >
@@ -478,16 +482,16 @@
                 type="button"
                 disabled={
                   isBusy ||
-                  pendingZoomName === decision.zoomName ||
-                  getSelectedPersonId(decision.zoomName, decision.personId) === undefined
+                  pendingParticipantId === decision.sessionParticipantId ||
+                  getSelectedPersonId(decision.sessionParticipantId, decision.personId) === undefined
                 }
                 onclick={() =>
-                  withPendingZoomName(
-                    decision.zoomName,
+                  withPendingParticipant(
+                    decision.sessionParticipantId,
                     () =>
                       onMatch(
-                        decision.zoomName,
-                        getSelectedPersonId(decision.zoomName, decision.personId)!
+                        decision.sessionParticipantId,
+                        getSelectedPersonId(decision.sessionParticipantId, decision.personId)!
                       ),
                     t(
                       `已更新 ${decision.zoomName} 的匹配结果。`,
@@ -507,13 +511,13 @@
                     <input
                       type="checkbox"
                       checked={getSelectedSplitIds(
-                        decision.zoomName,
+                        decision.sessionParticipantId,
                         decision.splitPersonIds ?? []
                       ).includes(person.personId)}
-                      disabled={isBusy || pendingZoomName === decision.zoomName}
+                      disabled={isBusy || pendingParticipantId === decision.sessionParticipantId}
                       onchange={(event) =>
                         toggleSplitPersonId(
-                          decision.zoomName,
+                          decision.sessionParticipantId,
                           person.personId,
                           (event.currentTarget as HTMLInputElement).checked
                         )}
@@ -531,20 +535,20 @@
                 type="button"
                 disabled={
                   isBusy ||
-                  pendingZoomName === decision.zoomName ||
+                  pendingParticipantId === decision.sessionParticipantId ||
                   getSelectedSplitIds(
-                    decision.zoomName,
+                    decision.sessionParticipantId,
                     decision.splitPersonIds ?? []
                   ).length < 2
                 }
                 onclick={() =>
-                  withPendingZoomName(
-                    decision.zoomName,
+                  withPendingParticipant(
+                    decision.sessionParticipantId,
                     () =>
                       onSplit(
-                        decision.zoomName,
+                        decision.sessionParticipantId,
                         getSelectedSplitIds(
-                          decision.zoomName,
+                          decision.sessionParticipantId,
                           decision.splitPersonIds ?? []
                         )
                       ),
@@ -563,11 +567,11 @@
             <input
               type="text"
               placeholder={t('临时姓名', 'Provisional Name')}
-              value={provisionalNames[decision.zoomName] ?? decision.canonicalName ?? ''}
-              disabled={isBusy || pendingZoomName === decision.zoomName}
+              value={provisionalNames[decision.sessionParticipantId] ?? decision.canonicalName ?? ''}
+              disabled={isBusy || pendingParticipantId === decision.sessionParticipantId}
               oninput={(event) =>
                 setProvisionalName(
-                  decision.zoomName,
+                  decision.sessionParticipantId,
                   (event.currentTarget as HTMLInputElement).value
                 )}
             />
@@ -575,17 +579,17 @@
               type="button"
               disabled={
                 isBusy ||
-                pendingZoomName === decision.zoomName ||
-                !(provisionalNames[decision.zoomName] ?? decision.canonicalName ?? '').trim()
+                pendingParticipantId === decision.sessionParticipantId ||
+                !(provisionalNames[decision.sessionParticipantId] ?? decision.canonicalName ?? '').trim()
               }
               onclick={() =>
-                withPendingZoomName(
-                  decision.zoomName,
+                withPendingParticipant(
+                  decision.sessionParticipantId,
                   () =>
                     onCreateProvisional(
-                      decision.zoomName,
+                      decision.sessionParticipantId,
                       (
-                        provisionalNames[decision.zoomName] ??
+                        provisionalNames[decision.sessionParticipantId] ??
                         decision.canonicalName ??
                         ''
                       ).trim()
@@ -600,11 +604,11 @@
             </button>
             <button
               type="button"
-              disabled={isBusy || pendingZoomName === decision.zoomName}
+              disabled={isBusy || pendingParticipantId === decision.sessionParticipantId}
               onclick={() =>
-                withPendingZoomName(
-                  decision.zoomName,
-                  () => onMarkGuest(decision.zoomName),
+                withPendingParticipant(
+                  decision.sessionParticipantId,
+                  () => onMarkGuest(decision.sessionParticipantId),
                   t(
                     `已将 ${decision.zoomName} 更新为来宾。`,
                     `Updated ${decision.zoomName} to a guest decision.`
@@ -615,11 +619,11 @@
             </button>
             <button
               type="button"
-              disabled={isBusy || pendingZoomName === decision.zoomName}
+              disabled={isBusy || pendingParticipantId === decision.sessionParticipantId}
               onclick={() =>
-                withPendingZoomName(
-                  decision.zoomName,
-                  () => onClearDecision(decision.zoomName),
+                withPendingParticipant(
+                  decision.sessionParticipantId,
+                  () => onClearDecision(decision.sessionParticipantId),
                   t(
                     `已清除 ${decision.zoomName} 的本次判定。`,
                     `Cleared the current decision for ${decision.zoomName}.`
@@ -633,7 +637,7 @@
           <div class="quick-actions">
             <button
               type="button"
-              disabled={isBusy || pendingZoomName === decision.zoomName}
+              disabled={isBusy || pendingParticipantId === decision.sessionParticipantId}
               onclick={() => seedInputsFromDecision(decision)}
             >
               {t('载入当前值', 'Load Current Values')}

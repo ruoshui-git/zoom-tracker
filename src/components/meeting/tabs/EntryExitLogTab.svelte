@@ -1,6 +1,6 @@
 <script lang="ts">
   import { DateTime } from 'luxon';
-  import type { SessionEvent } from '../../../lib/models';
+  import type { MeetingEventType, MovementEvent, NameChangeEvent } from '../../../lib/models';
   import { activeSessionQuery } from '../../../lib/repository';
   import { pickText, uiLanguage } from '../../../lib/i18n';
   import { buildPinyin } from '../../../lib/name-utils';
@@ -9,7 +9,8 @@
   const activeSession = activeSessionQuery;
 
   let eventLogSearch = $state('');
-  let eventLogFilter = $state<SessionEvent['type'] | 'all'>('all');
+  let eventLogFilter = $state<MeetingEventType | 'all'>('all');
+  let renameLogSearch = $state('');
 
   function t(zh: string, en: string) {
     return pickText($uiLanguage, zh, en);
@@ -19,8 +20,8 @@
 
   let filteredEvents = $derived.by(() => {
     const normalizedSearch = eventLogSearch.trim().toLowerCase();
-    return (session?.rawEvents ?? [])
-      .filter((event) => {
+    return (session?.movementEvents ?? [])
+      .filter((event: MovementEvent) => {
         if (eventLogFilter !== 'all' && event.type !== eventLogFilter) {
           return false;
         }
@@ -36,10 +37,35 @@
         }
         return true;
       })
-      .sort((left, right) => right.timestamp.localeCompare(left.timestamp));
+      .sort((left: MovementEvent, right: MovementEvent) =>
+        right.timestamp.localeCompare(left.timestamp)
+      );
   });
 
-  function getEventTypeLabel(eventType: SessionEvent['type']) {
+  let filteredRenames = $derived.by(() => {
+    const normalizedSearch = renameLogSearch.trim().toLowerCase();
+    return (session?.nameChangeEvents ?? [])
+      .filter((event: NameChangeEvent) => {
+        if (!normalizedSearch) {
+          return true;
+        }
+        const beforeLower = event.previousScreenName.toLowerCase();
+        const afterLower = event.nextScreenName.toLowerCase();
+        const beforePinyin = buildPinyin(event.previousScreenName).toLowerCase();
+        const afterPinyin = buildPinyin(event.nextScreenName).toLowerCase();
+        return (
+          beforeLower.includes(normalizedSearch) ||
+          afterLower.includes(normalizedSearch) ||
+          beforePinyin.includes(normalizedSearch) ||
+          afterPinyin.includes(normalizedSearch)
+        );
+      })
+      .sort((left: NameChangeEvent, right: NameChangeEvent) =>
+        right.timestamp.localeCompare(left.timestamp)
+      );
+  });
+
+  function getEventTypeLabel(eventType: MeetingEventType) {
     const label = eventTypeLabels[eventType];
     return label ? t(label.zh, label.en) : eventType;
   }
@@ -48,7 +74,7 @@
     return DateTime.fromISO(timestamp).toFormat('HH:mm:ss');
   }
 
-  function getLocationLabel(location: SessionEvent['participant']['location']) {
+  function getLocationLabel(location: MovementEvent['participant']['location']) {
     return location === 'meeting'
       ? t('会议中', 'In Meeting')
       : t('等候室', 'Waiting Room');
@@ -68,7 +94,7 @@
         <p>{t('查看参与者进入、离开和等候室事件。', 'Review join, leave, and waiting room events.')}</p>
       </div>
       <span class="record-count">
-        {session.rawEvents.length} {t('条记录', 'records')}
+        {session.movementEvents.length} {t('条记录', 'records')}
       </span>
     </div>
 
@@ -107,6 +133,48 @@
           {eventLogSearch || eventLogFilter !== 'all'
             ? t('没有符合筛选条件的事件。', 'No matching events.')
             : t('暂无事件记录。', 'No events recorded yet.')}
+        </p>
+      {/if}
+    </div>
+  </section>
+
+  <section class="panel-shell">
+    <div class="panel-header">
+      <div>
+        <h2>{t('改名记录', 'Name Change Log')}</h2>
+        <p>{t('单独记录同一参与者在会议中的 Zoom 名称变化。', 'Track Zoom name changes separately from movement events.')}</p>
+      </div>
+      <span class="record-count">
+        {session.nameChangeEvents.length} {t('条记录', 'records')}
+      </span>
+    </div>
+
+    <div class="event-log-controls">
+      <input
+        type="text"
+        class="search-input"
+        placeholder={t('搜索旧名/新名/拼音...', 'Search old/new name or pinyin...')}
+        bind:value={renameLogSearch}
+      />
+    </div>
+
+    <div class="event-log-list">
+      {#if filteredRenames.length > 0}
+        <ul class="event-list-scrollable">
+          {#each filteredRenames as event}
+            <li class="rename-item">
+              <span class="event-time">{formatEventTime(event.timestamp)}</span>
+              <span class="rename-from">{event.previousScreenName}</span>
+              <span class="rename-arrow">→</span>
+              <span class="rename-to">{event.nextScreenName}</span>
+            </li>
+          {/each}
+        </ul>
+      {:else}
+        <p class="empty-message">
+          {renameLogSearch
+            ? t('没有符合筛选条件的改名记录。', 'No matching rename events.')
+            : t('暂无改名记录。', 'No rename events recorded yet.')}
         </p>
       {/if}
     </div>
@@ -194,9 +262,9 @@
     background: #ffffff;
   }
 
-  .event-item {
+  .event-item,
+  .rename-item {
     display: grid;
-    grid-template-columns: 64px 1fr auto auto;
     gap: 0.5rem;
     align-items: center;
     padding: 0.5rem 0.75rem;
@@ -204,7 +272,16 @@
     font-size: 0.9rem;
   }
 
-  .event-item:last-child {
+  .event-item {
+    grid-template-columns: 64px 1fr auto auto;
+  }
+
+  .rename-item {
+    grid-template-columns: 64px 1fr auto 1fr;
+  }
+
+  .event-item:last-child,
+  .rename-item:last-child {
     border-bottom: none;
   }
 
@@ -213,11 +290,14 @@
     font-family: monospace;
   }
 
-  .event-name {
+  .event-name,
+  .rename-from,
+  .rename-to {
     font-weight: 500;
   }
 
-  .event-type {
+  .event-type,
+  .rename-arrow {
     color: #475467;
   }
 

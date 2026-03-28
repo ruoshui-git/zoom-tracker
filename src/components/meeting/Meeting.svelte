@@ -47,6 +47,7 @@
   };
 
   const ROSTER_REFRESH_DEBOUNCE_MS = 1000;
+  const ROSTER_POLL_INTERVAL_MS = 10000;
   const meetingTabs = [
     {
       href: '/tracker/status',
@@ -79,6 +80,7 @@
   let currentSessionId = $state<number | null>(null);
   let pendingEvents: SessionEvent[] = $state([]);
   let rosterRefreshTimeoutId: ReturnType<typeof setTimeout> | null = null;
+  let rosterPollIntervalId: ReturnType<typeof setInterval> | null = null;
   let raiseHandSequence = $state(0);
 
   const activeSession = activeSessionQuery;
@@ -239,11 +241,58 @@
     });
   }
 
+  function areSameRosterSnapshots(
+    left: ZoomParticipantRecord[],
+    right: ZoomParticipantRecord[]
+  ) {
+    if (left.length !== right.length) {
+      return false;
+    }
+
+    const leftSorted = [...left].sort((a, b) =>
+      a.participantUUID.localeCompare(b.participantUUID)
+    );
+    const rightSorted = [...right].sort((a, b) =>
+      a.participantUUID.localeCompare(b.participantUUID)
+    );
+
+    return leftSorted.every((participant, index) => {
+      const candidate = rightSorted[index];
+      return (
+        participant.participantUUID === candidate.participantUUID &&
+        participant.screenName === candidate.screenName &&
+        participant.role === candidate.role &&
+        participant.location === candidate.location
+      );
+    });
+  }
+
+  async function refreshLatestRosterSnapshot() {
+    if (!currentSessionId) {
+      return;
+    }
+
+    if (pendingEvents.length > 0) {
+      await flushPendingEvents();
+      return;
+    }
+
+    const latestRoster = await getCurrentMeetingParticipants();
+    if (areSameRosterSnapshots(latestRoster, $activeSession?.latestRoster ?? [])) {
+      return;
+    }
+
+    await replaceLatestRoster(currentSessionId, latestRoster);
+  }
+
   function schedulePendingFlush() {
     if (rosterRefreshTimeoutId) {
       clearTimeout(rosterRefreshTimeoutId);
     }
 
+    // Zoom can fire multiple participant/waiting-room callbacks in a burst.
+    // Coalescing them into one roster refresh keeps rename diffs accurate and
+    // avoids recording noisy intermediate snapshots.
     rosterRefreshTimeoutId = setTimeout(() => {
       void flushPendingEvents();
     }, ROSTER_REFRESH_DEBOUNCE_MS);
@@ -479,6 +528,29 @@
     currentSessionId = null;
     hasStartedSession = false;
   }
+
+  $effect(() => {
+    if (!currentSessionId) {
+      if (rosterPollIntervalId) {
+        clearInterval(rosterPollIntervalId);
+        rosterPollIntervalId = null;
+      }
+      return;
+    }
+
+    // Rename-only changes are not always surfaced as dedicated SDK events, so
+    // keep a low-frequency roster poll running during an active session.
+    rosterPollIntervalId = setInterval(() => {
+      void refreshLatestRosterSnapshot();
+    }, ROSTER_POLL_INTERVAL_MS);
+
+    return () => {
+      if (rosterPollIntervalId) {
+        clearInterval(rosterPollIntervalId);
+        rosterPollIntervalId = null;
+      }
+    };
+  });
 
   $effect(() => {
     const maxSequence = Math.max(

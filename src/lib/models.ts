@@ -27,6 +27,12 @@ export type LiveStatus =
   | 'guest'
   | 'unmatched';
 
+export type ParticipantIdentityResolution =
+  | 'new_identity'
+  | 'uuid_direct'
+  | 'name_rejoin'
+  | 'ambiguous';
+
 export interface ZoomParticipantRecord {
   participantUUID: string;
   screenName: string;
@@ -35,14 +41,52 @@ export interface ZoomParticipantRecord {
   location: ParticipantLocation;
 }
 
-export interface SessionEvent {
+export interface MovementEvent {
   id: string;
   timestamp: string;
   type: MeetingEventType;
+  sessionParticipantId?: string;
   participant: ZoomParticipantRecord;
 }
 
+export type SessionEvent = Omit<MovementEvent, 'sessionParticipantId'> & {
+  sessionParticipantId?: string;
+};
+
+export interface RosterObservation {
+  id: string;
+  timestamp: string;
+  participants: ZoomParticipantRecord[];
+}
+
+export interface NameChangeEvent {
+  id: string;
+  timestamp: string;
+  sessionParticipantId: string;
+  participantUUID: string;
+  previousScreenName: string;
+  nextScreenName: string;
+  role: string;
+  location: ParticipantLocation;
+  source: 'roster_observation';
+}
+
+export interface SessionParticipant {
+  sessionParticipantId: string;
+  currentParticipantUUID: string;
+  participantUUIDs: string[];
+  currentScreenName: string;
+  screenNames: string[];
+  role: string;
+  currentLocation?: ParticipantLocation;
+  firstSeenAt: string;
+  lastSeenAt?: string;
+  identityResolution: ParticipantIdentityResolution;
+  hasAmbiguousName: boolean;
+}
+
 export interface SnapshotParticipant extends ZoomParticipantRecord {
+  sessionParticipantId?: string;
   matchedPersonId?: number;
   matchedCanonicalName?: string;
   matchStatus: MatchStatus;
@@ -54,15 +98,14 @@ export interface ManualSnapshot {
   participants: SnapshotParticipant[];
 }
 
-// Raise hand tracking types (separate from ManualSnapshot)
 export interface RaiseHandEntry {
   id: string;
   participantUUID: string;
   screenName: string;
-  timestamp: string;  // SDK timestamp (seconds precision)
+  timestamp: string;
   action: 'raise' | 'lower';
-  sequence: number;  // Monotonic sequence number for stable ordering
-  receivedAt: number;  // JavaScript timestamp (ms precision) when event was received
+  sequence: number;
+  receivedAt: number;
 }
 
 export interface RaiseHandCapture {
@@ -75,7 +118,9 @@ export interface RaiseHandCapture {
 
 export interface ReconciliationDecision {
   id: string;
+  sessionParticipantId: string;
   zoomName: string;
+  zoomNameAtDecision: string;
   action: 'match' | 'guest' | 'provisional' | 'split';
   personId?: number;
   canonicalName?: string;
@@ -87,6 +132,7 @@ export interface ReconciliationDecision {
 
 export interface AttendanceRow {
   entityId: string;
+  sessionParticipantId?: string;
   participantUUID?: string;
   participantUUIDs?: string[];
   zoomName: string;
@@ -124,9 +170,9 @@ export interface MeetingProfile {
   topicKeywords: string[];
   specialParticipants: string[];
   blacklist: string[];
-  groupSortOrder?: string[];  // Optional ordered list of group names/patterns for sorting
+  groupSortOrder?: string[];
   active: boolean;
-  isDefault?: boolean;  // Marks the default profile (cannot be deleted)
+  isDefault?: boolean;
 }
 
 export interface RosterPerson {
@@ -183,7 +229,10 @@ export interface SessionRecord {
   privilegeAcquiredAt: string;
   guessedProfileId?: string;
   selectedProfileId?: string;
-  rawEvents: SessionEvent[];
+  movementEvents: MovementEvent[];
+  sessionParticipants: SessionParticipant[];
+  rosterObservations: RosterObservation[];
+  nameChangeEvents: NameChangeEvent[];
   latestRoster: ZoomParticipantRecord[];
   manualSnapshots: ManualSnapshot[];
   reconciliationDecisions: ReconciliationDecision[];
@@ -192,14 +241,12 @@ export interface SessionRecord {
   raiseHandEntries: RaiseHandEntry[];
   raiseHandCaptures: RaiseHandCapture[];
   lastSubmittedAt?: string;
-  
-  // Session-specific attendance settings (copied from profile at bootstrap, can be customized per session)
   lateThresholdMinutes: number;
   returnWindowMinutes: number;
 }
 
 export interface SessionExportBundle {
-  version: 1;
+  version: 2;
   exportedAt: string;
   session: SessionRecord;
 }

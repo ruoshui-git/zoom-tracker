@@ -29,7 +29,9 @@ export class MySubClassedDexie extends Dexie {
   appMeta!: Table<{ key: string; value: unknown; updatedAt: string }>;
 
   constructor() {
-    super('trackerDatabaseV4');
+    // The session schema was reset for the session-participant rewrite, so a
+    // fresh database name keeps old local archives from being misread.
+    super('trackerDatabaseV5');
     this.version(1).stores({
       sessions:
         '++id, originSessionKey, sessionId, sessionRevision, recordSource, isActive, needsExport, startedAt, endedAt, meetingUUID, meetingId, selectedProfileId',

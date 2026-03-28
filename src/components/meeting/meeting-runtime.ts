@@ -19,12 +19,12 @@ import {
   clearSessionReconciliation,
   createProvisionalPersonAndMatch,
   finalizeSession,
-  markSessionZoomNameAsGuest,
-  matchSessionZoomName,
+  markSessionParticipantAsGuest,
+  matchSessionParticipant,
   replaceLatestRoster,
   setSessionMode,
   setSessionProfile,
-  splitSessionZoomName,
+  splitSessionParticipant,
 } from '../../lib/repository';
 
 type MeetingRuntimeContext = {
@@ -226,54 +226,58 @@ export async function endCurrentSessionAction() {
   toast.success(t('已结束当前会议记录，并标记为待下载。', 'Session ended and marked for export.'));
 }
 
-export async function matchSessionZoomNameAction(
-  zoomName: string,
+export async function matchSessionParticipantAction(
+  sessionParticipantId: string,
   personId: number
 ) {
   const sessionId = requireSessionId();
-  await matchSessionZoomName({
+  await matchSessionParticipant({
     sessionId,
-    zoomName,
+    sessionParticipantId,
     personId,
   });
 }
 
-export async function markSessionZoomNameAsGuestAction(zoomName: string) {
+export async function markSessionParticipantAsGuestAction(
+  sessionParticipantId: string
+) {
   const sessionId = requireSessionId();
-  await markSessionZoomNameAsGuest({
+  await markSessionParticipantAsGuest({
     sessionId,
-    zoomName,
+    sessionParticipantId,
   });
 }
 
 export async function createProvisionalPersonAndMatchAction(
-  zoomName: string,
+  sessionParticipantId: string,
   canonicalName: string
 ) {
   const sessionId = requireSessionId();
   await createProvisionalPersonAndMatch({
     sessionId,
-    zoomName,
+    sessionParticipantId,
     canonicalName,
   });
 }
 
-export async function clearSessionReconciliationAction(zoomName: string) {
+export async function clearSessionReconciliationAction(
+  sessionParticipantId: string
+) {
   const sessionId = requireSessionId();
   await clearSessionReconciliation({
     sessionId,
-    zoomName,
+    sessionParticipantId,
   });
 }
 
-export async function splitSessionZoomNameAction(
-  zoomName: string,
+export async function splitSessionParticipantAction(
+  sessionParticipantId: string,
   personIds: number[]
 ) {
   const sessionId = requireSessionId();
-  await splitSessionZoomName({
+  await splitSessionParticipant({
     sessionId,
-    zoomName,
+    sessionParticipantId,
     personIds,
   });
 }

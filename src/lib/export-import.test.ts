@@ -67,13 +67,18 @@ function makeSessionRecord(overrides: Partial<SessionRecord> = {}): SessionRecor
     privilegeAcquiredAt: '2026-03-26T10:00:00.000Z',
     guessedProfileId: 'default',
     selectedProfileId: 'default',
-    rawEvents: [],
+    movementEvents: [],
+    sessionParticipants: [],
+    rosterObservations: [],
+    nameChangeEvents: [],
     latestRoster: [],
     manualSnapshots: [],
     reconciliationDecisions: [],
     derivedRows: [],
     raiseHandEntries: [],
     raiseHandCaptures: [],
+    lateThresholdMinutes: 10,
+    returnWindowMinutes: 8,
     ...overrides,
   } as SessionRecord;
 }
@@ -223,11 +228,12 @@ describe('Export/Import Roundtrip', () => {
       const session = makeSessionRecord({
         id: 1,
         sessionId: 'session-full',
-        rawEvents: [
+        movementEvents: [
           {
             id: 'event-1',
             timestamp: '2026-03-26T10:00:00.000Z',
             type: 'joinedBefore',
+            sessionParticipantId: 'sp-1',
             participant: {
               participantUUID: 'uuid-1',
               screenName: '张三',
@@ -240,6 +246,7 @@ describe('Export/Import Roundtrip', () => {
             id: 'event-2',
             timestamp: '2026-03-26T10:05:00.000Z',
             type: 'joinedBefore',
+            sessionParticipantId: 'sp-2',
             participant: {
               participantUUID: 'uuid-2',
               screenName: '李四',
@@ -249,6 +256,50 @@ describe('Export/Import Roundtrip', () => {
             },
           },
         ],
+        sessionParticipants: [
+          {
+            sessionParticipantId: 'sp-1',
+            currentParticipantUUID: 'uuid-1',
+            participantUUIDs: ['uuid-1'],
+            currentScreenName: '张三',
+            screenNames: ['张三'],
+            role: 'host',
+            currentLocation: 'meeting',
+            firstSeenAt: '2026-03-26T10:00:00.000Z',
+            lastSeenAt: '2026-03-26T10:10:00.000Z',
+            identityResolution: 'uuid_direct',
+            hasAmbiguousName: false,
+          },
+          {
+            sessionParticipantId: 'sp-2',
+            currentParticipantUUID: 'uuid-2',
+            participantUUIDs: ['uuid-2'],
+            currentScreenName: '李四',
+            screenNames: ['李四'],
+            role: 'participant',
+            currentLocation: 'meeting',
+            firstSeenAt: '2026-03-26T10:05:00.000Z',
+            lastSeenAt: '2026-03-26T10:05:00.000Z',
+            identityResolution: 'uuid_direct',
+            hasAmbiguousName: false,
+          },
+        ],
+        rosterObservations: [
+          {
+            id: 'observation-1',
+            timestamp: '2026-03-26T10:10:00.000Z',
+            participants: [
+              {
+                participantUUID: 'uuid-1',
+                screenName: '张三',
+                screenNamePinyin: 'zhangsan',
+                role: 'host',
+                location: 'meeting',
+              },
+            ],
+          },
+        ],
+        nameChangeEvents: [],
         manualSnapshots: [
           {
             id: 'snapshot-1',
@@ -268,7 +319,9 @@ describe('Export/Import Roundtrip', () => {
         reconciliationDecisions: [
           {
             id: 'decision-1',
+            sessionParticipantId: 'sp-1',
             zoomName: '张三',
+            zoomNameAtDecision: '张三',
             action: 'match',
             personId: 1,
             canonicalName: '张三',
@@ -304,7 +357,10 @@ describe('Export/Import Roundtrip', () => {
       const jsonContent = JSON.stringify([session]);
       const parsed = JSON.parse(jsonContent);
 
-      expect(parsed[0].rawEvents.length).toBe(2);
+      expect(parsed[0].movementEvents.length).toBe(2);
+      expect(parsed[0].sessionParticipants.length).toBe(2);
+      expect(parsed[0].rosterObservations.length).toBe(1);
+      expect(parsed[0].nameChangeEvents.length).toBe(0);
       expect(parsed[0].manualSnapshots.length).toBe(1);
       expect(parsed[0].reconciliationDecisions.length).toBe(1);
       expect(parsed[0].derivedRows.length).toBe(1);

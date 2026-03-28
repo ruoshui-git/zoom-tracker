@@ -28,10 +28,10 @@
     endCurrentSessionAction,
     formatDuplicateAwareZoomName,
     getCurrentProfileForSession,
-    markSessionZoomNameAsGuestAction,
-    matchSessionZoomNameAction,
+    markSessionParticipantAsGuestAction,
+    matchSessionParticipantAction,
     refreshLatestRosterAction,
-    splitSessionZoomNameAction,
+    splitSessionParticipantAction,
   } from '../meeting-runtime';
   import Tooltip from '../../common/Tooltip.svelte';
 
@@ -939,18 +939,18 @@
         rosterPeople={$rosterPeople ?? []}
         aliasMappings={$aliasMappings ?? []}
         {isBusy}
-        onMatch={(zoomName, personId) =>
-          runBusy(() => matchSessionZoomNameAction(zoomName, personId))}
-        onMarkGuest={(zoomName) =>
-          runBusy(() => markSessionZoomNameAsGuestAction(zoomName))}
-        onCreateProvisional={(zoomName, canonicalName) =>
+        onMatch={(sessionParticipantId, personId) =>
+          runBusy(() => matchSessionParticipantAction(sessionParticipantId, personId))}
+        onMarkGuest={(sessionParticipantId) =>
+          runBusy(() => markSessionParticipantAsGuestAction(sessionParticipantId))}
+        onCreateProvisional={(sessionParticipantId, canonicalName) =>
           runBusy(() =>
-            createProvisionalPersonAndMatchAction(zoomName, canonicalName)
+            createProvisionalPersonAndMatchAction(sessionParticipantId, canonicalName)
           )}
-        onClearDecision={(zoomName) =>
-          runBusy(() => clearSessionReconciliationAction(zoomName))}
-        onSplit={(zoomName, personIds) =>
-          runBusy(() => splitSessionZoomNameAction(zoomName, personIds))}
+        onClearDecision={(sessionParticipantId) =>
+          runBusy(() => clearSessionReconciliationAction(sessionParticipantId))}
+        onSplit={(sessionParticipantId, personIds) =>
+          runBusy(() => splitSessionParticipantAction(sessionParticipantId, personIds))}
       />
     </SlideOverPanel>
 

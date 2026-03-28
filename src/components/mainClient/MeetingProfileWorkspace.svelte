@@ -540,7 +540,7 @@
         render: (profile) => `
           <span style="display: flex; align-items: center; gap: 0.5rem;">
             <span>${profile.name}</span>
-            ${profile.isDefault ? '<span class="default-badge">📋 ' + t('默认', 'Default') + '</span>' : ''}
+            ${profile.isDefault ? '<span style="display:inline-flex;align-items:center;gap:0.25rem;padding:0.125rem 0.5rem;background:#fef3c7;border:1px solid #fcd34d;border-radius:9999px;font-size:0.75rem;color:#92400e;font-weight:500;">📋 ' + t('默认', 'Default') + '</span>' : ''}
           </span>
         `,
       },
@@ -1142,20 +1142,6 @@
   .btn-danger:disabled {
     opacity: 0.6;
     cursor: not-allowed;
-  }
-
-  /* svelte-ignore css_unused_selector */
-  .default-badge {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.25rem;
-    padding: 0.125rem 0.5rem;
-    background: #fef3c7;
-    border: 1px solid #fcd34d;
-    border-radius: 9999px;
-    font-size: 0.75rem;
-    color: #92400e;
-    font-weight: 500;
   }
 
   .bulk-warning-message {

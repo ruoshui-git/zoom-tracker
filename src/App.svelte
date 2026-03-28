@@ -10,7 +10,29 @@
   import { userRole } from './stores/zoom';
   import { toast } from './stores/toast';
   import { pickText, uiLanguage } from './lib/i18n';
-  import { ensureDefaultProfile } from './lib/repository';
+  import { db } from './database/db';
+  import {
+    parseSyncMessage,
+    sendAliasMutationResults,
+    sendAliasMutations,
+    sendCleanupEligible,
+    sendConfigSnapshot,
+    sendSessionAcks,
+    sendSessionUpserts,
+    sendSyncHello,
+  } from './lib/dexie-sync';
+  import {
+    applyAliasMutationResults,
+    applyAliasMutationSubmission,
+    applyConfigSnapshot,
+    applySessionAcks,
+    applySessionUpsertsFromMeeting,
+    ensureDefaultProfile,
+    getConfigSnapshot,
+    getPendingAliasMutationMessages,
+    getPendingMeetingSessionsForSync,
+    pruneCleanupEligibleSessions,
+  } from './lib/repository';
   import Meeting from './components/meeting/Meeting.svelte';
   import Install from './components/Install.svelte';
   import Client from './components/mainClient/Client.svelte';
@@ -504,7 +526,6 @@
   // Auto-end active session when heartbeat is lost
   async function autoEndActiveSession() {
     try {
-      const { db } = await import('./database/db');
       const allSessions = await db.sessions.toArray();
       const activeSessions = allSessions.filter((s) => s.isActive);
 
@@ -536,14 +557,6 @@
   }
 
   async function pushOwnedSyncData() {
-    const { sendAliasMutations, sendConfigSnapshot, sendSessionUpserts } =
-      await import('./lib/dexie-sync');
-    const {
-      getConfigSnapshot,
-      getPendingAliasMutationMessages,
-      getPendingMeetingSessionsForSync,
-    } = await import('./lib/repository');
-
     if (isMainClient) {
       await sendConfigSnapshot(await getConfigSnapshot(), 'client');
       return;
@@ -568,22 +581,6 @@
     }
 
     try {
-      const {
-        parseSyncMessage,
-        sendAliasMutationResults,
-        sendCleanupEligible,
-        sendConfigSnapshot,
-        sendSessionAcks,
-      } = await import('./lib/dexie-sync');
-      const {
-        applyAliasMutationResults,
-        applyAliasMutationSubmission,
-        applyConfigSnapshot,
-        applySessionAcks,
-        applySessionUpsertsFromMeeting,
-        getConfigSnapshot,
-        pruneCleanupEligibleSessions,
-      } = await import('./lib/repository');
       const syncMessage = parseSyncMessage(message);
 
       if (!syncMessage) {
@@ -680,7 +677,6 @@
     syncStatus = { state: 'sending' };
 
     try {
-      const { sendSyncHello } = await import('./lib/dexie-sync');
       await sendSyncHello(isMainClient ? 'client' : 'meeting');
       await pushOwnedSyncData();
 

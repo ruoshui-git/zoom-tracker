@@ -14,10 +14,10 @@
     createProvisionalPersonAndMatch,
     deleteSessionById,
     exportSessionArtifacts,
-    markSessionZoomNameAsGuest,
-    matchSessionZoomName,
+    markSessionParticipantAsGuest,
+    matchSessionParticipant,
     rosterPeopleQuery,
-    splitSessionZoomName,
+    splitSessionParticipant,
   } from '../../lib/repository';
   import {
     getLiveStatusLabel,
@@ -68,7 +68,7 @@
 
   let eventCounts = $derived.by(() => {
     const counts = new Map<MeetingEventType, number>();
-    for (const event of session.rawEvents) {
+    for (const event of session.movementEvents) {
       counts.set(event.type, (counts.get(event.type) ?? 0) + 1);
     }
     return counts;
@@ -85,7 +85,7 @@
     guests: session.derivedRows.filter((row) => row.matchStatus === 'guest').length,
     snapshots: session.manualSnapshots.length,
     decisions: session.reconciliationDecisions.length,
-    events: session.rawEvents.length,
+    events: session.movementEvents.length,
   }));
 
   let startTime = $derived(DateTime.fromISO(session.startedAt));
@@ -273,49 +273,52 @@
     }
   }
 
-  async function applyManualMatch(zoomName: string, personId: number) {
+  async function applyManualMatch(sessionParticipantId: string, personId: number) {
     await runArchiveAction(() =>
-      matchSessionZoomName({
+      matchSessionParticipant({
         sessionId: requireSessionId(),
-        zoomName,
+        sessionParticipantId,
         personId,
       })
     );
   }
 
-  async function markAsGuest(zoomName: string) {
+  async function markAsGuest(sessionParticipantId: string) {
     await runArchiveAction(() =>
-      markSessionZoomNameAsGuest({
+      markSessionParticipantAsGuest({
         sessionId: requireSessionId(),
-        zoomName,
+        sessionParticipantId,
       })
     );
   }
 
-  async function createProvisionalPerson(zoomName: string, canonicalName: string) {
+  async function createProvisionalPerson(
+    sessionParticipantId: string,
+    canonicalName: string
+  ) {
     await runArchiveAction(() =>
       createProvisionalPersonAndMatch({
         sessionId: requireSessionId(),
-        zoomName,
+        sessionParticipantId,
         canonicalName,
       })
     );
   }
 
-  async function clearDecision(zoomName: string) {
+  async function clearDecision(sessionParticipantId: string) {
     await runArchiveAction(() =>
       clearSessionReconciliation({
         sessionId: requireSessionId(),
-        zoomName,
+        sessionParticipantId,
       })
     );
   }
 
-  async function splitDecision(zoomName: string, personIds: number[]) {
+  async function splitDecision(sessionParticipantId: string, personIds: number[]) {
     await runArchiveAction(() =>
-      splitSessionZoomName({
+      splitSessionParticipant({
         sessionId: requireSessionId(),
-        zoomName,
+        sessionParticipantId,
         personIds,
       })
     );
@@ -440,10 +443,10 @@
   <section class="subpanel">
     <div class="subpanel-header">
       <h3>{t('进出统计', 'Entry/Exit Statistics')}</h3>
-      <span>{session.rawEvents.length} {t('条', 'items')}</span>
+      <span>{session.movementEvents.length} {t('条', 'items')}</span>
     </div>
 
-    {#if session.rawEvents.length > 0}
+    {#if session.movementEvents.length > 0}
         <div class="summary-grid compact">
           {#each Object.entries(eventTypeLabels) as [eventType, label]}
             <div class="summary-card">
@@ -456,7 +459,7 @@
       <details class="detail-box">
         <summary>{t('查看全部记录', 'View All Records')}</summary>
         <ul class="event-list">
-          {#each [...session.rawEvents].slice(-20).reverse() as event}
+          {#each [...session.movementEvents].slice(-20).reverse() as event}
             <li>
               <strong>{event.participant.screenName}</strong>
               <span>{getEventTypeLabel(event.type)} · {DateTime.fromISO(event.timestamp).toFormat('yyyy-LL-dd HH:mm:ss')}</span>
@@ -466,6 +469,29 @@
       </details>
     {:else}
       <p>{t('此次会议没有进出记录。', 'There are no entry/exit records in this meeting.')}</p>
+    {/if}
+  </section>
+
+  <section class="subpanel">
+    <div class="subpanel-header">
+      <h3>{t('改名记录', 'Name Change History')}</h3>
+      <span>{session.nameChangeEvents.length} {t('条', 'items')}</span>
+    </div>
+
+    {#if session.nameChangeEvents.length > 0}
+      <details class="detail-box">
+        <summary>{t('查看全部改名记录', 'View All Name Changes')}</summary>
+        <ul class="event-list">
+          {#each [...session.nameChangeEvents].slice(-20).reverse() as event}
+            <li>
+              <strong>{event.previousScreenName} → {event.nextScreenName}</strong>
+              <span>{DateTime.fromISO(event.timestamp).toFormat('yyyy-LL-dd HH:mm:ss')}</span>
+            </li>
+          {/each}
+        </ul>
+      </details>
+    {:else}
+      <p>{t('此次会议没有改名记录。', 'There are no name change records in this meeting.')}</p>
     {/if}
   </section>
 
