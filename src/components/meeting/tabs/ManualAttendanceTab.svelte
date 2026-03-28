@@ -31,7 +31,7 @@
   function formatSnapshotParticipant(participant: SnapshotParticipant) {
     return (
       participant.screenName +
-      (participant.matchedCanonicalName !== participant.screenName
+      (participant.matchedCanonicalName && participant.matchedCanonicalName !== participant.screenName
         ? ` (${participant.matchedCanonicalName})`
         : '')
     );
