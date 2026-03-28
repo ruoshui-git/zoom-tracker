@@ -25,7 +25,8 @@
   );
 
   let pendingReviewCount = $derived(
-    ($reviewItems ?? []).filter((item) => item.status === 'pending_review').length
+    ($reviewItems ?? []).filter((item) => item.status === 'pending_review')
+      .length
   );
 
   function t(zh: string, en: string) {
@@ -90,7 +91,6 @@
         <span>{t('名称匹配', 'Matching')}: {$aliasMappings?.length ?? 0}</span>
       </div>
     </a>
-
     <a href="/client/settings" class="home-card" use:link>
       <div class="card-topline">
         <span class="card-label">{t('其他设置', 'Other Settings')}</span>
@@ -104,6 +104,24 @@
       </p>
     </a>
   </div>
+
+  <a href="/client/design-system" class="home-card" use:link>
+    <div class="card-topline">
+      <span class="card-label">{t('设计系统', 'Design System')}</span>
+      <span class="card-count">3</span>
+    </div>
+    <p>
+      {t(
+        '比较 Grok、Qwen 和 Trinity 的设计系统演示。',
+        'Compare design system demos from Grok, Qwen, and Trinity.'
+      )}
+    </p>
+    <div class="card-meta">
+      <span>Grok</span>
+      <span>Qwen</span>
+      <span>Trinity</span>
+    </div>
+  </a>
 
   {#if pendingReviewCount > 0}
     <a href="/client/config/sync-review" class="review-alert" use:link>
@@ -265,12 +283,12 @@
     text-decoration: none;
   }
 
-.active-meeting-strip strong {
-  font-weight: 600;
-  color: #1f2937;
-}
+  .active-meeting-strip strong {
+    font-weight: 600;
+    color: #1f2937;
+  }
 
-.active-meeting-strip span {
-  color: #475467;
-}
+  .active-meeting-strip span {
+    color: #475467;
+  }
 </style>

@@ -34,3 +34,26 @@ export const CONFIG_TABS: ClientSectionTab[] = [
     labelEn: 'Sync Review',
   },
 ];
+
+export const DESIGN_DEMO_TABS: ClientSectionTab[] = [
+  {
+    href: '/client/design-system/grok',
+    labelZh: 'Grok',
+    labelEn: 'Grok',
+  },
+  {
+    href: '/client/design-system/qwen',
+    labelZh: 'Qwen',
+    labelEn: 'Qwen',
+  },
+  {
+    href: '/client/design-system/trinity',
+    labelZh: 'Trinity',
+    labelEn: 'Trinity',
+  },
+  {
+    href: '/client/design-system/mimo',
+    labelZh: 'Mimo',
+    labelEn: 'Mimo',
+  },
+];
