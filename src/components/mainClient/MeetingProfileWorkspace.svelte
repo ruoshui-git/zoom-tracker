@@ -18,6 +18,7 @@
     importMeetingProfilesText,
     exportProfilesJson,
     exportSelectedProfilesJson,
+    resetDefaultProfile,
   } from '../../lib/repository';
 
   const meetingProfiles = meetingProfilesQuery;
@@ -199,6 +200,27 @@
     }
   }
 
+  async function handleResetToFactoryDefaults() {
+    if (!confirm(t('确定要重置默认配置吗？此操作无法撤销。', 'Are you sure you want to reset the default profile? This cannot be undone.'))) {
+      return;
+    }
+    
+    isBusy = true;
+    try {
+      await resetDefaultProfile();
+      toast.success(t('默认配置已重置为出厂设置。', 'Default profile reset to factory defaults.'));
+      // Refresh the editor with the reset values
+      if (editingProfile?.id === 'default-all') {
+        startEditing(editingProfile);
+      }
+    } catch (error) {
+      console.error(error);
+      toast.error(`${t('重置失败：', 'Reset failed: ')}${error instanceof Error ? error.message : String(error)}`);
+    } finally {
+      isBusy = false;
+    }
+  }
+
   function isSelected(id?: string) {
     return typeof id === 'string' && selectedProfileIds.includes(id);
   }
@@ -283,11 +305,19 @@
     statusMessage = '';
 
     try {
-      const deletedCount = await deleteMeetingProfiles(selectedProfileIds);
-      statusMessage = t(
-        `已删除 ${deletedCount} 个会议配置。`,
-        `Deleted ${deletedCount} meeting profile(s).`
-      );
+      // Filter out default profile (cannot be deleted)
+      const idsToDelete = selectedProfileIds.filter(id => id !== 'default-all');
+      
+      if (idsToDelete.length === 0) {
+        statusMessage = t('无法删除默认配置。', 'Cannot delete default profile.');
+      } else {
+        const deletedCount = await deleteMeetingProfiles(idsToDelete);
+        statusMessage = t(
+          `已删除 ${deletedCount} 个会议配置。`,
+          `Deleted ${deletedCount} meeting profile(s).`
+        );
+      }
+      
       if (
         editingProfile !== null &&
         selectedProfileIds.includes(editingProfile.id)
@@ -507,7 +537,12 @@
       {
         key: 'name',
         title: t('名称', 'Name'),
-        render: (profile) => profile.name,
+        render: (profile) => `
+          <span style="display: flex; align-items: center; gap: 0.5rem;">
+            <span>${profile.name}</span>
+            ${profile.isDefault ? '<span class="default-badge">📋 ' + t('默认', 'Default') + '</span>' : ''}
+          </span>
+        `,
       },
       {
         key: 'description',
@@ -684,6 +719,17 @@
         </label>
       </div>
     </div>
+
+    {#if editingProfile?.id === 'default-all'}
+      <div class="default-profile-warning">
+        <p class="warning-text">
+          ⚠️ {t('修改默认配置会影响所有新会议', 'Modifying default affects all new meetings')}
+        </p>
+        <button type="button" class="btn-danger" onclick={handleResetToFactoryDefaults} disabled={isBusy}>
+          🔄 {t('重置为出厂默认', 'Reset to Factory Defaults')}
+        </button>
+      </div>
+    {/if}
 
     <div class="form-actions">
       <button
@@ -884,6 +930,12 @@
   onCancel={cancelBulkDelete}
 />
 
+{#if isBulkEditMode && selectedProfileIds.includes('default-all')}
+  <p class="bulk-warning-message">
+    ⚠️ {t('选中了默认配置，无法删除。', 'Default profile is selected and cannot be deleted.')}
+  </p>
+{/if}
+
 <style>
 
   .button-row {
@@ -1054,5 +1106,62 @@
     display: flex;
     flex-direction: column;
     gap: 1.5rem;
+  }
+
+  .default-profile-warning {
+    background: #fff4f4;
+    border: 1px solid #f3b2a8;
+    padding: 1rem;
+    border-radius: 8px;
+    margin: 1rem 0;
+  }
+
+  .default-profile-warning .warning-text {
+    color: #b42318;
+    font-size: 0.875rem;
+    margin: 0 0 0.75rem 0;
+  }
+
+  .btn-danger {
+    padding: 0.5rem 1rem;
+    border-radius: 6px;
+    border: 1px solid #b42318;
+    background: #ffffff;
+    color: #b42318;
+    font-size: 0.875rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s ease;
+  }
+
+  .btn-danger:hover:not(:disabled) {
+    background: #b42318;
+    color: #ffffff;
+  }
+
+  .btn-danger:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+
+  /* svelte-ignore css_unused_selector */
+  .default-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.125rem 0.5rem;
+    background: #fef3c7;
+    border: 1px solid #fcd34d;
+    border-radius: 9999px;
+    font-size: 0.75rem;
+    color: #92400e;
+    font-weight: 500;
+  }
+
+  .bulk-warning-message {
+    color: #b42318;
+    font-size: 0.875rem;
+    padding: 0.5rem 0;
+    margin: 0;
   }
 </style>

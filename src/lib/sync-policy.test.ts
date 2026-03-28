@@ -57,6 +57,8 @@ function makeSession(overrides: Partial<SessionRecord> = {}): SessionRecord {
     derivedRows: [],
     raiseHandEntries: [],
     raiseHandCaptures: [],
+    lateThresholdMinutes: 10,
+    returnWindowMinutes: 8,
     ...overrides,
   };
 }

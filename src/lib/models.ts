@@ -126,6 +126,7 @@ export interface MeetingProfile {
   blacklist: string[];
   groupSortOrder?: string[];  // Optional ordered list of group names/patterns for sorting
   active: boolean;
+  isDefault?: boolean;  // Marks the default profile (cannot be deleted)
 }
 
 export interface RosterPerson {
@@ -191,6 +192,10 @@ export interface SessionRecord {
   raiseHandEntries: RaiseHandEntry[];
   raiseHandCaptures: RaiseHandCapture[];
   lastSubmittedAt?: string;
+  
+  // Session-specific attendance settings (copied from profile at bootstrap, can be customized per session)
+  lateThresholdMinutes: number;
+  returnWindowMinutes: number;
 }
 
 export interface SessionExportBundle {
@@ -294,10 +299,10 @@ export interface ConfigDirtyState {
 export const DEFAULT_RETURN_WINDOW_MINUTES = 8;
 export const DEFAULT_LATE_AFTER_MINUTES = 10;
 
-export const DEFAULT_PROFILE: MeetingProfile = {
+export const FACTORY_DEFAULT_PROFILE: MeetingProfile = {
   id: 'default-all',
-  name: '全部人员',
-  description: '未选择专用会议配置时的默认设置',
+  name: 'Default Meeting Profile/默认会议设置',
+  description: '系统默认配置',
   includedSubgroups: [],
   lateAfterMinutes: DEFAULT_LATE_AFTER_MINUTES,
   returnWindowMinutes: DEFAULT_RETURN_WINDOW_MINUTES,
@@ -307,6 +312,7 @@ export const DEFAULT_PROFILE: MeetingProfile = {
   blacklist: [],
   groupSortOrder: [],
   active: true,
+  isDefault: true,
 };
 
 export const DIRTY_STATE_DEFAULT: ConfigDirtyState = {

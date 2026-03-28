@@ -22,7 +22,9 @@ import {
   type AliasMutationMessage,
   type AliasMutationOutboxItem,
   type AliasMutationReviewItem,
-  DEFAULT_PROFILE,
+  FACTORY_DEFAULT_PROFILE,
+  DEFAULT_LATE_AFTER_MINUTES,
+  DEFAULT_RETURN_WINDOW_MINUTES,
   DIRTY_STATE_DEFAULT,
   type AliasMapping,
   type ConfigDirtyState,
@@ -630,11 +632,11 @@ export async function importMeetingProfilesText(rawText: string) {
   const profiles = parsedProfiles.length
     ? sanitizeMeetingProfilesForFeatureGate(
         parsedProfiles.map((profile) => ({
-          ...DEFAULT_PROFILE,
+          ...FACTORY_DEFAULT_PROFILE,
           ...profile,
         }))
       )
-    : [DEFAULT_PROFILE];
+    : [FACTORY_DEFAULT_PROFILE];
 
   await db.meetingProfiles.clear();
   await db.meetingProfiles.bulkPut(profiles);
@@ -1024,6 +1026,54 @@ export async function deleteAliasMappingEntries(ids: number[]) {
   return uniqueIds.length;
 }
 
+/**
+ * Ensures the default profile exists in the database.
+ * Called on app startup to recover from accidental deletion.
+ */
+export async function ensureDefaultProfile() {
+  const defaultProfile = await db.meetingProfiles.get('default-all');
+  
+  if (!defaultProfile) {
+    await db.meetingProfiles.add(FACTORY_DEFAULT_PROFILE);
+  }
+}
+
+/**
+ * Resets the default profile to factory defaults.
+ */
+export async function resetDefaultProfile() {
+  const profile = FACTORY_DEFAULT_PROFILE;
+  await db.meetingProfiles.put({
+    id: profile.id,
+    name: profile.name,
+    description: profile.description,
+    includedSubgroups: profile.includedSubgroups,
+    lateAfterMinutes: profile.lateAfterMinutes,
+    returnWindowMinutes: profile.returnWindowMinutes,
+    meetingIds: profile.meetingIds,
+    topicKeywords: profile.topicKeywords,
+    specialParticipants: profile.specialParticipants,
+    blacklist: profile.blacklist,
+    groupSortOrder: profile.groupSortOrder,
+    active: profile.active,
+    isDefault: profile.isDefault,
+  });
+  await setDirtyState({ profiles: true });
+  await bumpConfigVersion();
+}
+
+/**
+ * Gets the default profile from the database.
+ * Throws an error if default profile is missing (should be auto-recovered by ensureDefaultProfile).
+ */
+export async function getDefaultProfile(): Promise<MeetingProfile> {
+  const defaultProfile = await db.meetingProfiles.get('default-all');
+  if (!defaultProfile) {
+    throw new Error('Default profile missing from database. This should not happen.');
+  }
+  return defaultProfile;
+}
+
 export async function saveMeetingProfileEntry(args: {
   id?: string;
   name: string;
@@ -1038,6 +1088,15 @@ export async function saveMeetingProfileEntry(args: {
   groupSortOrder?: string[];
   active: boolean;
 }) {
+  // Prevent ID and name changes for default profile
+  if (args.id === 'default-all') {
+    const existing = await db.meetingProfiles.get('default-all');
+    if (existing) {
+      // Preserve name for default profile
+      args.name = existing.name;
+    }
+  }
+  
   await db.meetingProfiles.put(
     sanitizeMeetingProfileForFeatureGate({
       id: args.id || `profile-${Date.now()}`,
@@ -1052,6 +1111,7 @@ export async function saveMeetingProfileEntry(args: {
       blacklist: args.blacklist,
       groupSortOrder: args.groupSortOrder,
       active: args.active,
+      isDefault: args.id === 'default-all',
     })
   );
 
@@ -1060,6 +1120,9 @@ export async function saveMeetingProfileEntry(args: {
 }
 
 export async function deleteMeetingProfile(id: string) {
+  if (id === 'default-all') {
+    throw new Error('Cannot delete default profile');
+  }
   await db.meetingProfiles.delete(id);
   await setDirtyState({ profiles: true });
   await bumpConfigVersion();
@@ -1203,7 +1266,7 @@ async function buildDerivedRows(session: SessionRecord): Promise<AttendanceRow[]
     session,
     allRoster,
     aliasMappings,
-    profiles.length > 0 ? profiles : [DEFAULT_PROFILE]
+    profiles.length > 0 ? profiles : [FACTORY_DEFAULT_PROFILE]
   );
 }
 
@@ -1523,6 +1586,8 @@ export async function ensureActiveSession(args: {
     derivedRows: [],
     raiseHandEntries: [],
     raiseHandCaptures: [],
+    lateThresholdMinutes: DEFAULT_LATE_AFTER_MINUTES,
+    returnWindowMinutes: DEFAULT_RETURN_WINDOW_MINUTES,
   };
 
   const sessionId = await db.sessions.add(session);
@@ -1559,6 +1624,22 @@ export async function startNewSession(args: {
     args.meetingTopic,
     profiles
   );
+  
+  // Get the profile object - prefer guessed profile, fallback to DB default
+  let guessedProfileObj = profiles.find(p => p.id === guessedProfile.profileId);
+  
+  // If no profile matched, get the default from DB (should always exist due to ensureDefaultProfile)
+  if (!guessedProfileObj) {
+    try {
+      guessedProfileObj = await getDefaultProfile();
+    } catch (error) {
+      // Default profile missing - recover it
+      console.error('[startNewSession] Default profile missing, recovering...', error);
+      await ensureDefaultProfile();
+      guessedProfileObj = await getDefaultProfile();
+    }
+  }
+  
   const now = new Date().toISOString();
 
   const session: SessionRecord = {
@@ -1574,8 +1655,8 @@ export async function startNewSession(args: {
     meetingId: args.meetingId,
     meetingTopic: args.meetingTopic,
     privilegeAcquiredAt: now,
-    guessedProfileId: guessedProfile.profileId,
-    selectedProfileId: guessedProfile.profileId,
+    guessedProfileId: guessedProfileObj.id,
+    selectedProfileId: guessedProfileObj.id,
     rawEvents: [],
     latestRoster: [],
     manualSnapshots: [],
@@ -1583,6 +1664,9 @@ export async function startNewSession(args: {
     derivedRows: [],
     raiseHandEntries: [],
     raiseHandCaptures: [],
+    // Copy attendance settings from profile (always from DB, never factory defaults)
+    lateThresholdMinutes: guessedProfileObj.lateAfterMinutes,
+    returnWindowMinutes: guessedProfileObj.returnWindowMinutes,
   };
 
   const sessionId = await db.sessions.add(session);
@@ -1674,6 +1758,8 @@ export async function appendSessionEvents(args: {
     raiseHandEntries: session.raiseHandEntries,
     raiseHandCaptures: session.raiseHandCaptures,
     lastSubmittedAt: session.lastSubmittedAt,
+    lateThresholdMinutes: session.lateThresholdMinutes,
+    returnWindowMinutes: session.returnWindowMinutes,
   };
 
   const derivedRows = await buildDerivedRows(plainSession);
@@ -1726,6 +1812,8 @@ export async function replaceLatestRoster(
     raiseHandEntries: session.raiseHandEntries,
     raiseHandCaptures: session.raiseHandCaptures,
     lastSubmittedAt: session.lastSubmittedAt,
+    lateThresholdMinutes: session.lateThresholdMinutes,
+    returnWindowMinutes: session.returnWindowMinutes,
   };
 
   const derivedRows = await buildDerivedRows(plainSession);
@@ -1796,6 +1884,8 @@ export async function captureManualSnapshot(
     raiseHandEntries: session.raiseHandEntries,
     raiseHandCaptures: session.raiseHandCaptures,
     lastSubmittedAt: session.lastSubmittedAt,
+    lateThresholdMinutes: session.lateThresholdMinutes,
+    returnWindowMinutes: session.returnWindowMinutes,
   };
 
   const derivedRows = await buildDerivedRows(plainSession);
@@ -1910,8 +2000,52 @@ export async function setSessionProfile(sessionId: number, profileId?: string) {
     throw new Error('Session not found.');
   }
 
+  const oldProfileId = session.selectedProfileId;
   session.selectedProfileId = profileId;
+
+  // If profile changed, update settings from the new profile
+  if (profileId && profileId !== oldProfileId) {
+    const profile = await db.meetingProfiles.get(profileId);
+    if (profile) {
+      session.lateThresholdMinutes = profile.lateAfterMinutes;
+      session.returnWindowMinutes = profile.returnWindowMinutes;
+    }
+  }
+
   return saveSession(session);
+}
+
+/**
+ * Updates session-specific attendance settings.
+ */
+export async function updateSessionSettings(
+  sessionId: number,
+  updates: {
+    lateThresholdMinutes?: number;
+    returnWindowMinutes?: number;
+    selectedProfileId?: string;
+  }
+) {
+  const session = await db.sessions.get(sessionId);
+  if (!session) {
+    throw new Error('Session not found');
+  }
+
+  if (updates.selectedProfileId !== undefined) {
+    session.selectedProfileId = updates.selectedProfileId || undefined;
+  }
+  if (updates.lateThresholdMinutes !== undefined) {
+    session.lateThresholdMinutes = updates.lateThresholdMinutes;
+  }
+  if (updates.returnWindowMinutes !== undefined) {
+    session.returnWindowMinutes = updates.returnWindowMinutes;
+  }
+
+  // Mark for re-export if session changed
+  session.needsExport = true;
+  session.sessionRevision += 1;
+
+  await db.sessions.put(session);
 }
 
 export async function matchSessionZoomName(args: {
@@ -2375,6 +2509,8 @@ export async function importSessionBundles(files: File[]) {
           needsExport: false,
           raiseHandEntries: session.raiseHandEntries || [],
           raiseHandCaptures: session.raiseHandCaptures || [],
+          lateThresholdMinutes: session.lateThresholdMinutes ?? DEFAULT_LATE_AFTER_MINUTES,
+          returnWindowMinutes: session.returnWindowMinutes ?? DEFAULT_RETURN_WINDOW_MINUTES,
         };
 
         const existing = await db.sessions

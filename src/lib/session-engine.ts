@@ -13,7 +13,6 @@ import type {
   ZoomParticipantRecord,
 } from './models';
 import {
-  DEFAULT_PROFILE,
   DEFAULT_RETURN_WINDOW_MINUTES,
   type LiveStatus,
 } from './models';
@@ -27,8 +26,8 @@ export interface NameMatchResult {
 
 interface ObservedState {
   zoomName: string;
-  participantUUID: string;
-  participantUUIDs: string[];
+  participantUUID: string;  // Current UUID (updated on rejoin)
+  participantUUIDs: string[];  // All UUIDs seen for this participant
   role: string;
   currentLocation?: ZoomParticipantRecord['location'];
   isPresent: boolean;
@@ -161,8 +160,8 @@ export function annotateSnapshotParticipants(
 export function getProfileById(
   profiles: MeetingProfile[],
   profileId?: string
-): MeetingProfile {
-  return profiles.find((profile) => profile.id === profileId) ?? DEFAULT_PROFILE;
+): MeetingProfile | undefined {
+  return profiles.find((profile) => profile.id === profileId);
 }
 
 export function guessMeetingProfile(
@@ -195,7 +194,25 @@ export function guessMeetingProfile(
   if (topicMatch) {
     return {
       profileId: topicMatch.id,
-      reason: `根据会议标题“${meetingTopic}”自动匹配`,
+      reason: `根据会议标题"${meetingTopic}"自动匹配`,
+    };
+  }
+
+  // No specific match found - return default profile from DB
+  const defaultProfile = profiles.find(p => p.isDefault);
+  if (defaultProfile) {
+    return {
+      profileId: defaultProfile.id,
+      reason: `使用默认配置`,
+    };
+  }
+
+  // Fallback: return first active profile
+  const firstActive = profiles.find(p => p.active);
+  if (firstActive) {
+    return {
+      profileId: firstActive.id,
+      reason: `使用第一个可用配置`,
     };
   }
 
@@ -249,44 +266,72 @@ function applyJoinLikeEvent(
   state.role = event.participant.role;
   state.currentLocation = event.participant.location;
 
+  console.log(`[session-engine] applyJoinLikeEvent for ${state.zoomName}:`, {
+    eventType: event.type,
+    timestamp: event.timestamp,
+    firstJoinAtBefore: state.firstJoinAt,
+    isPresentBefore: state.isPresent,
+    lastLeaveAtBefore: state.lastLeaveAt,
+  });
+
   if (!state.firstJoinAt) {
     state.firstJoinAt = event.timestamp;
+    console.log(`[session-engine] Setting firstJoinAt to ${event.timestamp}`);
   }
 
   if (!state.isPresent && state.lastLeaveAt) {
     const absenceMs =
       DateTime.fromISO(event.timestamp).toMillis() -
       DateTime.fromISO(state.lastLeaveAt).toMillis();
+    const absenceMinutes = absenceMs / 60000;
+    console.log(`[session-engine] Absence duration: ${absenceMinutes.toFixed(2)} min, returnWindow: ${returnWindowMinutes} min`);
     if (absenceMs > returnWindowMinutes * 60 * 1000) {
       state.returnedAfterLongAbsence = true;
+      console.log(`[session-engine] Marked as returnedAfterLongAbsence (absence ${absenceMinutes.toFixed(2)} > ${returnWindowMinutes} min)`);
+    } else {
+      console.log(`[session-engine] Short absence - NOT marking as returnedAfterLongAbsence`);
     }
   }
 
   if (!state.isPresent) {
     state.currentPresenceStartedAt = event.timestamp;
+    console.log(`[session-engine] Setting currentPresenceStartedAt to ${event.timestamp}`);
   }
 
   state.isPresent = true;
   state.lastSeenAt = event.timestamp;
+  console.log(`[session-engine] After join: isPresent=${state.isPresent}, lastSeenAt=${state.lastSeenAt}, returnedAfterLongAbsence=${state.returnedAfterLongAbsence}`);
 }
 
 function applyLeaveLikeEvent(state: ObservedState, event: SessionEvent) {
+  console.log(`[session-engine] applyLeaveLikeEvent for ${state.zoomName}:`, {
+    eventType: event.type,
+    timestamp: event.timestamp,
+    isPresentBefore: state.isPresent,
+    firstJoinAt: state.firstJoinAt,
+    lastSeenAt: state.lastSeenAt,
+    currentPresenceStartedAt: state.currentPresenceStartedAt,
+  });
+
   state.zoomName = event.participant.screenName;
   state.participantUUID = event.participant.participantUUID;
   state.role = event.participant.role;
   state.lastSeenAt = event.timestamp;
 
   if (state.isPresent && state.currentPresenceStartedAt) {
-    state.totalPresenceMs +=
+    const presenceMs =
       DateTime.fromISO(event.timestamp).toMillis() -
       DateTime.fromISO(state.currentPresenceStartedAt).toMillis();
+    state.totalPresenceMs += presenceMs;
     state.absenceCount += 1;
+    console.log(`[session-engine] Added ${Math.round(presenceMs/1000)}s presence, total now ${Math.round(state.totalPresenceMs/60000)}min, absenceCount=${state.absenceCount}`);
   }
 
   state.isPresent = false;
   state.currentLocation = undefined;
   state.currentPresenceStartedAt = undefined;
   state.lastLeaveAt = event.timestamp;
+  console.log(`[session-engine] After leave: isPresent=${state.isPresent}, lastLeaveAt=${state.lastLeaveAt}, firstJoinAt preserved=${state.firstJoinAt}`);
 }
 
 function buildObservedStates(
@@ -334,41 +379,103 @@ function buildObservedStates(
 function reconcileStatesWithSnapshot(
   states: Map<string, ObservedState>,
   currentParticipants: ZoomParticipantRecord[],
-  returnWindowMinutes: number
+  returnWindowMinutes: number,
+  mode: SessionMode
 ) {
   const now = new Date().toISOString();
   const currentByUUID = new Map(
     currentParticipants.map(p => [p.participantUUID, p])
   );
-  
+
+  console.log('[session-engine] reconcileStatesWithSnapshot called');
+  console.log('[session-engine] mode:', mode);
+  console.log('[session-engine] currentParticipants count:', currentParticipants.length);
+  console.log('[session-engine] currentParticipants:', currentParticipants.map(p => ({
+    screenName: p.screenName,
+    participantUUID: p.participantUUID,
+    location: p.location,
+  })));
+  console.log('[session-engine] existing states count:', states.size);
+  console.log('[session-engine] existing state keys:', Array.from(states.keys()));
+
   // Update states for participants currently in meeting/waiting room
   for (const [uuid, participant] of currentByUUID.entries()) {
-    let state = states.get(uuid);
+    console.log('[session-engine] Processing participant:', {
+      screenName: participant.screenName,
+      uuid: uuid,
+      location: participant.location,
+    });
     
+    let state = states.get(uuid);
+    console.log('[session-engine] Initial state lookup by UUID:', uuid, '->', state ? 'FOUND' : 'NOT FOUND');
+
+    // Generic mode: also search by name for rejoin with new UUID
+    if (!state && mode === 'generic') {
+      const normalizedName = normalizeName(participant.screenName);
+      console.log('[session-engine] Generic mode - searching by normalized name:', normalizedName);
+      
+      // Search for a state that was previously present (not a new participant)
+      state = Array.from(states.values()).find(
+        s => normalizeName(s.zoomName) === normalizedName && s.absenceCount > 0
+      );
+      console.log('[session-engine] Search by name with absenceCount > 0:', state ? 'FOUND' : 'NOT FOUND');
+
+      // If not found by absence, search for any name match (including currently present)
+      if (!state) {
+        state = Array.from(states.values()).find(
+          s => normalizeName(s.zoomName) === normalizedName
+        );
+        console.log('[session-engine] Search by name (any):', state ? 'FOUND' : 'NOT FOUND');
+      }
+
+      // Update UUID tracking if found by name
+      if (state && !state.participantUUIDs.includes(uuid)) {
+        console.log('[session-engine] Adding UUID to state.participantUUIDs:', uuid);
+        state.participantUUIDs.push(uuid);
+      }
+    }
+
     if (state) {
       // Update existing state with ground truth
       const wasPresent = state.isPresent;
+      console.log('[session-engine] Updating existing state - wasPresent:', wasPresent, 'now setting isPresent: true');
+      console.log('[session-engine] State before update:', {
+        zoomName: state.zoomName,
+        participantUUID: state.participantUUID,
+        participantUUIDs: state.participantUUIDs,
+        firstJoinAt: state.firstJoinAt,
+        lastSeenAt: state.lastSeenAt,
+        lastLeaveAt: state.lastLeaveAt,
+        returnedAfterLongAbsence: state.returnedAfterLongAbsence,
+      });
       state.isPresent = true;
       state.currentLocation = participant.location;
-      
+      state.participantUUID = uuid;  // Update to current UUID
+
       // If they were marked as left but are actually present, they returned
+      // Note: returnedAfterLongAbsence is set in applyJoinLikeEvent, not here
       if (!wasPresent && state.lastLeaveAt) {
-        const leaveTime = DateTime.fromISO(state.lastLeaveAt).toMillis();
-        const nowTime = Date.now();
-        const absenceMinutes = (nowTime - leaveTime) / 1000 / 60;
-        
-        if (absenceMinutes > returnWindowMinutes) {
-          state.returnedAfterLongAbsence = true;
-          state.absenceCount += 1;
-        }
+        console.log('[session-engine] Participant returned, incrementing absenceCount');
+        state.absenceCount += 1;
       }
-      
+
       // Update presence tracking
       if (!wasPresent) {
+        console.log('[session-engine] Setting currentPresenceStartedAt to now');
         state.currentPresenceStartedAt = now;
-        state.lastSeenAt = now;
+        // Don't update lastSeenAt here - only set in event handlers
       }
+      console.log('[session-engine] State after update:', {
+        zoomName: state.zoomName,
+        participantUUID: state.participantUUID,
+        isPresent: state.isPresent,
+        absenceCount: state.absenceCount,
+        currentLocation: state.currentLocation,
+        firstJoinAt: state.firstJoinAt,  // Should be preserved!
+        lastSeenAt: state.lastSeenAt,
+      });
     } else {
+      console.log('[session-engine] Creating NEW state for participant');
       // Create new state for participant we didn't see events for
       // (e.g., they joined before tracking started, or events were missed)
       state = {
@@ -388,25 +495,35 @@ function reconcileStatesWithSnapshot(
       states.set(uuid, state);
     }
   }
-  
-  // Mark states for participants NOT currently present
-  for (const [uuid, state] of states.entries()) {
-    if (!currentByUUID.has(uuid)) {
-      // They were seen before but not now - mark as left
+
+  // Mark states for participants NOT currently present (neither meeting nor waiting room)
+  for (const [stateKey, state] of states.entries()) {
+    // Check if this state's UUID(s) are in the current roster
+    // The state key is normalized name, not UUID, so we need to check state.participantUUIDs
+    const current = currentByUUID.get(state.participantUUID) || 
+                    state.participantUUIDs.some(uuid => currentByUUID.has(uuid));
+
+    if (!current) {
+      console.log('[session-engine] Participant NOT in current roster:', state.zoomName, '- marking as left');
+      // Truly not in meeting or waiting room - mark as left
       if (state.isPresent) {
         state.isPresent = false;
         state.lastLeaveAt = now;
         state.currentPresenceStartedAt = undefined;
-        
+        state.currentLocation = undefined;
+
         // Add final presence duration
-        if (state.firstJoinAt) {
-          const firstJoinMillis = DateTime.fromISO(state.firstJoinAt).toMillis();
-          const lastLeaveMillis = DateTime.fromISO(state.lastLeaveAt).toMillis();
-          state.totalPresenceMs += lastLeaveMillis - firstJoinMillis;
+        if (state.currentPresenceStartedAt) {
+          const startMillis = DateTime.fromISO(state.currentPresenceStartedAt).toMillis();
+          const nowMillis = DateTime.fromISO(now).toMillis();
+          state.totalPresenceMs += nowMillis - startMillis;
         }
       }
-      state.currentLocation = undefined;
+    } else {
+      console.log('[session-engine] Participant IS in current roster:', state.zoomName, '- keeping as present');
     }
+    // If current exists, they're present (either in meeting or waiting room)
+    // Don't touch any timestamps here!
   }
 }
 
@@ -440,24 +557,67 @@ function buildRowsForObservedState(args: {
   aliasMappings: AliasMapping[];
   decisions: ReconciliationDecision[];
   sessionStartedAt: string;
+  lateThresholdMinutes: number;
+  sessionEvents: SessionEvent[];
 }): AttendanceRow[] {
-  const { state, profile, mode, rosterPeople, aliasMappings, decisions, sessionStartedAt } =
+  const { state, profile, mode, rosterPeople, aliasMappings, decisions, sessionStartedAt, lateThresholdMinutes, sessionEvents } =
     args;
+  
+  console.log('[session-engine] buildRowsForObservedState called for:', state.zoomName);
+  console.log('[session-engine] mode:', mode, 'state.isPresent:', state.isPresent, 'state.absenceCount:', state.absenceCount);
+  console.log('[session-engine] state.firstJoinAt:', state.firstJoinAt, 'state.lastSeenAt:', state.lastSeenAt, 'state.lastLeaveAt:', state.lastLeaveAt);
+  console.log('[session-engine] state.returnedAfterLongAbsence:', state.returnedAfterLongAbsence);
+  
   const match =
     mode === 'roster'
       ? matchZoomNameToRoster(state.zoomName, rosterPeople, aliasMappings, decisions)
       : { matchStatus: 'not-applicable' as MatchStatus };
 
-  const wasLate =
-    Boolean(state.firstJoinAt) &&
-    DateTime.fromISO(state.firstJoinAt as string) >
-      DateTime.fromISO(sessionStartedAt).plus({ minutes: profile.lateAfterMinutes });
+  console.log('[session-engine] match result:', match.matchStatus);
+
+  // Find earliest join event for this participant
+  // Priority 1: Match by UUID (most reliable)
+  // Priority 2: Match by name (generic mode fallback)
+  const joinEvents = sessionEvents.filter(e => {
+    // UUID match (current or historical)
+    if (e.participant.participantUUID === state.participantUUID ||
+        state.participantUUIDs.includes(e.participant.participantUUID)) {
+      return true;
+    }
+    // Name match (generic mode fallback)
+    if (mode === 'generic' &&
+        normalizeName(e.participant.screenName) === normalizeName(state.zoomName)) {
+      return true;
+    }
+    return false;
+  });
+
+  console.log('[session-engine] joinEvents found:', joinEvents.length);
+  if (joinEvents.length > 0) {
+    console.log('[session-engine] joinEvents timestamps:', joinEvents.map(e => e.timestamp));
+  }
+
+  const actualFirstJoin = joinEvents.length > 0
+    ? DateTime.fromISO(joinEvents[0].timestamp)
+    : (state.firstJoinAt ? DateTime.fromISO(state.firstJoinAt) : DateTime.fromISO(sessionStartedAt));
+
+  const sessionStart = DateTime.fromISO(sessionStartedAt);
+  const lateThreshold = sessionStart.plus({ minutes: lateThresholdMinutes });
+  const wasLate = actualFirstJoin > lateThreshold;
+
+  console.log('[session-engine] actualFirstJoin:', actualFirstJoin.toISO());
+  console.log('[session-engine] sessionStartedAt:', sessionStartedAt);
+  console.log('[session-engine] lateThresholdMinutes:', lateThresholdMinutes);
+  console.log('[session-engine] lateThreshold time:', lateThreshold.toISO());
+  console.log('[session-engine] wasLate:', wasLate, '(actualFirstJoin > lateThreshold)');
 
   const baseStatus: LiveStatus = state.isPresent
     ? state.returnedAfterLongAbsence
       ? 'returnedAfterLongAbsence'
       : 'present'
     : 'leftEarly';
+
+  console.log('[session-engine] baseStatus (before resolve):', baseStatus);
 
   const common = {
     participantUUID: state.participantUUID,
@@ -479,6 +639,14 @@ function buildRowsForObservedState(args: {
     const splitNames = match.people.map((person) => person.canonicalName);
     return match.people.map((person) => {
       const isExpected = profileAppliesToPerson(profile, person);
+      const finalStatus = resolveCurrentStatus(
+        baseStatus,
+        isExpected,
+        wasLate,
+        state.isPresent,
+        true
+      );
+      console.log('[session-engine] SPLIT finalStatus:', finalStatus, 'isExpected:', isExpected, 'baseStatus:', baseStatus);
       return {
         entityId: `${normalizeName(state.zoomName)}:${person.personId}`,
         personId: person.personId,
@@ -488,13 +656,7 @@ function buildRowsForObservedState(args: {
         matchStatus: 'split',
         isExpected,
         hasBeenSeen: true,
-        currentStatus: resolveCurrentStatus(
-          baseStatus,
-          isExpected,
-          wasLate,
-          state.isPresent,
-          true
-        ),
+        currentStatus: finalStatus,
         wasLate,
         splitPersonIds: splitIds,
         splitCanonicalNames: splitNames,
@@ -505,6 +667,21 @@ function buildRowsForObservedState(args: {
 
   if (match.matchStatus === 'matched' && match.person) {
     const isExpected = profileAppliesToPerson(profile, match.person);
+    const finalStatus = resolveCurrentStatus(
+      baseStatus,
+      isExpected,
+      wasLate,
+      state.isPresent,
+      true
+    );
+    console.log('[session-engine] MATCHED finalStatus:', finalStatus, 'isExpected:', isExpected, 'baseStatus:', baseStatus, 'state.isPresent:', state.isPresent);
+    console.log('[session-engine] MATCHED row times:', {
+      firstJoinAt: state.firstJoinAt,
+      lastSeenAt: state.lastSeenAt,
+      wasLate: wasLate,
+      totalPresenceMinutes: Math.round(state.totalPresenceMs / 60000),
+      absenceCount: state.absenceCount,
+    });
     return [
       {
         entityId: normalizeName(state.zoomName),
@@ -515,13 +692,7 @@ function buildRowsForObservedState(args: {
         matchStatus: 'matched',
         isExpected,
         hasBeenSeen: true,
-        currentStatus: resolveCurrentStatus(
-          baseStatus,
-          isExpected,
-          wasLate,
-          state.isPresent,
-          true
-        ),
+        currentStatus: finalStatus,
         wasLate,
         ...common,
       },
@@ -529,6 +700,7 @@ function buildRowsForObservedState(args: {
   }
 
   if (match.matchStatus === 'guest') {
+    console.log('[session-engine] GUEST status');
     return [
       {
         entityId: `guest:${normalizeName(state.zoomName)}`,
@@ -542,14 +714,27 @@ function buildRowsForObservedState(args: {
     ];
   }
 
+  console.log('[session-engine] FALLBACK (unmatched/not-applicable) currentStatus:', baseStatus);
+  
+  // In generic mode, also apply late status resolution
+  const finalStatus = baseStatus === 'present' && wasLate ? 'late' : baseStatus;
+  
+  console.log('[session-engine] FALLBACK row times:', {
+    firstJoinAt: state.firstJoinAt,
+    lastSeenAt: state.lastSeenAt,
+    wasLate: wasLate,
+    totalPresenceMinutes: Math.round(state.totalPresenceMs / 60000),
+    absenceCount: state.absenceCount,
+    finalStatus: finalStatus,
+  });
   return [
     {
       entityId: `zoom:${normalizeName(state.zoomName)}`,
       matchStatus: match.matchStatus,
       isExpected: false,
       hasBeenSeen: true,
-      currentStatus: baseStatus,
-      wasLate: false,
+      currentStatus: finalStatus,
+      wasLate,
       ...common,
     },
   ];
@@ -561,24 +746,69 @@ export function deriveAttendanceRows(
   aliasMappings: AliasMapping[],
   profiles: MeetingProfile[]
 ): AttendanceRow[] {
-  const profile = getProfileById(profiles, session.selectedProfileId);
+  const profile = getProfileById(profiles, session.selectedProfileId) ?? profiles.find(p => p.isDefault) ?? profiles[0];
   const referenceTime = session.endedAt ?? new Date().toISOString();
-  
+
+  // Use session-specific settings (copied from profile at bootstrap, can be customized)
+  const lateThresholdMinutes = session.lateThresholdMinutes;
+  const returnWindowMinutes = session.returnWindowMinutes;
+
+  console.log('[session-engine] deriveAttendanceRows called');
+  console.log('[session-engine] Session mode:', session.mode);
+  console.log('[session-engine] Session startedAt:', session.startedAt);
+  console.log('[session-engine] Profile:', profile?.name);
+  console.log('[session-engine] lateThresholdMinutes:', lateThresholdMinutes);
+  console.log('[session-engine] returnWindowMinutes:', returnWindowMinutes);
+  console.log('[session-engine] rawEvents count:', session.rawEvents.length);
+  console.log('[session-engine] latestRoster count:', session.latestRoster?.length ?? 0);
+  console.log('[session-engine] latestRoster:', session.latestRoster);
+
   // Build states from events (for audit trail and historical data)
   const states = buildObservedStates(
     session.rawEvents,
-    profile.returnWindowMinutes || DEFAULT_RETURN_WINDOW_MINUTES,
+    returnWindowMinutes,
     referenceTime
   );
-  
+
+  console.log('[session-engine] States after buildObservedStates:', states.size);
+  for (const [key, state] of states.entries()) {
+    console.log(`[session-engine] State[${key}]:`, {
+      zoomName: state.zoomName,
+      participantUUID: state.participantUUID,
+      isPresent: state.isPresent,
+      absenceCount: state.absenceCount,
+      returnedAfterLongAbsence: state.returnedAfterLongAbsence,
+      firstJoinAt: state.firstJoinAt,
+      lastSeenAt: state.lastSeenAt,
+      lastLeaveAt: state.lastLeaveAt,
+      totalPresenceMs: state.totalPresenceMs,
+    });
+  }
+
   // Reconcile with current participant snapshot (ground truth)
   // This fixes issues with out-of-order events and ensures status matches reality
   if (session.latestRoster && session.latestRoster.length > 0) {
+    console.log('[session-engine] Calling reconcileStatesWithSnapshot');
     reconcileStatesWithSnapshot(
       states,
       session.latestRoster,
-      profile.returnWindowMinutes || DEFAULT_RETURN_WINDOW_MINUTES
+      returnWindowMinutes,
+      session.mode
     );
+    
+    console.log('[session-engine] States after reconcileStatesWithSnapshot:', states.size);
+    for (const [key, state] of states.entries()) {
+      console.log(`[session-engine] State[${key}]:`, {
+        zoomName: state.zoomName,
+        participantUUID: state.participantUUID,
+        isPresent: state.isPresent,
+        absenceCount: state.absenceCount,
+        returnedAfterLongAbsence: state.returnedAfterLongAbsence,
+        currentLocation: state.currentLocation,
+      });
+    }
+  } else {
+    console.log('[session-engine] Skipping reconciliation - latestRoster is empty');
   }
 
   const rows = new Map<string, AttendanceRow>();
@@ -592,6 +822,8 @@ export function deriveAttendanceRows(
       aliasMappings,
       decisions: session.reconciliationDecisions,
       sessionStartedAt: session.startedAt,
+      lateThresholdMinutes,
+      sessionEvents: session.rawEvents,
     });
 
     for (const row of derived) {

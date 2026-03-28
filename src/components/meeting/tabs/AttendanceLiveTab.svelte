@@ -19,6 +19,7 @@
   import SlideOverPanel from '../../common/SlideOverPanel.svelte';
   import SessionReconciliationPanel from '../../common/SessionReconciliationPanel.svelte';
   import TableTooltip from '../../common/TableTooltip.svelte';
+  import MeetingSettingsPanel from '../MeetingSettingsPanel.svelte';
   import {
     changeProfileAction,
     changeModeAction,
@@ -97,6 +98,9 @@
 
   // Filter visibility toggle
   let showFilters = $state(true);
+
+  // Settings panel state
+  let showSettingsPanel = $state(false);
 
   function t(zh: string, en: string) {
     return pickText($uiLanguage, zh, en);
@@ -375,19 +379,33 @@
       <div class="header-row">
         <div>
           <h2>{t('自动考勤', 'Automatic Attendance')}</h2>
+          <p>{t('开始：', 'Start: ')}{startTime?.toFormat('yyyy-LL-dd HH:mm:ss')}</p>
           <p>{t('会议记录号：', 'Session ID: ')}{session.sessionId}</p>
-          <p>
-            {getSessionModeLabel(session.mode, $uiLanguage)} ·
-            {startTime?.toFormat('yyyy-LL-dd HH:mm:ss')}
-            {#if endTime}
-              {t('至', 'to')} {endTime.toFormat('yyyy-LL-dd HH:mm:ss')}
-            {/if}
-          </p>
           {#if currentProfile}
             <p>
               {t('当前会议配置：', 'Current profile: ')}{currentProfile.name}
             </p>
           {/if}
+          <p class="attendance-settings-display">
+            <span class="setting-item">
+              <span class="setting-label">{t('迟到阈值', 'Late threshold')}:</span>
+              <span class="setting-value">{session.lateThresholdMinutes} {t('分钟', 'min')}</span>
+              {#if session.lateThresholdMinutes >= 0}
+                <span class="setting-time">
+                  ({t('会议开始后', 'After meeting start')} {startTime?.plus({ minutes: session.lateThresholdMinutes }).toFormat('HH:mm') ?? '--:--'})
+                </span>
+              {:else}
+                <span class="setting-time">
+                  ({t('会议开始前', 'Before meeting start')} {startTime?.minus({ minutes: Math.abs(session.lateThresholdMinutes) }).toFormat('HH:mm') ?? '--:--'})
+                </span>
+              {/if}
+            </span>
+            <span class="setting-separator">·</span>
+            <span class="setting-item">
+              <span class="setting-label">{t('返回窗口', 'Return window')}:</span>
+              <span class="setting-value">{session.returnWindowMinutes} {t('分钟', 'min')}</span>
+            </span>
+          </p>
         </div>
         <div class="header-actions">
           {#if ($meetingProfiles?.length ?? 0) > 1}
@@ -428,6 +446,15 @@
               {t('花名册模式', 'Roster Mode')}
             </button>
           </div>
+          <button
+            type="button"
+            class="settings-btn"
+            onclick={() => { showSettingsPanel = true; }}
+            disabled={isBusy}
+            title={t('会议设置', 'Meeting Settings')}
+          >
+            ⚙️
+          </button>
         </div>
       </div>
 
@@ -926,6 +953,17 @@
           runBusy(() => splitSessionZoomNameAction(zoomName, personIds))}
       />
     </SlideOverPanel>
+
+    <SlideOverPanel
+      isOpen={showSettingsPanel}
+      title={t('会议设置', 'Meeting Settings')}
+      onClose={() => { showSettingsPanel = false; }}
+    >
+      <MeetingSettingsPanel
+        {session}
+        onClose={() => { showSettingsPanel = false; }}
+      />
+    </SlideOverPanel>
   </section>
 {:else}
   <div class="empty-state">
@@ -967,6 +1005,44 @@
     margin: 0;
   }
 
+  .attendance-settings-display {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    margin-top: 0.5rem;
+    padding: 0.5rem 0.75rem;
+    background: #f9fafb;
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+    font-size: 0.85rem;
+  }
+
+  .setting-item {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+  }
+
+  .setting-label {
+    color: #6b7280;
+    font-weight: 500;
+  }
+
+  .setting-value {
+    color: #0b5cab;
+    font-weight: 600;
+  }
+
+  .setting-time {
+    color: #9ca3af;
+    font-size: 0.8rem;
+  }
+
+  .setting-separator {
+    color: #d1d5db;
+  }
+
   .header-actions {
     display: flex;
     flex-direction: column;
@@ -1001,6 +1077,27 @@
   .mode-switcher button.active {
     background: #0b5cab;
     color: #ffffff;
+  }
+
+  .settings-btn {
+    padding: 0.5rem 0.75rem;
+    border: 1px solid #d1d5db;
+    border-radius: 6px;
+    background: #ffffff;
+    color: #374151;
+    font-size: 1rem;
+    cursor: pointer;
+    transition: all 0.2s ease;
+  }
+
+  .settings-btn:hover:not(:disabled) {
+    background: #f3f4f6;
+    border-color: #9ca3af;
+  }
+
+  .settings-btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
   }
 
   .export-button {

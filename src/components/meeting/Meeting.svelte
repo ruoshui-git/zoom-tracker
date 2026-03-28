@@ -265,7 +265,21 @@
       }
 
       try {
-        const events = buildParticipantChangeEvents({
+        const timestamp = new Date(event.timestamp * 1000).toISOString();
+        
+        // If participant was put from main meeting to waiting room, fire a leave event first
+        if (event.participant.action === 'putFromMainMeeting') {
+          const leaveEvents = buildParticipantChangeEvents({
+            timestampSeconds: event.timestamp,
+            participants: [event.participant],
+            type: 'leave',
+            location: 'meeting',
+          });
+          pendingEvents = [...pendingEvents, ...leaveEvents];
+        }
+        
+        // Then fire the waiting room join event
+        const joinEvents = buildParticipantChangeEvents({
           timestampSeconds: event.timestamp,
           participants: [event.participant],
           type:
@@ -275,7 +289,7 @@
           location: 'waiting-room',
         });
 
-        pendingEvents = [...pendingEvents, ...events];
+        pendingEvents = [...pendingEvents, ...joinEvents];
         schedulePendingFlush();
       } catch (error) {
         console.error(error);
