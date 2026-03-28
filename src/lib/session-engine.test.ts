@@ -424,16 +424,16 @@ describe('session-engine participant identity', () => {
   });
 
   it('keeps meeting id matching exact while topic keywords remain substring-based', () => {
-    const exactMeetingId = guessMeetingProfile('1234509876', 'Weekly Staff Sync', [
+    const exactMeetingId = guessMeetingProfile('7492058316', 'Weekly Staff Sync', [
       makeProfile({
         id: 'meeting-id-exact',
-        meetingIds: ['1234509876'],
+        meetingIds: ['7492058316'],
         topicKeywords: [],
         isDefault: false,
       }),
       makeProfile({ id: 'fallback', isDefault: true }),
     ]);
-    const wildcardLikeMeetingId = guessMeetingProfile('1234509876', 'No Topic Match', [
+    const wildcardLikeMeetingId = guessMeetingProfile('7492058316', 'No Topic Match', [
       makeProfile({
         id: 'not-allowed-pattern',
         meetingIds: ['8491*'],
