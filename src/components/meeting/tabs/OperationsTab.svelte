@@ -13,7 +13,6 @@
   import SpecialParticipantsPanel from '../SpecialParticipantsPanel.svelte';
   import {
     changeProfileAction,
-    endCurrentSessionAction,
     getCurrentProfileForSession,
     moveBlacklistToWaitingRoomAction,
     muteAllExceptSpecialParticipantsAction,
@@ -137,9 +136,6 @@
       <div class="button-row">
         <button type="button" onclick={() => runBusy(refreshLatestRosterAction)} disabled={isBusy}>
           {t('刷新当前名单', 'Refresh Current Roster')}
-        </button>
-        <button type="button" class="danger" onclick={() => runBusy(endCurrentSessionAction)} disabled={isBusy}>
-          {t('结束当前会议记录', 'End Current Session')}
         </button>
       </div>
 
@@ -274,11 +270,6 @@
   button:disabled {
     opacity: 0.6;
     cursor: not-allowed;
-  }
-
-  button.danger {
-    border-color: #dc2626;
-    color: #dc2626;
   }
 
   .profile-select {

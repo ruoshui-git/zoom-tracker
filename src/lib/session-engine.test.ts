@@ -153,6 +153,38 @@ describe('session-engine participant identity', () => {
     expect(rows[0].currentStatus).toBe('present');
   });
 
+  it('does not repeat a prior rename on later roster observations', () => {
+    const initialObservation = buildRosterObservation(
+      [makeParticipant('uuid-1', '张三')],
+      '2026-03-27T10:00:00.000Z'
+    );
+    const initialApplied = applyRosterObservationToSessionParticipants({
+      sessionParticipants: [],
+      observation: initialObservation,
+    });
+
+    const renamedObservation = buildRosterObservation(
+      [makeParticipant('uuid-1', '张三改名后')],
+      '2026-03-27T10:05:00.000Z'
+    );
+    const renamedApplied = applyRosterObservationToSessionParticipants({
+      sessionParticipants: initialApplied.sessionParticipants,
+      observation: renamedObservation,
+    });
+
+    const laterObservation = buildRosterObservation(
+      [makeParticipant('uuid-1', '张三改名后'), makeParticipant('uuid-2', '李四')],
+      '2026-03-27T10:08:00.000Z'
+    );
+    const laterApplied = applyRosterObservationToSessionParticipants({
+      sessionParticipants: renamedApplied.sessionParticipants,
+      observation: laterObservation,
+    });
+
+    expect(renamedApplied.nameChangeEvents).toHaveLength(1);
+    expect(laterApplied.nameChangeEvents).toHaveLength(0);
+  });
+
   it('reuses the same session participant when a unique inactive name rejoins with a new UUID', () => {
     const firstObservation = buildRosterObservation(
       [makeParticipant('uuid-1', '李四')],

@@ -73,6 +73,7 @@ The app has been migrated from a legacy localStorage-based tracker to a modern D
 - Real-time participant change detection with debounced roster snapshots plus low-frequency polling fallback for rename-only changes
 - Duplicate name detection and warnings; concurrent duplicate names are intentionally treated as ambiguous and are never auto-stitched by name
 - Session lifecycle management (start, append events, finalize, mark for export)
+- `onMeeting(ended)` in Meeting is a teardown-only path: do not call `getMeetingParticipants()` or `getWaitingRoomParticipants()` there; only persist buffered facts, finalize locally, and push normal sync envelopes
 - **Tab-based Meeting UI** using `svelte-spa-router` with dedicated tabs for Current Status, Manual Attendance, Entry/Exit Log, and Raise Hand Tracking
 - **Meeting runtime helper layer** so tab components can call Zoom SDK / repository actions directly without prop-drilling from `Meeting.svelte`
 
@@ -124,6 +125,7 @@ The app has been migrated from a legacy localStorage-based tracker to a modern D
 - Auto-sync on first connection between clients
 - Config sync is **Main -> Meeting snapshot replacement only**
 - Session sync is **Meeting -> Main revisioned upsert only**
+- Meeting end state must sync through the normal `SESSION_UPSERT`; Main must not treat lifecycle hints as authoritative archive mutations
 - Alias changes created in Meeting go through an outbox and Main-side review/commit flow
 - Session cleanup is retention-only and keyed by `originSessionKey + ackedRevision`
 - Connection status shows in header: "已连接" (Connected) / "未连接" (Disconnected)

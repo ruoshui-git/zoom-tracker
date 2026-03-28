@@ -27,6 +27,7 @@
     applyConfigSnapshot,
     applySessionAcks,
     applySessionUpsertsFromMeeting,
+    closeActiveMeetingSessionsAsFallback,
     ensureDefaultProfile,
     getConfigSnapshot,
     getPendingAliasMutationMessages,
@@ -58,14 +59,8 @@
 
     const updateExpandState = () => {
       const width = document.body.clientWidth || window.innerWidth;
-      // Use 346px as the threshold (Zoom's default collapsed width)
+      // Use 346px as the threshold (Zoom's default collapsed width, on windows at least)
       isAppExpanded = width >= 346;
-      console.log(
-        '[App.svelte] App width check:',
-        width,
-        'expanded:',
-        isAppExpanded
-      );
     };
 
     // Initial check
@@ -88,7 +83,9 @@
   let connectionCheckIntervalId: ReturnType<typeof setInterval> | null = null;
   const HEARTBEAT_INTERVAL_MS = 15000; // Send heartbeat every 15 seconds
   const HEARTBEAT_TIMEOUT_MS = 45000; // Consider disconnected after 45 seconds without heartbeat
+  const SESSION_END_FALLBACK_GRACE_MS = 15000;
   const SYNC_DEBOUNCE_MS = 3000; // Debounce sync requests
+  let fallbackSessionEndTimeoutId: ReturnType<typeof setTimeout> | null = null;
 
   // Sync state tracking
   let isSyncing = $state(false);
@@ -215,15 +212,11 @@
         }
 
         if (isMainClient) {
-          console.log('[App.svelte] Running in Main Client context and registering OnMeeting event listener');
-          zoomSdk.onMeeting((e) => {
-            console.log('[App.svelte] onMeeting event in Main Client:', e);
-          });
           replace('/client');
         } else if (isZoom) {
           const userContextRes = await zoomSdk.getUserContext();
           userRole.set(userContextRes.role);
-          replace('/tracker');
+          replace('/tracker/status');
         }
       } catch (e) {
         isZoom = false;
@@ -247,6 +240,10 @@
       if (connectionCheckIntervalId) {
         clearInterval(connectionCheckIntervalId);
         connectionCheckIntervalId = null;
+      }
+      if (fallbackSessionEndTimeoutId) {
+        clearTimeout(fallbackSessionEndTimeoutId);
+        fallbackSessionEndTimeoutId = null;
       }
     };
   });
@@ -274,52 +271,10 @@
       if (!message) return;
 
       if (isMainClient) {
-        try {
-          const parsed = JSON.parse(message);
-          
-          // Handle meeting lifecycle event from Meeting client
-          if (parsed.type === 'MEETING_LIFECYCLE_EVENT') {
-            console.log(
-              '[App.svelte] Received MEETING_LIFECYCLE_EVENT from Meeting:',
-              parsed
-            );
-            // This is a direct notification that meeting lifecycle changed
-            // Can be used to end session immediately instead of waiting for heartbeat timeout
-            handleMeetingLifecycleEvent(parsed);
-            return;
-          }
-          
-          handleHeartbeatMessage(message);
-        } catch (error) {
-          console.error('[App.svelte] Failed to parse message:', error);
-        }
+        handleHeartbeatMessage(message);
       }
       void handleSyncMessage(message);
     };
-
-    // Handle meeting lifecycle event (Main Client)
-    function handleMeetingLifecycleEvent(event: any) {
-      console.log('[App.svelte] Processing meeting lifecycle event:', event);
-      
-      // Log the event details for debugging
-      console.log('[App.svelte] Meeting event details:', {
-        timestamp: event.timestamp,
-        source: event.source,
-        action: event.action,
-        meetingEvent: event.meetingEvent,
-      });
-      
-      // Log the action specifically
-      if (event.meetingEvent?.action) {
-        console.log('[App.svelte] Meeting action received:', event.meetingEvent.action);
-      }
-      
-      // If meeting ended, immediately end the session
-      if (event.meetingEvent?.action === 'ended') {
-        console.log('[App.svelte] Meeting ended detected - ending session immediately...');
-        void autoEndActiveSession();
-      }
-    }
 
     // Expand/Collapse event handler
     const handleExpandApp = (event: any) => {
@@ -333,42 +288,17 @@
       isAppPoppedOut = event.action === 'undock';
     };
 
-    // Meeting lifecycle event handler (Meeting client only)
-    const handleMeeting = async (event: any) => {
-      console.log('[App.svelte] onMeeting event fired:', JSON.stringify(event, null, 2));
-      
-      if (!isMainClient) {
-        // We're in Meeting client - this is where we can detect meeting end
-        console.log('[App.svelte] Meeting lifecycle event detected in Meeting client');
-        console.log('[App.svelte] Meeting event action:', event.action);
-        console.log('[App.svelte] Meeting event timestamp:', event.timestamp);
-        
-        // Send a message to Main Client to notify about meeting lifecycle change
-        try {
-          await zoomSdk.postMessage({
-            message: JSON.stringify({
-              type: 'MEETING_LIFECYCLE_EVENT',
-              timestamp: new Date().toISOString(),
-              source: 'meeting',
-              meetingEvent: event,
-              action: event.action,
-            }),
-          });
-          console.log('[App.svelte] Sent MEETING_LIFECYCLE_EVENT to Main Client');
-        } catch (error) {
-          console.error('[App.svelte] Failed to post MEETING_LIFECYCLE_EVENT:', error);
-        }
-      } else {
-        // We're in Main Client - receive notification from Meeting
-        console.log('[App.svelte] Received meeting lifecycle notification from Meeting client');
+    const handleMyUserContextChange = (event: { role?: string }) => {
+      if (!isMainClient && typeof event.role === 'string') {
+        userRole.set(event.role);
       }
     };
 
     zoomSdk.onConnect(handleConnect);
     zoomSdk.onMessage(handleMessage);
+    zoomSdk.onMyUserContextChange(handleMyUserContextChange);
     zoomSdk.onExpandApp(handleExpandApp);
     zoomSdk.onAppPopout(handleAppPopout);
-    zoomSdk.onMeeting(handleMeeting);
   });
 
   const routes = {
@@ -468,6 +398,11 @@
     try {
       const parsed = JSON.parse(message);
       if (parsed.type === 'HEARTBEAT' && parsed.source === 'meeting') {
+        if (fallbackSessionEndTimeoutId) {
+          clearTimeout(fallbackSessionEndTimeoutId);
+          fallbackSessionEndTimeoutId = null;
+        }
+
         // Check if we were disconnected BEFORE updating the timestamp
         const wasDisconnected =
           !lastHeartbeatAt ||
@@ -508,10 +443,17 @@
               const heartbeatAge = Date.now() - lastHeartbeatAt.getTime();
               if (heartbeatAge > HEARTBEAT_TIMEOUT_MS) {
                 console.log(
-                  '[App.svelte] Heartbeat timeout detected, ending session in MainClient...'
+                  '[App.svelte] Heartbeat timeout detected, scheduling fallback session cleanup in MainClient...'
                 );
-                // Mark any active sessions as ended since Meeting is no longer sending heartbeats
-                void autoEndActiveSession();
+                if (!fallbackSessionEndTimeoutId) {
+                  // Meeting owns the real end-of-session revision. Main only
+                  // closes stale local copies after a grace window if that
+                  // final SESSION_UPSERT never arrives.
+                  fallbackSessionEndTimeoutId = setTimeout(() => {
+                    fallbackSessionEndTimeoutId = null;
+                    void closeActiveMeetingSessionsAsFallback();
+                  }, SESSION_END_FALLBACK_GRACE_MS);
+                }
               }
             }
           }, 5000);
@@ -520,39 +462,6 @@
       }
     } catch {
       // Not a heartbeat message
-    }
-  }
-
-  // Auto-end active session when heartbeat is lost
-  async function autoEndActiveSession() {
-    try {
-      const allSessions = await db.sessions.toArray();
-      const activeSessions = allSessions.filter((s) => s.isActive);
-
-      for (const session of activeSessions) {
-        console.log(
-          '[App.svelte] Auto-ending session due to heartbeat loss:',
-          session.sessionId
-        );
-        session.isActive = false;
-        session.endedAt = new Date().toISOString();
-        session.needsExport = true; // Mark for export so it's synced when Meeting reconnects
-        if (session.recordSource === 'meeting_live') {
-          session.sessionRevision += 1;
-          session.lastSubmittedAt = undefined;
-        }
-        await db.sessions.put(session);
-      }
-
-      if (activeSessions.length > 0) {
-        console.log(
-          '[App.svelte] Auto-ended',
-          activeSessions.length,
-          'sessions'
-        );
-      }
-    } catch (error) {
-      console.error('[App.svelte] Auto-end session failed:', error);
     }
   }
 
@@ -590,6 +499,7 @@
       isSyncing = true;
       switch (syncMessage.type) {
         case 'SYNC_HELLO':
+          console.log('[App.svelte] Received SYNC_HELLO:', syncMessage);
           await pushOwnedSyncData();
           break;
         case 'CONFIG_SNAPSHOT':

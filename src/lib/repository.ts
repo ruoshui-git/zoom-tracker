@@ -372,6 +372,37 @@ function makeOriginSessionKey() {
   return `origin-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
+function buildMeetingIdentityKey(args: {
+  meetingUUID?: string;
+  meetingId?: string;
+}) {
+  if (args.meetingUUID) {
+    return `uuid:${args.meetingUUID}`;
+  }
+  if (args.meetingId) {
+    return `id:${args.meetingId}`;
+  }
+  return 'unknown';
+}
+
+function isSameMeetingIdentity(
+  session: SessionRecord,
+  args: {
+    meetingUUID?: string;
+    meetingId?: string;
+  }
+) {
+  if (args.meetingUUID && session.meetingUUID) {
+    return args.meetingUUID === session.meetingUUID;
+  }
+
+  if (args.meetingId && session.meetingId) {
+    return args.meetingId === session.meetingId;
+  }
+
+  return false;
+}
+
 function touchSessionRevision(session: SessionRecord) {
   session.sessionRevision += 1;
   session.lastSubmittedAt = undefined;
@@ -1301,6 +1332,10 @@ async function saveSession(session: SessionRecord) {
   return session;
 }
 
+let pendingMeetingSessionStart:
+  | { key: string; promise: Promise<SessionRecord> }
+  | null = null;
+
 function markSessionChangedForReexport(session: SessionRecord) {
   if (!session.isActive) {
     session.needsExport = true;
@@ -1623,21 +1658,59 @@ export async function startNewSession(args: {
   meetingId?: string;
   meetingTopic?: string;
 }): Promise<SessionRecord> {
+  const startKey = buildMeetingIdentityKey(args);
+  if (pendingMeetingSessionStart?.key === startKey) {
+    return pendingMeetingSessionStart.promise;
+  }
+
+  const startPromise = (async () => {
   console.log('[repository] startNewSession() called:', {
     args,
     timestamp: new Date().toISOString(),
   });
   
   const sessions = await db.sessions.toArray();
-  const activeSessions = sessions.filter((session) => session.isActive);
+  const activeSessions = sessions.filter(
+    (session) => session.isActive && session.recordSource === 'meeting_live'
+  );
+  // Reopening the same live meeting should reuse its active session. This is
+  // the repository-level backstop for duplicate component mounts or retries.
+  const matchingActive = activeSessions.find((session) =>
+    isSameMeetingIdentity(session, args)
+  );
   
   console.log('[repository] Found active sessions:', {
     count: activeSessions.length,
     activeSessionIds: activeSessions.map(s => ({ id: s.id, sessionId: s.sessionId, originSessionKey: s.originSessionKey })),
   });
 
+  if (matchingActive) {
+    for (const session of activeSessions) {
+      if (session.originSessionKey === matchingActive.originSessionKey) {
+        continue;
+      }
+
+      console.warn('[repository] Closing stale duplicate active session during same-meeting reuse:', {
+        id: session.id,
+        sessionId: session.sessionId,
+        originSessionKey: session.originSessionKey,
+      });
+      session.isActive = false;
+      session.endedAt = new Date().toISOString();
+      session.needsExport = true;
+      await db.sessions.put(session);
+    }
+
+    console.log('[repository] Reusing active session for current meeting:', {
+      id: matchingActive.id,
+      sessionId: matchingActive.sessionId,
+      originSessionKey: matchingActive.originSessionKey,
+    });
+    return saveSession(matchingActive);
+  }
+
   // Close ALL active sessions (safety check - there should only be 0 or 1)
-  // This handles edge cases like app crashes where sessions might not be properly ended
+  // This is recovery-only cleanup for stale sessions from other meetings.
   for (const session of activeSessions) {
     console.warn('[repository] Closing unexpected active session:', {
       id: session.id,
@@ -1720,6 +1793,20 @@ export async function startNewSession(args: {
   });
 
   return saveSession(created);
+  })();
+
+  pendingMeetingSessionStart = {
+    key: startKey,
+    promise: startPromise,
+  };
+
+  try {
+    return await startPromise;
+  } finally {
+    if (pendingMeetingSessionStart?.promise === startPromise) {
+      pendingMeetingSessionStart = null;
+    }
+  }
 }
 
 /**
@@ -2042,16 +2129,35 @@ export async function captureRaiseHandList(
   return capture;
 }
 
-export async function finalizeSession(sessionId: number) {
+export async function finalizeSession(sessionId: number, endedAt?: string) {
   const session = await db.sessions.get(sessionId);
   if (!session) {
     throw new Error('Session not found.');
   }
 
   session.isActive = false;
-  session.endedAt = new Date().toISOString();
+  session.endedAt = endedAt ?? new Date().toISOString();
   session.needsExport = true;
+  if (session.recordSource === 'meeting_live') {
+    touchSessionRevision(session);
+  }
   return saveSession(session);
+}
+
+export async function closeActiveMeetingSessionsAsFallback() {
+  const sessions = await db.sessions
+    .filter((session) => session.isActive && session.recordSource === 'meeting_live')
+    .toArray();
+
+  for (const session of sessions) {
+    session.isActive = false;
+    session.endedAt = new Date().toISOString();
+    session.needsExport = true;
+    // Main fallback cleanup must not manufacture a Meeting-owned revision.
+    await db.sessions.put(session);
+  }
+
+  return sessions.length;
 }
 
 export async function setSessionMode(sessionId: number, mode: SessionMode) {

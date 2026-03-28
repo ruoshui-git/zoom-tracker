@@ -25,7 +25,6 @@
     changeModeAction,
     clearSessionReconciliationAction,
     createProvisionalPersonAndMatchAction,
-    endCurrentSessionAction,
     formatDuplicateAwareZoomName,
     getCurrentProfileForSession,
     markSessionParticipantAsGuestAction,
@@ -421,7 +420,7 @@
                   )}
                 disabled={isBusy}
               >
-                <option value="">{t('默认配置', 'Default Profile')}</option>
+                <!-- <option value="">{t('默认配置', 'Default Profile')}</option> -->
                 {#each $meetingProfiles ?? [] as profile}
                   <option value={profile.id}>{profile.name}</option>
                 {/each}

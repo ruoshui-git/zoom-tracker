@@ -1,6 +1,6 @@
 <script lang="ts">
   import zoomSdk from '@zoom/appssdk';
-  import { link, replace, router } from 'svelte-spa-router';
+  import { link } from 'svelte-spa-router';
   import active from 'svelte-spa-router/active';
   import type {
     RaiseHandEntry,
@@ -12,12 +12,20 @@
     activeSessionQuery,
     appendRaiseHandEntry,
     appendSessionEvents,
+    finalizeSession,
+    getPendingAliasMutationMessages,
+    getPendingMeetingSessionsForSync,
     meetingProfilesQuery,
     replaceLatestRoster,
     rosterPeopleQuery,
     setSessionMode,
     startNewSession,
   } from '../../lib/repository';
+  import {
+    sendAliasMutations,
+    sendSessionUpserts,
+    sendSyncHello,
+  } from '../../lib/dexie-sync';
   import { userRole } from '../../stores/zoom';
   import { toast } from '../../stores/toast';
   import InsufficientPrivilege from './InsufficientPrivilege.svelte';
@@ -31,11 +39,7 @@
     mapMeetingParticipant,
     registerMeetingRuntime,
   } from './meeting-runtime';
-  import { onMount } from 'svelte';
-
-  // Module-level lock to prevent duplicate session creation across component instances
-  // This survives component recreation because it's outside the component scope
-  let sessionCreationLock = false;
+  import { runMeetingStartupSingleFlight } from './meeting-startup';
 
   type MeetingContextLike = {
     meetingID?: string;
@@ -82,6 +86,7 @@
   let rosterRefreshTimeoutId: ReturnType<typeof setTimeout> | null = null;
   let rosterPollIntervalId: ReturnType<typeof setInterval> | null = null;
   let raiseHandSequence = $state(0);
+  let isFinalizingFromMeeting = $state(false);
 
   const activeSession = activeSessionQuery;
   const meetingProfiles = meetingProfilesQuery;
@@ -178,20 +183,19 @@
     console.log('[Meeting.svelte] bootstrapNewSession() called:', {
       currentSessionId,
       hasStartedSession,
-      sessionCreationLock,
       timestamp: new Date().toISOString(),
     });
-    
+
     const metadata = await getMeetingMetadata();
     const participants = await getCurrentMeetingParticipants();
     const session = await startNewSession(metadata);
-    
+
     console.log('[Meeting.svelte] New session created:', {
       sessionId: session.id,
       sessionDbId: session.id,
       originSessionKey: session.originSessionKey,
     });
-    
+
     currentSessionId = Number(session.id);
 
     // Auto-select roster mode if roster is loaded
@@ -199,8 +203,14 @@
       await setSessionMode(Number(session.id), 'roster');
     }
 
-    const initialEvents = buildInitialEvents(participants);
-    if (initialEvents.length > 0) {
+    const shouldSeedSession =
+      session.movementEvents.length === 0 &&
+      session.rosterObservations.length === 0 &&
+      session.latestRoster.length === 0;
+    const initialEvents = shouldSeedSession
+      ? buildInitialEvents(participants)
+      : [];
+    if (shouldSeedSession && initialEvents.length > 0) {
       await appendSessionEvents({
         sessionId: Number(session.id),
         events: initialEvents,
@@ -209,14 +219,30 @@
     } else {
       await replaceLatestRoster(Number(session.id), participants);
     }
-    
+
     console.log('[Meeting.svelte] bootstrapNewSession() completed:', {
       currentSessionId,
       initialEventsCount: initialEvents.length,
     });
   }
 
-  async function flushPendingEvents() {
+  async function pushMeetingOwnedSyncData() {
+    const [sessions, aliasMutations] = await Promise.all([
+      getPendingMeetingSessionsForSync(),
+      getPendingAliasMutationMessages(),
+    ]);
+
+    if (sessions.length > 0) {
+      await sendSessionUpserts(sessions, 'meeting');
+    }
+    if (aliasMutations.length > 0) {
+      await sendAliasMutations(aliasMutations, 'meeting');
+    }
+  }
+
+  async function flushPendingParticipantEvents(options?: {
+    skipRosterRefresh?: boolean;
+  }) {
     if (!currentSessionId) {
       return;
     }
@@ -233,11 +259,12 @@
     const eventsToSave = [...pendingEvents];
     pendingEvents = [];
 
-    const latestRoster = await getCurrentMeetingParticipants();
     await appendSessionEvents({
       sessionId: currentSessionId,
       events: eventsToSave,
-      latestRoster,
+      latestRoster: options?.skipRosterRefresh
+        ? undefined
+        : await getCurrentMeetingParticipants(),
     });
   }
 
@@ -273,12 +300,14 @@
     }
 
     if (pendingEvents.length > 0) {
-      await flushPendingEvents();
+      await flushPendingParticipantEvents();
       return;
     }
 
     const latestRoster = await getCurrentMeetingParticipants();
-    if (areSameRosterSnapshots(latestRoster, $activeSession?.latestRoster ?? [])) {
+    if (
+      areSameRosterSnapshots(latestRoster, $activeSession?.latestRoster ?? [])
+    ) {
       return;
     }
 
@@ -294,7 +323,7 @@
     // Coalescing them into one roster refresh keeps rename diffs accurate and
     // avoids recording noisy intermediate snapshots.
     rosterRefreshTimeoutId = setTimeout(() => {
-      void flushPendingEvents();
+      void flushPendingParticipantEvents();
     }, ROSTER_REFRESH_DEBOUNCE_MS);
   }
 
@@ -303,142 +332,202 @@
       return;
     }
 
-    zoomSdk.onParticipantChange(async (event) => {
-      if (!currentSessionId) {
-        return;
-      }
-
-      try {
-        const timestamp = new Date(event.timestamp * 1000).toISOString();
-        const events: SessionEvent[] = event.participants.map((participant) => {
-          const mapped = mapMeetingParticipant(participant, 'meeting');
-          return {
-            id: makeEventId(
-              participant.status,
-              mapped.participantUUID,
-              timestamp
-            ),
-            timestamp,
-            type: participant.status === 'join' ? 'join' : 'leave',
-            participant: mapped,
-          };
-        });
-
-        pendingEvents = [...pendingEvents, ...events];
-        schedulePendingFlush();
-      } catch (error) {
-        console.error(error);
-      }
-    });
-
-    zoomSdk.onWaitingRoomParticipantJoin(async (event) => {
-      if (!currentSessionId) {
-        return;
-      }
-
-      try {
-        const timestamp = new Date(event.timestamp * 1000).toISOString();
-        
-        // If participant was put from main meeting to waiting room, fire a leave event first
-        if (event.participant.action === 'putFromMainMeeting') {
-          const leaveEvents = buildParticipantChangeEvents({
-            timestampSeconds: event.timestamp,
-            participants: [event.participant],
-            type: 'leave',
-            location: 'meeting',
-          });
-          pendingEvents = [...pendingEvents, ...leaveEvents];
-        }
-        
-        // Then fire the waiting room join event
-        const joinEvents = buildParticipantChangeEvents({
-          timestampSeconds: event.timestamp,
-          participants: [event.participant],
-          type:
-            event.participant.action === 'joinMeeting'
-              ? 'waitingRoomJoinFromOutside'
-              : 'waitingRoomJoinFromMeeting',
-          location: 'waiting-room',
-        });
-
-        pendingEvents = [...pendingEvents, ...joinEvents];
-        schedulePendingFlush();
-      } catch (error) {
-        console.error(error);
-      }
-    });
-
-    zoomSdk.onWaitingRoomParticipantLeave(async (event) => {
-      if (!currentSessionId) {
-        return;
-      }
-
-      try {
-        const events = buildParticipantChangeEvents({
-          timestampSeconds: event.timestamp,
-          participants: [event.participant],
-          type: 'waitingRoomLeave',
-          location: 'waiting-room',
-        });
-
-        pendingEvents = [...pendingEvents, ...events];
-        schedulePendingFlush();
-      } catch (error) {
-        console.error(error);
-      }
-    });
-
-    zoomSdk.onFeedbackReaction(async (event) => {
-      try {
-        if (event.feedback !== 'raiseHand' || !currentSessionId) {
+    zoomSdk.onMeeting((event) => {
+      void (async () => {
+        if (
+          event.action !== 'ended' ||
+          !currentSessionId ||
+          isFinalizingFromMeeting
+        ) {
           return;
         }
 
-        const participant = ($activeSession?.latestRoster ?? []).find(
-          (item) => item.participantUUID === event.participantUUID
-        );
+        isFinalizingFromMeeting = true;
+        const endedAt =
+          typeof event.timestamp === 'number'
+            ? new Date(event.timestamp * 1000).toISOString()
+            : new Date().toISOString();
 
-        raiseHandSequence += 1;
-        const entry: RaiseHandEntry = {
-          id: crypto.randomUUID(),
-          participantUUID: event.participantUUID,
-          screenName: participant?.screenName ?? 'Unknown',
-          timestamp: new Date(event.timestamp * 1000).toISOString(),
-          action: 'raise',
-          sequence: raiseHandSequence,
-          receivedAt: Date.now(),
-        };
+        try {
+          // Zoom no longer allows participant roster reads during onMeeting
+          // teardown, so this path must only persist already-buffered facts.
+          await flushPendingParticipantEvents({ skipRosterRefresh: true });
+          await finalizeSession(currentSessionId, endedAt);
+        } catch (error) {
+          console.error(
+            '[Meeting.svelte] Failed to finalize session from onMeeting:',
+            error
+          );
+        }
 
-        await appendRaiseHandEntry(currentSessionId, entry);
-      } catch (error) {
-        console.error('[RaiseHand] Failed to track feedback reaction:', error);
-      }
+        try {
+          // The ended state must propagate through the normal meeting-owned
+          // sync envelopes; Main should never infer it from lifecycle hints.
+          await sendSyncHello('meeting');
+          await pushMeetingOwnedSyncData();
+        } catch (error) {
+          console.error(
+            '[Meeting.svelte] Failed to sync finalized session from onMeeting:',
+            error
+          );
+        } finally {
+          handleSessionEnded();
+          isFinalizingFromMeeting = false;
+        }
+      })();
     });
 
-    zoomSdk.onRemoveFeedbackReaction(async (event) => {
-      try {
+    zoomSdk.onParticipantChange((event) => {
+      void (async () => {
         if (!currentSessionId) {
           return;
         }
 
-        raiseHandSequence += 1;
-        const entry: RaiseHandEntry = {
-          id: crypto.randomUUID(),
-          participantUUID: event.participantUUID,
-          screenName: 'Unknown',
-          timestamp: new Date(event.timestamp * 1000).toISOString(),
-          action: 'lower',
-          sequence: raiseHandSequence,
-          receivedAt: Date.now(),
-        };
+        try {
+          const timestamp = new Date(event.timestamp * 1000).toISOString();
+          const events: SessionEvent[] = event.participants.map(
+            (participant) => {
+              const mapped = mapMeetingParticipant(participant, 'meeting');
+              return {
+                id: makeEventId(
+                  participant.status,
+                  mapped.participantUUID,
+                  timestamp
+                ),
+                timestamp,
+                type: participant.status === 'join' ? 'join' : 'leave',
+                participant: mapped,
+              };
+            }
+          );
 
-        await appendRaiseHandEntry(currentSessionId, entry);
-      } catch (error) {
-        console.error(
-          '[RaiseHand] Failed to track remove feedback reaction:',
-          error
-        );
-      }
+          pendingEvents = [...pendingEvents, ...events];
+          schedulePendingFlush();
+        } catch (error) {
+          console.error(error);
+        }
+      })();
+    });
+
+    zoomSdk.onWaitingRoomParticipantJoin((event) => {
+      void (async () => {
+        if (!currentSessionId) {
+          return;
+        }
+
+        try {
+          const timestamp = new Date(event.timestamp * 1000).toISOString();
+
+          // If participant was put from main meeting to waiting room, fire a leave event first
+          if (event.participant.action === 'putFromMainMeeting') {
+            const leaveEvents = buildParticipantChangeEvents({
+              timestampSeconds: event.timestamp,
+              participants: [event.participant],
+              type: 'leave',
+              location: 'meeting',
+            });
+            pendingEvents = [...pendingEvents, ...leaveEvents];
+          }
+
+          // Then fire the waiting room join event
+          const joinEvents = buildParticipantChangeEvents({
+            timestampSeconds: event.timestamp,
+            participants: [event.participant],
+            type:
+              event.participant.action === 'joinMeeting'
+                ? 'waitingRoomJoinFromOutside'
+                : 'waitingRoomJoinFromMeeting',
+            location: 'waiting-room',
+          });
+
+          pendingEvents = [...pendingEvents, ...joinEvents];
+          schedulePendingFlush();
+        } catch (error) {
+          console.error(error);
+        }
+      })();
+    });
+
+    zoomSdk.onWaitingRoomParticipantLeave((event) => {
+      void (async () => {
+        if (!currentSessionId) {
+          return;
+        }
+
+        try {
+          const events = buildParticipantChangeEvents({
+            timestampSeconds: event.timestamp,
+            participants: [event.participant],
+            type: 'waitingRoomLeave',
+            location: 'waiting-room',
+          });
+
+          pendingEvents = [...pendingEvents, ...events];
+          schedulePendingFlush();
+        } catch (error) {
+          console.error(error);
+        }
+      })();
+    });
+
+    zoomSdk.onFeedbackReaction((event) => {
+      void (async () => {
+        try {
+          if (event.feedback !== 'raiseHand' || !currentSessionId) {
+            return;
+          }
+
+          const participant = ($activeSession?.latestRoster ?? []).find(
+            (item) => item.participantUUID === event.participantUUID
+          );
+
+          raiseHandSequence += 1;
+          const entry: RaiseHandEntry = {
+            id: crypto.randomUUID(),
+            participantUUID: event.participantUUID,
+            screenName: participant?.screenName ?? 'Unknown',
+            timestamp: new Date(event.timestamp * 1000).toISOString(),
+            action: 'raise',
+            sequence: raiseHandSequence,
+            receivedAt: Date.now(),
+          };
+
+          await appendRaiseHandEntry(currentSessionId, entry);
+        } catch (error) {
+          console.error(
+            '[RaiseHand] Failed to track feedback reaction:',
+            error
+          );
+        }
+      })();
+    });
+
+    zoomSdk.onRemoveFeedbackReaction((event) => {
+      void (async () => {
+        try {
+          if (!currentSessionId) {
+            return;
+          }
+
+          raiseHandSequence += 1;
+          const entry: RaiseHandEntry = {
+            id: crypto.randomUUID(),
+            participantUUID: event.participantUUID,
+            screenName: 'Unknown',
+            timestamp: new Date(event.timestamp * 1000).toISOString(),
+            action: 'lower',
+            sequence: raiseHandSequence,
+            receivedAt: Date.now(),
+          };
+
+          await appendRaiseHandEntry(currentSessionId, entry);
+        } catch (error) {
+          console.error(
+            '[RaiseHand] Failed to track remove feedback reaction:',
+            error
+          );
+        }
+      })();
     });
 
     hasRegisteredListeners = true;
@@ -448,54 +537,34 @@
     console.log('[Meeting.svelte] startTracking() called:', {
       hasStartedSession,
       currentSessionId,
-      isInitializing,
       userRole: $userRole,
-      sessionCreationLock,
       timestamp: new Date().toISOString(),
     });
-    
-    // Atomically check and acquire lock (prevents race condition)
-    if (sessionCreationLock) {
-      console.warn('[Meeting.svelte] startTracking() aborted - session creation already in progress (module lock)');
-      return;
-    }
-    
-    // Check if already started (prevents race condition within same instance)
-    if (hasStartedSession) {
-      console.warn('[Meeting.svelte] startTracking() aborted - session already started:', {
-        currentSessionId,
-      });
-      return;
-    }
-    
-    // Check if user has required role
+
     if ($userRole !== 'host' && $userRole !== 'coHost') {
-      console.log('[Meeting.svelte] startTracking() waiting for host/coHost role:', {
-        userRole: $userRole,
-      });
-      isInitializing = false;  // Allow retry when role changes
+      console.log(
+        '[Meeting.svelte] startTracking() waiting for host/coHost role:',
+        {
+          userRole: $userRole,
+        }
+      );
       return;
     }
 
-    // ATOMIC: Check lock again and acquire in same tick (prevents race between check and set)
-    if (sessionCreationLock) {
-      console.warn('[Meeting.svelte] startTracking() aborted - lock acquired by another instance (double-check)');
+    if (hasStartedSession || currentSessionId || isStarting) {
       return;
     }
-    sessionCreationLock = true;
-    console.log('[Meeting.svelte] Session creation lock acquired');
-    
-    hasStartedSession = true;
+
     isStarting = true;
     errorMessage = '';
 
     try {
-      await bootstrapNewSession();
+      await runMeetingStartupSingleFlight(async () => {
+        await bootstrapNewSession();
+      });
+      hasStartedSession = true;
       registerListeners();
-      toast.success(t(
-        '已开始新的会议记录。',
-        'Started new meeting record.'
-      ));
+      toast.success(t('已开始新的会议记录。', 'Started new meeting record.'));
       console.log('[Meeting.svelte] startTracking() completed successfully:', {
         currentSessionId,
       });
@@ -507,15 +576,9 @@
       toast.error(errorMsg);
       hasStartedSession = false;
       currentSessionId = null;
-      sessionCreationLock = false;  // Release lock on error
     } finally {
       isStarting = false;
       initDone = true;
-      // Release lock after a short delay to prevent immediate re-entry
-      setTimeout(() => {
-        sessionCreationLock = false;
-        console.log('[Meeting.svelte] Session creation lock released');
-      }, 1000);
     }
   }
 
@@ -570,7 +633,7 @@
       getCurrentParticipants: getCurrentMeetingParticipants,
       getCurrentUserUUID: getCurrentMeetingUserUUID,
       hasRosterLoaded,
-      flushPendingEvents,
+      flushPendingEvents: flushPendingParticipantEvents,
       onSessionEnded: handleSessionEnded,
     });
 
@@ -579,44 +642,15 @@
     };
   });
 
-  // Prevent duplicate session creation
-  let isInitializing = $state(false);
-
-  onMount(() => {
-    console.log('[Meeting.svelte] onMount() called:', {
-      userRole: $userRole,
-      currentSessionId,
-      hasStartedSession,
-      isInitializing,
-      timestamp: new Date().toISOString(),
-    });
-    
-    // Start tracking regardless of initial role - we'll check inside startTracking
-    // This prevents double-mounting when userRole changes from '' to 'host'
-    if (!isInitializing && !hasStartedSession) {
-      isInitializing = true;
-      console.log('[Meeting.svelte] Starting initial tracking...');
-      void startTracking();
-    } else {
-      console.log('[Meeting.svelte] Skipping duplicate onMount:', {
-        isInitializing,
-        hasStartedSession,
-      });
-    }
-    
-    return () => {
-      console.log('[Meeting.svelte] onMount() cleanup:', {
-        currentSessionId,
-        hasStartedSession,
-        isInitializing,
-      });
-    };
-  });
-
   $effect(() => {
-    const path = router.location;
-    if (path === '/tracker' || path === '/tracker/') {
-      replace('/tracker/status');
+    if (
+      ($userRole === 'host' || $userRole === 'coHost') &&
+      !initDone &&
+      !hasStartedSession &&
+      !currentSessionId &&
+      !isStarting
+    ) {
+      void startTracking();
     }
   });
 

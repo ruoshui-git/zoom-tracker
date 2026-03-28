@@ -337,6 +337,10 @@ export function applyRosterObservationToSessionParticipants(args: {
   const participantIdsByUUID = new Map<string, string>();
 
   for (const participant of args.observation.participants) {
+    const previousParticipant = findParticipantByUUID(
+      participants,
+      participant.participantUUID
+    );
     const resolved = resolveSessionParticipantForRecord({
       sessionParticipants: participants,
       participant,
@@ -354,22 +358,16 @@ export function applyRosterObservationToSessionParticipants(args: {
       updated.sessionParticipantId
     );
 
-    const hadPreviousName =
-      updated.screenNames.length > 1 &&
-      updated.currentScreenName === participant.screenName;
-    const previousName =
-      hadPreviousName ? updated.screenNames[updated.screenNames.length - 2] : undefined;
-
     if (
-      previousName &&
-      previousName !== participant.screenName
+      previousParticipant &&
+      previousParticipant.currentScreenName !== participant.screenName
     ) {
       nameChangeEvents.push({
         id: `name-change-${updated.sessionParticipantId}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         timestamp: args.observation.timestamp,
         sessionParticipantId: updated.sessionParticipantId,
         participantUUID: participant.participantUUID,
-        previousScreenName: previousName,
+        previousScreenName: previousParticipant.currentScreenName,
         nextScreenName: participant.screenName,
         role: participant.role,
         location: participant.location,

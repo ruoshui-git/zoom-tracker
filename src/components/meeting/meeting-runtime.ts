@@ -18,7 +18,6 @@ import {
   captureRaiseHandList,
   clearSessionReconciliation,
   createProvisionalPersonAndMatch,
-  finalizeSession,
   markSessionParticipantAsGuest,
   matchSessionParticipant,
   replaceLatestRoster,
@@ -214,16 +213,6 @@ export async function changeProfileAction(profileId: string) {
   const sessionId = requireSessionId();
   await setSessionProfile(sessionId, profileId || undefined);
   toast.success(profileId ? t('已更新会议配置。', 'Meeting profile updated.') : t('已清除会议配置。', 'Meeting profile cleared.'));
-}
-
-export async function endCurrentSessionAction() {
-  const runtime = requireRuntime();
-  const sessionId = requireSessionId();
-
-  await runtime.flushPendingEvents();
-  await finalizeSession(sessionId);
-  runtime.onSessionEnded();
-  toast.success(t('已结束当前会议记录，并标记为待下载。', 'Session ended and marked for export.'));
 }
 
 export async function matchSessionParticipantAction(
