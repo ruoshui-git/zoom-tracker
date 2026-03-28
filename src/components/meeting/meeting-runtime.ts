@@ -1,4 +1,4 @@
-import zoomSdk from '@zoom/appssdk';
+import { zoomSdkWrapper as zoomSdk } from '../../lib/zoom-sdk-wrapper';
 import { get } from 'svelte/store';
 import {
   enableProfileBlacklist,

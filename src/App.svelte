@@ -1,5 +1,5 @@
 <script lang="ts">
-  import zoomSdk from '@zoom/appssdk';
+  import { zoomSdkWrapper as zoomSdk } from './lib/zoom-sdk-wrapper';
 
   import Router, { replace } from 'svelte-spa-router';
 

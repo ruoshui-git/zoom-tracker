@@ -3,7 +3,7 @@
   //     window.location.reload();
   // }, 1000);
 
-  import zoomSdk from '@zoom/appssdk';
+  import { zoomSdkWrapper as zoomSdk } from '../../lib/zoom-sdk-wrapper';
   import { onMount } from 'svelte';
   import { pickText, uiLanguage } from '../../lib/i18n';
 

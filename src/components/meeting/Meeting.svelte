@@ -1,5 +1,5 @@
 <script lang="ts">
-  import zoomSdk from '@zoom/appssdk';
+  import { zoomSdkWrapper as zoomSdk } from '../../lib/zoom-sdk-wrapper';
   import { link } from 'svelte-spa-router';
   import active from 'svelte-spa-router/active';
   import type {
@@ -31,6 +31,7 @@
   import InsufficientPrivilege from './InsufficientPrivilege.svelte';
   import Loading from './Loading.svelte';
   import MeetingTabsRouter from './MeetingTabsRouter.svelte';
+  import RecordingControls from './RecordingControls.svelte';
   import {
     checkAndHandleBlacklistAction,
     clearMeetingRuntime,
@@ -87,6 +88,11 @@
   let rosterPollIntervalId: ReturnType<typeof setInterval> | null = null;
   let raiseHandSequence = $state(0);
   let isFinalizingFromMeeting = $state(false);
+
+  // Recording state
+  let isRecording = $state(false);
+  let recordingStartTime = $state<Date | null>(null);
+  let recordedEventsCount = $state(0);
 
   const activeSession = activeSessionQuery;
   const meetingProfiles = meetingProfilesQuery;
@@ -266,6 +272,75 @@
         ? undefined
         : await getCurrentMeetingParticipants(),
     });
+  }
+
+  // Recording functions
+  async function startRecording() {
+    if (isRecording) return;
+
+    const metadata = await getMeetingMetadata();
+    const sessionId = `recording-${Date.now()}`;
+
+    zoomSdk.startRecording(sessionId, metadata);
+    isRecording = true;
+    recordingStartTime = new Date();
+    recordedEventsCount = 0;
+
+    toast.success(
+      t('已开始录制 Zoom SDK 事件', 'Started recording Zoom SDK events')
+    );
+  }
+
+  async function stopRecording() {
+    if (!isRecording) return;
+
+    const recording = zoomSdk.stopRecording();
+    if (!recording) {
+      toast.error(t('录制功能未启用', 'Recording is not enabled'));
+      return;
+    }
+
+    isRecording = false;
+    recordedEventsCount = recording.events.length;
+    const duration = recordingStartTime
+      ? Date.now() - recordingStartTime.getTime()
+      : 0;
+    recordingStartTime = null;
+
+    try {
+      // Upload to Zoom download worker
+      const response = await fetch(
+        'https://zoom-download-worker.ruoshuim.workers.dev/upload',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            content: JSON.stringify(recording, null, 2),
+            filename: `${recording.sessionId}.json`,
+            type: 'application/json',
+          }),
+        }
+      );
+
+      if (!response.ok) {
+        throw new Error(`Upload failed: ${response.status}`);
+      }
+
+      const { url } = await response.json();
+
+      // Open download URL in Zoom
+      await zoomSdk.openUrl({ url });
+
+      toast.success(
+        t(
+          `录制完成！共录制 ${recording.events.length} 个事件，耗时 ${Math.round(duration / 1000)} 秒`,
+          `Recording completed! ${recording.events.length} events recorded in ${Math.round(duration / 1000)} seconds`
+        )
+      );
+    } catch (error) {
+      console.error('Failed to upload recording:', error);
+      toast.error(t('上传录制文件失败', 'Failed to upload recording'));
+    }
   }
 
   function areSameRosterSnapshots(
@@ -688,6 +763,19 @@
   {/if}
 </div>
 
+<!-- Recording Controls - only show in development or when explicitly enabled -->
+<!-- {#if import.meta.env.DEV || import.meta.env.VITE_ENABLE_RECORDING === 'true'}
+  <div class="recording-controls-container">
+    <RecordingControls
+      {isRecording}
+      {recordingStartTime}
+      {recordedEventsCount}
+      onStartRecording={startRecording}
+      onStopRecording={stopRecording}
+    />
+  </div>
+{/if} -->
+
 <style>
   .meeting-shell {
     width: 100%;
@@ -743,4 +831,11 @@
     width: 100%;
     min-width: 0;
   }
+  /*
+  .recording-controls-container {
+    margin: 0.5rem 0;
+    display: flex;
+    justify-content: center;
+  }
+    */
 </style>
