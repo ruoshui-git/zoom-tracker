@@ -445,7 +445,6 @@ export function guessMeetingProfile(
   if (!profiles.length) {
     return {};
   }
-  console.log('guessing profile for meeting', { meetingId, meetingTopic, profileCount: profiles.length });
   if (meetingId) {
     // Meeting IDs stay exact so operators can safely reserve a specific room
     // without broad wildcard matches catching unrelated meetings.
