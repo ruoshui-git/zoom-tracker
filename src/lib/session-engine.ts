@@ -18,6 +18,7 @@ import type {
 } from './models';
 import { type LiveStatus } from './models';
 import { buildPinyin, isLikelySharedName, normalizeName } from './name-utils';
+import { profileIncludesGroup } from './profile-patterns';
 
 export interface NameMatchResult {
   matchStatus: MatchStatus;
@@ -446,6 +447,8 @@ export function guessMeetingProfile(
   }
 
   if (meetingId) {
+    // Meeting IDs stay exact so operators can safely reserve a specific room
+    // without broad wildcard matches catching unrelated meetings.
     const exact = profiles.find(
       (profile) => profile.active && profile.meetingIds.includes(meetingId)
     );
@@ -490,10 +493,9 @@ export function guessMeetingProfile(
 }
 
 function profileAppliesToPerson(profile: MeetingProfile, person: RosterPerson): boolean {
-  return (
-    profile.includedSubgroups.length === 0 ||
-    profile.includedSubgroups.includes(person.group)
-  );
+  // Meeting IDs stay exact-match only in guessMeetingProfile. Wildcard matching
+  // is intentionally limited to subgroup applicability and display ordering.
+  return profileIncludesGroup(profile.includedSubgroups, person.group);
 }
 
 function applyJoinLikeEvent(

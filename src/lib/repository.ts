@@ -48,6 +48,8 @@ import {
   type ZoomParticipantRecord,
 } from './models';
 import { buildPinyin, normalizeName } from './name-utils';
+import { type ExampleConfigLanguage } from './example-config-data';
+import { prepareExampleConfigSeed } from './example-config-seed';
 import {
   isCleanupEligible,
   shouldApplySessionUpsert,
@@ -1122,6 +1124,53 @@ export async function saveMeetingProfileEntry(args: {
 
   await setDirtyState({ profiles: true });
   await bumpConfigVersion();
+}
+
+/**
+ * Example seeding appends a deterministic dataset without mutating existing rows.
+ * We abort the whole transaction on the first conflict so sample data never
+ * overwrites operator-managed config or introduces ambiguous names.
+ */
+export async function populateExampleConfig(language: ExampleConfigLanguage) {
+  await ensureDefaultProfile();
+
+  const [existingRoster, existingAliases, existingProfiles] = await Promise.all([
+    db.rosterPeople.toArray(),
+    db.aliasMappings.toArray(),
+    db.meetingProfiles.toArray(),
+  ]);
+  const seedPlan = prepareExampleConfigSeed({
+    language,
+    existingRoster,
+    existingAliases,
+    existingProfiles,
+    nextRosterPersonId: await getNextRosterPersonId(),
+    now: new Date().toISOString(),
+  });
+
+  await db.transaction(
+    'rw',
+    db.rosterPeople,
+    db.aliasMappings,
+    db.meetingProfiles,
+    db.appMeta,
+    async () => {
+      await db.rosterPeople.bulkAdd(seedPlan.rosterPeople);
+      await db.aliasMappings.bulkAdd(seedPlan.aliasMappings);
+      await db.meetingProfiles.bulkAdd(
+        sanitizeMeetingProfilesForFeatureGate(seedPlan.meetingProfiles)
+      );
+      await setNextRosterPersonId(seedPlan.nextRosterPersonId);
+      await setDirtyState({ roster: true, aliases: true, profiles: true });
+      await bumpConfigVersion();
+    }
+  );
+
+  return {
+    rosterPeople: seedPlan.rosterPeople.length,
+    aliasMappings: seedPlan.aliasMappings.length,
+    meetingProfiles: seedPlan.meetingProfiles.length,
+  };
 }
 
 export async function deleteMeetingProfile(id: string) {
@@ -2784,6 +2833,49 @@ export async function downloadAllAppDataBackup(): Promise<string> {
   return filename;
 }
 
+async function clearAllLocalAppDataTables() {
+  await Promise.all([
+    db.sessions.clear(),
+    db.sessionPolicies.clear(),
+    db.rosterPeople.clear(),
+    db.aliasMappings.clear(),
+    db.meetingProfiles.clear(),
+    db.aliasMutationOutbox.clear(),
+    db.aliasMutationReviewItems.clear(),
+    db.processedAliasMutations.clear(),
+    db.sessionSyncAcks.clear(),
+    db.appMeta.clear(),
+  ]);
+}
+
+export async function resetAllLocalAppData(): Promise<{
+  sessions: number;
+  rosterPeople: number;
+  aliasMappings: number;
+  meetingProfiles: number;
+}> {
+  if (await hasBlockingLiveMeetingSession()) {
+    throw new Error('Meeting Client 仍有正在进行的会议，当前不能清空本地数据。');
+  }
+
+  const [sessions, rosterPeople, aliasMappings, meetingProfiles] = await Promise.all([
+    db.sessions.count(),
+    db.rosterPeople.count(),
+    db.aliasMappings.count(),
+    db.meetingProfiles.count(),
+  ]);
+
+  await clearAllLocalAppDataTables();
+  await ensureDefaultProfile();
+
+  return {
+    sessions,
+    rosterPeople,
+    aliasMappings,
+    meetingProfiles,
+  };
+}
+
 export async function importAllAppData(json: string): Promise<{
   sessions: number;
   sessionPolicies: number;
@@ -2836,16 +2928,7 @@ export async function importAllAppData(json: string): Promise<{
   }
 
   // Clear existing data
-  await Promise.all([
-    db.sessions.clear(),
-    db.sessionPolicies.clear(),
-    db.rosterPeople.clear(),
-    db.aliasMappings.clear(),
-    db.meetingProfiles.clear(),
-    db.aliasMutationReviewItems.clear(),
-    db.processedAliasMutations.clear(),
-    db.appMeta.clear(),
-  ]);
+  await clearAllLocalAppDataTables();
 
   // Import new data
   const counts = {

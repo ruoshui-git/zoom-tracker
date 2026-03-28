@@ -15,6 +15,7 @@
     getSessionModeLabel,
   } from '../../../lib/session-labels';
   import { buildPinyin } from '../../../lib/name-utils';
+  import { sortGroupsByProfilePatterns } from '../../../lib/profile-patterns';
   import ChipFilter from '../../common/ChipFilter.svelte';
   import SlideOverPanel from '../../common/SlideOverPanel.svelte';
   import SessionReconciliationPanel from '../../common/SessionReconciliationPanel.svelte';
@@ -217,15 +218,9 @@
   });
 
   $effect(() => {
-    if (currentProfile?.groupSortOrder?.length) {
-      const definedGroups = currentProfile.groupSortOrder;
-      const undefinedGroups = allGroups.filter(
-        (group) => !definedGroups.includes(group)
-      );
-      groupChipOrder = [...definedGroups, ...undefinedGroups];
-    } else if (allGroups.length > 0 && groupChipOrder.length === 0) {
-      groupChipOrder = [...allGroups];
-    }
+    groupChipOrder = currentProfile?.groupSortOrder?.length
+      ? sortGroupsByProfilePatterns(allGroups, currentProfile.groupSortOrder)
+      : [...allGroups];
   });
 
   $effect(() => {

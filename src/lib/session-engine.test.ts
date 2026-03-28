@@ -12,7 +12,9 @@ import {
   buildMovementEvent,
   buildRosterObservation,
   deriveAttendanceRows,
+  guessMeetingProfile,
 } from './session-engine';
+import { sortGroupsByProfilePatterns } from './profile-patterns';
 
 function makeProfile(overrides: Partial<MeetingProfile> = {}): MeetingProfile {
   return {
@@ -369,5 +371,103 @@ describe('session-engine participant identity', () => {
       canonicalName: '张三',
       currentStatus: 'missing',
     });
+  });
+
+  it('treats wildcard subgroup rules as expected roster coverage', () => {
+    const rosterPeople = [
+      makeRosterPerson(1, 'Emma Reed', 'Staff-Admin'),
+      makeRosterPerson(2, 'Ava Johnson', 'Students-HighSchool'),
+    ];
+    const session = makeSessionRecord({
+      mode: 'roster',
+      selectedProfileId: 'staff-only',
+    });
+
+    const rows = deriveAttendanceRows(
+      session,
+      rosterPeople,
+      [],
+      [
+        makeProfile({
+          id: 'staff-only',
+          includedSubgroups: ['Staff-*'],
+        }),
+      ]
+    );
+
+    expect(rows.map((row) => row.canonicalName)).toEqual(['Emma Reed']);
+  });
+
+  it('supports wildcard subgroup rules with middle segments', () => {
+    const rosterPeople = [
+      makeRosterPerson(1, 'Alex', 'Group-Blue-Section2'),
+      makeRosterPerson(2, 'Casey', 'Group-Blue-Section3'),
+    ];
+    const session = makeSessionRecord({
+      mode: 'roster',
+      selectedProfileId: 'section-two',
+    });
+
+    const rows = deriveAttendanceRows(
+      session,
+      rosterPeople,
+      [],
+      [
+        makeProfile({
+          id: 'section-two',
+          includedSubgroups: ['Group-*-Section2'],
+        }),
+      ]
+    );
+
+    expect(rows.map((row) => row.canonicalName)).toEqual(['Alex']);
+  });
+
+  it('keeps meeting id matching exact while topic keywords remain substring-based', () => {
+    const exactMeetingId = guessMeetingProfile('1234509876', 'Weekly Staff Sync', [
+      makeProfile({
+        id: 'meeting-id-exact',
+        meetingIds: ['1234509876'],
+        topicKeywords: [],
+        isDefault: false,
+      }),
+      makeProfile({ id: 'fallback', isDefault: true }),
+    ]);
+    const wildcardLikeMeetingId = guessMeetingProfile('1234509876', 'No Topic Match', [
+      makeProfile({
+        id: 'not-allowed-pattern',
+        meetingIds: ['8491*'],
+        topicKeywords: [],
+        isDefault: false,
+      }),
+      makeProfile({ id: 'fallback', isDefault: true }),
+    ]);
+    const topicMatch = guessMeetingProfile(undefined, 'April Town Hall Meeting', [
+      makeProfile({
+        id: 'topic-match',
+        meetingIds: [],
+        topicKeywords: ['Town Hall'],
+        isDefault: false,
+      }),
+      makeProfile({ id: 'fallback', isDefault: true }),
+    ]);
+
+    expect(exactMeetingId.profileId).toBe('meeting-id-exact');
+    expect(wildcardLikeMeetingId.profileId).toBe('fallback');
+    expect(topicMatch.profileId).toBe('topic-match');
+  });
+
+  it('orders groups by the first matching wildcard sort rule', () => {
+    expect(
+      sortGroupsByProfilePatterns(
+        ['Students-MiddleSchool', 'Staff-Support', 'Guests', 'Staff-Admin'],
+        ['Staff-*', 'Students-*']
+      )
+    ).toEqual([
+      'Staff-Admin',
+      'Staff-Support',
+      'Students-MiddleSchool',
+      'Guests',
+    ]);
   });
 });

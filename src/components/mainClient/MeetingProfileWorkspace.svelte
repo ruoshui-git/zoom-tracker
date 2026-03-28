@@ -7,7 +7,9 @@
     pickText,
     uiLanguage,
   } from '../../lib/i18n';
+  import { EXAMPLE_PROFILE_EDITOR_PLACEHOLDERS } from '../../lib/example-config-data';
   import { readTextFile } from '../../lib/file-transfer';
+  import { parseDelimitedEntries } from '../../lib/profile-patterns';
   import { toast } from '../../stores/toast';
   import {
     meetingProfilesQuery,
@@ -40,6 +42,7 @@
   let pendingDeleteProfile = $state<MeetingProfile | null>(null);
   let isSingleDeleteDialogOpen = $state(false);
   let isBulkDeleteDialogOpen = $state(false);
+  let isGlobHelpOpen = $state(false);
 
   // Bulk edit state
   let isBulkEditMode = $state(false);
@@ -108,13 +111,16 @@
     editingProfile = profile;
     draftName = profile.name;
     draftDescription = profile.description || '';
-    draftSubgroups = profile.includedSubgroups.join(', ');
+    draftSubgroups = profile.includedSubgroups.join('\n');
     draftLateAfterMinutes = String(profile.lateAfterMinutes);
     draftReturnWindowMinutes = String(profile.returnWindowMinutes);
-    draftMeetingIds = profile.meetingIds.join(', ');
+    draftMeetingIds = profile.meetingIds.join('\n');
     draftTopicKeywords = profile.topicKeywords.join(', ');
     draftGroupSortOrder = (profile.groupSortOrder || []).join('\n');
     draftActive = profile.active;
+    profileFormError = '';
+    profileFieldErrors = {};
+    profileTriedToSave = false;
     isEditorOpen = true;
   }
 
@@ -129,15 +135,15 @@
     draftTopicKeywords = '';
     draftGroupSortOrder = '';
     draftActive = true;
+    profileFormError = '';
+    profileFieldErrors = {};
+    profileTriedToSave = false;
     isEditorOpen = true;
   }
 
-  function parseCommaSeparated(value: string): string[] {
-    return value
-      .split(',')
-      .map((s) => s.trim())
-      .filter((s) => s.length > 0);
-  }
+  const editorPlaceholders = $derived(
+    EXAMPLE_PROFILE_EDITOR_PLACEHOLDERS[$uiLanguage === 'en' ? 'en' : 'zh-CN']
+  );
 
   async function saveProfile() {
     profileTriedToSave = true;
@@ -175,14 +181,14 @@
         id: editingProfile?.id,
         name: draftName,
         description: draftDescription || undefined,
-        includedSubgroups: parseCommaSeparated(draftSubgroups),
+        includedSubgroups: parseDelimitedEntries(draftSubgroups),
         lateAfterMinutes: lateAfter,
         returnWindowMinutes: returnWindow,
-        meetingIds: parseCommaSeparated(draftMeetingIds),
-        topicKeywords: parseCommaSeparated(draftTopicKeywords),
+        meetingIds: parseDelimitedEntries(draftMeetingIds),
+        topicKeywords: parseDelimitedEntries(draftTopicKeywords),
         specialParticipants: [],
         blacklist: [],
-        groupSortOrder: draftGroupSortOrder.split('\n').map(s => s.trim()).filter(s => s.length > 0),
+        groupSortOrder: parseDelimitedEntries(draftGroupSortOrder),
         active: draftActive,
       });
 
@@ -602,6 +608,21 @@
           ? t('修改会议配置的详细信息。', 'Edit detailed information for meeting profile.')
           : t('创建新的会议配置。', 'Create a new meeting profile.')}
       </p>
+      <div class="glob-note-row">
+        <p class="glob-note">
+          {t(
+            '包含分组和分组排序支持简单通配符：`*` 可放在开头、中间或结尾，例如 `同工-*`、`分组-*-第二班`、`*`。',
+            'Included subgroups and group sort order support simple wildcards: `*` may appear at the start, middle, or end, for example `Staff-*`, `Group-*-Section2`, and `*`.'
+          )}
+        </p>
+        <button
+          type="button"
+          class="help-link-button"
+          onclick={() => { isGlobHelpOpen = true; }}
+        >
+          {t('查看规则', 'View Rules')}
+        </button>
+      </div>
     </div>
 
     <div class="form-grid">
@@ -612,7 +633,7 @@
             bind:value={draftName}
             type="text"
             disabled={isBusy}
-            placeholder={t('例如：大群学习（例行）', 'e.g., Large Group Study (Regular)')}
+            placeholder={editorPlaceholders.name}
             required
             class:error={profileTriedToSave && profileFieldErrors.name}
           />
@@ -629,7 +650,7 @@
             bind:value={draftDescription}
             type="text"
             disabled={isBusy}
-            placeholder={t('可选描述', 'Optional description')}
+            placeholder={editorPlaceholders.description}
           />
         </label>
       </div>
@@ -637,12 +658,15 @@
       <div class="form-field">
         <label>
           <span class="field-label">{t('包含分组', 'Included Subgroups')}</span>
-          <input
+          <textarea
             bind:value={draftSubgroups}
-            type="text"
             disabled={isBusy}
-            placeholder={t('用逗号分隔，例如：特殊，美国 -*, 加拿大-*', 'Comma-separated, e.g., Special, US-*, Canada-*')}
-          />
+            rows="4"
+            placeholder={editorPlaceholders.includedSubgroups}
+          ></textarea>
+          <span class="field-help-text">
+            {t('可用逗号或换行分隔。', 'Use commas or line breaks to separate entries.')}
+          </span>
         </label>
       </div>
 
@@ -675,12 +699,15 @@
       <div class="form-field full-width">
         <label>
           <span class="field-label">{t('关联会议 ID', 'Meeting IDs')}</span>
-          <input
+          <textarea
             bind:value={draftMeetingIds}
-            type="text"
             disabled={isBusy}
-            placeholder={t('用逗号分隔的 Zoom 会议 ID（可选）', 'Comma-separated Zoom meeting IDs (optional)')}
-          />
+            rows="3"
+            placeholder={editorPlaceholders.meetingIds}
+          ></textarea>
+          <span class="field-help-text">
+            {t('可用逗号或换行分隔。会议 ID 仍然按精确值匹配。', 'Use commas or line breaks to separate entries. Meeting IDs still match exact values only.')}
+          </span>
         </label>
       </div>
 
@@ -691,7 +718,7 @@
             bind:value={draftTopicKeywords}
             type="text"
             disabled={isBusy}
-            placeholder={t('用逗号分隔的关键词，用于自动匹配会议（可选）', 'Comma-separated keywords for auto-matching meetings (optional)')}
+            placeholder={editorPlaceholders.topicKeywords}
           />
         </label>
       </div>
@@ -703,8 +730,11 @@
             bind:value={draftGroupSortOrder}
             rows="5"
             disabled={isBusy}
-            placeholder={t('每行一个分组名称，按期望的排序顺序排列（可选）&#10;例如：&#10;美国 - 加州&#10;美国 - 纽约&#10;加拿大 - 多伦多', 'One group name per line, in desired sort order (optional)&#10;e.g.:&#10;US - California&#10;US - New York&#10;Canada - Toronto')}
+            placeholder={editorPlaceholders.groupSortOrder}
           ></textarea>
+          <span class="field-help-text">
+            {t('支持精确分组名和简单通配符；可用逗号或换行分隔。', 'Supports exact group names and simple wildcards; use commas or line breaks to separate entries.')}
+          </span>
         </label>
       </div>
 
@@ -753,6 +783,39 @@
     {#if profileFormError}
       <p class="form-error">{profileFormError}</p>
     {/if}
+  </div>
+</SlideOverPanel>
+
+<SlideOverPanel
+  isOpen={isGlobHelpOpen}
+  title={t('通配符规则', 'Wildcard Rules')}
+  initialWidth={560}
+  minWidth={420}
+  maxWidth={720}
+  zIndex={1150}
+  onClose={() => { isGlobHelpOpen = false; }}
+>
+  <div class="glob-help-panel">
+    <p>
+      {t(
+        '这里使用的是面向非技术用户的简单通配符，不是完整 Linux glob 语法。',
+        'This uses a small wildcard rule set for operators, not the full Linux glob syntax.'
+      )}
+    </p>
+    <ul>
+      <li>{t('`*` 匹配任意长度字符，也可以匹配空字符串。', '`*` matches any number of characters, including zero.')}</li>
+      <li>{t('`*` 可以放在开头、中间或结尾，例如 `同工-*`、`分组-*-第二班`。', '`*` may appear at the start, middle, or end, for example `Staff-*` or `Group-*-Section2`.')}</li>
+      <li>{t('其它字符都按字面理解；不支持 `?`、`[]`、`{}`、`**`。', 'All other characters are treated literally; `?`, `[]`, `{}`, and `**` are not supported.')}</li>
+      <li>{t('`包含分组` 和 `分组排序顺序` 支持通配符；`会议 ID` 仍然是精确匹配。', '`Included Subgroups` and `Group Sort Order` support wildcards; `Meeting IDs` remain exact-match only.')}</li>
+    </ul>
+
+    <div class="glob-help-examples">
+      <h4>{t('示例', 'Examples')}</h4>
+      <code>Staff-*</code>
+      <code>Students-*</code>
+      <code>Group-*-Section2</code>
+      <code>*</code>
+    </div>
   </div>
 </SlideOverPanel>
 
@@ -1019,6 +1082,33 @@
     font-size: 0.95rem;
   }
 
+  .glob-note-row {
+    margin-top: 0.9rem;
+    display: flex;
+    gap: 0.75rem;
+    align-items: flex-start;
+    justify-content: space-between;
+  }
+
+  .glob-note {
+    margin: 0;
+    color: #475467;
+    font-size: 0.9rem;
+    line-height: 1.5;
+  }
+
+  .help-link-button {
+    flex-shrink: 0;
+    padding: 0.4rem 0.75rem;
+    border-radius: 999px;
+    border: 1px solid #b9d4f1;
+    background: #eef6ff;
+    color: #0b5cab;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
   .form-grid {
     display: grid;
     grid-template-columns: repeat(2, 1fr);
@@ -1050,9 +1140,22 @@
   }
 
   .form-field input,
-  .form-field select {
+  .form-field select,
+  .form-field textarea {
     font-size: 0.95rem;
     padding: 0.5rem 0.75rem;
+  }
+
+  .form-field textarea {
+    min-height: 5.5rem;
+    resize: vertical;
+    line-height: 1.45;
+  }
+
+  .field-help-text {
+    font-size: 0.82rem;
+    color: #667085;
+    line-height: 1.4;
   }
 
   .checkbox-field {
@@ -1144,10 +1247,58 @@
     cursor: not-allowed;
   }
 
+  .glob-help-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    color: #1f2937;
+    line-height: 1.6;
+  }
+
+  .glob-help-panel p,
+  .glob-help-panel ul,
+  .glob-help-panel h4 {
+    margin: 0;
+  }
+
+  .glob-help-panel ul {
+    padding-left: 1.25rem;
+  }
+
+  .glob-help-examples {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: center;
+  }
+
+  .glob-help-examples h4 {
+    width: 100%;
+    font-size: 1rem;
+  }
+
+  .glob-help-examples code {
+    padding: 0.25rem 0.5rem;
+    border-radius: 999px;
+    background: #eef6ff;
+    color: #0b5cab;
+    font-size: 0.85rem;
+  }
+
   .bulk-warning-message {
     color: #b42318;
     font-size: 0.875rem;
     padding: 0.5rem 0;
     margin: 0;
+  }
+
+  @media (max-width: 960px) {
+    .form-grid {
+      grid-template-columns: 1fr;
+    }
+
+    .glob-note-row {
+      flex-direction: column;
+    }
   }
 </style>

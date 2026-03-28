@@ -4,6 +4,8 @@
   import {
     downloadAllAppDataBackup,
     hasBlockingLiveMeetingSession,
+    populateExampleConfig,
+    resetAllLocalAppData,
     uploadAndImportAllAppData,
   } from '../../lib/repository';
   import ConfirmDialog from '../common/ConfirmDialog.svelte';
@@ -13,6 +15,8 @@
   let isBusy = $state(false);
   let pendingRestoreFile = $state<File | null>(null);
   let isRestoreConfirmOpen = $state(false);
+  let isExampleSeedOpen = $state(false);
+  let isResetConfirmOpen = $state(false);
 
   function t(zh: string, en: string) {
     return pickText($uiLanguage, zh, en);
@@ -101,6 +105,54 @@
     } finally {
       isBusy = false;
       cancelRestore();
+    }
+  }
+
+  async function seedExampleData(language: 'zh-CN' | 'en') {
+    isBusy = true;
+
+    try {
+      const counts = await populateExampleConfig(language);
+      toast.success(
+        t(
+          `示例数据已写入。花名册 ${counts.rosterPeople} 条，名称匹配 ${counts.aliasMappings} 条，会议配置 ${counts.meetingProfiles} 条。`,
+          `Example data added. Roster: ${counts.rosterPeople}, matching: ${counts.aliasMappings}, profiles: ${counts.meetingProfiles}.`
+        )
+      );
+      isExampleSeedOpen = false;
+    } catch (error) {
+      console.error(error);
+      toast.error(
+        `${t('写入示例数据失败：', 'Failed to add example data: ')}${
+          error instanceof Error ? error.message : String(error)
+        }`
+      );
+    } finally {
+      isBusy = false;
+    }
+  }
+
+  async function confirmResetAllData() {
+    isBusy = true;
+
+    try {
+      const counts = await resetAllLocalAppData();
+      toast.success(
+        t(
+          `本地数据已清空。会议记录 ${counts.sessions} 条，花名册 ${counts.rosterPeople} 条，名称匹配 ${counts.aliasMappings} 条，会议配置 ${counts.meetingProfiles} 条已重置。`,
+          `Local data cleared. Reset ${counts.sessions} sessions, ${counts.rosterPeople} roster entries, ${counts.aliasMappings} matching rows, and ${counts.meetingProfiles} meeting profiles.`
+        )
+      );
+      isResetConfirmOpen = false;
+    } catch (error) {
+      console.error(error);
+      toast.error(
+        `${t('清空本地数据失败：', 'Failed to clear local data: ')}${
+          error instanceof Error ? error.message : String(error)
+        }`
+      );
+    } finally {
+      isBusy = false;
     }
   }
 </script>
@@ -197,6 +249,48 @@
         </label>
       </div>
     </article>
+
+    <article class="settings-card">
+      <div class="card-header">
+        <h3>{t('示例数据', 'Example Data')}</h3>
+        <p>
+          {t(
+            '追加一套可立即体验的示例花名册、名称匹配和会议配置。若与现有配置冲突，系统会停止写入并保留原数据。',
+            'Append a ready-to-use sample roster, Zoom name matching, and meeting profiles. If any conflicts are found, the app aborts without changing existing data.'
+          )}
+        </p>
+      </div>
+
+      <button
+        type="button"
+        class="primary-button"
+        onclick={() => { isExampleSeedOpen = true; }}
+        disabled={isBusy}
+      >
+        {t('导入示例数据', 'Load Example Data')}
+      </button>
+    </article>
+
+    <article class="settings-card warn">
+      <div class="card-header">
+        <h3>{t('清空本地数据', 'Clear Local Data')}</h3>
+        <p>
+          {t(
+            '删除当前设备上的会议记录、花名册、名称匹配、会议配置和同步状态，并恢复为全新空白状态。',
+            'Delete meeting records, roster, Zoom name matching, meeting profiles, and sync state on this device, then reset the app to a blank-slate state.'
+          )}
+        </p>
+      </div>
+
+      <button
+        type="button"
+        class="danger-button"
+        onclick={() => { isResetConfirmOpen = true; }}
+        disabled={isBusy}
+      >
+        {t('清空并重置', 'Clear and Reset')}
+      </button>
+    </article>
   </section>
 </ClientSecondaryPage>
 
@@ -213,6 +307,78 @@
   onConfirm={confirmRestore}
   onCancel={cancelRestore}
 />
+
+<ConfirmDialog
+  isOpen={isResetConfirmOpen}
+  title={t('清空本地数据', 'Clear Local Data')}
+  message={t(
+    '确定要清空当前设备上的所有本地数据吗？这会删除会议记录、花名册、名称匹配、会议配置和同步状态，并恢复为全新空白状态。此操作无法撤销。',
+    'Are you sure you want to clear all local data on this device? This deletes meeting records, roster, Zoom name matching, meeting profiles, and sync state, then resets the app to a blank slate. This cannot be undone.'
+  )}
+  confirmText={t('确认清空', 'Clear Data')}
+  cancelText={t('取消', 'Cancel')}
+  isDestructive={true}
+  onConfirm={confirmResetAllData}
+  onCancel={() => { isResetConfirmOpen = false; }}
+/>
+
+{#if isExampleSeedOpen}
+  <div
+    class="seed-dialog-backdrop"
+    role="button"
+    tabindex="0"
+    onclick={(event) => {
+      if (event.target === event.currentTarget && !isBusy) {
+        isExampleSeedOpen = false;
+      }
+    }}
+    onkeydown={(event) => {
+      if (event.key === 'Escape' && !isBusy) {
+        isExampleSeedOpen = false;
+      }
+      if ((event.key === 'Enter' || event.key === ' ') && event.target === event.currentTarget && !isBusy) {
+        event.preventDefault();
+        isExampleSeedOpen = false;
+      }
+    }}
+  >
+    <div class="seed-dialog" role="dialog" aria-modal="true">
+      <h3>{t('选择示例数据语言', 'Choose Example Data Language')}</h3>
+      <p>
+        {t(
+          '点击语言按钮后会立即开始写入，这也作为确认操作。',
+          'Clicking a language button immediately starts the import and acts as confirmation.'
+        )}
+      </p>
+      <div class="seed-dialog-actions">
+        <button
+          type="button"
+          class="primary-button"
+          onclick={() => { void seedExampleData('zh-CN'); }}
+          disabled={isBusy}
+        >
+          中文
+        </button>
+        <button
+          type="button"
+          class="primary-button alt-button"
+          onclick={() => { void seedExampleData('en'); }}
+          disabled={isBusy}
+        >
+          English
+        </button>
+        <button
+          type="button"
+          class="secondary-button"
+          onclick={() => { isExampleSeedOpen = false; }}
+          disabled={isBusy}
+        >
+          {t('取消', 'Cancel')}
+        </button>
+      </div>
+    </div>
+  </div>
+{/if}
 
 <style>
   .settings-grid {
@@ -248,7 +414,8 @@
   }
 
   .primary-button,
-  .danger-button {
+  .danger-button,
+  .secondary-button {
     width: fit-content;
     padding: 0.6rem 1rem;
     border-radius: 8px;
@@ -267,8 +434,20 @@
     color: #b42318;
   }
 
+  .secondary-button {
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    color: #1f2937;
+  }
+
+  .alt-button {
+    border-color: #0f766e;
+    background: #0f766e;
+  }
+
   .primary-button:disabled,
-  .danger-button:disabled {
+  .danger-button:disabled,
+  .secondary-button:disabled {
     opacity: 0.6;
     cursor: not-allowed;
   }
@@ -297,5 +476,43 @@
 
   .hidden-input {
     display: none;
+  }
+
+  .seed-dialog-backdrop {
+    position: fixed;
+    inset: 0;
+    padding: 1rem;
+    background: rgba(15, 23, 42, 0.45);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 1200;
+  }
+
+  .seed-dialog {
+    width: min(30rem, 100%);
+    padding: 1.25rem;
+    border-radius: 16px;
+    border: 1px solid #d6dfeb;
+    background: #ffffff;
+    box-shadow: 0 24px 48px rgba(15, 23, 42, 0.18);
+  }
+
+  .seed-dialog h3,
+  .seed-dialog p {
+    margin: 0;
+  }
+
+  .seed-dialog p {
+    margin-top: 0.6rem;
+    color: #667085;
+    line-height: 1.5;
+  }
+
+  .seed-dialog-actions {
+    margin-top: 1rem;
+    display: flex;
+    gap: 0.75rem;
+    flex-wrap: wrap;
   }
 </style>

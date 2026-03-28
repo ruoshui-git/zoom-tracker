@@ -521,12 +521,14 @@ The product should be organized around four surfaces:
 - ✅ **Raise hand event ordering fix** - Using `receivedAt` (ms precision) + sequence numbers for stable ordering of rapid events
 - ✅ **Raise hand capture with auto-expand** - "Capture Raise Hand List" button with auto-open panel and expand latest capture
 - ✅ **Name lookup for lower hand events** - Resolves participant names from roster/history to avoid "Unknown" in display
+- ✅ **Meeting profile wildcard rules** - `Included Subgroups` and `Group Sort Order` now support simple `*` wildcard matching (start/middle/end); `Meeting IDs` remain exact-match and topic keywords remain substring-based
+- ✅ **Settings example-data seed** - Main Client Settings can append deterministic English or Chinese example roster, alias, and profile data with conflict-safe abort behavior
+- ✅ **Settings blank-slate reset** - Main Client Settings can clear all local app data with confirmation and return the app to a fresh-install state
 
 ### In Progress / TODO
 - 🔄 **Untested features requiring manual testing:**
   - Special Participants bulk actions (mute, video, waiting room, remove)
   - Blacklist auto-removal and manual actions
-- 🔄 Meeting profile selection in Meeting Client
 - 🔄 Profile-based attendance filtering (by group and attendance level)
 
 ### Future Work (Live Meeting Admin Features)
@@ -552,7 +554,8 @@ This repo has a Dexie-centered live dashboard + archive workflow for Chinese-spe
 - Zoom postMessage API for ownership-aware cross-webview sync
 - Config workspaces: Roster Management, Alias Batch Review, Meeting Profiles, Archive Analytics
 - Import system with preview/confirm workflow and validation rules
-- Meeting profiles determine attendance scope (groups + attendance levels)
+- Meeting profiles determine attendance scope (groups + attendance levels); subgroup applicability and group sort order use simple `*` wildcard matching
+- Settings page can seed deterministic example config data in English or Chinese without overwriting existing conflicting config, and can clear local data back to a blank slate with confirmation
 
 **Safe sync mental model:**
 - Main owns durable config and archive policy
