@@ -48,27 +48,39 @@
     waitingRoom: '#fff9c4',
     missing: '#ffcdd2',
   };
+  const DEFAULT_STATUS_SELECTION = [
+    'present',
+    'late',
+    'missing',
+    'leftEarly',
+    'returnedAfterLongAbsence',
+  ];
+  const DEFAULT_STATUS_ORDER = [
+    'present',
+    'late',
+    'returnedAfterLongAbsence',
+    'leftEarly',
+    'missing',
+  ];
+  const DEFAULT_EXPECTATION_SELECTION = ['expected', 'unexpected'];
+  const DEFAULT_EXPECTATION_ORDER = ['expected', 'unexpected'];
 
   let isBusy = $state(false);
   let liveStatusSearch = $state('');
+  let expectationFilterActive = $state(true);
+  let expectationExpanded = $state(true);
   let statusFilterActive = $state(true);
   let groupFilterActive = $state(true);
+  let selectedExpectationScopes = $state<string[]>([
+    ...DEFAULT_EXPECTATION_SELECTION,
+  ]);
   let statusExpanded = $state(true);
   let groupExpanded = $state(true);
-  let selectedStatuses = $state<string[]>([
-    'present',
-    'late',
-    'missing',
-    'leftEarly',
-    'returnedAfterLongAbsence',
-  ]);
+  let selectedStatuses = $state<string[]>([...DEFAULT_STATUS_SELECTION]);
   let selectedGroups = $state<string[]>([]);
+  let expectationChipOrder = $state<string[]>([...DEFAULT_EXPECTATION_ORDER]);
   let statusChipOrder = $state<string[]>([
-    'present',
-    'late',
-    'returnedAfterLongAbsence',
-    'leftEarly',
-    'missing',
+    ...DEFAULT_STATUS_ORDER,
   ]);
   let groupChipOrder = $state<string[]>([]);
   let pinyinSortAscending = $state(true);
@@ -108,6 +120,16 @@
 
   function t(zh: string, en: string) {
     return pickText($uiLanguage, zh, en);
+  }
+
+  function getExpectationId(row: { isExpected: boolean }) {
+    return row.isExpected ? 'expected' : 'unexpected';
+  }
+
+  function getExpectationLabel(expectationId: string) {
+    return expectationId === 'expected'
+      ? t('应到成员', 'Expected Roster')
+      : t('范围外成员', 'Unexpected Roster');
   }
 
   let session = $derived($activeSession);
@@ -247,9 +269,35 @@
     });
   });
 
+  let hasUnexpectedRosterParticipants = $derived.by(() => {
+    if (!isRosterMode) {
+      return false;
+    }
+    return matchedRows.some((row) => !row.isExpected);
+  });
+
   let sortedRows = $derived.by(() => {
     const rows = [...matchedRows];
     return rows.sort((left, right) => {
+      if (isRosterMode && hasUnexpectedRosterParticipants && expectationFilterActive) {
+        const leftExpectationId = getExpectationId(left);
+        const rightExpectationId = getExpectationId(right);
+        const leftExpectationIndex = expectationChipOrder.indexOf(leftExpectationId);
+        const rightExpectationIndex = expectationChipOrder.indexOf(rightExpectationId);
+        const leftExpectationSelected = selectedExpectationScopes.includes(
+          leftExpectationId
+        );
+        const rightExpectationSelected = selectedExpectationScopes.includes(
+          rightExpectationId
+        );
+
+        if (leftExpectationSelected && !rightExpectationSelected) return -1;
+        if (!leftExpectationSelected && rightExpectationSelected) return 1;
+        if (leftExpectationIndex !== rightExpectationIndex) {
+          return leftExpectationIndex - rightExpectationIndex;
+        }
+      }
+
       if (statusFilterActive) {
         const leftStatusIndex = statusChipOrder.indexOf(left.currentStatus);
         const rightStatusIndex = statusChipOrder.indexOf(right.currentStatus);
@@ -294,6 +342,15 @@
   let filteredRows = $derived.by(() => {
     const normalizedSearch = liveStatusSearch.trim().toLowerCase();
     return sortedRows.filter((row) => {
+      if (isRosterMode && hasUnexpectedRosterParticipants && expectationFilterActive) {
+        if (selectedExpectationScopes.length === 0) {
+          return false;
+        }
+        if (!selectedExpectationScopes.includes(getExpectationId(row))) {
+          return false;
+        }
+      }
+
       if (statusFilterActive) {
         if (selectedStatuses.length === 0) {
           return false;
@@ -562,6 +619,52 @@
         {/if}
       </div>
       {#if showFilters}
+        {#if isRosterMode && hasUnexpectedRosterParticipants}
+          <div class="chip-filter-section">
+            {#key expectationChipOrder}
+              <ChipFilter
+                title={t('范围筛选', 'Roster Scope Filter')}
+                chips={expectationChipOrder.map((id) => ({
+                  id,
+                  label: getExpectationLabel(id),
+                  count: matchedRows.filter((row) => getExpectationId(row) === id)
+                    .length,
+                  type: 'expectation' as const,
+                }))}
+                selected={selectedExpectationScopes}
+                isExpanded={expectationExpanded}
+                showReset={true}
+                isActive={expectationFilterActive}
+                hideEmptyChips={true}
+                onSelectedChange={(selected) => {
+                  selectedExpectationScopes = selected;
+                }}
+                onReorder={(newOrder) => {
+                  expectationChipOrder = newOrder;
+                }}
+                onSelectAll={() => {
+                  selectedExpectationScopes = [...DEFAULT_EXPECTATION_SELECTION];
+                }}
+                onInvertOrder={() => {
+                  expectationChipOrder = [...expectationChipOrder].reverse();
+                }}
+                onIsActiveChange={(active) => {
+                  expectationFilterActive = active;
+                }}
+                onToggleExpand={() => {
+                  expectationExpanded = !expectationExpanded;
+                }}
+                onReset={() => {
+                  expectationFilterActive = true;
+                  expectationExpanded = true;
+                  selectedExpectationScopes = [...DEFAULT_EXPECTATION_SELECTION];
+                  expectationChipOrder = [...DEFAULT_EXPECTATION_ORDER];
+                }}
+              />
+            {/key}
+          </div>
+        {/if}
+
         <div class="chip-filter-section">
           {#key statusChipOrder}
             <ChipFilter
@@ -586,13 +689,7 @@
                 statusChipOrder = newOrder;
               }}
               onSelectAll={() => {
-                selectedStatuses = [
-                  'present',
-                  'late',
-                  'missing',
-                  'leftEarly',
-                  'returnedAfterLongAbsence',
-                ];
+                selectedStatuses = [...DEFAULT_STATUS_SELECTION];
               }}
               onInvertOrder={() => {
                 statusChipOrder = [...statusChipOrder].reverse();
@@ -606,20 +703,8 @@
               onReset={() => {
                 statusFilterActive = true;
                 statusExpanded = true;
-                selectedStatuses = [
-                  'present',
-                  'late',
-                  'missing',
-                  'leftEarly',
-                  'returnedAfterLongAbsence',
-                ];
-                statusChipOrder = [
-                  'present',
-                  'late',
-                  'returnedAfterLongAbsence',
-                  'leftEarly',
-                  'missing',
-                ];
+                selectedStatuses = [...DEFAULT_STATUS_SELECTION];
+                statusChipOrder = [...DEFAULT_STATUS_ORDER];
               }}
             />
           {/key}
@@ -837,10 +922,27 @@
                 <td>
                   {#if isRosterMode}
                     {@const tooltipContent = `${row.canonicalName ?? t('未匹配', 'Unmatched')}${row.canonicalName && row.canonicalName !== row.zoomName ? ` (${row.zoomName})` : ''}${row.sharedName ? ' · ' + t('疑似共用账号名', 'Possible Shared Account Name') : ''}`}
-                    <span class="cell-content" data-tooltip={tooltipContent}>
-                      <strong
-                        >{row.canonicalName ?? t('未匹配', 'Unmatched')}</strong
-                      >
+                    <span class="cell-content name-cell-content" data-tooltip={tooltipContent}>
+                      {#if !row.isExpected}
+                        <Tooltip
+                          content={t(
+                            '范围外参会者：此成员已匹配到花名册，但其分组不在当前会议配置的包含范围内。',
+                            "Unexpected participant: matched to the roster, but their group is outside the current meeting profile."
+                          )}
+                        >
+                          <span
+                            class="unexpected-indicator"
+                            role="img"
+                            aria-label={t(
+                              '范围外参会者',
+                              'Unexpected roster participant'
+                            )}
+                          >
+                            ⚠️
+                          </span>
+                        </Tooltip>
+                      {/if}
+                      <strong>{row.canonicalName ?? t('未匹配', 'Unmatched')}</strong>
                       {#if row.canonicalName && row.canonicalName !== row.zoomName}
                         ({row.zoomName})
                       {/if}
@@ -1274,6 +1376,18 @@
     text-overflow: ellipsis;
     max-width: 100%;
     vertical-align: top;
+  }
+
+  .name-cell-content {
+    display: inline-flex;
+    align-items: flex-start;
+    gap: 0.35rem;
+  }
+
+  .unexpected-indicator {
+    flex: 0 0 auto;
+    cursor: help;
+    line-height: 1.2;
   }
 
   /* Resizable column headers */

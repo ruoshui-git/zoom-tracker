@@ -1,5 +1,5 @@
 <script module lang="ts">
-  export type ChipType = 'status' | 'group';
+  export type ChipType = 'status' | 'group' | 'expectation';
 
   export interface Chip {
     id: string;

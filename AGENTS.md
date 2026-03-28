@@ -76,6 +76,7 @@ The app has been migrated from a legacy localStorage-based tracker to a modern D
 - `onMeeting(ended)` in Meeting is a teardown-only path: do not call `getMeetingParticipants()` or `getWaitingRoomParticipants()` there; only persist buffered facts, finalize locally, and push normal sync envelopes
 - **Tab-based Meeting UI** using `svelte-spa-router` with dedicated tabs for Current Status, Manual Attendance, Entry/Exit Log, and Raise Hand Tracking
 - **Meeting runtime helper layer** so tab components can call Zoom SDK / repository actions directly without prop-drilling from `Meeting.svelte`
+- **Roster scope visibility in live attendance**: matched roster people whose groups fall outside the current meeting profile still stay visible in the Current Status table under their original group, show a warning marker, and can be filtered via expected vs out-of-scope chips when such rows exist
 
 ### Main Client Features
 - Archive browsing with ISO date/time search and session detail views
@@ -517,6 +518,7 @@ The product should be organized around four surfaces:
 - ✅ **Live admin panel improvements** - Blacklist management separated from Special Participants
 - ✅ **Raise hand tracking fixed** - Using correct onFeedbackReaction and onRemoveFeedbackReaction SDK handlers
 - ✅ **Current Status table filtering** - Added name/pinyin/status filters to live attendance panel
+- ✅ **Unexpected matched roster visibility** - In roster mode, matched people outside the current meeting profile remain visible under their original group, show a warning marker with tooltip, and unlock an expected vs out-of-scope chip filter only when such rows exist
 - ✅ **Raise Hand Records panel** - Standalone component with 3 collapsible sections (current hands, history, captured snapshots)
 - ✅ **Raise hand event ordering fix** - Using `receivedAt` (ms precision) + sequence numbers for stable ordering of rapid events
 - ✅ **Raise hand capture with auto-expand** - "Capture Raise Hand List" button with auto-open panel and expand latest capture
