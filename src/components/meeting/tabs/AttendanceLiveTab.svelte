@@ -75,6 +75,7 @@
 
   // Column widths for resizable columns
   let columnWidths = $state<Record<string, string>>({
+    index: '2.5ch',
     name: '8ch',
     status: '10ch',
     location: '10ch',
@@ -83,6 +84,9 @@
     lastSeen: '12ch',
     minutes: '8ch',
   });
+  const MIN_INDEX_COLUMN_WIDTH=20;  // min 20px for index column
+  const MIN_TABLE_COLUMN_WIDTH=60;  // min 60px for other columns
+
 
   // Column resize state
   let resizingColumn = $state<string | null>(null);
@@ -188,7 +192,9 @@
   function handleColumnResize(event: MouseEvent) {
     if (!resizingColumn) return;
     const deltaX = event.clientX - resizeStartX;
-    const newWidth = Math.max(60, resizeStartWidth + deltaX); // min 60px
+    const newWidth = resizingColumn === 'index' 
+      ? Math.max(MIN_INDEX_COLUMN_WIDTH, resizeStartWidth + deltaX) 
+      : Math.max(MIN_TABLE_COLUMN_WIDTH, resizeStartWidth + deltaX);
     columnWidths[resizingColumn] = `${newWidth}px`;
   }
 
@@ -699,6 +705,20 @@
             <tr>
               <th
                 scope="col"
+                style="width: {columnWidths['index']}"
+                class="th-resizable"
+              >
+                <span>{t('序号', '#')}</span>
+                <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+                <div
+                  class="th-resize-handle"
+                  onmousedown={(e) => startColumnResize('index', e)}
+                  role="separator"
+                  aria-label={t('调整列宽', 'Resize column')}
+                ></div>
+              </th>
+              <th
+                scope="col"
                 style="width: {columnWidths['name']}"
                 class="th-resizable"
               >
@@ -804,11 +824,16 @@
             </tr>
           </thead>
           <tbody>
-            {#each filteredRows as row}
+            {#each filteredRows as row, index}
               <tr
                 class={`status-${row.currentStatus}`}
                 style={`background-color: ${statusColors[row.currentStatus] || 'white'};`}
               >
+                <td>
+                  <span class="cell-content" data-tooltip={(index + 1).toString()}>
+                    {index + 1}
+                  </span>
+                </td>
                 <td>
                   {#if isRosterMode}
                     {@const tooltipContent = `${row.canonicalName ?? t('未匹配', 'Unmatched')}${row.canonicalName && row.canonicalName !== row.zoomName ? ` (${row.zoomName})` : ''}${row.sharedName ? ' · ' + t('疑似共用账号名', 'Possible Shared Account Name') : ''}`}
