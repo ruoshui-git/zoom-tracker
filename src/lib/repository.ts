@@ -372,37 +372,6 @@ function makeOriginSessionKey() {
   return `origin-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
-function buildMeetingIdentityKey(args: {
-  meetingUUID?: string;
-  meetingId?: string;
-}) {
-  if (args.meetingUUID) {
-    return `uuid:${args.meetingUUID}`;
-  }
-  if (args.meetingId) {
-    return `id:${args.meetingId}`;
-  }
-  return 'unknown';
-}
-
-function isSameMeetingIdentity(
-  session: SessionRecord,
-  args: {
-    meetingUUID?: string;
-    meetingId?: string;
-  }
-) {
-  if (args.meetingUUID && session.meetingUUID) {
-    return args.meetingUUID === session.meetingUUID;
-  }
-
-  if (args.meetingId && session.meetingId) {
-    return args.meetingId === session.meetingId;
-  }
-
-  return false;
-}
-
 function touchSessionRevision(session: SessionRecord) {
   session.sessionRevision += 1;
   session.lastSubmittedAt = undefined;
@@ -1332,9 +1301,7 @@ async function saveSession(session: SessionRecord) {
   return session;
 }
 
-let pendingMeetingSessionStart:
-  | { key: string; promise: Promise<SessionRecord> }
-  | null = null;
+let pendingMeetingSessionStart: Promise<SessionRecord> | null = null;
 
 function markSessionChangedForReexport(session: SessionRecord) {
   if (!session.isActive) {
@@ -1658,39 +1625,35 @@ export async function startNewSession(args: {
   meetingId?: string;
   meetingTopic?: string;
 }): Promise<SessionRecord> {
-  const startKey = buildMeetingIdentityKey(args);
-  if (pendingMeetingSessionStart?.key === startKey) {
-    return pendingMeetingSessionStart.promise;
+  if (pendingMeetingSessionStart) {
+    return pendingMeetingSessionStart;
   }
 
   const startPromise = (async () => {
-  console.log('[repository] startNewSession() called:', {
-    args,
-    timestamp: new Date().toISOString(),
-  });
-  
-  const sessions = await db.sessions.toArray();
-  const activeSessions = sessions.filter(
-    (session) => session.isActive && session.recordSource === 'meeting_live'
-  );
-  // Reopening the same live meeting should reuse its active session. This is
-  // the repository-level backstop for duplicate component mounts or retries.
-  const matchingActive = activeSessions.find((session) =>
-    isSameMeetingIdentity(session, args)
-  );
-  
-  console.log('[repository] Found active sessions:', {
-    count: activeSessions.length,
-    activeSessionIds: activeSessions.map(s => ({ id: s.id, sessionId: s.sessionId, originSessionKey: s.originSessionKey })),
-  });
+    console.log('[repository] startNewSession() called:', {
+      args,
+      timestamp: new Date().toISOString(),
+    });
 
-  if (matchingActive) {
+    const sessions = await db.sessions.toArray();
+    const activeSessions = sessions.filter(
+      (session) => session.isActive && session.recordSource === 'meeting_live'
+    );
+
+    console.log('[repository] Found active sessions:', {
+      count: activeSessions.length,
+      activeSessionIds: activeSessions.map((s) => ({
+        id: s.id,
+        sessionId: s.sessionId,
+        originSessionKey: s.originSessionKey,
+      })),
+    });
+
+    // A true page refresh should always start a fresh session. Closing the
+    // prior live session here preserves the old partial record instead of
+    // trying to resume a context we can no longer trust.
     for (const session of activeSessions) {
-      if (session.originSessionKey === matchingActive.originSessionKey) {
-        continue;
-      }
-
-      console.warn('[repository] Closing stale duplicate active session during same-meeting reuse:', {
+      console.warn('[repository] Closing unfinished active session before starting a fresh one:', {
         id: session.id,
         sessionId: session.sessionId,
         originSessionKey: session.originSessionKey,
@@ -1698,112 +1661,90 @@ export async function startNewSession(args: {
       session.isActive = false;
       session.endedAt = new Date().toISOString();
       session.needsExport = true;
-      await db.sessions.put(session);
+      if (session.recordSource === 'meeting_live') {
+        touchSessionRevision(session);
+      }
+      await saveSession(session);
     }
 
-    console.log('[repository] Reusing active session for current meeting:', {
-      id: matchingActive.id,
-      sessionId: matchingActive.sessionId,
-      originSessionKey: matchingActive.originSessionKey,
-    });
-    return saveSession(matchingActive);
-  }
+    const rosterPeople = await db.rosterPeople.toArray();
+    const profiles = sanitizeMeetingProfilesForFeatureGate(
+      await db.meetingProfiles.toArray()
+    );
+    const guessedProfile = guessMeetingProfile(
+      args.meetingId,
+      args.meetingTopic,
+      profiles
+    );
 
-  // Close ALL active sessions (safety check - there should only be 0 or 1)
-  // This is recovery-only cleanup for stale sessions from other meetings.
-  for (const session of activeSessions) {
-    console.warn('[repository] Closing unexpected active session:', {
-      id: session.id,
-      sessionId: session.sessionId,
-      originSessionKey: session.originSessionKey,
-    });
-    session.isActive = false;
-    session.endedAt = new Date().toISOString();
-    session.needsExport = true;
-    await db.sessions.put(session);
-  }
+    // Get the profile object - prefer guessed profile, fallback to DB default
+    let guessedProfileObj = profiles.find((p) => p.id === guessedProfile.profileId);
 
-  const rosterPeople = await db.rosterPeople.toArray();
-  const profiles = sanitizeMeetingProfilesForFeatureGate(
-    await db.meetingProfiles.toArray()
-  );
-  const guessedProfile = guessMeetingProfile(
-    args.meetingId,
-    args.meetingTopic,
-    profiles
-  );
-  
-  // Get the profile object - prefer guessed profile, fallback to DB default
-  let guessedProfileObj = profiles.find(p => p.id === guessedProfile.profileId);
-  
-  // If no profile matched, get the default from DB (should always exist due to ensureDefaultProfile)
-  if (!guessedProfileObj) {
-    try {
-      guessedProfileObj = await getDefaultProfile();
-    } catch (error) {
-      // Default profile missing - recover it
-      console.error('[startNewSession] Default profile missing, recovering...', error);
-      await ensureDefaultProfile();
-      guessedProfileObj = await getDefaultProfile();
+    // If no profile matched, get the default from DB (should always exist due to ensureDefaultProfile)
+    if (!guessedProfileObj) {
+      try {
+        guessedProfileObj = await getDefaultProfile();
+      } catch (error) {
+        // Default profile missing - recover it
+        console.error('[startNewSession] Default profile missing, recovering...', error);
+        await ensureDefaultProfile();
+        guessedProfileObj = await getDefaultProfile();
+      }
     }
-  }
-  
-  const now = new Date().toISOString();
 
-  const session: SessionRecord = {
-    sessionId: `session-${Date.now()}`,
-    originSessionKey: makeOriginSessionKey(),
-    sessionRevision: 0,
-    recordSource: 'meeting_live',
-    startedAt: now,
-    isActive: true,
-    needsExport: false,
-    mode: rosterPeople.length > 0 ? 'roster' : 'generic',
-    meetingUUID: args.meetingUUID,
-    meetingId: args.meetingId,
-    meetingTopic: args.meetingTopic,
-    privilegeAcquiredAt: now,
-    guessedProfileId: guessedProfileObj.id,
-    selectedProfileId: guessedProfileObj.id,
-    movementEvents: [],
-    sessionParticipants: [],
-    rosterObservations: [],
-    nameChangeEvents: [],
-    latestRoster: [],
-    manualSnapshots: [],
-    reconciliationDecisions: [],
-    derivedRows: [],
-    raiseHandEntries: [],
-    raiseHandCaptures: [],
-    // Copy attendance settings from profile (always from DB, never factory defaults)
-    lateThresholdMinutes: guessedProfileObj.lateAfterMinutes,
-    returnWindowMinutes: guessedProfileObj.returnWindowMinutes,
-  };
+    const now = new Date().toISOString();
 
-  const sessionId = await db.sessions.add(session);
-  const created = await db.sessions.get(sessionId);
-  if (!created) {
-    throw new Error('Unable to create session.');
-  }
-  
-  console.log('[repository] startNewSession() completed:', {
-    newSessionId: created.id,
-    newSessionSessionId: created.sessionId,
-    newSessionOriginKey: created.originSessionKey,
-  });
+    const session: SessionRecord = {
+      sessionId: `session-${Date.now()}`,
+      originSessionKey: makeOriginSessionKey(),
+      sessionRevision: 0,
+      recordSource: 'meeting_live',
+      startedAt: now,
+      isActive: true,
+      needsExport: false,
+      mode: rosterPeople.length > 0 ? 'roster' : 'generic',
+      meetingUUID: args.meetingUUID,
+      meetingId: args.meetingId,
+      meetingTopic: args.meetingTopic,
+      privilegeAcquiredAt: now,
+      guessedProfileId: guessedProfileObj.id,
+      selectedProfileId: guessedProfileObj.id,
+      movementEvents: [],
+      sessionParticipants: [],
+      rosterObservations: [],
+      nameChangeEvents: [],
+      latestRoster: [],
+      manualSnapshots: [],
+      reconciliationDecisions: [],
+      derivedRows: [],
+      raiseHandEntries: [],
+      raiseHandCaptures: [],
+      // Copy attendance settings from profile (always from DB, never factory defaults)
+      lateThresholdMinutes: guessedProfileObj.lateAfterMinutes,
+      returnWindowMinutes: guessedProfileObj.returnWindowMinutes,
+    };
 
-  return saveSession(created);
+    const sessionId = await db.sessions.add(session);
+    const created = await db.sessions.get(sessionId);
+    if (!created) {
+      throw new Error('Unable to create session.');
+    }
+
+    console.log('[repository] startNewSession() completed:', {
+      newSessionId: created.id,
+      newSessionSessionId: created.sessionId,
+      newSessionOriginKey: created.originSessionKey,
+    });
+
+    return saveSession(created);
   })();
 
-  pendingMeetingSessionStart = {
-    key: startKey,
-    promise: startPromise,
-  };
+  pendingMeetingSessionStart = startPromise;
 
   try {
     return await startPromise;
   } finally {
-    if (pendingMeetingSessionStart?.promise === startPromise) {
+    if (pendingMeetingSessionStart === startPromise) {
       pendingMeetingSessionStart = null;
     }
   }
