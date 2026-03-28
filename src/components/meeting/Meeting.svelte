@@ -33,6 +33,10 @@
   } from './meeting-runtime';
   import { onMount } from 'svelte';
 
+  // Module-level lock to prevent duplicate session creation across component instances
+  // This survives component recreation because it's outside the component scope
+  let sessionCreationLock = false;
+
   type MeetingContextLike = {
     meetingID?: string;
     meetingId?: string;
@@ -169,9 +173,23 @@
   }
 
   async function bootstrapNewSession() {
+    console.log('[Meeting.svelte] bootstrapNewSession() called:', {
+      currentSessionId,
+      hasStartedSession,
+      sessionCreationLock,
+      timestamp: new Date().toISOString(),
+    });
+    
     const metadata = await getMeetingMetadata();
     const participants = await getCurrentMeetingParticipants();
     const session = await startNewSession(metadata);
+    
+    console.log('[Meeting.svelte] New session created:', {
+      sessionId: session.id,
+      sessionDbId: session.id,
+      originSessionKey: session.originSessionKey,
+    });
+    
     currentSessionId = Number(session.id);
 
     // Auto-select roster mode if roster is loaded
@@ -189,6 +207,11 @@
     } else {
       await replaceLatestRoster(Number(session.id), participants);
     }
+    
+    console.log('[Meeting.svelte] bootstrapNewSession() completed:', {
+      currentSessionId,
+      initialEventsCount: initialEvents.length,
+    });
   }
 
   async function flushPendingEvents() {
@@ -373,10 +396,46 @@
   }
 
   async function startTracking() {
+    console.log('[Meeting.svelte] startTracking() called:', {
+      hasStartedSession,
+      currentSessionId,
+      isInitializing,
+      userRole: $userRole,
+      sessionCreationLock,
+      timestamp: new Date().toISOString(),
+    });
+    
+    // Atomically check and acquire lock (prevents race condition)
+    if (sessionCreationLock) {
+      console.warn('[Meeting.svelte] startTracking() aborted - session creation already in progress (module lock)');
+      return;
+    }
+    
+    // Check if already started (prevents race condition within same instance)
     if (hasStartedSession) {
+      console.warn('[Meeting.svelte] startTracking() aborted - session already started:', {
+        currentSessionId,
+      });
+      return;
+    }
+    
+    // Check if user has required role
+    if ($userRole !== 'host' && $userRole !== 'coHost') {
+      console.log('[Meeting.svelte] startTracking() waiting for host/coHost role:', {
+        userRole: $userRole,
+      });
+      isInitializing = false;  // Allow retry when role changes
       return;
     }
 
+    // ATOMIC: Check lock again and acquire in same tick (prevents race between check and set)
+    if (sessionCreationLock) {
+      console.warn('[Meeting.svelte] startTracking() aborted - lock acquired by another instance (double-check)');
+      return;
+    }
+    sessionCreationLock = true;
+    console.log('[Meeting.svelte] Session creation lock acquired');
+    
     hasStartedSession = true;
     isStarting = true;
     errorMessage = '';
@@ -388,21 +447,35 @@
         '已开始新的会议记录。',
         'Started new meeting record.'
       ));
+      console.log('[Meeting.svelte] startTracking() completed successfully:', {
+        currentSessionId,
+      });
     } catch (error) {
-      console.error(error);
+      console.error('[Meeting.svelte] startTracking() failed:', error);
       const errorMsg = `${t('初始化失败：', 'Failed to initialize: ')}${
         error instanceof Error ? error.message : String(error)
       }`;
       toast.error(errorMsg);
       hasStartedSession = false;
       currentSessionId = null;
+      sessionCreationLock = false;  // Release lock on error
     } finally {
       isStarting = false;
       initDone = true;
+      // Release lock after a short delay to prevent immediate re-entry
+      setTimeout(() => {
+        sessionCreationLock = false;
+        console.log('[Meeting.svelte] Session creation lock released');
+      }, 1000);
     }
   }
 
   function handleSessionEnded() {
+    console.log('[Meeting.svelte] Session ended handler called:', {
+      currentSessionId,
+      hasStartedSession,
+      timestamp: new Date().toISOString(),
+    });
     currentSessionId = null;
     hasStartedSession = false;
   }
@@ -434,10 +507,38 @@
     };
   });
 
+  // Prevent duplicate session creation
+  let isInitializing = $state(false);
+
   onMount(() => {
-    if ($userRole === 'host' || $userRole === 'coHost') {
+    console.log('[Meeting.svelte] onMount() called:', {
+      userRole: $userRole,
+      currentSessionId,
+      hasStartedSession,
+      isInitializing,
+      timestamp: new Date().toISOString(),
+    });
+    
+    // Start tracking regardless of initial role - we'll check inside startTracking
+    // This prevents double-mounting when userRole changes from '' to 'host'
+    if (!isInitializing && !hasStartedSession) {
+      isInitializing = true;
+      console.log('[Meeting.svelte] Starting initial tracking...');
       void startTracking();
+    } else {
+      console.log('[Meeting.svelte] Skipping duplicate onMount:', {
+        isInitializing,
+        hasStartedSession,
+      });
     }
+    
+    return () => {
+      console.log('[Meeting.svelte] onMount() cleanup:', {
+        currentSessionId,
+        hasStartedSession,
+        isInitializing,
+      });
+    };
   });
 
   $effect(() => {

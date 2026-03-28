@@ -1602,13 +1602,28 @@ export async function startNewSession(args: {
   meetingUUID?: string;
   meetingId?: string;
   meetingTopic?: string;
-}) {
+}): Promise<SessionRecord> {
+  console.log('[repository] startNewSession() called:', {
+    args,
+    timestamp: new Date().toISOString(),
+  });
+  
   const sessions = await db.sessions.toArray();
   const activeSessions = sessions.filter((session) => session.isActive);
+  
+  console.log('[repository] Found active sessions:', {
+    count: activeSessions.length,
+    activeSessionIds: activeSessions.map(s => ({ id: s.id, sessionId: s.sessionId, originSessionKey: s.originSessionKey })),
+  });
 
   // Close ALL active sessions (safety check - there should only be 0 or 1)
   // This handles edge cases like app crashes where sessions might not be properly ended
   for (const session of activeSessions) {
+    console.warn('[repository] Closing unexpected active session:', {
+      id: session.id,
+      sessionId: session.sessionId,
+      originSessionKey: session.originSessionKey,
+    });
     session.isActive = false;
     session.endedAt = new Date().toISOString();
     session.needsExport = true;
@@ -1674,6 +1689,12 @@ export async function startNewSession(args: {
   if (!created) {
     throw new Error('Unable to create session.');
   }
+  
+  console.log('[repository] startNewSession() completed:', {
+    newSessionId: created.id,
+    newSessionSessionId: created.sessionId,
+    newSessionOriginKey: created.originSessionKey,
+  });
 
   return saveSession(created);
 }

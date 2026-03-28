@@ -84,7 +84,7 @@
         ? Date.now() - lastHeartbeatAt.getTime() < HEARTBEAT_TIMEOUT_MS
         : false;
 
-      console.log('[App.svelte] Main Client connection check:', {
+      console.debug('[App.svelte] Main Client connection check:', {
         lastHeartbeatAgo: lastHeartbeatAt
           ? Math.round((Date.now() - lastHeartbeatAt.getTime()) / 1000) + 's'
           : 'never',
@@ -98,7 +98,7 @@
 
   // Log connection state changes
   $effect(() => {
-    console.log('[App.svelte] Connection state changed:', {
+    console.debug('[App.svelte] Connection state changed:', {
       isMainClient,
       hasHeartbeat: !!lastHeartbeatAt,
       effectiveConnection,
@@ -193,6 +193,10 @@
         }
 
         if (isMainClient) {
+          console.log('[App.svelte] Running in Main Client context and registering OnMeeting event listener');
+          zoomSdk.onMeeting((e) => {
+            console.log('[App.svelte] onMeeting event in Main Client:', e);
+          });
           replace('/client');
         } else if (isZoom) {
           const userContextRes = await zoomSdk.getUserContext();
@@ -248,10 +252,52 @@
       if (!message) return;
 
       if (isMainClient) {
-        handleHeartbeatMessage(message);
+        try {
+          const parsed = JSON.parse(message);
+          
+          // Handle meeting lifecycle event from Meeting client
+          if (parsed.type === 'MEETING_LIFECYCLE_EVENT') {
+            console.log(
+              '[App.svelte] Received MEETING_LIFECYCLE_EVENT from Meeting:',
+              parsed
+            );
+            // This is a direct notification that meeting lifecycle changed
+            // Can be used to end session immediately instead of waiting for heartbeat timeout
+            handleMeetingLifecycleEvent(parsed);
+            return;
+          }
+          
+          handleHeartbeatMessage(message);
+        } catch (error) {
+          console.error('[App.svelte] Failed to parse message:', error);
+        }
       }
       void handleSyncMessage(message);
     };
+
+    // Handle meeting lifecycle event (Main Client)
+    function handleMeetingLifecycleEvent(event: any) {
+      console.log('[App.svelte] Processing meeting lifecycle event:', event);
+      
+      // Log the event details for debugging
+      console.log('[App.svelte] Meeting event details:', {
+        timestamp: event.timestamp,
+        source: event.source,
+        action: event.action,
+        meetingEvent: event.meetingEvent,
+      });
+      
+      // Log the action specifically
+      if (event.meetingEvent?.action) {
+        console.log('[App.svelte] Meeting action received:', event.meetingEvent.action);
+      }
+      
+      // If meeting ended, immediately end the session
+      if (event.meetingEvent?.action === 'ended') {
+        console.log('[App.svelte] Meeting ended detected - ending session immediately...');
+        void autoEndActiveSession();
+      }
+    }
 
     // Expand/Collapse event handler
     const handleExpandApp = (event: any) => {
@@ -265,10 +311,42 @@
       isAppPoppedOut = event.action === 'undock';
     };
 
+    // Meeting lifecycle event handler (Meeting client only)
+    const handleMeeting = async (event: any) => {
+      console.log('[App.svelte] onMeeting event fired:', JSON.stringify(event, null, 2));
+      
+      if (!isMainClient) {
+        // We're in Meeting client - this is where we can detect meeting end
+        console.log('[App.svelte] Meeting lifecycle event detected in Meeting client');
+        console.log('[App.svelte] Meeting event action:', event.action);
+        console.log('[App.svelte] Meeting event timestamp:', event.timestamp);
+        
+        // Send a message to Main Client to notify about meeting lifecycle change
+        try {
+          await zoomSdk.postMessage({
+            message: JSON.stringify({
+              type: 'MEETING_LIFECYCLE_EVENT',
+              timestamp: new Date().toISOString(),
+              source: 'meeting',
+              meetingEvent: event,
+              action: event.action,
+            }),
+          });
+          console.log('[App.svelte] Sent MEETING_LIFECYCLE_EVENT to Main Client');
+        } catch (error) {
+          console.error('[App.svelte] Failed to post MEETING_LIFECYCLE_EVENT:', error);
+        }
+      } else {
+        // We're in Main Client - receive notification from Meeting
+        console.log('[App.svelte] Received meeting lifecycle notification from Meeting client');
+      }
+    };
+
     zoomSdk.onConnect(handleConnect);
     zoomSdk.onMessage(handleMessage);
     zoomSdk.onExpandApp(handleExpandApp);
     zoomSdk.onAppPopout(handleAppPopout);
+    zoomSdk.onMeeting(handleMeeting);
   });
 
   const routes = {
@@ -376,7 +454,7 @@
         const wasConnected = lastHeartbeatAt !== undefined;
         lastHeartbeatAt = new Date();
         peerContext = 'inMeeting';
-        console.log(
+        console.debug(
           '[App.svelte] Heartbeat received from Meeting, wasDisconnected:',
           wasDisconnected
         );
@@ -415,7 +493,7 @@
               }
             }
           }, 5000);
-          console.log('[App.svelte] Started connection check interval');
+          console.debug('[App.svelte] Started connection check interval');
         }
       }
     } catch {
