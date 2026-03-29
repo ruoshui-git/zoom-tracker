@@ -527,6 +527,7 @@
     header={tableHeader}
     items={filteredAliases}
     itemIdKey="id"
+    stickyHeader={true}
     bulkMode={isBulkEditMode || selectedAliasIds.length > 0}
     selectedIds={new Set(selectedAliasIds)}
     clickableRows={true}
@@ -594,6 +595,7 @@
       {
         key: 'zoomName',
         title: t('用户名', 'Nickname'),
+        bold: true,
         filterable: true,
         filterPlaceholder: t('筛选用户名', 'Filter nickname'),
       },
@@ -607,6 +609,7 @@
       {
         key: 'canonicalName',
         title: t('姓名', 'Canonical Name'),
+        bold: true,
         filterable: true,
         filterPlaceholder: t('筛选姓名', 'Filter name'),
         render: (alias) => getRosterName(alias.personId),

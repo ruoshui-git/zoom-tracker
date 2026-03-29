@@ -1,6 +1,6 @@
 # Opus Design System Guide — "Calm Authority"
 **Author:** Claude Opus  
-**Version:** 1.1  
+**Version:** 1.2  
 **Created:** 2026-03-29  
 
 **CSS Variable Prefix:** `--haven-`  
@@ -174,7 +174,8 @@ All values should use these tokens. **No hardcoded colors or sizes** in componen
 - Cancel: neutral outline (1.5px `--haven-border`, hover shows `--haven-surface`)
 - Save: primary fill (`--haven-primary` bg, white text)
 - All buttons disabled at `opacity: 0.45` when `isBusy`
-- Props: `showDelete`, `isBusy`, `onDelete`, `onCancel`, `onSave`, label overrides
+- Delete can be shown but disabled for protected records (for example default profile)
+- Props: `showDelete`, `deleteDisabled`, `isBusy`, `onDelete`, `onCancel`, `onSave`, label overrides
 
 ---
 
@@ -243,6 +244,7 @@ Smaller than badges. Font: 13px weight 600, pill shape, no border.
 - Padding: 14px 16px
 - Border-bottom: 1px solid `--haven-border`
 - Font: `--haven-font-body-sm` (16px)
+- Primary identifier columns may use semibold (`font-weight: 600`) via per-column setting (`bold: true`)
 
 ### Row States
 - Hover: `--haven-primary-wash` background
@@ -262,6 +264,24 @@ Smaller than badges. Font: 13px weight 600, pill shape, no border.
 ### Status Chips in Cells
 - Inline `dot + label` pattern: 8px colored dot + status text
 - Dot colors use semantic tokens: `--haven-success` (present), `--haven-warning` (late/waiting), `--haven-danger` (leftEarly), `--haven-info` (returned), `--haven-text-muted` (missing/unmatched/guest)
+
+### Attendance Location Indicator
+- In live attendance tables, location uses **single-emphasis rule**:
+- `waiting-room` shows a warning pill (yellow bg + border + text)
+- `meeting` stays plain text (no extra badge)
+- Do not apply status badge and location badge simultaneously for normal in-meeting rows
+
+---
+
+## Tooltips
+
+- Tooltip text must be readable and never clipped by viewport edges
+- Tooltip content supports wrapping (`white-space: normal` or `pre-wrap` for table tooltips with line breaks)
+- Cursor-following tooltips use edge-aware flip behavior:
+- Near right edge: place tooltip to the **left** of cursor
+- Near bottom edge: place tooltip **above** cursor
+- Tooltips should recompute placement after render (actual measured width/height), and recompute on window resize
+- Long dynamic strings (for example connection status messages) must stay fully visible within viewport
 
 ---
 
@@ -568,13 +588,12 @@ Multiple chip filter groups can be displayed as a vertically stacked collection.
 
 ### Group structure:
 Each group is a bordered container with:
-1. **Header bar** — background `--haven-surface`, contains:
-   - `⋮⋮` drag handle (for reordering the group itself)
-   - Group title (14px, weight 600)
-   - Count badge (chip count in that group)
-   - `↺` reset button (resets chip order within group to default)
-   - On/Off toggle pill (replaces Active/Bypass)
-2. **Body** — flex-wrap chip row with `10px 12px` padding
+1. **Header bar** — background `--haven-surface`, contains (left to right):
+   - `⋮⋮` drag handle (`cursor: grab`, `letter-spacing: -1px`, muted; handle-only, group reordering is future scope)
+   - `▶/▼` expand button + group title (14px, 600 weight) + count badge (`selected/total` format)
+   - Flex spacer
+   - Action buttons: **开/关** active-toggle pill, **⇄** reverse, **↺** reset
+2. **Body** — flex-wrap chip row with `6px 10px 8px` padding
 
 ### Sizing variants:
 | Variant | Chip font | Chip padding | Gap | Use case |
@@ -637,8 +656,8 @@ When multiple filter groups (Status, Groups, Expected) compete for vertical spac
 
 ### Section bar:
 - Background: `--haven-surface`
-- Contains: toggle icon + label, optional summary text (muted, 13px), action buttons: "全部清除 (Clear all)" + "全部展开 (Expand all)" + "全部折叠 (Collapse all)" — all ghost xs buttons
-- "Clear all" resets the name search input AND deselects/resets all chip filters
+- Contains: toggle icon + label, optional summary text (muted, 13px), action icon buttons: **↺** reset all, **⊞** expand all, **⊟** collapse all — each 28×28px with `title` attribute for tooltip
+- "Reset all" clears the name search input AND resets all chip filters to defaults
 - Single row, `10px 14px` padding
 
 ### Name/Pinyin search row:
@@ -650,10 +669,13 @@ When multiple filter groups (Status, Groups, Expected) compete for vertical spac
 - Compact mode (`compact` prop): no label, just input with shorter placeholder, 13px font, tighter padding
 
 ### Group header:
-- Full-width clickable row, `8px 14px` padding
-- Contains: `▶/▼` icon, group name (600 weight), count badge (`--haven-primary-tint` bg), active indicator (green dot, right-aligned)
-- Hover: `--haven-primary-tint` background
-- Bypassed groups: entire group at 55% opacity, italic "已停用" label instead of green dot
+- Full-width `<div>` row with `display: flex; align-items: center; gap: 6px; padding: 8px 12px`
+- Left: `⋮⋮` drag handle (`cursor: grab`, muted, handle-only — group reorder is future scope)
+- Middle: `<button class="filter-group-expand-btn">` containing `▶/▼` icon + group name (600 weight) + count badge (format: `selected/total`, `--haven-primary-tint` bg)
+- Flex spacer pushes actions to right
+- Right: `<div class="fg-actions">` with three buttons: **开/关** active-toggle pill, **⇄** reverse, **↺** reset — all with `title` for tooltip
+- Active-toggle: pill shape (`border-radius: pill`); when active (`fg-active-on`): `--haven-primary-tint` bg, `--haven-primary` border/text; when inactive: surface/border/muted
+- Bypassed groups: entire group at 55% opacity, active-toggle shows "关"
 
 ### Group body:
 - `flex-wrap` chip row, `6px 14px 12px` padding
@@ -663,11 +685,10 @@ When multiple filter groups (Status, Groups, Expected) compete for vertical spac
 Compact mode is activated via the `compact` boolean prop on `<ChipFilter>`. It is always used in the Meeting sidebar (347–787px viewport) where vertical space is scarce. A `@media (max-width: 480px)` fallback also applies compact sizing automatically.
 
 **Sizing differences (compact vs default):**
-- Header: `5px 10px` padding, 13px font
-- Expand icon + title: 13px font
-- Count badge: 11px font, `2px 5px` padding
-- Action buttons (toggle, select all, invert, reset): smaller padding, 13px font
-- Toggle switch: `28px × 14px` (vs `36px × 18px` default), knob `10px` (vs `14px`)
+- Header: `5px 10px` padding
+- Expand button: 13px font, `gap: 5px`
+- Count badge: 11px font, smaller padding
+- Action buttons: `22×20px`, `font-size: 11px`; active-toggle: `24px` wide, `10px` font
 - Chips container: `4px 10px 8px` padding
 
 **Usage:**
@@ -676,14 +697,16 @@ Compact mode is activated via the `compact` boolean prop on `<ChipFilter>`. It i
 ```
 
 ### Header layout:
-Each ChipFilter group header contains:
-1. **Expand toggle** (`▶/▼`) + **group title** + **count badge** (`selected/total`)
-2. **Action buttons** (right-aligned): toggle switch, select all (`✓`), invert (`⇄`), reset
+Each ChipFilter group header (`<div class="chip-header">`) contains:
+1. `⋮⋮` **drag handle** — cursor grab, muted, handle-only activation
+2. **Expand button** (`▶/▼`) + **group title** + **count badge** (`selected/total` format)
+3. Flex spacer
+4. **Action buttons** (right-aligned): **开/关** active-toggle pill, **⇄** reverse order, **↺** reset group
 
-- **Count badge**: Shows `selected.length/chips.length`. Background `--haven-primary-tint`. When filter is active but 0 chips selected, badge turns `--haven-warning` background with white text (`.count-warning`).
-- **Action buttons**: All wrapped in `<Tooltip>` for discoverability (important since compact mode uses icon-only buttons).
-- **Toggle label**: Shortened to "启用" / "On" to save horizontal space.
-- **Select All**: Uses `✓` icon instead of full text label.
+- **Count badge**: Shows `visibleSelected/visibleTotal` (where visible = post-hideEmptyChips). Background `--haven-primary-tint`.
+- **Active-toggle**: Compact pill button. `.is-active` → `--haven-primary-tint` bg/border/color. Inactive → surface/border/muted.
+- **Action buttons**: All wrapped in `<Tooltip>` for discoverability. Icon-only at all sizes.
+- **Drag handle**: Visual affordance only; group-level DnD wired separately.
 
 ### Behavior:
 - Section retains its collapsed/expanded state independently of groups

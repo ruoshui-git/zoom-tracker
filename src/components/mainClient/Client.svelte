@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { push } from 'svelte-spa-router';
   import {
     exportTrayAttentionCount,
     exportTrayExpanded,
@@ -23,10 +24,6 @@
   }
 
   function toggleExportTrayFromHeader() {
-    if ($exportTrayItemCount === 0) {
-      return;
-    }
-
     if ($exportTrayExpanded) {
       collapseExportTray();
       return;
@@ -89,7 +86,13 @@
 <section class="client-shell">
   <header class="client-toolbar">
     <div class="client-toolbar-copy">
-      <h1>{t('Zoom 考勤追踪', 'Zoom Attendance Tracker')}</h1>
+      <h1>
+        <button
+          type="button"
+          class="client-title-link"
+          onclick={() => push('/client/')}
+        >{t('Zoom 考勤追踪', 'Zoom Attendance Tracker')}</button>
+      </h1>
     </div>
 
     <div class="client-toolbar-actions">
@@ -186,6 +189,17 @@
     line-height: 1.2;
     font-weight: 700;
     color: var(--haven-text);
+  }
+
+  .client-title-link {
+    all: unset;
+    font: inherit;
+    color: inherit;
+    cursor: pointer;
+    transition: color var(--haven-transition);
+  }
+  .client-title-link:hover {
+    color: var(--haven-primary);
   }
 
   .client-toolbar-actions {

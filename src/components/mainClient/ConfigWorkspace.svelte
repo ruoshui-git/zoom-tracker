@@ -531,6 +531,7 @@
     header={tableHeader}
     items={filteredRoster}
     itemIdKey="personId"
+    stickyHeader={true}
     bulkMode={isBulkEditMode || selectedRosterIds.length > 0}
     selectedIds={new Set(selectedRosterIds)}
     clickableRows={true}
@@ -605,6 +606,7 @@
       {
         key: 'canonicalName',
         title: t('姓名', 'Canonical Name'),
+        bold: true,
         filterable: true,
         filterPlaceholder: t('筛选姓名', 'Filter name'),
       },

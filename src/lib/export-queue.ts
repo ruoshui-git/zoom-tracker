@@ -36,6 +36,7 @@ export interface FailedExportAttempt {
 const exportArtifactsStore = writable<ExportArtifactRecord[]>([]);
 export const exportTrayExpanded = writable(false);
 export const exportTrayDismissed = writable(false);
+export const exportTrayPinnedVisible = writable(false);
 
 export const exportArtifacts = derived(exportArtifactsStore, (items) => items);
 export const pendingExportFiles = derived(exportArtifactsStore, (items) =>
@@ -55,13 +56,26 @@ export const exportTrayItemCount = derived(
     pendingItems.length + completedItems.length + failedItems.length
 );
 export const exportTrayVisible = derived(
-  [exportTrayItemCount, exportTrayAttentionCount, exportTrayDismissed],
-  ([itemCount, attentionCount, dismissed]) =>
-    itemCount > 0 && (attentionCount > 0 || !dismissed)
+  [
+    exportTrayItemCount,
+    exportTrayAttentionCount,
+    exportTrayDismissed,
+    exportTrayPinnedVisible,
+  ],
+  ([itemCount, attentionCount, dismissed, pinnedVisible]) => {
+    if (dismissed) {
+      return false;
+    }
+    if (pinnedVisible) {
+      return true;
+    }
+    return itemCount > 0 && attentionCount > 0;
+  }
 );
 
 export function showExportTray(options: { expanded?: boolean } = {}) {
   exportTrayDismissed.set(false);
+  exportTrayPinnedVisible.set(true);
   if (options.expanded !== undefined) {
     exportTrayExpanded.set(options.expanded);
   }
@@ -73,6 +87,7 @@ export function collapseExportTray() {
 
 export function dismissExportTray() {
   exportTrayExpanded.set(false);
+  exportTrayPinnedVisible.set(false);
   exportTrayDismissed.set(true);
 }
 

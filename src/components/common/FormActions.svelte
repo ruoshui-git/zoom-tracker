@@ -3,6 +3,7 @@
 
   type FormActionsProps = {
     showDelete?: boolean;
+    deleteDisabled?: boolean;
     deleteLabel?: string;
     deleteLabelEn?: string;
     cancelLabel?: string;
@@ -17,6 +18,7 @@
 
   let {
     showDelete = false,
+    deleteDisabled = false,
     deleteLabel = '删除',
     deleteLabelEn = 'Delete',
     cancelLabel = '取消',
@@ -41,7 +43,7 @@
         type="button"
         class="btn-delete"
         onclick={onDelete}
-        disabled={isBusy}
+        disabled={isBusy || deleteDisabled}
       >
         {t(deleteLabel, deleteLabelEn)}
       </button>

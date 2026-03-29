@@ -86,6 +86,14 @@
 
     return parts.join(' · ') || t('暂无下载任务', 'No download items');
   });
+  let hasContentSections = $derived.by(
+    () =>
+      uploadingFiles.length > 0 ||
+      readyFiles.length > 0 ||
+      completedFiles.length > 0 ||
+      failedFiles.length > 0 ||
+      batchFailedAttempts.length > 0
+  );
 
   function t(zh: string, en: string) {
     return pickText($uiLanguage, zh, en);
@@ -151,10 +159,6 @@
   }
 
   function toggleTray() {
-    if (!hasAnyItems) {
-      return;
-    }
-
     if ($exportTrayExpanded) {
       collapseExportTray();
       return;
@@ -236,7 +240,6 @@
   $effect(() => {
     if (!hasAnyItems) {
       copyMessage = '';
-      dismissExportTray();
     }
   });
 
@@ -256,6 +259,18 @@
           <div class="tray-panel-scroll">
             {#if copyMessage}
               <p class="tray-feedback">{copyMessage}</p>
+            {/if}
+
+            {#if !hasContentSections}
+              <section class="tray-empty-state" aria-live="polite">
+                <h3>{t('暂无可下载内容', 'No downloads yet')}</h3>
+                <p>
+                  {t(
+                    '当你导出会议记录或配置后，下载内容会显示在这里。',
+                    'Exported meeting/config files will appear here.'
+                  )}
+                </p>
+              </section>
             {/if}
 
             {#if uploadingFiles.length > 0}
@@ -550,6 +565,31 @@
     border-radius: var(--haven-radius);
     background: var(--haven-primary-wash);
     color: var(--haven-primary);
+    font-size: 13px;
+    line-height: 1.5;
+  }
+
+  .tray-empty-state {
+    padding: 14px;
+    border: 1px dashed var(--haven-border);
+    border-radius: var(--haven-radius);
+    background: var(--haven-surface);
+    color: var(--haven-text-secondary);
+  }
+
+  .tray-empty-state h3,
+  .tray-empty-state p {
+    margin: 0;
+  }
+
+  .tray-empty-state h3 {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--haven-text);
+  }
+
+  .tray-empty-state p {
+    margin-top: 4px;
     font-size: 13px;
     line-height: 1.5;
   }

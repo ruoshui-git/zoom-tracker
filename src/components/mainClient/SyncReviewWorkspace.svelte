@@ -97,6 +97,7 @@
   header={reviewHeader}
   items={pendingItems}
   itemIdKey="mutationId"
+  stickyHeader={true}
   clickableRows={true}
   showCountBadge={true}
   totalCount={pendingItems.length}
@@ -108,10 +109,12 @@
     {
       key: 'zoomName',
       title: t('Zoom 名称', 'Zoom Name'),
+      bold: true,
     },
     {
       key: 'personId',
       title: t('目标人员', 'Target Person'),
+      bold: true,
       render: (item: AliasMutationReviewItem) =>
         `${resolvePersonLabel(item.personId)} (#${item.personId})`,
     },

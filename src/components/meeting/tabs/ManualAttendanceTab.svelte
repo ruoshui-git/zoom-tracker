@@ -181,7 +181,7 @@
 <style>
   .panel-shell {
     margin-top: 1rem;
-    padding: 1rem;
+    padding: 0.75rem;
     border: 1px solid var(--haven-border);
     border-radius: var(--haven-radius-lg);
     background: var(--haven-bg);
@@ -268,17 +268,26 @@
     width: 100%;
     border-collapse: collapse;
     background: var(--haven-bg);
+    table-layout: fixed;
+    font-size: 14px;
   }
 
   th,
   td {
     border: 1px solid var(--haven-border);
-    padding: 0.55rem;
+    padding: 6px;
     vertical-align: top;
+    text-align: left;
   }
 
   th {
     background: var(--haven-surface);
+    white-space: normal;
+    font-size: 12px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+    color: var(--haven-text-secondary);
   }
 
   button {

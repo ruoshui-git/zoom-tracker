@@ -441,6 +441,7 @@
     font-size: 16px;
     font-weight: 600;
     line-height: 1.4;
+    cursor: pointer;
     transition: background var(--haven-transition), border-color var(--haven-transition),
       color var(--haven-transition), box-shadow var(--haven-transition);
   }
@@ -480,7 +481,7 @@
   }
 
   .alt-button:hover:not(:disabled) {
-    background: var(--haven-success);
+    background: var(--haven-success-hover);
     box-shadow: var(--haven-shadow-sm);
   }
 
@@ -490,7 +491,7 @@
   }
 
   .danger-zone .danger-button:hover:not(:disabled) {
-    background: var(--haven-danger);
+    background: var(--haven-danger-hover);
     box-shadow: var(--haven-shadow-sm);
   }
 

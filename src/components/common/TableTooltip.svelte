@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, onDestroy } from 'svelte';
+  import { onMount, tick } from 'svelte';
 
   type TableTooltipProps = {
     targetTable: HTMLTableElement | null;
@@ -12,20 +12,77 @@
   let tooltipY = $state(0);
   let tooltipContent = $state('');
   let tooltipTimeoutId: ReturnType<typeof setTimeout> | null = null;
+  let tooltipElement: HTMLDivElement | null = $state(null);
+  let anchorX = $state(0);
+  let anchorY = $state(0);
 
   const TOOLTIP_DELAY = 500;
+  const VIEWPORT_PADDING = 8;
+  const CURSOR_OFFSET_X = 12;
+  const CURSOR_OFFSET_Y = 14;
+
+  function clampTooltipPosition(x: number, y: number) {
+    if (!tooltipElement) {
+      return {
+        x: Math.max(VIEWPORT_PADDING, x),
+        y: Math.max(VIEWPORT_PADDING, y),
+      };
+    }
+
+    const rect = tooltipElement.getBoundingClientRect();
+    const maxX = Math.max(
+      VIEWPORT_PADDING,
+      window.innerWidth - rect.width - VIEWPORT_PADDING
+    );
+    const maxY = Math.max(
+      VIEWPORT_PADDING,
+      window.innerHeight - rect.height - VIEWPORT_PADDING
+    );
+
+    return {
+      x: Math.max(VIEWPORT_PADDING, Math.min(x, maxX)),
+      y: Math.max(VIEWPORT_PADDING, Math.min(y, maxY)),
+    };
+  }
+
+  async function setTooltipPositionFromAnchor(x: number, y: number) {
+    anchorX = x;
+    anchorY = y;
+    if (!showTooltip) {
+      return;
+    }
+
+    await tick();
+    let desiredX = anchorX + CURSOR_OFFSET_X;
+    let desiredY = anchorY + CURSOR_OFFSET_Y;
+
+    if (tooltipElement) {
+      const rect = tooltipElement.getBoundingClientRect();
+
+      if (desiredX + rect.width + VIEWPORT_PADDING > window.innerWidth) {
+        desiredX = anchorX - rect.width - CURSOR_OFFSET_X;
+      }
+
+      if (desiredY + rect.height + VIEWPORT_PADDING > window.innerHeight) {
+        desiredY = anchorY - rect.height - CURSOR_OFFSET_Y;
+      }
+    }
+
+    const clamped = clampTooltipPosition(desiredX, desiredY);
+    tooltipX = clamped.x;
+    tooltipY = clamped.y;
+  }
 
   function showTooltipDelayed(content: string, x: number, y: number) {
     if (tooltipTimeoutId) {
       clearTimeout(tooltipTimeoutId);
     }
 
-    tooltipTimeoutId = setTimeout(() => {
+    tooltipTimeoutId = setTimeout(async () => {
       tooltipContent = content;
-      tooltipX = x + 10;
-      tooltipY = y + 10;
       showTooltip = true;
       tooltipTimeoutId = null;
+      await setTooltipPositionFromAnchor(x, y);
     }, TOOLTIP_DELAY);
   }
 
@@ -49,8 +106,7 @@
 
   function handleMouseMove(event: MouseEvent) {
     if (showTooltip) {
-      tooltipX = event.clientX + 10;
-      tooltipY = event.clientY + 10;
+      void setTooltipPositionFromAnchor(event.clientX, event.clientY);
     }
   }
 
@@ -64,6 +120,15 @@
   }
 
   onMount(() => {
+    const handleWindowResize = () => {
+      if (!showTooltip) {
+        return;
+      }
+      void setTooltipPositionFromAnchor(anchorX, anchorY);
+    };
+
+    window.addEventListener('resize', handleWindowResize);
+
     if (targetTable) {
       targetTable.addEventListener('mouseenter', handleMouseEnter, true);
       targetTable.addEventListener('mousemove', handleMouseMove, true);
@@ -79,6 +144,7 @@
       if (tooltipTimeoutId) {
         clearTimeout(tooltipTimeoutId);
       }
+      window.removeEventListener('resize', handleWindowResize);
     };
   });
 
@@ -90,10 +156,20 @@
       targetTable.addEventListener('mouseleave', handleMouseLeave, true);
     }
   });
+
+  $effect(() => {
+    if (!showTooltip) {
+      return;
+    }
+
+    tooltipContent;
+    void setTooltipPositionFromAnchor(anchorX, anchorY);
+  });
 </script>
 
 {#if showTooltip}
   <div 
+    bind:this={tooltipElement}
     class="table-tooltip"
     style="left: {tooltipX}px; top: {tooltipY}px;"
   >
@@ -111,10 +187,16 @@
     font-size: 13px;
     border-radius: var(--haven-radius-sm);
     pointer-events: none;
-    white-space: nowrap;
+    white-space: pre-wrap;
     box-shadow: var(--haven-shadow-sm);
-    max-width: 400px;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    max-width: min(520px, calc(100vw - 16px));
+    word-break: break-word;
+    overflow-wrap: anywhere;
+  }
+
+  @media (max-width: 820px) {
+    .table-tooltip {
+      max-width: min(300px, calc(100vw - 16px));
+    }
   }
 </style>

@@ -12,6 +12,16 @@
   let eventLogFilter = $state<MeetingEventType | 'all'>('all');
   let renameLogSearch = $state('');
 
+  const eventTypeDotColors: Record<MeetingEventType, string> = {
+    joinedBefore: 'var(--haven-success)',
+    join: 'var(--haven-success)',
+    leave: 'var(--haven-danger)',
+    waitingRoomJoinFromOutside: 'var(--haven-warning)',
+    waitingRoomJoinFromMeeting: 'var(--haven-warning)',
+    waitingRoomJoinedBefore: 'var(--haven-warning)',
+    waitingRoomLeave: 'var(--haven-text-muted)',
+  };
+
   function t(zh: string, en: string) {
     return pickText($uiLanguage, zh, en);
   }
@@ -118,16 +128,36 @@
 
     <div class="event-log-list">
       {#if filteredEvents.length > 0}
-        <ul class="event-list-scrollable">
-          {#each filteredEvents as event}
-            <li class="event-item">
-              <span class="event-time">{formatEventTime(event.timestamp)}</span>
-              <span class="event-name">{event.participant.screenName}</span>
-              <span class="event-type">{getEventTypeLabel(event.type)}</span>
-              <span class="event-location">{getLocationLabel(event.participant.location)}</span>
-            </li>
-          {/each}
-        </ul>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col" class="col-time">{t('时间', 'Time')}</th>
+                <th scope="col">{t('事件类型', 'Event Type')}</th>
+                <th scope="col">{t('姓名', 'Name')}</th>
+                <th scope="col">{t('位置', 'Location')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {#each filteredEvents as event}
+                <tr>
+                  <td class="event-time">{formatEventTime(event.timestamp)}</td>
+                  <td>
+                    <span class="event-type-chip">
+                      <span
+                        class="event-dot"
+                        style="background:{eventTypeDotColors[event.type] ?? 'var(--haven-text-muted)'}"
+                      ></span>
+                      {getEventTypeLabel(event.type)}
+                    </span>
+                  </td>
+                  <td class="event-name">{event.participant.screenName}</td>
+                  <td class="event-location">{getLocationLabel(event.participant.location)}</td>
+                </tr>
+              {/each}
+            </tbody>
+          </table>
+        </div>
       {:else}
         <p class="empty-message">
           {eventLogSearch || eventLogFilter !== 'all'
@@ -160,16 +190,28 @@
 
     <div class="event-log-list">
       {#if filteredRenames.length > 0}
-        <ul class="event-list-scrollable">
-          {#each filteredRenames as event}
-            <li class="rename-item">
-              <span class="event-time">{formatEventTime(event.timestamp)}</span>
-              <span class="rename-from">{event.previousScreenName}</span>
-              <span class="rename-arrow">→</span>
-              <span class="rename-to">{event.nextScreenName}</span>
-            </li>
-          {/each}
-        </ul>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col" class="col-time">{t('时间', 'Time')}</th>
+                <th scope="col">{t('旧名称', 'Previous Name')}</th>
+                <th scope="col" class="col-arrow">→</th>
+                <th scope="col">{t('新名称', 'New Name')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {#each filteredRenames as event}
+                <tr>
+                  <td class="event-time">{formatEventTime(event.timestamp)}</td>
+                  <td class="rename-name">{event.previousScreenName}</td>
+                  <td class="rename-arrow">→</td>
+                  <td class="rename-name">{event.nextScreenName}</td>
+                </tr>
+              {/each}
+            </tbody>
+          </table>
+        </div>
       {:else}
         <p class="empty-message">
           {renameLogSearch
@@ -188,7 +230,7 @@
 <style>
   .panel-shell {
     margin-top: 1rem;
-    padding: 1rem;
+    padding: 0.75rem;
     border: 1px solid var(--haven-border);
     border-radius: var(--haven-radius-lg);
     background: var(--haven-bg);
@@ -251,43 +293,48 @@
     background: var(--haven-surface);
   }
 
-  .event-list-scrollable {
+  .table-wrap {
     max-height: 28rem;
     overflow-y: auto;
     border: 1px solid var(--haven-border);
     border-radius: var(--haven-radius);
-    padding: 0;
-    margin: 0;
-    list-style: none;
     background: var(--haven-bg);
   }
 
-  .event-item,
-  .rename-item {
-    display: grid;
-    gap: 0.5rem;
-    align-items: center;
-    padding: 0.5rem 0.75rem;
-    border-bottom: 1px solid var(--haven-border);
-    font-size: 0.9rem;
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+    background: var(--haven-bg);
+    color: var(--haven-text);
+    font-size: 14px;
   }
 
-  .event-item {
-    grid-template-columns: 64px 1fr auto auto;
+  th,
+  td {
+    border: 1px solid var(--haven-border);
+    padding: 6px;
+    vertical-align: middle;
+    text-align: left;
   }
 
-  .rename-item {
-    grid-template-columns: 64px 1fr auto 1fr;
+  th {
+    background: var(--haven-surface);
+    white-space: normal;
+    font-size: 12px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+    color: var(--haven-text-secondary);
   }
 
-  .event-item:last-child,
-  .rename-item:last-child {
-    border-bottom: none;
+  .col-time {
+    width: 60px;
   }
 
-  .event-item:hover,
-  .rename-item:hover {
-    background: var(--haven-primary-wash);
+  .col-arrow {
+    width: 32px;
+    text-align: center;
   }
 
   .event-time {
@@ -297,19 +344,30 @@
   }
 
   .event-name,
-  .rename-from,
-  .rename-to {
+  .rename-name {
     font-weight: 500;
   }
 
-  .event-type,
-  .rename-arrow {
-    color: var(--haven-text-secondary);
+  .event-type-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .event-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
   }
 
   .event-location {
     color: var(--haven-text-muted);
-    font-size: 0.85rem;
+  }
+
+  .rename-arrow {
+    text-align: center;
+    color: var(--haven-text-secondary);
   }
 
   .empty-message,

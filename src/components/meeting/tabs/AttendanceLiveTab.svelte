@@ -261,9 +261,16 @@
       : [...allGroups];
   });
 
+  let _prevAllGroupsStr = '';
   $effect(() => {
-    if (isRosterMode && allGroups.length > 0 && selectedGroups.length === 0) {
-      selectedGroups = [...allGroups];
+    const newStr = [...allGroups].sort().join('\x00');
+    if (newStr === _prevAllGroupsStr) return;
+    const prevGroups = _prevAllGroupsStr ? _prevAllGroupsStr.split('\x00') : [];
+    const added = allGroups.filter((g) => !prevGroups.includes(g));
+    const removed = prevGroups.filter((g) => !allGroups.includes(g));
+    if (added.length > 0 || removed.length > 0) {
+      selectedGroups = [...selectedGroups.filter((g) => !removed.includes(g)), ...added];
+      _prevAllGroupsStr = newStr;
     }
   });
 
@@ -416,6 +423,34 @@
     }
   }
 
+  function resetAllFilters() {
+    liveStatusSearch = '';
+    statusFilterActive = true;
+    statusExpanded = true;
+    selectedStatuses = [...DEFAULT_STATUS_SELECTION];
+    statusChipOrder = [...DEFAULT_STATUS_ORDER];
+    groupFilterActive = true;
+    groupExpanded = true;
+    selectedGroups = [...allGroups];
+    groupChipOrder = [...allGroups];
+    expectationFilterActive = true;
+    expectationExpanded = true;
+    selectedExpectationScopes = [...DEFAULT_EXPECTATION_SELECTION];
+    expectationChipOrder = [...DEFAULT_EXPECTATION_ORDER];
+  }
+
+  function expandAllFilters() {
+    statusExpanded = true;
+    groupExpanded = true;
+    expectationExpanded = true;
+  }
+
+  function collapseAllFilters() {
+    statusExpanded = false;
+    groupExpanded = false;
+    expectationExpanded = false;
+  }
+
   async function handleExport() {
     if (!session?.id) {
       return;
@@ -550,16 +585,6 @@
       </div> -->
 
       <div class="result-bar">
-        <Tooltip content={t('筛选/排序', 'Filter/Sort')}>
-          <button
-            class="toggle-filters-btn"
-            onclick={() => {
-              showFilters = !showFilters;
-            }}
-          >
-            {showFilters ? '🔽' : '🔼'}
-          </button>
-        </Tooltip>
         <button
           type="button"
           class="secondary-button"
@@ -586,18 +611,77 @@
           </button>
         {/if}
       </div>
-      {#if showFilters}
-        {#if isRosterMode && hasUnexpectedRosterParticipants}
-          <div class="chip-filter-section">
+
+      <div class="filter-panel" class:expanded={showFilters}>
+        <!-- ── Filter section bar ── -->
+        <!-- svelte-ignore a11y_click_events_have_key_events -->
+        <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+        <div
+          class="filter-section-bar"
+          onclick={() => { showFilters = !showFilters; }}
+          role="button"
+          aria-expanded={showFilters}
+          tabindex="0"
+          onkeydown={(e: KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); showFilters = !showFilters; } }}
+        >
+          <span class="filter-toggle-btn">
+            <span class="filter-toggle-icon">{showFilters ? '▼' : '▶'}</span>
+            <span>{t('筛选与排序', 'Filters & Sort')}</span>
+          </span>
+          <div class="filter-section-actions" role="group" onclick={(e) => e.stopPropagation()}>
+            <Tooltip content={t('全部重置', 'Reset All')}>
+              <button type="button" class="filter-section-btn" onclick={resetAllFilters}>↺</button>
+            </Tooltip>
+            <Tooltip content={t('全部展开', 'Expand All')}>
+              <button type="button" class="filter-section-btn" onclick={expandAllFilters}>⊞</button>
+            </Tooltip>
+            <Tooltip content={t('全部折叠', 'Collapse All')}>
+              <button type="button" class="filter-section-btn" onclick={collapseAllFilters}>⊟</button>
+            </Tooltip>
+          </div>
+        </div>
+
+        {#if showFilters}
+          <div class="filter-panel-body">
+            <!-- Name / pinyin search + sort direction -->
+            <div class="filter-name-search">
+              <div class="filter-name-input-wrap">
+                <input
+                  type="text"
+                  class="filter-name-input"
+                  placeholder={t('姓名/拼音…', 'Name / pinyin…')}
+                  bind:value={liveStatusSearch}
+                />
+                {#if liveStatusSearch}
+                  <button
+                    type="button"
+                    class="filter-name-clear"
+                    onclick={() => { liveStatusSearch = ''; }}
+                    aria-label={t('清除', 'Clear')}
+                  >✕</button>
+                {/if}
+              </div>
+              <button
+                type="button"
+                class="sort-dir-btn"
+                onclick={() => { pinyinSortAscending = !pinyinSortAscending; }}
+                title={t('排序方向', 'Sort direction')}
+              >
+                {pinyinSortAscending ? 'A→Z' : 'Z→A'}
+              </button>
+            </div>
+
+            <!-- Filter groups -->
+            <div class="filter-groups-container">
+          {#if isRosterMode && hasUnexpectedRosterParticipants}
             {#key expectationChipOrder}
               <ChipFilter
                 compact={true}
-                title={t('范围筛选', 'Roster Scope Filter')}
+                title={t('范围筛选', 'Roster Scope')}
                 chips={expectationChipOrder.map((id) => ({
                   id,
                   label: getExpectationLabel(id),
-                  count: matchedRows.filter((row) => getExpectationId(row) === id)
-                    .length,
+                  count: matchedRows.filter((row) => getExpectationId(row) === id).length,
                   type: 'expectation' as const,
                 }))}
                 selected={selectedExpectationScopes}
@@ -605,24 +689,12 @@
                 showReset={true}
                 isActive={expectationFilterActive}
                 hideEmptyChips={true}
-                onSelectedChange={(selected) => {
-                  selectedExpectationScopes = selected;
-                }}
-                onReorder={(newOrder) => {
-                  expectationChipOrder = newOrder;
-                }}
-                onSelectAll={() => {
-                  selectedExpectationScopes = [...DEFAULT_EXPECTATION_SELECTION];
-                }}
-                onInvertOrder={() => {
-                  expectationChipOrder = [...expectationChipOrder].reverse();
-                }}
-                onIsActiveChange={(active) => {
-                  expectationFilterActive = active;
-                }}
-                onToggleExpand={() => {
-                  expectationExpanded = !expectationExpanded;
-                }}
+                onSelectedChange={(selected) => { selectedExpectationScopes = selected; }}
+                onReorder={(newOrder) => { expectationChipOrder = newOrder; }}
+                onSelectAll={() => { selectedExpectationScopes = [...DEFAULT_EXPECTATION_SELECTION]; }}
+                onInvertOrder={() => { expectationChipOrder = [...expectationChipOrder].reverse(); }}
+                onIsActiveChange={(active) => { expectationFilterActive = active; }}
+                onToggleExpand={() => { expectationExpanded = !expectationExpanded; }}
                 onReset={() => {
                   expectationFilterActive = true;
                   expectationExpanded = true;
@@ -631,19 +703,16 @@
                 }}
               />
             {/key}
-          </div>
-        {/if}
+          {/if}
 
-        <div class="chip-filter-section">
           {#key statusChipOrder}
             <ChipFilter
               compact={true}
-              title={t('状态筛选', 'Status Filter')}
+              title={t('状态筛选', 'Status')}
               chips={statusChipOrder.map((id) => ({
                 id,
                 label: getLiveStatusLabel(id, $uiLanguage),
-                count: matchedRows.filter((row) => row.currentStatus === id)
-                  .length,
+                count: matchedRows.filter((row) => row.currentStatus === id).length,
                 color: statusColors[id],
                 type: 'status' as const,
               }))}
@@ -652,24 +721,12 @@
               showReset={true}
               isActive={statusFilterActive}
               hideEmptyChips={true}
-              onSelectedChange={(selected) => {
-                selectedStatuses = selected;
-              }}
-              onReorder={(newOrder) => {
-                statusChipOrder = newOrder;
-              }}
-              onSelectAll={() => {
-                selectedStatuses = [...DEFAULT_STATUS_SELECTION];
-              }}
-              onInvertOrder={() => {
-                statusChipOrder = [...statusChipOrder].reverse();
-              }}
-              onIsActiveChange={(active) => {
-                statusFilterActive = active;
-              }}
-              onToggleExpand={() => {
-                statusExpanded = !statusExpanded;
-              }}
+              onSelectedChange={(selected) => { selectedStatuses = selected; }}
+              onReorder={(newOrder) => { statusChipOrder = newOrder; }}
+              onSelectAll={() => { selectedStatuses = [...DEFAULT_STATUS_SELECTION]; }}
+              onInvertOrder={() => { statusChipOrder = [...statusChipOrder].reverse(); }}
+              onIsActiveChange={(active) => { statusFilterActive = active; }}
+              onToggleExpand={() => { statusExpanded = !statusExpanded; }}
               onReset={() => {
                 statusFilterActive = true;
                 statusExpanded = true;
@@ -678,19 +735,16 @@
               }}
             />
           {/key}
-        </div>
 
-        {#if isRosterMode}
-          <div class="chip-filter-section">
+          {#if isRosterMode}
             {#key groupChipOrder}
               <ChipFilter
                 compact={true}
-                title={t('分组筛选', 'Group Filter')}
+                title={t('分组筛选', 'Groups')}
                 chips={groupChipOrder.map((id) => ({
                   id,
                   label: id || t('未分组', 'Ungrouped'),
-                  count: matchedRows.filter((row) => (row.group || '') === id)
-                    .length,
+                  count: matchedRows.filter((row) => (row.group || '') === id).length,
                   type: 'group' as const,
                 }))}
                 selected={selectedGroups}
@@ -698,24 +752,12 @@
                 showReset={true}
                 isActive={groupFilterActive}
                 hideEmptyChips={true}
-                onSelectedChange={(selected) => {
-                  selectedGroups = selected;
-                }}
-                onReorder={(newOrder) => {
-                  groupChipOrder = newOrder;
-                }}
-                onSelectAll={() => {
-                  selectedGroups = [...allGroups];
-                }}
-                onInvertOrder={() => {
-                  groupChipOrder = [...groupChipOrder].reverse();
-                }}
-                onIsActiveChange={(active) => {
-                  groupFilterActive = active;
-                }}
-                onToggleExpand={() => {
-                  groupExpanded = !groupExpanded;
-                }}
+                onSelectedChange={(selected) => { selectedGroups = selected; }}
+                onReorder={(newOrder) => { groupChipOrder = newOrder; }}
+                onSelectAll={() => { selectedGroups = [...allGroups]; }}
+                onInvertOrder={() => { groupChipOrder = [...groupChipOrder].reverse(); }}
+                onIsActiveChange={(active) => { groupFilterActive = active; }}
+                onToggleExpand={() => { groupExpanded = !groupExpanded; }}
                 onReset={() => {
                   groupFilterActive = true;
                   groupExpanded = true;
@@ -724,36 +766,11 @@
                 }}
               />
             {/key}
+          {/if}
+            </div>
           </div>
         {/if}
-
-        <div class="table-filters">
-          <input
-            type="text"
-            class="search-input"
-            placeholder={t('搜索姓名/拼音...', 'Search by name/pinyin...')}
-            bind:value={liveStatusSearch}
-          />
-          <button
-            type="button"
-            class="sort-direction-btn"
-            onclick={() => {
-              pinyinSortAscending = !pinyinSortAscending;
-            }}
-          >
-            {pinyinSortAscending ? 'A→Z' : 'Z→A'}
-          </button>
-          <button
-            type="button"
-            class="clear-filters"
-            onclick={() => {
-              liveStatusSearch = '';
-            }}
-          >
-            {t('清除搜索', 'Clear Search')}
-          </button>
-        </div>
-      {/if}
+      </div>
 
       <div class="table-wrap">
         <table bind:this={tableElement} class:flash={isFlashing}>
@@ -1421,42 +1438,196 @@
     margin-left: 0.25rem;
   }
 
-  /* Toggle filters button */
-  .toggle-filters-btn {
-    padding: 2px 6px;
+  .filter-panel {
     border: 1px solid var(--haven-border);
-    background: var(--haven-surface);
-    color: var(--haven-text);
     border-radius: var(--haven-radius-sm);
-    font-size: 13px;
-    cursor: pointer;
-    transition: all var(--haven-transition);
-    margin-right: 0.5rem;
+    overflow: hidden;
+    background: var(--haven-surface);
+    margin: 4px 0;
   }
 
-  .toggle-filters-btn:hover {
+  .filter-panel-body {
+    background: var(--haven-bg);
+  }
+
+  /* ── Filter section bar ── */
+  .filter-section-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 5px 8px;
+    background: var(--haven-surface);
+    border: none;
+    cursor: pointer;
+    transition: background var(--haven-transition), border-color var(--haven-transition);
+  }
+
+  .filter-panel.expanded .filter-section-bar {
+    border-bottom: 1px solid var(--haven-border);
+  }
+
+  .filter-section-bar:hover {
+    background: var(--haven-primary-tint);
+    border-color: color-mix(in srgb, var(--haven-primary) 40%, var(--haven-border));
+  }
+
+  .filter-section-bar:focus-visible {
+    outline: 2px solid var(--haven-primary);
+    outline-offset: 2px;
+  }
+
+  .filter-toggle-btn {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--haven-text);
+    pointer-events: none;
+    transition: color var(--haven-transition);
+  }
+
+  .filter-section-bar:hover .filter-toggle-btn {
+    color: var(--haven-primary);
+  }
+
+  .filter-toggle-icon {
+    font-size: 9px;
+    color: var(--haven-text-muted);
+    width: 10px;
+    text-align: center;
+  }
+
+  .filter-section-actions {
+    display: flex;
+    gap: 2px;
+  }
+
+  .filter-section-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    font-size: 14px;
+    border: 1px solid var(--haven-border);
+    border-radius: var(--haven-radius-sm);
+    background: var(--haven-bg);
+    color: var(--haven-text-secondary);
+    cursor: pointer;
+    transition: background var(--haven-transition), border-color var(--haven-transition),
+      color var(--haven-transition);
+  }
+
+  .filter-section-btn:hover {
     background: var(--haven-primary-wash);
     border-color: var(--haven-primary);
+    color: var(--haven-primary);
+  }
+
+  /* ── Name / pinyin search row ── */
+  .filter-name-search {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 8px;
+    border-bottom: 1px solid var(--haven-border);
+    background: var(--haven-bg);
+  }
+
+  .filter-name-input-wrap {
+    position: relative;
+    flex: 1;
+  }
+
+  .filter-name-input {
+    width: 100%;
+    padding: 4px 26px 4px 8px;
+    border: 1.5px solid var(--haven-border);
+    border-radius: var(--haven-radius-sm);
+    font-size: 13px;
+    color: var(--haven-text);
+    background: var(--haven-bg);
+    outline: none;
+    transition: border-color var(--haven-transition), box-shadow var(--haven-transition);
+  }
+
+  .filter-name-input:focus {
+    border-color: var(--haven-primary);
+    box-shadow: 0 0 0 2px rgba(30, 58, 95, 0.12);
+  }
+
+  .filter-name-input::placeholder {
+    color: var(--haven-text-muted);
+  }
+
+  .filter-name-clear {
+    position: absolute;
+    right: 4px;
+    top: 50%;
+    transform: translateY(-50%);
+    background: none;
+    border: none;
+    cursor: pointer;
+    font-size: 11px;
+    color: var(--haven-text-muted);
+    padding: 2px 3px;
+    border-radius: 3px;
+    line-height: 1;
+    transition: color var(--haven-transition);
+  }
+
+  .filter-name-clear:hover {
+    color: var(--haven-danger);
+  }
+
+  .sort-dir-btn {
+    flex-shrink: 0;
+    padding: 3px 7px;
+    border: 1px solid var(--haven-border);
+    border-radius: var(--haven-radius-sm);
+    background: var(--haven-surface);
+    color: var(--haven-text-secondary);
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background var(--haven-transition), border-color var(--haven-transition),
+      color var(--haven-transition);
+  }
+
+  .sort-dir-btn:hover {
+    background: var(--haven-primary-wash);
+    border-color: var(--haven-primary);
+    color: var(--haven-primary);
+  }
+
+  /* ── Filter groups container (joins compact ChipFilters visually) ── */
+  .filter-groups-container {
+    background: var(--haven-bg);
+  }
+
+  /* Strip individual ChipFilter borders so groups join seamlessly */
+  .filter-groups-container :global(.chip-filter.compact) {
+    gap: 0;
+  }
+
+  .filter-groups-container :global(.chip-filter.compact .chip-header) {
+    border-left: none;
+    border-right: none;
+    border-top: none;
+    border-radius: 0;
+    border-bottom: 1px solid var(--haven-border);
+  }
+
+  .filter-groups-container :global(.chip-filter.compact:last-child .chip-header) {
+    border-bottom: none;
   }
 
   .row-note {
     margin-top: 2px;
     color: var(--haven-warning);
     font-size: 12px;
-  }
-
-  .table-filters,
-  .chip-filter-section {
-    display: flex;
-    gap: 0.5rem;
-    flex-wrap: wrap;
-    margin: 6px 0;
-    padding: 6px 8px;
-    background: var(--haven-bg);
-    border: 1px solid var(--haven-border);
-    border-radius: var(--haven-radius);
-    color: var(--haven-text);
-    align-items: center;
   }
 
   .chip-filter-section {
@@ -1486,8 +1657,6 @@
     margin: 0 0.2rem;
   }
 
-  .sort-direction-btn,
-  .clear-filters,
   button {
     padding: 4px 8px;
     border: 1px solid var(--haven-border);
@@ -1507,23 +1676,6 @@
   button:disabled {
     opacity: 0.45;
     cursor: not-allowed;
-  }
-
-  .search-input {
-    flex: 1;
-    min-width: 120px;
-    padding: 4px 8px;
-    border: 1.5px solid var(--haven-border);
-    border-radius: var(--haven-radius-sm);
-    font-size: 14px;
-    color: var(--haven-text);
-    background: var(--haven-bg);
-  }
-
-  .search-input:focus {
-    border-color: var(--haven-primary);
-    box-shadow: 0 0 0 3px rgba(30, 58, 95, 0.12);
-    outline: none;
   }
 
   .empty-state {

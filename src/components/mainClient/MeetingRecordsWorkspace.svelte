@@ -300,6 +300,7 @@
   filters={archiveFilters}
   items={filteredSessions}
   itemIdKey="id"
+  stickyHeader={true}
   bulkMode={isSelectionMode}
   selectedIds={selectedSessionIds}
   clickableRows={true}
@@ -368,11 +369,13 @@
     {
       key: 'meeting',
       title: t('会议', 'Meeting'),
+      bold: true,
       render: (session) => session.meetingTopic ?? session.sessionId,
     },
     {
       key: 'startedAt',
       title: t('开始时间', 'Started At'),
+      bold: true,
       render: (session) => formatDateTime(session.startedAt),
     },
     {

@@ -10,6 +10,8 @@
 </script>
 
 <script lang="ts">
+  import { onMount } from 'svelte';
+  import { tick } from 'svelte';
   import { pickText, uiLanguage } from '../../lib/i18n';
 
   let {
@@ -23,9 +25,86 @@
   let tooltipY = $state(0);
   let showTooltip = $state(false);
   let tooltipTimeoutId: ReturnType<typeof setTimeout> | null = null;
+  let tooltipElement: HTMLDivElement | null = $state(null);
+  const VIEWPORT_PADDING = 8;
+  const CURSOR_OFFSET_X = 12;
+  const CURSOR_OFFSET_Y = 14;
+  let anchorX = $state(0);
+  let anchorY = $state(0);
 
   function t(zh: string, en: string) {
     return pickText($uiLanguage, zh, en);
+  }
+
+  function clampTooltipPosition(x: number, y: number) {
+    if (!tooltipElement) {
+      return {
+        x: Math.max(VIEWPORT_PADDING, x),
+        y: Math.max(VIEWPORT_PADDING, y),
+      };
+    }
+
+    const rect = tooltipElement.getBoundingClientRect();
+    const maxY = Math.max(
+      VIEWPORT_PADDING,
+      window.innerHeight - rect.height - VIEWPORT_PADDING
+    );
+    const clampedY = Math.max(VIEWPORT_PADDING, Math.min(y, maxY));
+
+    if (position === 'cursor') {
+      const maxX = Math.max(
+        VIEWPORT_PADDING,
+        window.innerWidth - rect.width - VIEWPORT_PADDING
+      );
+      return {
+        x: Math.max(VIEWPORT_PADDING, Math.min(x, maxX)),
+        y: clampedY,
+      };
+    }
+
+    const halfWidth = rect.width / 2;
+    const minCenterX = VIEWPORT_PADDING + halfWidth;
+    const maxCenterX = Math.max(
+      minCenterX,
+      window.innerWidth - VIEWPORT_PADDING - halfWidth
+    );
+
+    return {
+      x: Math.max(minCenterX, Math.min(x, maxCenterX)),
+      y: clampedY,
+    };
+  }
+
+  async function setTooltipPositionFromAnchor(x: number, y: number) {
+    anchorX = x;
+    anchorY = y;
+    if (!showTooltip) {
+      return;
+    }
+
+    await tick();
+    let desiredX = anchorX;
+    let desiredY = anchorY;
+
+    if (position === 'cursor' && tooltipElement) {
+      const rect = tooltipElement.getBoundingClientRect();
+      desiredX = anchorX + CURSOR_OFFSET_X;
+      desiredY = anchorY + CURSOR_OFFSET_Y;
+
+      // Flip horizontally near right edge to avoid covering the cursor.
+      if (desiredX + rect.width + VIEWPORT_PADDING > window.innerWidth) {
+        desiredX = anchorX - rect.width - CURSOR_OFFSET_X;
+      }
+
+      // Flip vertically near bottom edge to keep tooltip visible.
+      if (desiredY + rect.height + VIEWPORT_PADDING > window.innerHeight) {
+        desiredY = anchorY - rect.height - CURSOR_OFFSET_Y;
+      }
+    }
+
+    const clamped = clampTooltipPosition(desiredX, desiredY);
+    tooltipX = clamped.x;
+    tooltipY = clamped.y;
   }
 
   function showTooltipDelayed(x: number, y: number) {
@@ -33,11 +112,10 @@
       clearTimeout(tooltipTimeoutId);
     }
 
-    tooltipTimeoutId = setTimeout(() => {
-      tooltipX = x;
-      tooltipY = y;
+    tooltipTimeoutId = setTimeout(async () => {
       showTooltip = true;
       tooltipTimeoutId = null;
+      await setTooltipPositionFromAnchor(x, y);
     }, delay);
   }
 
@@ -51,7 +129,7 @@
 
   function handleMouseEnter(event: MouseEvent) {
     if (position === 'cursor') {
-      showTooltipDelayed(event.clientX + 10, event.clientY + 10);
+      showTooltipDelayed(event.clientX, event.clientY);
     } else {
       const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
       if (position === 'bottom') {
@@ -68,10 +146,33 @@
 
   function handleMouseMove(event: MouseEvent) {
     if (showTooltip && position === 'cursor') {
-      tooltipX = event.clientX + 10;
-      tooltipY = event.clientY + 10;
+      void setTooltipPositionFromAnchor(event.clientX, event.clientY);
     }
   }
+
+  function handleWindowResize() {
+    if (!showTooltip) {
+      return;
+    }
+    void setTooltipPositionFromAnchor(anchorX, anchorY);
+  }
+
+  $effect(() => {
+    if (!showTooltip) {
+      return;
+    }
+
+    content;
+    position;
+    void setTooltipPositionFromAnchor(anchorX, anchorY);
+  });
+
+  onMount(() => {
+    window.addEventListener('resize', handleWindowResize);
+    return () => {
+      window.removeEventListener('resize', handleWindowResize);
+    };
+  });
 </script>
 
 <div
@@ -84,9 +185,10 @@
   {@render children()}
   {#if showTooltip}
     <div 
+      bind:this={tooltipElement}
       class="tooltip-content" 
       class:cursor={position === 'cursor'}
-      style={position === 'cursor' ? `left: ${tooltipX}px; top: ${tooltipY}px;` : ''}
+      style={`left: ${tooltipX}px; top: ${tooltipY}px;`}
     >
       {content}
     </div>
@@ -108,8 +210,17 @@
     font-size: 13px;
     border-radius: var(--haven-radius-sm);
     pointer-events: none;
-    white-space: nowrap;
+    white-space: normal;
+    line-height: 1.4;
     box-shadow: var(--haven-shadow-sm);
+    max-width: min(420px, calc(100vw - 16px));
+    overflow-wrap: anywhere;
+  }
+
+  @media (max-width: 820px) {
+    .tooltip-content {
+      max-width: min(280px, calc(100vw - 16px));
+    }
   }
   
   .tooltip-content:not(.cursor) {

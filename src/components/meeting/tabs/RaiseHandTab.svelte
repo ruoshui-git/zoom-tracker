@@ -72,7 +72,7 @@
 <style>
   .panel-shell {
     margin-top: 1rem;
-    padding: 1rem;
+    padding: 0.75rem;
     border: 1px solid var(--haven-border);
     border-radius: var(--haven-radius-lg);
     background: var(--haven-bg);

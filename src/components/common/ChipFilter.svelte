@@ -91,6 +91,8 @@
     return chips.filter((chip) => (chip.count ?? 0) > 0);
   });
 
+  let visibleChipsSelectedCount = $derived.by(() => hideEmptyChips ? visibleChips.filter((chip) => isSelected(chip.id)).length : selected.length);
+
   // Handle drag end - reorder chips
   function handleDragEnd(event: any) {
     if (event.canceled) return;
@@ -101,6 +103,8 @@
 </script>
 
 <div class="chip-filter" class:compact>
+  <!-- svelte-ignore a11y_click_events_have_key_events -->
+  <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
   <div
     class="chip-header"
     onclick={handleHeaderClick}
@@ -114,45 +118,31 @@
     aria-expanded={isExpanded}
     tabindex="0"
   >
-    <button
-      type="button"
-      class="expand-btn"
-      onclick={(e) => {
-        e.stopPropagation();
-        onToggleExpand?.();
-      }}
-      aria-expanded={isExpanded}
-    >
-      <span class="expand-icon">{isExpanded ? '▼' : '▶'}</span>
-      <span class="chip-title">{title}</span>
-      <span class="count-badge" class:count-warning={isActive && selected.length === 0}>{selected.length}/{chips.length}</span>
-    </button>
-    <!-- svelte-ignore a11y_click_events_have_key_events -->
-    <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+    <span class="header-drag-handle" aria-hidden="true">⋮⋮</span>
+    <span class="expand-icon">{isExpanded ? '▼' : '▶'}</span>
+    <span class="chip-title">{title}</span>
+    <span class="count-badge" class:count-warning={isActive && visibleChipsSelectedCount === 0}>
+      {visibleChipsSelectedCount}/{visibleChips.length}
+    </span>
+    <span class="header-spacer"></span>
     <div class="chip-actions" onclick={(e) => e.stopPropagation()} role="group">
-      <Tooltip content={isActive ? t('点击绕过筛选', 'Click to bypass filter') : t('点击启用筛选', 'Click to enable filter')}>
-        <label class="toggle-switch">
-          <input type="checkbox" checked={isActive} onchange={toggleIsActive} />
-          <span class="toggle-slider"></span>
-          <span class="toggle-label">{t('启用', 'On')}</span>
-        </label>
-      </Tooltip>
-      {#if onSelectAll}
-        <Tooltip content={t('全选', 'Select All')}>
+      {#if onIsActiveChange}
+        <Tooltip content={isActive ? t('停用筛选', 'Disable filter') : t('启用筛选', 'Enable filter')}>
           <button
             type="button"
-            class="action-btn"
+            class="action-btn active-toggle-btn"
+            class:is-active={isActive}
             onclick={(e) => {
               e.stopPropagation();
-              onSelectAll?.();
+              toggleIsActive();
             }}
           >
-            ✓
+            {isActive ? t('开', 'On') : t('关', 'Off')}
           </button>
         </Tooltip>
       {/if}
       {#if onInvertOrder}
-        <Tooltip content={t('反转顺序', 'Invert Order')}>
+        <Tooltip content={t('反转顺序', 'Reverse Order')}>
           <button
             type="button"
             class="action-btn"
@@ -161,21 +151,21 @@
               onInvertOrder?.();
             }}
           >
-            ↕️
+            ⇄
           </button>
         </Tooltip>
       {/if}
       {#if showReset && onReset}
-        <Tooltip content={t('重置筛选', 'Reset Filter')}>
+        <Tooltip content={t('重置', 'Reset')}>
           <button
             type="button"
-            class="action-btn reset-btn"
+            class="action-btn"
             onclick={(e) => {
               e.stopPropagation();
               onReset?.();
             }}
           >
-            🔄
+            ↺
           </button>
         </Tooltip>
       {/if}
@@ -252,8 +242,8 @@
   {#if !isActive}
     <p class="bypass-note">
       {t(
-        '⚠️ 筛选已绕过，将显示全部项目',
-        '⚠️ Filter bypassed, showing all items'
+        '⚠️ 筛选已停用，将显示全部项目',
+        '⚠️ Filter disabled, showing all items'
       )}
     </p>
   {:else if selected.length === 0}
@@ -270,27 +260,26 @@
   .chip-filter {
     display: flex;
     flex-direction: column;
-    gap: 8px;
-    padding: 4px 0 8px;
+    gap: 0;
   }
 
+  /* ── Header ── */
   .chip-header {
     display: flex;
-    justify-content: space-between;
     align-items: center;
-    gap: 10px;
-    flex-wrap: wrap;
+    gap: 6px;
     cursor: pointer;
-    padding: 10px 14px;
+    padding: 8px 12px;
     border: 1px solid var(--haven-border);
     border-radius: var(--haven-radius);
     background: var(--haven-surface);
-    transition: background var(--haven-transition), border-color var(--haven-transition),
-      box-shadow var(--haven-transition);
+    user-select: none;
+    transition: background var(--haven-transition), border-color var(--haven-transition);
   }
 
   .chip-header:hover {
     background: var(--haven-primary-tint);
+    border-color: color-mix(in srgb, var(--haven-primary) 40%, var(--haven-border));
   }
 
   .chip-header:focus-visible {
@@ -299,57 +288,63 @@
     border-radius: var(--haven-radius);
   }
 
-  .expand-btn {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex: 1 1 auto;
-    min-width: 0;
-    padding: 0;
-    border: none;
-    background: transparent;
-    cursor: pointer;
-    font-weight: 600;
-    font-size: 15px;
-    color: var(--haven-text);
-    text-align: left;
+  .header-drag-handle {
+    font-size: 11px;
+    letter-spacing: -1px;
+    color: var(--haven-text-muted);
+    cursor: grab;
+    line-height: 1;
+    flex-shrink: 0;
+    padding: 0 1px;
     transition: color var(--haven-transition);
   }
 
-  .expand-btn:hover {
+  .header-drag-handle:active {
+    cursor: grabbing;
+  }
+
+  .chip-header:hover .header-drag-handle {
     color: var(--haven-primary);
   }
 
-  .expand-btn:focus-visible {
-    outline: none;
-  }
-
   .expand-icon {
-    flex-shrink: 0;
-    font-size: 12px;
+    font-size: 9px;
     color: var(--haven-text-muted);
+    width: 10px;
+    text-align: center;
+    flex-shrink: 0;
     transition: color var(--haven-transition);
+    pointer-events: none;
   }
 
   .chip-title {
     font-weight: 600;
-    font-size: 15px;
-    color: inherit;
+    font-size: 14px;
+    color: var(--haven-text);
+    flex-shrink: 0;
+    transition: color var(--haven-transition);
+    pointer-events: none;
+  }
+
+  .chip-header:hover .chip-title,
+  .chip-header:hover .expand-icon {
+    color: var(--haven-primary);
   }
 
   .count-badge {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    min-width: 20px;
-    padding: 1px 7px;
+    min-width: 32px;
+    padding: 1px 5px;
     border-radius: var(--haven-radius-pill);
     background: var(--haven-primary-tint);
     color: var(--haven-primary);
-    font-size: 12px;
+    font-size: 11px;
     font-weight: 600;
-    line-height: 1.3;
+    line-height: 1.4;
     flex-shrink: 0;
+    pointer-events: none;
   }
 
   .count-badge.count-warning {
@@ -357,98 +352,36 @@
     color: var(--haven-warning);
   }
 
+  .header-spacer {
+    flex: 1;
+    min-width: 4px;
+  }
+
+  /* ── Header Action Buttons ── */
   .chip-actions {
     display: flex;
-    gap: 8px;
+    gap: 3px;
     align-items: center;
-    flex-wrap: wrap;
-  }
-
-  .toggle-switch {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    padding: 5px 10px;
-    border: 1.5px solid var(--haven-border);
-    border-radius: var(--haven-radius-pill);
-    background: var(--haven-bg);
-    cursor: pointer;
-    user-select: none;
-    transition: border-color var(--haven-transition), background var(--haven-transition),
-      color var(--haven-transition), opacity var(--haven-transition);
-  }
-
-  .toggle-switch input {
-    display: none;
-  }
-
-  .toggle-slider {
-    position: relative;
-    display: inline-block;
-    width: 38px;
-    height: 22px;
     flex-shrink: 0;
-    border: 1.5px solid var(--haven-border);
-    border-radius: 22px;
-    background: var(--haven-surface);
-    transition: background var(--haven-transition), border-color var(--haven-transition),
-      box-shadow var(--haven-transition);
-  }
-
-  .toggle-slider::before {
-    content: '';
-    position: absolute;
-    width: 14px;
-    height: 14px;
-    border-radius: 50%;
-    background: var(--haven-text-muted);
-    top: 2px;
-    left: 2px;
-    transition: transform var(--haven-transition), background var(--haven-transition);
-  }
-
-  .toggle-switch input:checked + .toggle-slider {
-    border-color: var(--haven-primary);
-    background: var(--haven-primary-tint);
-  }
-
-  .toggle-switch input:checked + .toggle-slider::before {
-    transform: translateX(16px);
-    background: var(--haven-primary);
-  }
-
-  .toggle-switch:focus-within {
-    outline: 2px solid var(--haven-primary);
-    outline-offset: 2px;
-  }
-
-  .toggle-label {
-    font-size: 13px;
-    font-weight: 500;
-    color: var(--haven-text-muted);
-    transition: color var(--haven-transition);
-  }
-
-  .toggle-switch:has(input:checked) {
-    border-color: var(--haven-primary);
-    background: var(--haven-primary-tint);
-  }
-
-  .toggle-switch:has(input:checked) .toggle-label {
-    color: var(--haven-primary);
   }
 
   .action-btn {
-    padding: 7px 14px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 26px;
+    height: 22px;
+    padding: 0 5px;
     font-size: 13px;
     font-weight: 500;
-    border: 1.5px solid var(--haven-border);
-    border-radius: var(--haven-radius);
+    border: 1px solid var(--haven-border);
+    border-radius: var(--haven-radius-sm);
     background: var(--haven-bg);
     color: var(--haven-text-secondary);
     cursor: pointer;
+    line-height: 1;
     transition: background var(--haven-transition), border-color var(--haven-transition),
-      color var(--haven-transition), box-shadow var(--haven-transition);
+      color var(--haven-transition);
   }
 
   .action-btn:hover {
@@ -466,18 +399,33 @@
     outline-offset: 2px;
   }
 
-  .reset-btn {
-    min-width: 40px;
-    padding-inline: 10px;
-    font-size: 15px;
+  /* Active/bypass toggle button */
+  .active-toggle-btn {
+    font-size: 11px;
+    font-weight: 700;
+    min-width: 28px;
+    letter-spacing: 0.2px;
   }
 
+  .active-toggle-btn.is-active {
+    background: var(--haven-primary-tint);
+    border-color: var(--haven-primary);
+    color: var(--haven-primary);
+  }
+
+  .active-toggle-btn:not(.is-active) {
+    background: var(--haven-surface);
+    color: var(--haven-text-muted);
+    border-color: var(--haven-border);
+  }
+
+  /* ── Chip body ── */
   .chip-list {
     display: flex;
     flex-wrap: wrap;
-    gap: 8px;
+    gap: 7px;
     align-items: center;
-    padding-top: 2px;
+    padding: 6px 10px 8px;
   }
 
   .chip-list.bypassed {
@@ -488,13 +436,13 @@
   .chip {
     display: inline-flex;
     align-items: center;
-    gap: 8px;
-    padding: 8px 18px;
+    gap: 7px;
+    padding: 5px 12px;
     border: 1.5px solid var(--haven-border);
     border-radius: var(--haven-radius-pill);
     background: var(--haven-surface);
     color: var(--haven-text);
-    font-size: 15px;
+    font-size: 13px;
     font-weight: 500;
     line-height: 1;
     cursor: pointer;
@@ -551,7 +499,7 @@
   .drag-handle {
     color: color-mix(in srgb, var(--haven-text-muted) 50%, transparent);
     opacity: 0.7;
-    font-size: 12px;
+    font-size: 11px;
     cursor: grab;
     line-height: 1;
     flex-shrink: 0;
@@ -570,8 +518,8 @@
   }
 
   .color-indicator {
-    width: 8px;
-    height: 8px;
+    width: 7px;
+    height: 7px;
     border-radius: 50%;
     flex-shrink: 0;
   }
@@ -581,19 +529,20 @@
   }
 
   .chip-count {
-    font-size: 14px;
+    font-size: 12px;
     color: var(--haven-text-muted);
     font-weight: 400;
   }
 
+  /* ── Bypass / empty notes ── */
   .bypass-note {
-    margin: 0;
-    padding: 8px 12px;
+    margin: 4px 0 0;
+    padding: 6px 10px;
     border: 1px solid color-mix(in srgb, var(--haven-warning) 40%, transparent);
-    border-radius: var(--haven-radius);
+    border-radius: var(--haven-radius-sm);
     background: var(--haven-warning-bg);
     color: var(--haven-text-secondary);
-    font-size: 13px;
+    font-size: 12px;
     line-height: 1.5;
   }
 
@@ -615,163 +564,127 @@
     opacity: 0.6;
   }
 
-  /* Compact mode: via prop or narrow viewport */
-  .compact,
-  :global(.chip-filter-auto-compact) {
-    gap: 6px;
-  }
-
+  /* ── Compact mode (prop + auto narrow) ── */
   .compact .chip-header,
   :global(.chip-filter-auto-compact) .chip-header {
-    gap: 8px;
-    padding: 6px 10px;
+    padding: 5px 8px;
+    gap: 5px;
   }
 
-  .compact .expand-btn,
   .compact .chip-title,
-  :global(.chip-filter-auto-compact) .expand-btn,
   :global(.chip-filter-auto-compact) .chip-title {
-    font-size: 13px;
+    font-size: 12px;
   }
 
   .compact .count-badge,
   :global(.chip-filter-auto-compact) .count-badge {
-    font-size: 11px;
-    padding: 0px 5px;
-    min-width: 18px;
+    font-size: 10px;
+    padding: 0 4px;
+    min-width: 26px;
   }
 
   .compact .chip-actions,
   :global(.chip-filter-auto-compact) .chip-actions {
-    gap: 4px;
+    gap: 2px;
   }
 
-  .compact .toggle-switch,
-  :global(.chip-filter-auto-compact) .toggle-switch {
-    gap: 5px;
-    padding: 3px 7px;
-  }
-
-  .compact .toggle-slider,
-  :global(.chip-filter-auto-compact) .toggle-slider {
-    width: 34px;
+  .compact .action-btn,
+  :global(.chip-filter-auto-compact) .action-btn {
+    min-width: 22px;
     height: 20px;
+    padding: 0 4px;
+    font-size: 11px;
   }
 
-  .compact .toggle-slider::before,
-  :global(.chip-filter-auto-compact) .toggle-slider::before {
-    width: 12px;
-    height: 12px;
-  }
-
-  .compact .toggle-switch input:checked + .toggle-slider::before,
-  :global(.chip-filter-auto-compact) .toggle-switch input:checked + .toggle-slider::before {
-    transform: translateX(14px);
-  }
-
-  .compact .toggle-label,
-  .compact .action-btn,
-  :global(.chip-filter-auto-compact) .toggle-label,
-  :global(.chip-filter-auto-compact) .action-btn {
-    font-size: 12px;
-  }
-
-  .compact .action-btn,
-  :global(.chip-filter-auto-compact) .action-btn {
-    padding: 4px 8px;
+  .compact .active-toggle-btn,
+  :global(.chip-filter-auto-compact) .active-toggle-btn {
+    min-width: 24px;
+    font-size: 10px;
   }
 
   .compact .chip-list,
   :global(.chip-filter-auto-compact) .chip-list {
-    gap: 6px;
+    gap: 5px;
+    padding: 5px 8px 7px;
   }
 
   .compact .chip,
   :global(.chip-filter-auto-compact) .chip {
-    gap: 6px;
-    padding: 5px 12px;
-    font-size: 13px;
+    gap: 5px;
+    padding: 4px 10px;
+    font-size: 12px;
   }
 
   .compact .drag-handle,
   :global(.chip-filter-auto-compact) .drag-handle {
-    font-size: 11px;
+    font-size: 10px;
   }
 
   .compact .chip-count,
   :global(.chip-filter-auto-compact) .chip-count {
-    font-size: 12px;
+    font-size: 11px;
+  }
+
+  .compact .bypass-note,
+  :global(.chip-filter-auto-compact) .bypass-note {
+    font-size: 11px;
+    padding: 4px 8px;
   }
 
   @media (max-width: 480px) {
-    .chip-filter {
-      gap: 6px;
-    }
-
     .chip-header {
-      gap: 8px;
-      padding: 6px 10px;
+      padding: 5px 8px;
+      gap: 5px;
     }
 
-    .expand-btn,
     .chip-title {
-      font-size: 13px;
+      font-size: 12px;
     }
 
     .count-badge {
-      font-size: 11px;
-      padding: 0px 5px;
-      min-width: 18px;
+      font-size: 10px;
+      padding: 0 4px;
+      min-width: 26px;
     }
 
     .chip-actions {
-      gap: 4px;
+      gap: 2px;
     }
 
-    .toggle-switch {
-      gap: 5px;
-      padding: 3px 7px;
-    }
-
-    .toggle-slider {
-      width: 34px;
+    .action-btn {
+      min-width: 22px;
       height: 20px;
-    }
-
-    .toggle-slider::before {
-      width: 12px;
-      height: 12px;
-    }
-
-    .toggle-switch input:checked + .toggle-slider::before {
-      transform: translateX(14px);
-    }
-
-    .toggle-label,
-    .action-btn {
-      font-size: 12px;
-    }
-
-    .action-btn {
-      padding: 4px 8px;
-    }
-
-    .chip-list {
-      gap: 6px;
-    }
-
-    .chip {
-      gap: 6px;
-      padding: 5px 12px;
-      font-size: 13px;
-    }
-
-    .drag-handle {
+      padding: 0 4px;
       font-size: 11px;
     }
 
-    .chip-count {
+    .active-toggle-btn {
+      min-width: 24px;
+      font-size: 10px;
+    }
+
+    .chip-list {
+      gap: 5px;
+      padding: 5px 8px 7px;
+    }
+
+    .chip {
+      gap: 5px;
+      padding: 4px 10px;
       font-size: 12px;
+    }
+
+    .drag-handle {
+      font-size: 10px;
+    }
+
+    .chip-count {
+      font-size: 11px;
+    }
+
+    .bypass-note {
+      font-size: 11px;
+      padding: 4px 8px;
     }
   }
 </style>

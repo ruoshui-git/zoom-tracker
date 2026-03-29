@@ -12,6 +12,7 @@
     render?: (item: T, index: number) => any;
     cellClass?: string;
     headerClass?: string;
+    bold?: boolean;
   }
 
   export interface BulkActionConfig {
@@ -85,6 +86,10 @@
     // Filtering
     showFilterRow?: boolean;
 
+    // Sticky header (constrains table-scroll height)
+    stickyHeader?: boolean;
+    maxHeight?: string;
+
     // Count display
     showCountBadge?: boolean;
     totalCount?: number;
@@ -134,6 +139,8 @@
     exportAction,
     exportSelectedAction,
     showFilterRow = false,
+    stickyHeader = false,
+    maxHeight,
     showCountBadge = false,
     totalCount,
     countLabel,
@@ -366,7 +373,7 @@
           </div>
         {/if}
 
-        <div class="table-scroll">
+        <div class="table-scroll" class:table-scroll-sticky={stickyHeader} style={stickyHeader && maxHeight ? `max-height: ${maxHeight}` : undefined}>
           <table class="data-table" class:compact>
             <thead>
               <tr>
@@ -447,7 +454,7 @@
                       </td>
                     {/if}
                     {#each columns as column}
-                      <td class={column.cellClass || ''}>
+                      <td class={`${column.cellClass || ''} ${column.bold ? 'cell-emphasis' : ''}`.trim()}>
                         {#if column.render}
                           {@const rendered = renderColumn(column, item, index)}
                           {#if typeof rendered === 'boolean'}
@@ -537,6 +544,10 @@
   .table-scroll {
     overflow-x: auto;
     overflow-y: auto;
+  }
+
+  .table-scroll-sticky {
+    max-height: var(--table-max-height, 70vh);
   }
 
   .table-toolbar {
@@ -814,6 +825,10 @@
 
   td {
     color: var(--haven-text);
+  }
+
+  .cell-emphasis {
+    font-weight: 600;
   }
 
   .sticky-header {

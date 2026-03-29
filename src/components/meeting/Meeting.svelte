@@ -39,6 +39,7 @@
   import Loading from './Loading.svelte';
   import MeetingTabsRouter from './MeetingTabsRouter.svelte';
   import RecordingControls from './RecordingControls.svelte';
+  import Tooltip from '../common/Tooltip.svelte';
   import {
     checkAndHandleBlacklistAction,
     clearMeetingRuntime,
@@ -63,8 +64,8 @@
   const meetingTabs = [
     {
       href: '/tracker/status',
-      zh: '当前状态',
-      en: 'Status',
+      zh: '自动考勤',
+      en: 'Auto Attendance',
     },
     {
       href: '/tracker/manual-attendance',
@@ -803,27 +804,30 @@
         </div>
         <div class="mh-bar-right">
           {#if $effectiveConnection}
+            <Tooltip content={$syncStatus.state === 'sending'
+              ? t('同步中…', 'Syncing…')
+              : t('同步数据', 'Sync Data')}>
+              <button
+                class="mh-icon-btn"
+                onclick={() => $appActions.triggerSync?.()}
+                disabled={$isSyncing}
+              >⇅</button>
+            </Tooltip>
+          {/if}
+          <Tooltip content={$isAppExpanded
+            ? t('折叠窗口', 'Collapse')
+            : t('展开窗口', 'Expand')}>
             <button
               class="mh-icon-btn"
-              title={$syncStatus.state === 'sending'
-                ? t('同步中…', 'Syncing…')
-                : t('同步数据', 'Sync Data')}
-              onclick={() => $appActions.triggerSync?.()}
-              disabled={$isSyncing}
-            >⇅</button>
-          {/if}
-          <button
-            class="mh-icon-btn"
-            title={$isAppExpanded
-              ? t('折叠窗口', 'Collapse')
-              : t('展开窗口', 'Expand')}
-            onclick={() => $appActions.toggleAppExpand?.()}
-          >{$isAppExpanded ? '⇲' : '⤢'}</button>
-          <button
-            class="mh-icon-btn mh-lang-btn"
-            title={t('切换语言', 'Language')}
-            onclick={toggleUiLanguage}
-          >{$uiLanguage === 'en' ? '中文' : 'EN'}</button>
+              onclick={() => $appActions.toggleAppExpand?.()}
+            >{$isAppExpanded ? '⇲' : '⤢'}</button>
+          </Tooltip>
+          <Tooltip content={t('切换语言', 'Language')}>
+            <button
+              class="mh-icon-btn mh-lang-btn"
+              onclick={toggleUiLanguage}
+            >{$uiLanguage === 'en' ? '中文' : 'EN'}</button>
+          </Tooltip>
         </div>
       </div>
 

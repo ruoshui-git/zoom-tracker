@@ -69,6 +69,17 @@
     return map[status] ?? { label: status, cls: 'badge-neutral', dotColor: 'var(--haven-text-muted)' };
   }
 
+  function compactStatus(status: string) {
+    const map: Record<string, { label: string; dotColor: string }> = {
+      'present': { label: t('在场', 'Present'), dotColor: 'var(--haven-success)' },
+      'late': { label: t('迟到', 'Late'), dotColor: 'var(--haven-warning)' },
+      'left': { label: t('早退', 'Left Early'), dotColor: 'var(--haven-danger)' },
+      'missing': { label: t('缺席', 'Missing'), dotColor: 'var(--haven-text-muted)' },
+      'returned': { label: t('返回', 'Returned'), dotColor: 'var(--haven-info)' },
+    };
+    return map[status] ?? { label: status, dotColor: 'var(--haven-text-muted)' };
+  }
+
   function toggleChip(id: string) {
     if (chipSelected.includes(id)) {
       chipSelected = chipSelected.filter(c => c !== id);
@@ -705,8 +716,8 @@
 
     <h3>{t('紧凑考勤表格', 'Compact Attendance Table')}</h3>
     <p class="section-note">{t(
-      '考勤表使用更紧凑的间距（8px 6px），更小的字体（14px），且列可拖拽调整宽度。列边界有 2px 拖拽手柄，悬停变蓝。',
-      'Attendance table uses tighter padding (8px 6px), smaller font (14px), and columns are resize-draggable. Column borders have a 2px drag handle that turns blue on hover.'
+      '考勤表使用更紧凑的间距（8px 6px），更小的字体（14px），且列可拖拽调整宽度。状态使用 dot + 文本；位置仅对等待室使用黄色 pill。',
+      'Attendance table uses tighter spacing (8px 6px), smaller font (14px), and resizable columns. Status uses dot + label; location uses yellow pill only for waiting room.'
     )}</p>
     <div class="narrow-frame" style="width: 400px;">
       <div class="narrow-frame-label">400px {t('紧凑模式', 'compact mode')}</div>
@@ -722,11 +733,11 @@
             </tr>
           </thead>
           <tbody>
-            <tr><td>1</td><td class="td-name">张三</td><td><span class="badge badge-success badge-compact">{t('在场','P')}</span></td><td>{t('会议','mtg')}</td><td>9:02</td></tr>
-            <tr><td>2</td><td class="td-name">李四</td><td><span class="badge badge-warning badge-compact">{t('迟到','Late')}</span></td><td>{t('会议','mtg')}</td><td>9:15</td></tr>
-            <tr><td>3</td><td class="td-name">王五</td><td><span class="badge badge-danger badge-compact">{t('早退','Left')}</span></td><td>—</td><td>9:02</td></tr>
-            <tr class="row-missing"><td>4</td><td class="td-name">赵六</td><td><span class="badge badge-neutral badge-compact">{t('缺席','Miss')}</span></td><td>—</td><td>—</td></tr>
-            <tr><td>5</td><td class="td-name">孙七</td><td><span class="badge badge-info badge-compact">{t('返回','Ret')}</span></td><td>{t('会议','mtg')}</td><td>9:20</td></tr>
+            <tr><td>1</td><td class="td-name">张三</td><td><span class="status-chip status-chip-compact"><span class="status-dot" style="background: {compactStatus('present').dotColor};"></span>{compactStatus('present').label}</span></td><td>{t('会议','Meeting')}</td><td>9:02</td></tr>
+            <tr><td>2</td><td class="td-name">李四</td><td><span class="status-chip status-chip-compact"><span class="status-dot" style="background: {compactStatus('late').dotColor};"></span>{compactStatus('late').label}</span></td><td><span class="waiting-room-pill-demo">{t('等候室', 'Waiting Room')}</span></td><td>9:15</td></tr>
+            <tr><td>3</td><td class="td-name">王五</td><td><span class="status-chip status-chip-compact"><span class="status-dot" style="background: {compactStatus('left').dotColor};"></span>{compactStatus('left').label}</span></td><td>{t('会议','Meeting')}</td><td>9:02</td></tr>
+            <tr class="row-missing"><td>4</td><td class="td-name">赵六</td><td><span class="status-chip status-chip-compact"><span class="status-dot" style="background: {compactStatus('missing').dotColor};"></span>{compactStatus('missing').label}</span></td><td>—</td><td>—</td></tr>
+            <tr><td>5</td><td class="td-name">孙七</td><td><span class="status-chip status-chip-compact"><span class="status-dot" style="background: {compactStatus('returned').dotColor};"></span>{compactStatus('returned').label}</span></td><td>{t('会议','Meeting')}</td><td>9:20</td></tr>
           </tbody>
         </table>
       </div>
@@ -1005,8 +1016,8 @@
             </tr>
           </thead>
           <tbody>
-            <tr><td>1</td><td class="td-name">张三</td><td><span class="badge badge-success badge-compact">{t('在场','P')}</span></td><td>9:02</td></tr>
-            <tr><td>2</td><td class="td-name">李四</td><td><span class="badge badge-warning badge-compact">{t('迟到','Late')}</span></td><td>9:15</td></tr>
+            <tr><td>1</td><td class="td-name">张三</td><td><span class="status-chip status-chip-compact"><span class="status-dot" style="background: {compactStatus('present').dotColor};"></span>{compactStatus('present').label}</span></td><td>9:02</td></tr>
+            <tr><td>2</td><td class="td-name">李四</td><td><span class="status-chip status-chip-compact"><span class="status-dot" style="background: {compactStatus('late').dotColor};"></span>{compactStatus('late').label}</span></td><td>9:15</td></tr>
           </tbody>
         </table>
       </div>
@@ -1021,6 +1032,10 @@
     <h2>{t('工具提示（Tooltip）', 'Tooltips')}</h2>
 
     <h3>{t('常规组件提示', 'Regular Component Tooltips')}</h3>
+    <p class="section-note">{t(
+      '提示会自动避免遮挡鼠标：靠近右边时翻到左侧，靠近底部时翻到上方。',
+      'Tooltips avoid cursor overlap automatically: flip to left near right edge, and flip upward near bottom edge.'
+    )}</p>
     <div class="tooltip-demo-row">
       <div class="tooltip-anchor">
         <button class="btn btn-primary btn-sm">{t('同步数据', 'Sync Data')}</button>
@@ -1034,12 +1049,18 @@
         <span class="badge badge-warning">{t('⚠ 范围外', '⚠ Out of scope')}</span>
         <div class="tooltip-mock tooltip-mock-bottom">{t('此人不在当前配置的分组中', 'Person not in current profile groups')}</div>
       </div>
+      <div class="tooltip-anchor tooltip-anchor-edge-right">
+        <button class="btn btn-secondary btn-sm">{t('连接状态', 'Connection')}</button>
+        <div class="tooltip-mock tooltip-mock-cursor-left tooltip-mock-wrap">
+          {t('已连接到会议端。可以同步配置和会议数据。', 'Connected to Meeting panel. Config and session data can sync.')}
+        </div>
+      </div>
     </div>
 
     <h3>{t('表格行提示', 'Table Row Tooltips')}</h3>
     <p class="section-note">{t(
-      '在考勤表的紧凑模式下，截断的文字通过 Tooltip 显示完整内容。提示跟随鼠标，延迟 500ms。',
-      'In compact attendance mode, truncated text shows full content via tooltip. Cursor-following with 500ms delay.'
+      '在考勤表紧凑模式下，截断文字通过 Tooltip 显示完整内容。表格 Tooltip 支持多行换行，延迟 500ms。',
+      'In compact attendance mode, truncated text shows full content via tooltip. Table tooltips support multiline wrapping with 500ms delay.'
     )}</p>
     <div class="narrow-frame" style="width: 360px;">
       <div class="narrow-frame-label">{t('截断名称悬停', 'Truncated name hover')}</div>
@@ -1078,7 +1099,7 @@
     <div class="tooltip-spec-grid">
       <div class="tooltip-spec-item">
         <div class="tooltip-mock-static">{t('这是一条标准提示', 'This is a standard tooltip')}</div>
-        <small>{t('深色背景 #1a1a2e · 白色文字 · 圆角 6px · 阴影 shadow-sm · 延迟 500ms', 'Dark bg #1a1a2e · white text · 6px radius · shadow-sm · 500ms delay')}</small>
+        <small>{t('深色背景 #1a1a2e · 白字 · 圆角 6px · shadow-sm · 延迟 500ms · 边缘自动翻转 · 窄屏更小最大宽度', 'Dark bg #1a1a2e · white text · 6px radius · shadow-sm · 500ms delay · edge-aware flipping · tighter max-width on narrow viewports')}</small>
       </div>
     </div>
   </section>
@@ -2101,9 +2122,9 @@
   /* Danger */
   .btn-danger {
     background: var(--haven-danger);
-    color: #ffffff;
+    color: var(--haven-bg);
   }
-  .btn-danger:hover { background: #991b1b; }
+  .btn-danger:hover { background: var(--haven-danger-hover); }
 
   .btn-danger-outline {
     background: var(--haven-bg);
@@ -2117,9 +2138,9 @@
   /* Success */
   .btn-success {
     background: var(--haven-success);
-    color: #ffffff;
+    color: var(--haven-bg);
   }
-  .btn-success:hover { background: #166534; }
+  .btn-success:hover { background: var(--haven-success-hover); }
 
   .btn-success-outline {
     background: var(--haven-bg);
@@ -2950,6 +2971,30 @@
     font-weight: 600;
   }
 
+  .status-chip-compact {
+    font-size: 12px;
+    gap: 4px;
+  }
+
+  .status-chip-compact .status-dot {
+    width: 7px;
+    height: 7px;
+  }
+
+  .waiting-room-pill-demo {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: var(--haven-radius-pill);
+    border: 1px solid var(--haven-warning-border);
+    background: var(--haven-warning-bg);
+    color: var(--haven-warning);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.35;
+    white-space: nowrap;
+  }
+
   /* === COMPACT CHIPS === */
   .chip-row-compact {
     gap: 6px;
@@ -3276,6 +3321,10 @@
     display: inline-block;
   }
 
+  .tooltip-anchor-edge-right {
+    margin-left: auto;
+  }
+
   .tooltip-mock {
     position: absolute;
     z-index: 10;
@@ -3285,10 +3334,12 @@
     font-weight: 400;
     padding: 6px 10px;
     border-radius: 6px;
-    white-space: nowrap;
+    white-space: normal;
     box-shadow: var(--haven-shadow-sm);
     pointer-events: none;
     line-height: 1.4;
+    max-width: min(420px, calc(100vw - 16px));
+    overflow-wrap: anywhere;
   }
 
   .tooltip-mock::before {
@@ -3321,6 +3372,20 @@
   .tooltip-mock-cursor::before {
     left: -4px;
     top: 8px;
+  }
+
+  .tooltip-mock-cursor-left {
+    top: -8px;
+    right: calc(100% + 12px);
+  }
+
+  .tooltip-mock-cursor-left::before {
+    right: -4px;
+    top: 8px;
+  }
+
+  .tooltip-mock-wrap {
+    width: min(320px, calc(100vw - 16px));
   }
 
   .td-truncate {
@@ -3360,6 +3425,19 @@
     padding: 6px 10px;
     border-radius: 6px;
     box-shadow: var(--haven-shadow-sm);
+    max-width: min(420px, calc(100vw - 16px));
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  @media (max-width: 820px) {
+    .tooltip-mock {
+      max-width: min(280px, calc(100vw - 16px));
+    }
+
+    .tooltip-mock-wrap {
+      width: min(260px, calc(100vw - 16px));
+    }
   }
 
   /* === CODE BLOCK === */

@@ -256,6 +256,10 @@
   }
 
   function openSingleDeleteDialog(profile: MeetingProfile) {
+    if (profile.id === 'default-all') {
+      statusMessage = t('默认配置不能删除。', 'Default profile cannot be deleted.');
+      return;
+    }
     pendingDeleteProfile = profile;
     isSingleDeleteDialogOpen = true;
   }
@@ -475,6 +479,7 @@
     header={tableHeader}
     items={filteredProfiles}
     itemIdKey="id"
+    stickyHeader={true}
     bulkMode={isBulkEditMode || selectedProfileIds.length > 0}
     selectedIds={new Set(selectedProfileIds)}
     clickableRows={true}
@@ -541,6 +546,7 @@
       {
         key: 'name',
         title: t('名称', 'Name'),
+        bold: true,
         render: (profile) => profile.name,
       },
       {
@@ -566,7 +572,6 @@
         key: 'active',
         title: t('启用', 'Active'),
         width: '80px',
-        render: (profile) => profile.active ? t('是', 'Yes') : t('否', 'No'),
       },
     ]}
     onBulkSelect={(profile, checked) => toggleSelection(profile.id, checked)}
@@ -746,21 +751,32 @@
     {#if editingProfile?.id === 'default-all'}
       <div class="default-profile-warning">
         <p class="warning-text">
-          ⚠️ {t('修改默认配置会影响所有新会议', 'Modifying default affects all new meetings')}
+          {t('修改默认配置会影响所有新会议', 'Modifying default affects all new meetings')}
         </p>
         <button type="button" class="btn-danger" onclick={handleResetToFactoryDefaults} disabled={isBusy}>
-          🔄 {t('重置为出厂默认', 'Reset to Factory Defaults')}
+          {t('重置为出厂默认', 'Reset to Factory Defaults')}
         </button>
       </div>
     {/if}
 
     <FormActions
+      showDelete={Boolean(editingProfile)}
+      deleteDisabled={editingProfile?.id === 'default-all'}
+      onDelete={() => {
+        if (editingProfile) {
+          openSingleDeleteDialog(editingProfile);
+        }
+      }}
       {isBusy}
       saveLabel={editingProfile ? '保存' : '新增'}
       saveLabelEn={editingProfile ? 'Save' : 'Add'}
       onCancel={resetEditor}
       onSave={saveProfile}
     />
+
+    {#if editingProfile?.id === 'default-all'}
+      <p class="form-note">{t('默认配置不可删除，仅支持重置为出厂默认。', 'Default profile cannot be deleted. You can only reset it to factory defaults.')}</p>
+    {/if}
 
     {#if profileFormError}
       <p class="form-error">{profileFormError}</p>

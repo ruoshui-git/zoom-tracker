@@ -390,20 +390,27 @@
   table {
     width: 100%;
     border-collapse: collapse;
+    table-layout: fixed;
+    font-size: 14px;
+    background: var(--haven-bg);
+    color: var(--haven-text);
   }
 
   th,
   td {
-    padding: 0.5rem;
+    padding: 6px;
     text-align: left;
     border-bottom: 1px solid var(--haven-border);
-    font-size: 0.875rem;
     color: var(--haven-text);
   }
 
   th {
     background: var(--haven-surface);
+    white-space: normal;
+    font-size: 12px;
     font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
     color: var(--haven-text-secondary);
     position: sticky;
     top: 0;
