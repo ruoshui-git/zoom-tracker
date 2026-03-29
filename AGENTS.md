@@ -58,58 +58,6 @@ See `src/lib/config-name-rules.ts` for validation logic.
 - Contains array of `MeetingProfile` objects
 
 
-## Current Progress
-The app has been migrated from a legacy localStorage-based tracker to a modern Dexie/IndexedDB-centered architecture with live dashboards and comprehensive archive management.
-
-### Core Architecture & Data Model
-- Implemented Dexie schema centered on Main-owned config, Meeting-owned live capture, and Main-owned archive policy
-- Added shared TypeScript models, name utilities, CSV handling, file transfer, session engine, and repository logic
-- Established frontend architecture scaffolding with contracts for workspaces and services
-
-### Meeting Client Features
-- Live session dashboard with attendance tracking, reconciliation panel, and event log
-- Support for generic mode (no roster) and roster mode with profiles
-- Manual participant snapshots with export capabilities
-- Real-time participant change detection with debounced roster snapshots plus low-frequency polling fallback for rename-only changes
-- Duplicate name detection and warnings; concurrent duplicate names are intentionally treated as ambiguous and are never auto-stitched by name
-- Session lifecycle management (start, append events, finalize, mark for export)
-- `onMeeting(ended)` in Meeting is a teardown-only path: do not call `getMeetingParticipants()` or `getWaitingRoomParticipants()` there; only persist buffered facts, finalize locally, and push normal sync envelopes
-- **Tab-based Meeting UI** using `svelte-spa-router` with dedicated tabs for Current Status, Manual Attendance, Entry/Exit Log, and Raise Hand Tracking
-- **Meeting runtime helper layer** so tab components can call Zoom SDK / repository actions directly without prop-drilling from `Meeting.svelte`
-- **Roster scope visibility in live attendance**: matched roster people whose groups fall outside the current meeting profile still stay visible in the Current Status table under their original group, show a warning marker, and can be filtered via expected vs out-of-scope chips when such rows exist
-
-### Main Client Features
-- Archive browsing with ISO date/time search and session detail views
-- Config management workspaces for roster, aliases, and profiles (import/export/preview)
-- Multi-session analytics with participant drilldown
-- Session JSON import and export (JSON, summary CSV, snapshot CSV)
-- Full app backup/restore functionality
-- **Session deletion**: Single delete, bulk delete with selection mode, and delete from detail view
-- **Bulk management**: Selection mode with select all/clear selection, persistent until manually cancelled
-
-### Export & Sync System
-- Worker-backed export system uploading to Cloudflare worker for download links
-- Cross-webview sync via Zoom postMessage API (due to IndexedDB isolation changes)
-- Export tray with status tracking, retry, and failure handling
-- Sliding panel UI components for better UX
-
-### UI Improvements
-- Chinese-first terminology and labels throughout
-- Collapsible dashboards and panels to reduce clutter
-- Animation improvements with slide/fade transitions
-- Accessibility features (ARIA roles, keyboard navigation)
-
-### Reconciliation & Matching
-- Alias mapping system with provenance tracking
-- Session-level reconciliation decisions (match, guest, provisional, split) keyed by `sessionParticipantId`
-- Post-meeting reconciliation editing
-- Batch alias management with filtering and bulk operations
-
-### Legacy Cleanup
-- Removed active-speaker timeline from core product
-- Retired old-format viewers and legacy components
-- Migrated from localStorage to Dexie for all session data
-
 ## Architecture Update: IndexedDB Isolation and Ownership Model
 
 **Important**: Zoom has changed app isolation since v1 of this app. IndexedDB is **no longer shared** between Meeting and Main Client webview instances.
@@ -370,53 +318,11 @@ The product should be organized around four surfaces:
 }
 ```
 
-### Session
-- `SessionRecord`
-  - `sessionId`
-  - `startedAt`
-  - `endedAt`
-  - `isActive`
-  - `needsExport`
-  - `mode`
-  - `meetingUUID`
-  - `meetingId`
-  - `meetingTopic`
-  - `privilegeAcquiredAt`
-  - `guessedProfileId`
-  - `selectedProfileId`
-  - `movementEvents[]`
-  - `sessionParticipants[]`
-  - `rosterObservations[]`
-  - `nameChangeEvents[]`
-  - `latestRoster[]`
-  - `manualSnapshots[]`
-  - `reconciliationDecisions[]`
-  - `derivedRows[]`
-  - `exportedAt`
-
-### Manual Snapshot
-- `ManualSnapshot`
-  - `id`
-  - `timestamp`
-  - `participants[]`
-- Snapshot participant export columns:
-  - `snapshotTime`
-  - `zoomName`
-  - `participantUUID`
-  - `location`
-  - `matchedPersonId`
-  - `matchedCanonicalName`
-  - `matchStatus`
-
-## Export / Import Formats
-  - canonical archive / re-import format
-  - contains movement events, session participants, roster observations, name change events, profile snapshot/id, reconciliation decisions, derived rows, and manual snapshots
-- `session-<date>-<sessionId>.csv`
-  - Excel-friendly per-session summary
-- `session-snapshots-<date>-<sessionId>.csv`
-  - separate manual-snapshot export
-- Session re-import should accept JSON only
-- CSV is reporting-only, not re-import format
+## Session Export Formats
+- `session-<date>-<sessionId>.json` — canonical archive / re-import format (movement events, session participants, roster observations, name change events, profile snapshot/id, reconciliation decisions, derived rows, manual snapshots)
+- `session-<date>-<sessionId>.csv` — Excel-friendly per-session summary (reporting only, not re-importable)
+- `session-snapshots-<date>-<sessionId>.csv` — separate manual-snapshot export
+- Session re-import accepts JSON only
 
 ## Live Status Rules
 ### Generic Mode
@@ -457,95 +363,19 @@ The product should be organized around four surfaces:
 - Guess should preselect, not silently force
 - User can switch profile during session
 
+## Behavioral Gotchas
+- `onMeeting(ended)` in Meeting is a teardown-only path: do not call `getMeetingParticipants()` or `getWaitingRoomParticipants()` there; only persist buffered facts, finalize locally, and push normal sync envelopes
+- Concurrent duplicate Zoom display names are intentionally treated as ambiguous and are never auto-stitched by name
+- Roster scope visibility in live attendance: matched roster people whose groups fall outside the current meeting profile stay visible under their original group with a warning marker, and unlock an expected vs out-of-scope chip filter when such rows exist
+- Raise hand events use `receivedAt` (ms precision) + sequence numbers for stable ordering of rapid events
+- Meeting profile wildcards: `Included Subgroups` and `Group Sort Order` support simple `*` matching; `Meeting IDs` are exact-match; topic keywords are substring-based
+
 ## Tooling Notes
 - Prefer `pnpm` over `npm` for dependency management and scripts in this repo.
 - Use `pnpm add <pkg>` when introducing libraries.
 - Use `pnpm <script>` or `pnpm run <script>` rather than the npm equivalent when recommending commands.
 - A CSV library is already approved and installed: `papaparse`.
 - The environment has been hitting `EPERM` errors when reading some binaries under `node_modules`, so verification commands may fail even when code changes are otherwise reasonable.
-
-## Acceptance Checklist
-
-### Completed
-- ✅ Generic mode works with no roster
-- ✅ Roster mode shows only current-session guidance
-- ✅ Main Client can import roster / aliases / profiles before the meeting
-- ✅ Meeting Client sees cached config without new import
-- ✅ Manual snapshot button persists snapshots and exports them
-- ✅ Session JSON export/import works
-- ✅ Session summary CSV export works
-- ✅ Snapshot CSV export works
-- ✅ Alias decisions are reusable and exportable
-- ✅ Pinyin can be stored and corrected manually in roster
-- ✅ Active-speaker timeline has been removed from the active product path
-- ✅ Roster CSV import with preview/confirm workflow
-- ✅ Alias (zoom-name-matching) CSV import with preview/confirm workflow
-- ✅ Config bundle export (roster + aliases + profiles)
-- ✅ Multi-column filtering for roster and alias tables
-- ✅ Bulk delete for roster and alias entries
-- ✅ Cascading delete (roster person → aliases)
-- ✅ Name collision detection (canonical names and aliases must be unique)
-- ✅ Meeting Profile workspace (create/edit/import/manage profiles)
-- ✅ SlideOverPanel-based editors for roster, aliases, and profiles (replaced inline editing)
-- ✅ Special Participants list with bulk action controls (mute, video, waiting room, remove)
-- ✅ Raise Hand tracking with onReaction handler and save functionality
-- ✅ Blacklist auto-removal to waiting room
-- ✅ DataTable reusable component with bulk selection mode
-- ✅ Toast notification system with progress indicator and pause-on-hover
-- ✅ One-way sync model (config: Client→Meeting, sessions: Meeting→Client)
-- ✅ Session cleanup after successful sync
-- ✅ Heartbeat-based session end detection
-- ✅ **All tables migrated to DataTable** (Alias, Meeting Profile, Archive Analytics)
-- ✅ **Import flows moved to SlideOverPanel** (Roster, Alias, Profile)
-- ✅ **Form validation with field-level errors** for all creation forms
-- ✅ **Autocomplete for Alias person selection** (search by ID, name, or pinyin)
-- ✅ **Auto-generate pinyin** when editing Roster canonical name
-- ✅ **Boolean checkbox display** in DataTable (green, disabled, 1.25rem)
-- ✅ **Built-in "+" Add button** in DataTable component
-- ✅ **DataTable bulk action bar** with integrated bulk mode toggle, selection count, and custom actions
-- ✅ **DataTable header snippet** support for integrating workspace titles and dirty indicators
-- ✅ **DataTable import action** prop for moving import buttons into table toolbar
-- ✅ **DataTable filter toolbar** with visual separator between header and filters
-- ✅ **All workspace tables migrated** to use integrated header, bulk actions, and import buttons
-- ✅ **Enhanced disabled button styling** (gray, opacity 0.6, not-allowed cursor)
-- ✅ **Analytics panel HTML rendering** fixed (no more svelte code showing)
-- ✅ **Removed action columns** from Alias and Profile tables
-- ✅ **Increased form font sizes** (0.95rem labels, 1rem inputs)
-- ✅ **Increased import preview height** (24rem → 32rem)
-- ✅ **Type errors fixed** (Toast exports, DataTable render functions, repository types)
-- ✅ **CSS cleanup** (removed unused .filter-row and table styles)
-- ✅ **Client UI reorganization** - Config workspaces simplified with single-panel layout
-- ✅ **Live admin panel improvements** - Blacklist management separated from Special Participants
-- ✅ **Raise hand tracking fixed** - Using correct onFeedbackReaction and onRemoveFeedbackReaction SDK handlers
-- ✅ **Current Status table filtering** - Added name/pinyin/status filters to live attendance panel
-- ✅ **Unexpected matched roster visibility** - In roster mode, matched people outside the current meeting profile remain visible under their original group, show a warning marker with tooltip, and unlock an expected vs out-of-scope chip filter only when such rows exist
-- ✅ **Raise Hand Records panel** - Standalone component with 3 collapsible sections (current hands, history, captured snapshots)
-- ✅ **Raise hand event ordering fix** - Using `receivedAt` (ms precision) + sequence numbers for stable ordering of rapid events
-- ✅ **Raise hand capture with auto-expand** - "Capture Raise Hand List" button with auto-open panel and expand latest capture
-- ✅ **Name lookup for lower hand events** - Resolves participant names from roster/history to avoid "Unknown" in display
-- ✅ **Meeting profile wildcard rules** - `Included Subgroups` and `Group Sort Order` now support simple `*` wildcard matching (start/middle/end); `Meeting IDs` remain exact-match and topic keywords remain substring-based
-- ✅ **Settings example-data seed** - Main Client Settings can append deterministic English or Chinese example roster, alias, and profile data with conflict-safe abort behavior
-- ✅ **Settings blank-slate reset** - Main Client Settings can clear all local app data with confirmation and return the app to a fresh-install state
-
-### In Progress / TODO
-- 🔄 **Untested features requiring manual testing:**
-  - Special Participants bulk actions (mute, video, waiting room, remove)
-  - Blacklist auto-removal and manual actions
-- 🔄 Profile-based attendance filtering (by group and attendance level)
-
-### Future Work (Live Meeting Admin Features)
-- 📋 **Sleepy participant detection** (consideration)
-  - UI for flagging sleeping participants
-  - Quick remove/waiting room action with photo capture
-  - Disciplinary record keeping
-
-### Future Work (UX Improvements)
-- 📋 **Table row inline editing** - Re-enable for quick edits without opening panel
-- 📋 **Keyboard shortcuts** - For common bulk actions
-
-### Future Work (Sync & Session Management)
-- 📋 Manual QA for the new sync review workflow and live restore/delete guardrails
-- 📋 More granular archive tooling on top of `sessionPolicies` if product needs bulk suppress/restore flows
 
 ## Short Description For Another Agent
 This repo has a Dexie-centered live dashboard + archive workflow for Chinese-speaking Zoom meeting operators. The app supports two modes: generic (no roster) and roster-based. Key features include config import/export (roster CSV, alias CSV, profiles JSON), session export/import, live attendance statuses, reconciliation, and manual participant snapshots. The internal schema uses English keys, while user-facing CSV/UI uses Chinese-first bilingual labels.
@@ -571,7 +401,10 @@ This repo has a Dexie-centered live dashboard + archive workflow for Chinese-spe
 
 > **⚠️ STYLE GUIDE — MANDATORY FOR ALL UI CHANGES**
 >
-> All UI work MUST conform to the **Opus "Calm Authority" Design System**.
+> All UI work MUST conform to the **Haven "Calm Authority" Design System** (the app's de facto design system).
+> - **Design guide:** [`src/designDemo/docs/Opus-DESIGN_SYSTEM_GUIDE.md`](src/designDemo/docs/Opus-DESIGN_SYSTEM_GUIDE.md) — authoritative reference for colors, typography, spacing, layout rules, component specs
+> - **Live demo:** [`src/designDemo/pages/OpusDesignDemo.svelte`](src/designDemo/pages/OpusDesignDemo.svelte) — interactive reference implementation
+> - **Migration tasks:** [`migration-tasks/`](migration-tasks/) — per-component migration instructions with dependency graph
 > - **Design guide:** [`src/designDemo/docs/Opus-DESIGN_SYSTEM_GUIDE.md`](src/designDemo/docs/Opus-DESIGN_SYSTEM_GUIDE.md) — authoritative reference for colors, typography, spacing, layout rules, component specs
 > - **Live demo:** [`src/designDemo/pages/OpusDesignDemo.svelte`](src/designDemo/pages/OpusDesignDemo.svelte) — interactive reference implementation
 > - **CSS variable prefix:** `--haven-` (e.g., `--haven-primary`, `--haven-bg`, `--haven-surface`)

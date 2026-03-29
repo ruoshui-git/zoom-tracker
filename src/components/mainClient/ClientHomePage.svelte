@@ -108,19 +108,13 @@
   <a href="/client/design-system" class="home-card" use:link>
     <div class="card-topline">
       <span class="card-label">{t('设计系统', 'Design System')}</span>
-      <span class="card-count">3</span>
     </div>
     <p>
       {t(
-        '比较 Grok、Qwen 和 Trinity 的设计系统演示。',
-        'Compare design system demos from Grok, Qwen, and Trinity.'
+        'Haven 设计系统参考 — 沉稳权威风格的交互演示。',
+        'Haven Design System reference — interactive demo of the Calm Authority style.'
       )}
     </p>
-    <div class="card-meta">
-      <span>Grok</span>
-      <span>Qwen</span>
-      <span>Trinity</span>
-    </div>
   </a>
 
   {#if pendingReviewCount > 0}

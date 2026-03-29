@@ -1,53 +1,30 @@
-# Design Demo Pages
+# Haven Design System
 
-This folder contains design system demonstration pages from different AI assistants.
+The app uses the **Haven "Calm Authority"** design system (`--haven-*` CSS tokens).
 
 ## Structure
 
 ```
 src/designDemo/
-├── pages/              # Actual demo page components
-│   ├── GrokDesignDemo.svelte
-│   ├── QwenDesignDemo.svelte
-│   └── TrinityDesignDemo.svelte
-└── docs/               # Documentation and guides
-    ├── Qwen-DESIGN_SYSTEM_GUIDE.md
-    ├── Qwen-DESIGN_SYSTEM_SUMMARY.md
-    ├── Qwen-DESIGN_SYSTEM_README.md
-    └── QwenDesignTokens.css
+├── README.md
+├── pages/
+│   └── OpusDesignDemo.svelte    # Interactive reference implementation
+└── docs/
+    └── Opus-DESIGN_SYSTEM_GUIDE.md  # Authoritative design guide
 ```
 
 ## Access
 
-All design demos are accessible from the Main Client home page:
-- Click the **"设计系统 / Design System"** card
-- Use the tabs to switch between Grok, Qwen, and Trinity demos
+From Main Client home page → **设计系统 / Design System** card, or route `/client/design-system`.
 
-## Routes
+## Key Specs
 
-- `/client/design-system` - Main demo page with tabs
-- `/client/design-system/grok` - Grok's design demo
-- `/client/design-system/qwen` - Qwen's design demo
-- `/client/design-system/trinity` - Trinity's design demo
-
-## Features Comparison
-
-### Grok Design System
-- Standard font sizes (14px base)
-- Traditional button styles
-- Basic color system
-
-### Qwen Design System
-- **Larger fonts** (16px base) - optimized for readability
-- **Professional & clean** - minimal animations
-- **Comprehensive tokens** - CSS custom properties throughout
-- **Full documentation** - 800+ line style guide
-- **Consistent spacing** - 4px grid system
-- **Standardized radius** - 6px for buttons/inputs, 12px for cards
-
-### Trinity Design System
-- Alternative approach
-- Different visual style
+- 18px body text, 10px button radius
+- Deep navy primary `#1e3a5f`, warm neutrals
+- No decorative animations (0.15s hover/focus transitions only)
+- Meeting viewport: 347–787px (Zoom AppBar sidebar)
+- Main Client: 90vw / max-width 1080px, centered
+- CSS variable prefix: `--haven-` (defined in `src/app.css`)
 
 ## For Developers
 
