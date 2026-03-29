@@ -317,6 +317,133 @@ Based on a 4px grid:
 
 ---
 
+## Layout & UX Rules
+
+These rules apply to overall page structure, not individual components.
+
+### Language Switch
+- **Keep manual toggle button** (do not rely on system language detection)
+- Reason: overseas Chinese users often have English OS; toggle makes bilingual support immediately obvious
+- Meeting client: compact `中/En` icon button (26×26px) in header toolbar, rightmost position
+- Main client: same icon button in the app header bar
+- Toggle switches the entire app language on click (current behavior is correct)
+
+### Page Width Limits
+
+**Important context**: The Meeting component renders inside a Zoom WebView ("AppBar") whose entire viewport is **347–787px** wide when docked as a sidebar. This range is consistent across screen sizes (tested on 1920×1080 and 1366×768). When the user pops the app out of the sidebar, it can be freely resized from **320–1914px** (full page), but the typical use case is docked sidebar since users need to see the Zoom meeting alongside the app.
+
+The Meeting component IS the full page — there is no "main content" beside it. It is NOT a sidebar within a larger layout. The narrow width is the viewport itself.
+
+Design for **347–787px as the primary range**. Popped-out mode (320–1914px) is a bonus, not the target.
+
+This means `App.svelte`'s container must use different width rules depending on which client is active:
+
+| Client | Viewport | Container width | max-width | Padding | Rationale |
+|--------|----------|----------------|-----------|---------|-----------|
+| Meeting | 347–787px (Zoom AppBar) | **100%** | **None** | **8px** sides | Fill entire viewport; every pixel matters |
+| Main Client | Desktop browser tab | 90vw | 1080px | auto (centered) | Webpage-like reading width |
+
+**Current bug**: `App.svelte` applies `width: 90vw; max-width: 1024px` to both clients. For Meeting, this wastes ~10% of an already narrow viewport. Fix: conditionally apply `width: 100%; max-width: none; padding: 8px;` when rendering Meeting.
+
+- Meeting: No centering, no max-width, no percentage-based width. Just `width: 100%; padding: 0 8px;`
+- Main Client: Current `90vw; max-width: 1024px` is acceptable. Can increase to 1080px.
+
+### Meeting Client Header — Ultra-Compact Toolbar
+
+**Problem**: Current layout consumes ~350px vertically before the attendance table is visible (title 50px + sync/window controls 36px + tab nav 48px + summary cards 80px + filters 120px+).
+
+**Solution**: Compress to ≤100px total before the table.
+
+**Header bar** (replaces h1 title + sync/window buttons):
+- Single row, 28px height, background `--opus-surface`
+- Left: app name "考勤" (15px, 600 weight, `--opus-primary`)
+- Center (optional): connection dot (6px) + "已连接" (11px muted)
+- Right: icon buttons (26×26px each): sync ⇅, expand ⤢, language 中/En
+- No dedicated title line. No separate button rows.
+
+**Tab navigation**:
+- Underline-style tabs (not pill/card tabs)
+- Height: ~32px (6px 12px padding, 13px font)
+- Horizontal scroll when tabs overflow, no wrapping
+- Active tab: `--opus-primary` text + 2px bottom border
+
+**Summary strip** (replaces summary cards):
+- Single line of colored numbers: `24在场 · 3缺席 · 2迟到 · 1早退 · 30总计`
+- Numbers: 15px weight 700, color-coded (success/muted/warning/danger/text)
+- Labels: 11px muted
+- Centered, 4px 10px padding
+- Never wraps to two lines — abbreviate labels if needed
+
+**Result**: header bar (28px) + tabs (32px) + summary strip (22px) = **~82px** before filters/table.
+
+### Main Client Navigation
+
+**Problem**: Home header persists when navigating to sub-pages, plus sub-pages have a back button → wasted space, visual clutter.
+
+**Solution**: Breadcrumb navigation replacing persistent header + back button.
+
+```
+主页 › 花名册管理
+```
+
+- Single row, ~28px, `--opus-surface` background
+- Home link is `--opus-primary` colored, clickable
+- Current page name is `--opus-text`, 500 weight
+- Separator: `›` in `--opus-text-muted`
+- Sub-pages render independently (no parent header overlay)
+
+### App Title Treatment
+
+| Context | Current | Proposed |
+|---------|---------|----------|
+| Meeting | `h1` at 2.5em, dedicated line (~50px) | "考勤" inline in toolbar (15px, 0px dedicated) |
+| Main Client | `h1` at 2.5em, dedicated line (~50px) | "Zoom 考勤" in navbar (20px, shared line) |
+
+- Meeting: Use shortest possible name (2 characters). It's obvious what the app does from context.
+- Main client: Can keep longer name but embedded in nav bar, not a standalone heading.
+
+### Sync Button & Window Controls
+- Sync button: keep functionality, change to icon button (⇅) in header toolbar
+- Show connection status as a colored dot (green/gray) + 11px text next to it
+- Window controls (expand/collapse, popout/dock): icon buttons in same toolbar row
+- Main client does not need window controls (Zoom SDK only applies to Meeting)
+- All buttons: 26×26px, no border, ghost style, hover shows `--opus-primary-tint`
+
+---
+
+## CSS Architecture & Cascade
+
+The app renders three mutually exclusive top-level views depending on the detected host:
+
+```
+index.html (loads app.css)
+  └── App.svelte
+        ├── Install.svelte   — browser (not inside Zoom)
+        ├── Meeting.svelte    — Zoom Meeting WebView (AppBar)
+        └── Client.svelte     — Zoom Main Client WebView
+```
+
+### Rules:
+- **`app.css`** is the only global stylesheet. It loads for all three views. Place Opus design tokens (`--opus-*` custom properties) and universal resets here.
+- **Install, Meeting, and Client styles are independent of each other.** They never render simultaneously, so their scoped styles cannot conflict at runtime. However, avoid class name collisions in `app.css` that assume a specific view context.
+- **Svelte scoped styles** (`<style>` blocks) are the primary mechanism. Use `app.css` only for:
+  - CSS custom property definitions (`:root { --opus-* }`)
+  - Universal resets (box-sizing, font-family, body margin)
+  - Shared utility classes if any (prefer scoped styles first)
+- **Do not duplicate token values** in component `<style>` blocks. Always reference `var(--opus-*)`.
+- **Meeting vs Client divergence** (padding, max-width, font scaling) is handled by scoped styles on their respective root components, not by `app.css` media queries.
+
+### Install Page
+The Install page is minimal (a centered install button + optional error message). It renders when users open the app URL in a regular browser outside of Zoom.
+
+- Apply Opus tokens so it looks consistent (same font, same button style)
+- Layout: centered vertically and horizontally, max-width 480px
+- Button: standard `--opus-primary` filled button
+- Future consideration: may add a documentation link below the button
+- Does **not** need a header bar, tabs, or navigation
+
+---
+
 ## Migration Checklist
 
 When converting a component to Opus, verify:
@@ -329,9 +456,311 @@ When converting a component to Opus, verify:
 - [ ] Table headers are 14px uppercase, `--opus-text-secondary`
 - [ ] Status badges are pill-shaped with correct semantic coloring per table above
 - [ ] Body text is 18px or 16px (never smaller except captions at 13px)
-- [ ] No decorative animations (only 0.15s transitions on hover/focus)
+- [ ] No decorative animations (only 0.15s transitions on hover/focus) — **exception: SlideOverPanel**
 - [ ] Disabled buttons are `opacity: 0.45`
 - [ ] All borders use `--opus-border` (no arbitrary gray values)
 - [ ] Shadows use one of the three `--opus-shadow-*` tokens
 - [ ] Boolean values in tables display as colored dots (not checkboxes)
 - [ ] Error states use `--opus-danger` border, `--opus-danger-bg` background
+
+---
+
+## Meeting Client Layout (Zoom AppBar: 347–787px)
+
+**The Meeting component IS the full page** inside a Zoom WebView ("AppBar"). The AppBar is a sidebar docked to the right of the Zoom meeting window, with a resizable viewport of **347–787px** (consistent across all tested screen sizes: 1920×1080, 1366×768). When popped out, the window can resize freely from 320px to full screen, but the app is designed primarily for docked use.
+
+It is NOT a sidebar panel within a larger layout — there is no adjacent main content area within the WebView. Design accordingly: the Meeting component owns 100% of the viewport width, and every pixel of vertical and horizontal space matters.
+
+Components must adapt to this narrow full-page context:
+
+### Tab Bar
+- Use `overflow-x: auto` with `white-space: nowrap` for horizontal scrolling when tabs don't fit.
+- Thin scrollbar: `scrollbar-width: thin`, 3px height webkit scrollbar.
+- Tab labels can be shorter in narrow mode (e.g., "考勤状态" → "状态").
+
+### Compact Attendance Table
+A special density level for the live attendance table:
+
+| Property | Standard DataTable | Compact Attendance |
+|----------|-------------------|-------------------|
+| Font-size | 16px | 14px |
+| Cell padding | 14px 16px | 6px 6px |
+| Header font | 14px | 12px |
+| Badge font | 14px | 12px |
+| Badge padding | 5px 14px | 2px 8px |
+
+- Missing rows use `opacity: 0.55` to visually de-emphasize.
+- Column widths should be resizable (drag handles on column borders).
+- Long names truncate with `text-overflow: ellipsis` and show full text via Tooltip on hover.
+
+### Compact Chips
+In meeting sidebar, chips use reduced sizing:
+- Font-size: 13px (vs 15px standard)
+- Padding: 5px 12px (vs 8px 18px)
+- Gap: 6px (vs 10px)
+
+---
+
+## Per-Column Filters (DataTable)
+
+Filter inputs appear in a second `<tr>` inside `<thead>`, below the column headers.
+
+- Background: `--opus-bg` (white) to differentiate from `--opus-surface` header
+- Input: font 13px, padding 5px 8px, 1px border, `--opus-radius-sm` (6px)
+- Focus: `--opus-primary` border + `0 0 0 2px rgba(30, 58, 95, 0.12)` shadow
+- Placeholder: 12px, `--opus-text-muted`
+- Bottom border: 2px solid `--opus-border` to separate from data rows
+- Non-filterable columns get an empty `<th>` (no input)
+
+---
+
+## Draggable Filter Chips
+
+Chips in the ChipFilter component are sortable via drag-and-drop.
+
+### Visual indicators:
+- **Drag handle** `⋮⋮` always visible on the left of each chip
+- Handle color: `--opus-text-muted` at 50% opacity by default
+- On chip hover: handle goes full opacity with `--opus-primary` color
+- Handle cursor: `grab` (→ `grabbing` when dragging)
+- **Color dot** (8px circle) shows the semantic color of the status
+- **Count number** in lighter weight after the label
+
+### Drag states:
+- Dragging chip: `border-style: dashed`, `opacity: 0.8`, `cursor: grabbing`
+- Ghost/shadow: content hidden, subtle placeholder
+- Bypass mode: drag handles hidden, chips at reduced opacity
+
+---
+
+## Filter Chip Groups (Sortable Collections)
+
+Multiple chip filter groups can be displayed as a vertically stacked collection. Both chips within a group and groups themselves are drag-sortable.
+
+### Group structure:
+Each group is a bordered container with:
+1. **Header bar** — background `--opus-surface`, contains:
+   - `⋮⋮` drag handle (for reordering the group itself)
+   - Group title (14px, weight 600)
+   - Count badge (chip count in that group)
+   - `↺` reset button (resets chip order within group to default)
+   - On/Off toggle pill (replaces Active/Bypass)
+2. **Body** — flex-wrap chip row with `10px 12px` padding
+
+### Sizing variants:
+| Variant | Chip font | Chip padding | Gap | Use case |
+|---------|-----------|-------------|-----|----------|
+| Standard (sm) | 13px | 4px 10px | 8px | Main Client DataTable |
+| Compact (xs) | 12px | 3px 8px | 5px | Meeting AppBar (347–787px) |
+
+### Group toggle states:
+- **On**: toggle pill has `--opus-primary-tint` bg, `--opus-primary` text/border. Chips fully interactive.
+- **Off (Bypass)**: toggle pill is gray. Group at 60% opacity, chips grayed out, no drag handles.
+
+### Reset behavior:
+The `↺` button in each group header resets that group's chips to their default sort order (as defined in the profile or config). Does not affect other groups.
+
+---
+
+## Column Resize Indicator (Compact Tables)
+
+For compact, space-constrained tables, column widths should be resizable without visible affordances cluttering the default view.
+
+### Visual design:
+- **Default**: No visible indicator. `<th>` elements appear as normal.
+- **On hover** (right edge of `<th>`): A 2px vertical line appears in `--opus-primary` color.
+- The hover zone is a 4px-wide invisible strip at the right border of each `<th>`.
+- Cursor changes to `col-resize` on hover.
+
+### Implementation:
+```css
+th.th-resizable {
+  position: relative;
+}
+th.th-resizable .resize-handle {
+  position: absolute;
+  right: 0; top: 0; bottom: 0;
+  width: 4px;
+  cursor: col-resize;
+  background: transparent;
+  transition: background 0.15s ease;
+}
+th.th-resizable .resize-handle:hover {
+  background: var(--opus-primary);
+}
+```
+
+### Rules:
+- Only applies to compact tables where column space is scarce
+- Do NOT add visible resize bars by default — progressive disclosure only
+- The blue line serves as both indicator and drag target
+
+---
+
+## Collapsible Filter Section
+
+When multiple filter groups (Status, Groups, Expected) compete for vertical space, use a two-tier collapse system.
+
+### Architecture:
+1. **Section-level collapse** — a top bar with `▶/▼` toggle hides/shows ALL filter groups. When collapsed, a compact summary appears inline (e.g., "3 个组 · 2 启用").
+2. **Group-level collapse** — each group independently folds to a single header line. Click group header to expand/collapse.
+3. Both tiers coexist without conflict: section collapse takes priority.
+
+### Section bar:
+- Background: `--opus-surface`
+- Contains: toggle icon + label, optional summary text (muted, 13px), action buttons: "全部清除 (Clear all)" + "全部展开 (Expand all)" + "全部折叠 (Collapse all)" — all ghost xs buttons
+- "Clear all" resets the name search input AND deselects/resets all chip filters
+- Single row, `10px 14px` padding
+
+### Name/Pinyin search row:
+- Sits **between the section bar and chip groups** — not inside any group
+- Collapses with the section (inside the `{#if filterSectionOpen}` block)
+- Contains: "搜索" label (13px, 500 weight) + text input + inline `✕` clear button
+- Input: 14px, `--opus-radius-sm` border radius, `--opus-border` border, focus ring `--opus-primary`
+- Clear button: appears only when input has text, positioned absolute inside input
+- Compact mode: no label, just input with shorter placeholder, 13px font, tighter padding
+
+### Group header:
+- Full-width clickable row, `8px 14px` padding
+- Contains: `▶/▼` icon, group name (600 weight), count badge (`--opus-primary-tint` bg), active indicator (green dot, right-aligned)
+- Hover: `--opus-primary-tint` background
+- Bypassed groups: entire group at 55% opacity, italic "已停用" label instead of green dot
+
+### Group body:
+- `flex-wrap` chip row, `6px 14px 12px` padding
+- Standard chips with drag handles
+
+### Compact mode (sidebar):
+- Section bar: `6px 10px` padding, 13px font
+- Group header: `5px 10px` padding, 13px font
+- Group body: `4px 10px 8px` padding, xs chips
+- Group dividers: 50% opacity borders
+
+### Behavior:
+- Section retains its collapsed/expanded state independently of groups
+- Groups retain their collapsed/expanded state independently of each other
+- "Expand all" / "Collapse all" affect only group-level, not section-level
+
+---
+
+## Download Center (Redesign)
+
+The current floating button approach has critical issues: it blocks SlideOverPanel submit buttons, provides no progress feedback, and is always visible even when idle.
+
+**Scope**: Download Center is MainClient-only. No tight-width/sidebar variant needed. In practice, files prepare quickly and auto-download — the tray mostly serves as a history/status confirmation.
+
+### New approach: Bottom notification bar + header toolbar icon
+
+**Entry point — Header toolbar icon:**
+- Small `32×32px` icon button in the app header, not floating
+- Shows `↓` arrow icon in `--opus-primary` when active, `--opus-text-muted` when idle
+- Activity badge: `--opus-danger` background, white text, 16px circle, positioned top-right
+- Badge only visible when there are active items
+
+**Bottom notification bar:**
+- Fixed to bottom of viewport, not `position: fixed` floating over content
+- Auto-appears when downloads are active
+- Manually dismissible via `✕` button
+- Height: 40px collapsed, expands upward (push content, not overlay)
+- Background: `--opus-surface`, 1px top border
+
+**Collapsed bar contains:**
+- `↓` icon in circle (24px, `--opus-primary` bg, white text)
+- Status summary text (14px): "2 个文件准备中 · 1 个已完成"
+- Spinner (when uploading): 14px ring, `--opus-primary` top border
+- Expand `▲/▼` button + close `✕` button
+
+**Expanded tray — file items:**
+Each item is a single row with:
+- **Status icon** (28px circle):
+  - Uploading: spinner ring on `--opus-primary-tint` bg
+  - Ready: `↓` on `--opus-primary` bg, white
+  - Completed: `✓` on `#dcfce7` bg, green
+  - Failed: `!` on `#fee2e2` bg, red
+- **Info column**: filename (14px, 500 weight, truncated) + status text (12px muted)
+  - Ready status: `--opus-primary` color, "可下载 — 点击开始"
+  - Completed status: `--opus-success` color, "已下载 · 请到浏览器查看"
+  - Failed status: `--opus-danger` color, error message
+- **Action buttons**: ghost xs buttons (Download, Copy, Retry, Remove)
+
+**Tray footer:**
+- Background: `--opus-surface`
+- Item count (13px muted, left) + clear actions (right)
+
+### Why this solves the problems:
+1. **No more floating button** → cannot block SlideOverPanel or any other overlay
+2. **Progress spinner** → visual indication something is happening
+3. **"请到浏览器查看" inline** → guidance on each completed item
+4. **Empty = gone** → no wasted space when no downloads
+
+---
+
+## Tooltips
+
+### Styling
+- Background: `#1a1a2e` (matches `--opus-text`)
+- Color: `#ffffff`
+- Font-size: 13px
+- Padding: 6px 10px
+- Border-radius: 6px
+- Shadow: `--opus-shadow-sm`
+- Arrow: 8px rotated square in same background color
+
+### Behavior
+- Delay: 500ms before showing (prevents flicker)
+- Position modes:
+  - **cursor**: follows mouse, offset +10px x/y (for table cells, labels)
+  - **bottom**: anchored below element center (for buttons, badges)
+  - **top**: anchored above element center (when near bottom edge)
+- Dismiss: immediately on mouse leave
+
+### Usage guidelines
+- Use for truncated text in compact tables
+- Use for icon buttons (always — explain what the icon does)
+- Use for status badges that have additional context
+- Use for drag-handle "拖动排序" hint
+- Do NOT use for elements with visible text labels that are not truncated
+
+---
+
+## Slide-Over Panel Transition
+
+**Exception to the no-animation rule.** Panels slide in/out because spatial movement animation helps the user understand where content came from.
+
+```css
+/* Opening */
+transform: translateX(100%) → translateX(0);
+transition: transform 0.25s cubic-bezier(0.32, 0.72, 0, 1);
+
+/* Backdrop */
+opacity: 0 → 0.5;
+transition: opacity 0.2s ease;
+
+/* Closing: reverse */
+```
+
+No other components should use decorative animations. Buttons, badges, dialogs, toasts — all appear/disappear instantly (only `0.15s ease` hover/focus transitions).
+
+---
+
+## Dark Mode (Future)
+
+The token system is dark-mode ready. Implementation approach:
+
+1. Define dark values in `@media (prefers-color-scheme: dark)` or under a `.opus-dark` class.
+2. Only swap neutral/structural tokens. Semantic colors stay the same.
+
+| Token | Light | Dark |
+|-------|-------|------|
+| `--opus-bg` | #ffffff | #1a1a2e |
+| `--opus-surface` | #f5f5f9 | #252540 |
+| `--opus-text` | #1a1a2e | #e2e4ec |
+| `--opus-text-secondary` | #3d3d56 | #b0b3c8 |
+| `--opus-text-muted` | #6b7194 | #8688a3 |
+| `--opus-border` | #e2e4ec | #3d3d56 |
+| `--opus-primary` | #1e3a5f | #5b8cc9 |
+| `--opus-primary-hover` | #274b78 | #7aa3d8 |
+| `--opus-primary-tint` | #e8eef6 | #2a3550 |
+| `--opus-primary-wash` | #f4f7fb | #222240 |
+
+Semantic colors (success, warning, danger, info) remain unchanged — they're already chosen for good contrast on both light and dark backgrounds.

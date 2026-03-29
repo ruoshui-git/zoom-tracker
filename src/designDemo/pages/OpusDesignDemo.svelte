@@ -30,6 +30,18 @@
   let tabActive = $state('tab1');
   let chipSelected = $state<string[]>(['present', 'late']);
 
+  // Collapsible filter groups
+  let filterSectionOpen = $state(true);
+  let filterGroupStatus = $state<'expanded' | 'collapsed'>('expanded');
+  let filterGroupGroups = $state<'expanded' | 'collapsed'>('collapsed');
+  let filterGroupExpected = $state<'expanded' | 'collapsed'>('expanded');
+
+  // Download bar
+  let downloadBarExpanded = $state(true);
+
+  // Name search filter
+  let filterNameSearch = $state('');
+
   const sampleStatuses = [
     { id: 'present', label: '在场', labelEn: 'Present' },
     { id: 'late', label: '迟到', labelEn: 'Late' },
@@ -625,6 +637,1099 @@
         <button class="btn btn-secondary btn-sm">{t('取消选择', 'Clear Selection')}</button>
       </div>
     </div>
+  </section>
+
+  <!-- ===== MEETING SIDEBAR (NARROW WIDTH) ===== -->
+  <section class="section">
+    <h2>{t('会议端（Zoom 窄屏 WebView）', 'Meeting Client (Zoom Narrow WebView)')}</h2>
+    <p class="section-note">{t(
+      'Zoom 会议端 AppBar 整体宽度为 347–787px（不是侧栏，而是整个页面）。弹出后可自由调整至 320–1914px。以下演示在受限宽度下的布局表现。',
+      'The Zoom Meeting AppBar viewport is 347–787px (the entire page, not a sidebar). When popped out, resizable from 320–1914px. Below shows layout at constrained widths.'
+    )}</p>
+
+    <h3>{t('窄屏标签栏（可滚动）', 'Narrow Tab Bar (Scrollable)')}</h3>
+    <div class="narrow-frame" style="width: 360px;">
+      <div class="narrow-frame-label">360px</div>
+      <div class="tab-bar tab-bar-scroll">
+        <button class="tab tab-active">{t('考勤状态', 'Status')}</button>
+        <button class="tab">{t('手动签到', 'Manual')}</button>
+        <button class="tab">{t('进出记录', 'Log')}</button>
+        <button class="tab">{t('举手', 'Hands')}</button>
+      </div>
+    </div>
+
+    <div class="narrow-frame" style="width: 520px; margin-top: 16px;">
+      <div class="narrow-frame-label">520px</div>
+      <div class="tab-bar tab-bar-scroll">
+        <button class="tab tab-active">{t('考勤状态', 'Attendance')}</button>
+        <button class="tab">{t('手动签到', 'Manual Check-in')}</button>
+        <button class="tab">{t('进出记录', 'Entry/Exit Log')}</button>
+        <button class="tab">{t('举手', 'Raise Hand')}</button>
+      </div>
+    </div>
+
+    <h3>{t('紧凑考勤表格', 'Compact Attendance Table')}</h3>
+    <p class="section-note">{t(
+      '考勤表使用更紧凑的间距（8px 6px），更小的字体（14px），且列可拖拽调整宽度。列边界有 2px 拖拽手柄，悬停变蓝。',
+      'Attendance table uses tighter padding (8px 6px), smaller font (14px), and columns are resize-draggable. Column borders have a 2px drag handle that turns blue on hover.'
+    )}</p>
+    <div class="narrow-frame" style="width: 400px;">
+      <div class="narrow-frame-label">400px {t('紧凑模式', 'compact mode')}</div>
+      <div class="table-wrapper compact-table-wrapper">
+        <table class="compact-table">
+          <thead>
+            <tr>
+              <th style="width: 2ch;">#</th>
+              <th class="th-resizable">{t('姓名', 'Name')}<span class="resize-handle"></span></th>
+              <th class="th-resizable">{t('状态', 'Status')}<span class="resize-handle"></span></th>
+              <th class="th-resizable">{t('位置', 'Loc')}<span class="resize-handle"></span></th>
+              <th>{t('时间', 'Time')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td>1</td><td class="td-name">张三</td><td><span class="badge badge-success badge-compact">{t('在场','P')}</span></td><td>{t('会议','mtg')}</td><td>9:02</td></tr>
+            <tr><td>2</td><td class="td-name">李四</td><td><span class="badge badge-warning badge-compact">{t('迟到','Late')}</span></td><td>{t('会议','mtg')}</td><td>9:15</td></tr>
+            <tr><td>3</td><td class="td-name">王五</td><td><span class="badge badge-danger badge-compact">{t('早退','Left')}</span></td><td>—</td><td>9:02</td></tr>
+            <tr class="row-missing"><td>4</td><td class="td-name">赵六</td><td><span class="badge badge-neutral badge-compact">{t('缺席','Miss')}</span></td><td>—</td><td>—</td></tr>
+            <tr><td>5</td><td class="td-name">孙七</td><td><span class="badge badge-info badge-compact">{t('返回','Ret')}</span></td><td>{t('会议','mtg')}</td><td>9:20</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <h3>{t('紧凑筛选标签', 'Compact Filter Chips')}</h3>
+    <div class="narrow-frame" style="width: 380px;">
+      <div class="narrow-frame-label">380px</div>
+      <div class="chip-row chip-row-compact">
+        {#each sampleStatuses as st}
+          <button
+            class="chip chip-compact"
+            class:chip-active={chipSelected.includes(st.id)}
+            onclick={() => toggleChip(st.id)}
+          >
+            {t(st.label, st.labelEn)}
+          </button>
+        {/each}
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== PER-COLUMN FILTERS ===== -->
+  <section class="section">
+    <h2>{t('DataTable 列筛选', 'DataTable Per-Column Filters')}</h2>
+    <p class="section-note">{t(
+      '列筛选输入框显示在表头下方的固定行中，随表格横向滚动但纵向固定。',
+      'Column filter inputs appear in a sticky row below the header, scrolling horizontally with the table but fixed vertically.'
+    )}</p>
+    <div class="table-wrapper">
+      <table>
+        <thead>
+          <tr>
+            <th class="th-checkbox"><input type="checkbox" /></th>
+            <th>ID</th>
+            <th>{t('姓名', 'Name')}</th>
+            <th>{t('拼音', 'Pinyin')}</th>
+            <th>{t('分组', 'Group')}</th>
+            <th>{t('启用', 'Active')}</th>
+          </tr>
+          <tr class="filter-header-row">
+            <th></th>
+            <th><input class="col-filter" placeholder="#" /></th>
+            <th><input class="col-filter" placeholder={t('筛选姓名…', 'Filter name…')} /></th>
+            <th><input class="col-filter" placeholder={t('筛选拼音…', 'Filter pinyin…')} /></th>
+            <th><input class="col-filter" placeholder={t('筛选分组…', 'Filter group…')} /></th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {#each sampleTableData as row}
+            <tr>
+              <td class="td-checkbox"><input type="checkbox" /></td>
+              <td>{row.id}</td>
+              <td class="td-name">{row.name}</td>
+              <td>{row.pinyin}</td>
+              <td>{row.group}</td>
+              <td><span class="bool-dot" class:bool-dot-on={row.active} class:bool-dot-off={!row.active}></span></td>
+            </tr>
+          {/each}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ===== DRAGGABLE CHIPS ===== -->
+  <section class="section">
+    <h2>{t('可拖拽筛选标签', 'Draggable Filter Chips')}</h2>
+    <p class="section-note">{t(
+      '拖拽手柄（⋮⋮）始终可见；悬停时手柄变色提示可拖拽。Tooltip 延迟 500ms 出现。',
+      'Drag handle (⋮⋮) is always visible; highlights on hover. Tooltip appears after 500ms delay.'
+    )}</p>
+    <div class="chip-row">
+      <div class="chip-draggable chip-active">
+        <span class="drag-handle">⋮⋮</span>
+        <span class="chip-dot" style="background: var(--opus-success);"></span>
+        {t('在场', 'Present')} <span class="chip-count">18</span>
+      </div>
+      <div class="chip-draggable chip-active">
+        <span class="drag-handle">⋮⋮</span>
+        <span class="chip-dot" style="background: var(--opus-warning);"></span>
+        {t('迟到', 'Late')} <span class="chip-count">3</span>
+      </div>
+      <div class="chip-draggable">
+        <span class="drag-handle">⋮⋮</span>
+        <span class="chip-dot" style="background: var(--opus-danger);"></span>
+        {t('早退', 'Left Early')} <span class="chip-count">1</span>
+      </div>
+      <div class="chip-draggable chip-active">
+        <span class="drag-handle">⋮⋮</span>
+        <span class="chip-dot" style="background: var(--opus-text-muted);"></span>
+        {t('缺席', 'Missing')} <span class="chip-count">4</span>
+      </div>
+    </div>
+    <p class="section-note" style="margin-top: 12px;">{t(
+      '↑ 第三个标签（早退）为未选中状态。拖拽手柄在非激活的 Bypass 模式下隐藏。',
+      '↑ Third chip (Left Early) is unselected. Drag handles hidden when filter is in Bypass mode.'
+    )}</p>
+  </section>
+
+  <!-- ===== CHIP COLLECTION GROUPS ===== -->
+  <section class="section">
+    <h2>{t('筛选标签组（可排序集合）', 'Filter Chip Groups (Sortable Collections)')}</h2>
+    <p class="section-note">{t(
+      '每组筛选标签是一个可折叠的集合。组内标签可拖拽排序，组本身也可以拖拽重新排列。每组带有标题栏，包含组名、开关、重置按钮。',
+      'Each filter chip group is a collapsible collection. Chips within are drag-sortable, and groups themselves can be reordered. Each group has a header with name, toggle, and reset button.'
+    )}</p>
+
+    <h3>{t('标准宽度', 'Standard Width')}</h3>
+    <div class="chip-groups">
+      <!-- Group 1: Status -->
+      <div class="chip-group">
+        <div class="chip-group-header">
+          <span class="chip-group-drag">⋮⋮</span>
+          <span class="chip-group-title">{t('状态', 'Status')}</span>
+          <span class="chip-group-count">5</span>
+          <button class="chip-group-reset" title={t('重置排序', 'Reset order')}>↺</button>
+          <button class="chip-group-toggle chip-group-toggle-on">{t('启用', 'On')}</button>
+        </div>
+        <div class="chip-group-body">
+          <div class="chip-draggable chip-draggable-sm chip-active">
+            <span class="drag-handle">⋮⋮</span>
+            <span class="chip-dot" style="background: var(--opus-success);"></span>
+            {t('在场', 'Present')} <span class="chip-count">18</span>
+          </div>
+          <div class="chip-draggable chip-draggable-sm chip-active">
+            <span class="drag-handle">⋮⋮</span>
+            <span class="chip-dot" style="background: var(--opus-warning);"></span>
+            {t('迟到', 'Late')} <span class="chip-count">3</span>
+          </div>
+          <div class="chip-draggable chip-draggable-sm">
+            <span class="drag-handle">⋮⋮</span>
+            <span class="chip-dot" style="background: var(--opus-danger);"></span>
+            {t('早退', 'Left')} <span class="chip-count">1</span>
+          </div>
+          <div class="chip-draggable chip-draggable-sm chip-active">
+            <span class="drag-handle">⋮⋮</span>
+            <span class="chip-dot" style="background: var(--opus-text-muted);"></span>
+            {t('缺席', 'Miss')} <span class="chip-count">4</span>
+          </div>
+          <div class="chip-draggable chip-draggable-sm chip-active">
+            <span class="drag-handle">⋮⋮</span>
+            <span class="chip-dot" style="background: var(--opus-info);"></span>
+            {t('返回', 'Ret')} <span class="chip-count">2</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Group 2: Groups -->
+      <div class="chip-group">
+        <div class="chip-group-header">
+          <span class="chip-group-drag">⋮⋮</span>
+          <span class="chip-group-title">{t('分组', 'Groups')}</span>
+          <span class="chip-group-count">3</span>
+          <button class="chip-group-reset" title={t('重置排序', 'Reset order')}>↺</button>
+          <button class="chip-group-toggle chip-group-toggle-on">{t('启用', 'On')}</button>
+        </div>
+        <div class="chip-group-body">
+          <div class="chip-draggable chip-draggable-sm chip-active">
+            <span class="drag-handle">⋮⋮</span>
+            {t('美国', 'USA')} <span class="chip-count">8</span>
+          </div>
+          <div class="chip-draggable chip-draggable-sm chip-active">
+            <span class="drag-handle">⋮⋮</span>
+            {t('中国', 'China')} <span class="chip-count">12</span>
+          </div>
+          <div class="chip-draggable chip-draggable-sm">
+            <span class="drag-handle">⋮⋮</span>
+            {t('欧洲', 'Europe')} <span class="chip-count">5</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Group 3: Expected (bypassed) -->
+      <div class="chip-group chip-group-bypassed">
+        <div class="chip-group-header">
+          <span class="chip-group-drag">⋮⋮</span>
+          <span class="chip-group-title">{t('预期', 'Expected')}</span>
+          <span class="chip-group-count">2</span>
+          <button class="chip-group-reset" title={t('重置排序', 'Reset order')}>↺</button>
+          <button class="chip-group-toggle chip-group-toggle-off">{t('停用', 'Off')}</button>
+        </div>
+        <div class="chip-group-body">
+          <div class="chip-draggable chip-draggable-sm chip-bypassed">
+            {t('预期内', 'Expected')} <span class="chip-count">22</span>
+          </div>
+          <div class="chip-draggable chip-draggable-sm chip-bypassed">
+            {t('范围外', 'Out of scope')} <span class="chip-count">3</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <h3>{t('紧凑/侧栏宽度', 'Compact / Sidebar Width')}</h3>
+    <div class="narrow-frame" style="width: 380px;">
+      <div class="narrow-frame-label">380px</div>
+      <div class="chip-groups chip-groups-compact">
+        <div class="chip-group chip-group-compact">
+          <div class="chip-group-header chip-group-header-compact">
+            <span class="chip-group-drag">⋮⋮</span>
+            <span class="chip-group-title">{t('状态', 'Status')}</span>
+            <button class="chip-group-reset" title={t('重置', 'Reset')}>↺</button>
+            <button class="chip-group-toggle chip-group-toggle-on chip-group-toggle-compact">{t('启用', 'On')}</button>
+          </div>
+          <div class="chip-group-body chip-group-body-compact">
+            <div class="chip-draggable chip-draggable-xs chip-active">
+              <span class="drag-handle">⋮⋮</span>
+              <span class="chip-dot" style="background: var(--opus-success);"></span>
+              {t('在场', 'P')} <span class="chip-count">18</span>
+            </div>
+            <div class="chip-draggable chip-draggable-xs chip-active">
+              <span class="drag-handle">⋮⋮</span>
+              <span class="chip-dot" style="background: var(--opus-warning);"></span>
+              {t('迟到', 'Late')} <span class="chip-count">3</span>
+            </div>
+            <div class="chip-draggable chip-draggable-xs">
+              <span class="drag-handle">⋮⋮</span>
+              <span class="chip-dot" style="background: var(--opus-danger);"></span>
+              {t('早退', 'Left')} <span class="chip-count">1</span>
+            </div>
+            <div class="chip-draggable chip-draggable-xs chip-active">
+              <span class="drag-handle">⋮⋮</span>
+              <span class="chip-dot" style="background: var(--opus-text-muted);"></span>
+              {t('缺席', 'Miss')} <span class="chip-count">4</span>
+            </div>
+          </div>
+        </div>
+        <div class="chip-group chip-group-compact">
+          <div class="chip-group-header chip-group-header-compact">
+            <span class="chip-group-drag">⋮⋮</span>
+            <span class="chip-group-title">{t('分组', 'Groups')}</span>
+            <button class="chip-group-reset" title={t('重置', 'Reset')}>↺</button>
+            <button class="chip-group-toggle chip-group-toggle-on chip-group-toggle-compact">{t('启用', 'On')}</button>
+          </div>
+          <div class="chip-group-body chip-group-body-compact">
+            <div class="chip-draggable chip-draggable-xs chip-active">
+              <span class="drag-handle">⋮⋮</span>
+              {t('美国', 'USA')} <span class="chip-count">8</span>
+            </div>
+            <div class="chip-draggable chip-draggable-xs chip-active">
+              <span class="drag-handle">⋮⋮</span>
+              {t('中国', 'CN')} <span class="chip-count">12</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <p class="section-note" style="margin-top: 16px;">{t(
+      '设计要点：组标题栏的 ⋮⋮ 手柄用于拖拽整组。"↺" 重置该组内标签到默认排序。"启用/停用" 切换等同于现有的 Active/Bypass。停用时标签变灰、无拖拽手柄。',
+      'Design notes: The ⋮⋮ handle on group headers drags the entire group. "↺" resets chips within that group to default order. "On/Off" toggle equals the existing Active/Bypass. When Off, chips are grayed out with no drag handles.'
+    )}</p>
+  </section>
+
+  <!-- ===== COLUMN RESIZE INDICATOR ===== -->
+  <section class="section">
+    <h2>{t('列宽调整指示器', 'Column Resize Indicator')}</h2>
+    <p class="section-note">{t(
+      '列标题右边缘有一条隐形的 4px 拖拽区域。悬停时显示 2px 蓝色竖线，光标变为 col-resize。拖拽时竖线保持可见。',
+      'Column header right edge has an invisible 4px drag zone. On hover, a 2px blue line appears with col-resize cursor. Line stays visible while dragging.'
+    )}</p>
+
+    <div class="narrow-frame" style="width: 440px;">
+      <div class="narrow-frame-label">{t('悬停第二列右边缘', 'Hover on 2nd column edge')}</div>
+      <div class="table-wrapper compact-table-wrapper">
+        <table class="compact-table">
+          <thead>
+            <tr>
+              <th style="width: 2ch;">#</th>
+              <th class="th-resizable">
+                {t('姓名', 'Name')}
+                <span class="resize-handle resize-handle-hover"></span>
+              </th>
+              <th class="th-resizable">{t('状态', 'Status')}<span class="resize-handle"></span></th>
+              <th>{t('时间', 'Time')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td>1</td><td class="td-name">张三</td><td><span class="badge badge-success badge-compact">{t('在场','P')}</span></td><td>9:02</td></tr>
+            <tr><td>2</td><td class="td-name">李四</td><td><span class="badge badge-warning badge-compact">{t('迟到','Late')}</span></td><td>9:15</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="section-note" style="margin-top: 8px; font-size: 13px;">
+        {t('⬆ "姓名" 列右边缘的蓝线表示此处可拖拽调整列宽', '⬆ Blue line on "Name" column right edge indicates the resize drag zone')}
+      </p>
+    </div>
+  </section>
+
+  <!-- ===== TOOLTIPS ===== -->
+  <section class="section">
+    <h2>{t('工具提示（Tooltip）', 'Tooltips')}</h2>
+
+    <h3>{t('常规组件提示', 'Regular Component Tooltips')}</h3>
+    <div class="tooltip-demo-row">
+      <div class="tooltip-anchor">
+        <button class="btn btn-primary btn-sm">{t('同步数据', 'Sync Data')}</button>
+        <div class="tooltip-mock tooltip-mock-bottom">{t('将配置推送到会议端', 'Push config to Meeting client')}</div>
+      </div>
+      <div class="tooltip-anchor">
+        <button class="btn btn-icon btn-icon-sm">✕</button>
+        <div class="tooltip-mock tooltip-mock-bottom">{t('关闭面板', 'Close panel')}</div>
+      </div>
+      <div class="tooltip-anchor">
+        <span class="badge badge-warning">{t('⚠ 范围外', '⚠ Out of scope')}</span>
+        <div class="tooltip-mock tooltip-mock-bottom">{t('此人不在当前配置的分组中', 'Person not in current profile groups')}</div>
+      </div>
+    </div>
+
+    <h3>{t('表格行提示', 'Table Row Tooltips')}</h3>
+    <p class="section-note">{t(
+      '在考勤表的紧凑模式下，截断的文字通过 Tooltip 显示完整内容。提示跟随鼠标，延迟 500ms。',
+      'In compact attendance mode, truncated text shows full content via tooltip. Cursor-following with 500ms delay.'
+    )}</p>
+    <div class="narrow-frame" style="width: 360px;">
+      <div class="narrow-frame-label">{t('截断名称悬停', 'Truncated name hover')}</div>
+      <div class="table-wrapper compact-table-wrapper">
+        <table class="compact-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>{t('姓名', 'Name')}</th>
+              <th>{t('状态', 'Status')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>1</td>
+              <td class="td-name td-truncate" style="max-width: 100px;">
+                <span class="truncate-text">张三丰太极拳大师</span>
+                <div class="tooltip-mock tooltip-mock-cursor">张三丰太极拳大师</div>
+              </td>
+              <td><span class="badge badge-success badge-compact">{t('在场','P')}</span></td>
+            </tr>
+            <tr>
+              <td>2</td>
+              <td class="td-name td-truncate" style="max-width: 100px;">
+                <span class="truncate-text">Bartholomew Johnson III</span>
+                <div class="tooltip-mock tooltip-mock-cursor">Bartholomew Johnson III</div>
+              </td>
+              <td><span class="badge badge-warning badge-compact">{t('迟到','Late')}</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <h3>{t('提示样式规格', 'Tooltip Spec')}</h3>
+    <div class="tooltip-spec-grid">
+      <div class="tooltip-spec-item">
+        <div class="tooltip-mock-static">{t('这是一条标准提示', 'This is a standard tooltip')}</div>
+        <small>{t('深色背景 #1a1a2e · 白色文字 · 圆角 6px · 阴影 shadow-sm · 延迟 500ms', 'Dark bg #1a1a2e · white text · 6px radius · shadow-sm · 500ms delay')}</small>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== SLIDE-OVER ANIMATION NOTE ===== -->
+  <section class="section">
+    <h2>{t('侧滑面板动画', 'Slide-Over Panel Transition')}</h2>
+    <p class="section-note">{t(
+      '侧滑面板是本系统中唯一允许装饰性动画的组件。使用 CSS transform 从右侧滑入：',
+      'The slide-over panel is the only component where decorative animation is allowed. Uses CSS transform to slide in from right:'
+    )}</p>
+    <div class="code-block">
+      <code>
+        transform: translateX(100%) → translateX(0)<br/>
+        transition: transform 0.25s cubic-bezier(0.32, 0.72, 0, 1)<br/>
+        backdrop: opacity 0 → 0.5, transition 0.2s ease
+      </code>
+    </div>
+    <p class="section-note">{t(
+      '关闭时反向动画。这是一个例外——因为面板出现/消失是空间位移，动画帮助用户理解来源。按钮、标签、对话框等仍然不使用装饰动画。',
+      'Reverse on close. This is an exception — panel appear/disappear is spatial movement, animation helps user understand origin. Buttons, badges, dialogs still use no decorative animation.'
+    )}</p>
+  </section>
+
+  <!-- ===== DARK MODE NOTES ===== -->
+  <section class="section">
+    <h2>{t('深色模式（未来）', 'Dark Mode (Future)')}</h2>
+    <p class="section-note">{t(
+      '本设计系统的色彩令牌已为深色模式做好准备。只需替换语义令牌的值：',
+      'The token system is dark-mode-ready. Simply swap semantic token values:'
+    )}</p>
+    <div class="darkmode-preview">
+      <div class="darkmode-card">
+        <h4>{t('深色模式映射示例', 'Dark Mode Token Mapping')}</h4>
+        <div class="darkmode-pairs">
+          <div class="dm-pair">
+            <span class="dm-light" style="background: #ffffff;"></span>
+            <span class="dm-arrow">→</span>
+            <span class="dm-dark" style="background: #1a1a2e;"></span>
+            <span class="dm-label">--opus-bg</span>
+          </div>
+          <div class="dm-pair">
+            <span class="dm-light" style="background: #f5f5f9;"></span>
+            <span class="dm-arrow">→</span>
+            <span class="dm-dark" style="background: #252540;"></span>
+            <span class="dm-label">--opus-surface</span>
+          </div>
+          <div class="dm-pair">
+            <span class="dm-light" style="background: #1a1a2e;"></span>
+            <span class="dm-arrow">→</span>
+            <span class="dm-dark" style="background: #e2e4ec;"></span>
+            <span class="dm-label">--opus-text</span>
+          </div>
+          <div class="dm-pair">
+            <span class="dm-light" style="background: #e2e4ec;"></span>
+            <span class="dm-arrow">→</span>
+            <span class="dm-dark" style="background: #3d3d56;"></span>
+            <span class="dm-label">--opus-border</span>
+          </div>
+          <div class="dm-pair">
+            <span class="dm-light" style="background: #1e3a5f;"></span>
+            <span class="dm-arrow">→</span>
+            <span class="dm-dark" style="background: #5b8cc9;"></span>
+            <span class="dm-label">--opus-primary</span>
+          </div>
+        </div>
+        <p class="dm-note">{t(
+          '实现方式：@media (prefers-color-scheme: dark) 或手动切换 .opus-dark 类。语义色（success/warning/danger）保持不变。',
+          'Implementation: @media (prefers-color-scheme: dark) or manual .opus-dark class toggle. Semantic colors (success/warning/danger) stay the same.'
+        )}</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== COLLAPSIBLE FILTER GROUPS ===== -->
+  <section class="section">
+    <h2>{t('可折叠筛选区', 'Collapsible Filter Section')}</h2>
+    <p class="section-note">{t(
+      '多个筛选组会占用纵向空间。方案：整体折叠按钮 + 组级折叠，互不冲突。整体折叠隐藏所有筛选组；展开后每组可独立折叠/展开。',
+      'Multiple filter groups take vertical space. Solution: section-level collapse + per-group collapse, non-conflicting. Section collapse hides all; when open, each group independently folds.'
+    )}</p>
+
+    <h3>{t('方案演示：整体 + 分组折叠', 'Demo: Section + Group Collapse')}</h3>
+
+    <!-- Full width demo -->
+    <div class="filter-collapse-demo">
+      <!-- Section header bar -->
+      <div class="filter-section-bar">
+        <button
+          class="filter-section-toggle"
+          onclick={() => filterSectionOpen = !filterSectionOpen}
+          aria-expanded={filterSectionOpen}
+        >
+          <span class="filter-toggle-icon">{filterSectionOpen ? '▼' : '▶'}</span>
+          <span>{t('筛选与排序', 'Filters & Sorting')}</span>
+          <span class="filter-section-summary">{filterSectionOpen ? '' : t('3 个组 · 2 启用', '3 groups · 2 active')}</span>
+        </button>
+        <span class="filter-section-actions">
+          <button class="btn btn-ghost btn-xs" onclick={() => { filterNameSearch = ''; filterGroupStatus = 'expanded'; filterGroupGroups = 'expanded'; filterGroupExpected = 'expanded'; }}>{t('全部清除', 'Clear all')}</button>
+          <button class="btn btn-ghost btn-xs" onclick={() => { filterGroupStatus = 'expanded'; filterGroupGroups = 'expanded'; filterGroupExpected = 'expanded'; }}>{t('全部展开', 'Expand all')}</button>
+          <button class="btn btn-ghost btn-xs" onclick={() => { filterGroupStatus = 'collapsed'; filterGroupGroups = 'collapsed'; filterGroupExpected = 'collapsed'; }}>{t('全部折叠', 'Collapse all')}</button>
+        </span>
+      </div>
+
+      {#if filterSectionOpen}
+        <!-- Name/Pinyin search — sits above chip groups, not inside any group -->
+        <div class="filter-name-search">
+          <label for="opus-filter-name" class="filter-name-label">{t('搜索', 'Search')}</label>
+          <div class="filter-name-input-wrap">
+            <input
+              id="opus-filter-name"
+              type="text"
+              class="filter-name-input"
+              placeholder={t('输入姓名或拼音…', 'Name or pinyin…')}
+              bind:value={filterNameSearch}
+            />
+            {#if filterNameSearch}
+              <button class="filter-name-clear" onclick={() => filterNameSearch = ''} aria-label={t('清除', 'Clear')}>✕</button>
+            {/if}
+          </div>
+        </div>
+
+        <div class="filter-groups-container">
+          <!-- Group 1: Status (expanded) -->
+          <div class="filter-group">
+            <button
+              class="filter-group-header"
+              onclick={() => filterGroupStatus = filterGroupStatus === 'expanded' ? 'collapsed' : 'expanded'}
+              aria-expanded={filterGroupStatus === 'expanded'}
+            >
+              <span class="filter-toggle-icon">{filterGroupStatus === 'expanded' ? '▼' : '▶'}</span>
+              <span class="filter-group-name">{t('状态', 'Status')}</span>
+              <span class="filter-group-badge">6</span>
+              <span class="filter-group-active-dot"></span>
+            </button>
+            {#if filterGroupStatus === 'expanded'}
+              <div class="filter-group-body">
+                <div class="chip-draggable chip-draggable-sm chip-active">
+                  <span class="drag-handle">⋮⋮</span>
+                  <span class="chip-dot" style="background: var(--opus-success);"></span>
+                  {t('在场', 'Present')} <span class="chip-count">18</span>
+                </div>
+                <div class="chip-draggable chip-draggable-sm chip-active">
+                  <span class="drag-handle">⋮⋮</span>
+                  <span class="chip-dot" style="background: var(--opus-warning);"></span>
+                  {t('迟到', 'Late')} <span class="chip-count">3</span>
+                </div>
+                <div class="chip-draggable chip-draggable-sm">
+                  <span class="drag-handle">⋮⋮</span>
+                  <span class="chip-dot" style="background: var(--opus-danger);"></span>
+                  {t('早退', 'Left')} <span class="chip-count">1</span>
+                </div>
+                <div class="chip-draggable chip-draggable-sm chip-active">
+                  <span class="drag-handle">⋮⋮</span>
+                  <span class="chip-dot" style="background: var(--opus-text-muted);"></span>
+                  {t('缺席', 'Missing')} <span class="chip-count">4</span>
+                </div>
+                <div class="chip-draggable chip-draggable-sm chip-active">
+                  <span class="drag-handle">⋮⋮</span>
+                  <span class="chip-dot" style="background: var(--opus-info);"></span>
+                  {t('返回', 'Returned')} <span class="chip-count">2</span>
+                </div>
+                <div class="chip-draggable chip-draggable-sm">
+                  <span class="drag-handle">⋮⋮</span>
+                  <span class="chip-dot" style="background: #9333ea;"></span>
+                  {t('访客', 'Guest')} <span class="chip-count">1</span>
+                </div>
+              </div>
+            {/if}
+          </div>
+
+          <!-- Group 2: Groups (collapsed) -->
+          <div class="filter-group">
+            <button
+              class="filter-group-header"
+              onclick={() => filterGroupGroups = filterGroupGroups === 'expanded' ? 'collapsed' : 'expanded'}
+              aria-expanded={filterGroupGroups === 'expanded'}
+            >
+              <span class="filter-toggle-icon">{filterGroupGroups === 'expanded' ? '▼' : '▶'}</span>
+              <span class="filter-group-name">{t('分组', 'Groups')}</span>
+              <span class="filter-group-badge">3</span>
+              <span class="filter-group-active-dot"></span>
+            </button>
+            {#if filterGroupGroups === 'expanded'}
+              <div class="filter-group-body">
+                <div class="chip-draggable chip-draggable-sm chip-active">
+                  <span class="drag-handle">⋮⋮</span>
+                  {t('美国', 'USA')} <span class="chip-count">8</span>
+                </div>
+                <div class="chip-draggable chip-draggable-sm chip-active">
+                  <span class="drag-handle">⋮⋮</span>
+                  {t('中国', 'China')} <span class="chip-count">12</span>
+                </div>
+                <div class="chip-draggable chip-draggable-sm">
+                  <span class="drag-handle">⋮⋮</span>
+                  {t('欧洲', 'Europe')} <span class="chip-count">5</span>
+                </div>
+              </div>
+            {/if}
+          </div>
+
+          <!-- Group 3: Expected (bypassed) -->
+          <div class="filter-group filter-group-bypassed">
+            <button
+              class="filter-group-header"
+              onclick={() => filterGroupExpected = filterGroupExpected === 'expanded' ? 'collapsed' : 'expanded'}
+              aria-expanded={filterGroupExpected === 'expanded'}
+            >
+              <span class="filter-toggle-icon">{filterGroupExpected === 'expanded' ? '▼' : '▶'}</span>
+              <span class="filter-group-name">{t('预期', 'Expected')}</span>
+              <span class="filter-group-badge">2</span>
+              <span class="filter-group-bypassed-label">{t('已停用', 'Bypassed')}</span>
+            </button>
+            {#if filterGroupExpected === 'expanded'}
+              <div class="filter-group-body">
+                <div class="chip-draggable chip-draggable-sm chip-bypassed">
+                  {t('预期内', 'Expected')} <span class="chip-count">22</span>
+                </div>
+                <div class="chip-draggable chip-draggable-sm chip-bypassed">
+                  {t('范围外', 'Out of scope')} <span class="chip-count">3</span>
+                </div>
+              </div>
+            {/if}
+          </div>
+        </div>
+      {/if}
+    </div>
+
+    <h3 style="margin-top: 20px;">{t('紧凑模式（侧栏）', 'Compact Mode (Sidebar)')}</h3>
+    <div class="narrow-frame" style="width: 380px;">
+      <div class="narrow-frame-label">380px</div>
+      <div class="filter-collapse-demo filter-collapse-compact">
+        <div class="filter-section-bar filter-section-bar-compact">
+          <button class="filter-section-toggle filter-section-toggle-compact" aria-expanded="true">
+            <span class="filter-toggle-icon">▼</span>
+            <span>{t('筛选', 'Filters')}</span>
+          </button>
+          <span class="filter-section-actions">
+            <button class="btn btn-ghost btn-xs">{t('清除', 'Clear')}</button>
+            <button class="btn btn-ghost btn-xs">{t('展开', 'All')}</button>
+            <button class="btn btn-ghost btn-xs">{t('折叠', 'None')}</button>
+          </span>
+        </div>
+        <!-- Compact name search -->
+        <div class="filter-name-search filter-name-search-compact">
+          <div class="filter-name-input-wrap">
+            <input
+              type="text"
+              class="filter-name-input filter-name-input-compact"
+              placeholder={t('姓名/拼音…', 'Name/pinyin…')}
+            />
+          </div>
+        </div>
+        <div class="filter-groups-container filter-groups-compact">
+          <div class="filter-group filter-group-inline">
+            <button class="filter-group-header filter-group-header-compact" aria-expanded="true">
+              <span class="filter-toggle-icon">▼</span>
+              <span class="filter-group-name">{t('状态', 'Status')}</span>
+              <span class="filter-group-badge">6</span>
+            </button>
+            <div class="filter-group-body filter-group-body-compact">
+              <div class="chip-draggable chip-draggable-xs chip-active">
+                <span class="drag-handle">⋮⋮</span>
+                <span class="chip-dot" style="background: var(--opus-success);"></span>
+                {t('在场', 'P')} <span class="chip-count">18</span>
+              </div>
+              <div class="chip-draggable chip-draggable-xs chip-active">
+                <span class="drag-handle">⋮⋮</span>
+                <span class="chip-dot" style="background: var(--opus-warning);"></span>
+                {t('迟到', 'Late')} <span class="chip-count">3</span>
+              </div>
+              <div class="chip-draggable chip-draggable-xs">
+                <span class="drag-handle">⋮⋮</span>
+                <span class="chip-dot" style="background: var(--opus-danger);"></span>
+                {t('早退', 'Left')} <span class="chip-count">1</span>
+              </div>
+            </div>
+          </div>
+          <div class="filter-group filter-group-inline">
+            <button class="filter-group-header filter-group-header-compact" aria-expanded="false">
+              <span class="filter-toggle-icon">▶</span>
+              <span class="filter-group-name">{t('分组', 'Groups')}</span>
+              <span class="filter-group-badge">3</span>
+            </button>
+            <!-- collapsed — body hidden -->
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <p class="section-note" style="margin-top: 14px;">{t(
+      '设计要点：(1) 整体折叠按钮在最上面，折叠后显示简要摘要（"3 个组 · 2 启用"）。(2) 每组独立点击标题折叠/展开，折叠后仅占一行。(3) 停用的组保持折叠状态也仅占一行、灰色文字。(4) 侧栏模式下更紧凑，间距和字号都缩小。',
+      'Design notes: (1) Section collapse at top — shows summary when collapsed. (2) Each group independently folds, one line when collapsed. (3) Bypassed groups stay dim, single line. (4) Sidebar mode is tighter with smaller gaps and fonts.'
+    )}</p>
+  </section>
+
+  <!-- ===== LAYOUT & UX: MEETING CLIENT ===== -->
+  <section class="section">
+    <h2>{t('布局方案：会议客户端', 'Layout: Meeting Client')}</h2>
+    <p class="section-note">{t(
+      '核心问题：当前 Meeting 页面打开后，标题（2.5em）、导航、摘要卡片、筛选区全部堆叠，实际考勤表完全看不到，需滚动一整页。解决方案：压缩固定区域到 ≤120px，让表格立刻可见。',
+      'Core problem: Meeting page loads with title (2.5em), nav tabs, summary cards, filters all stacked — the actual attendance table is below the fold. Solution: compress fixed chrome to ≤120px so the table is immediately visible.'
+    )}</p>
+
+    <h3>{t('方案：超紧凑标题栏', 'Proposal: Ultra-Compact Header Bar')}</h3>
+
+    <!-- Meeting header mockup: 347px width -->
+    <div class="narrow-frame" style="width: 380px;">
+      <div class="narrow-frame-label">380px — {t('会议端 WebView', 'Meeting WebView')}</div>
+
+      <!-- NEW: Compact meeting header -->
+      <div class="meeting-header-demo">
+        <div class="mh-bar">
+          <span class="mh-app-name">{t('考勤', 'Attend')}</span>
+          <div class="mh-bar-center">
+            <span class="mh-connection-dot mh-connected"></span>
+            <span class="mh-connection-text">{t('已连接', 'Connected')}</span>
+          </div>
+          <div class="mh-bar-right">
+            <button class="mh-icon-btn" title={t('同步数据', 'Sync Data')}>⇅</button>
+            <button class="mh-icon-btn" title={t('展开/折叠', 'Expand')}>⤢</button>
+            <button class="mh-icon-btn mh-lang-btn" title={t('切换语言', 'Language')}>中/En</button>
+          </div>
+        </div>
+
+        <!-- Scrollable tab nav -->
+        <div class="mh-tabs">
+          <button class="mh-tab mh-tab-active">{t('状态', 'Status')}</button>
+          <button class="mh-tab">{t('手动考勤', 'Manual')}</button>
+          <button class="mh-tab">{t('进出记录', 'Log')}</button>
+          <button class="mh-tab">{t('举手', 'Hands')}</button>
+        </div>
+
+        <!-- Inline summary strip (replaces summary cards) -->
+        <div class="mh-summary-strip">
+          <span class="mh-stat"><span class="mh-stat-num mh-stat-present">24</span><span class="mh-stat-label">{t('在场', 'Here')}</span></span>
+          <span class="mh-stat-divider">·</span>
+          <span class="mh-stat"><span class="mh-stat-num mh-stat-missing">3</span><span class="mh-stat-label">{t('缺席', 'Miss')}</span></span>
+          <span class="mh-stat-divider">·</span>
+          <span class="mh-stat"><span class="mh-stat-num mh-stat-late">2</span><span class="mh-stat-label">{t('迟到', 'Late')}</span></span>
+          <span class="mh-stat-divider">·</span>
+          <span class="mh-stat"><span class="mh-stat-num">1</span><span class="mh-stat-label">{t('早退', 'Left')}</span></span>
+          <span class="mh-stat-divider">·</span>
+          <span class="mh-stat"><span class="mh-stat-num mh-stat-total">30</span><span class="mh-stat-label">{t('总计', 'Total')}</span></span>
+        </div>
+
+        <!-- Placeholder for table: shows it starts immediately -->
+        <div class="mh-table-placeholder">
+          <div class="mh-table-label">↑ {t('以上共 ~100px — 表格从这里开始', 'Above is ~100px — table starts here')} ↓</div>
+          <div class="mh-table-mock">
+            <div class="mh-table-row mh-table-header-row">
+              <span>#</span><span>{t('姓名', 'Name')}</span><span>{t('状态', 'St')}</span><span>{t('时间', 'Time')}</span>
+            </div>
+            <div class="mh-table-row"><span>1</span><span>张三</span><span class="badge badge-success badge-compact">{t('在','P')}</span><span>9:02</span></div>
+            <div class="mh-table-row"><span>2</span><span>李四</span><span class="badge badge-warning badge-compact">{t('迟','L')}</span><span>9:15</span></div>
+            <div class="mh-table-row"><span>3</span><span>王五</span><span class="badge badge-success badge-compact">{t('在','P')}</span><span>9:00</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <h3 style="margin-top: 20px;">{t('对比：当前 vs 新方案', 'Comparison: Current vs. New')}</h3>
+    <div class="download-changes-table">
+      <table class="compact-table" style="font-size: 15px;">
+        <thead>
+          <tr>
+            <th>{t('元素', 'Element')}</th>
+            <th>{t('当前高度', 'Current Height')}</th>
+            <th>{t('新方案高度', 'New Height')}</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>{t('标题 h1', 'Title h1')}</td>
+            <td>~50px (2.5em)</td>
+            <td style="color: var(--opus-success);">~24px ({t('缩为工具栏一部分', 'Inline in toolbar')})</td>
+          </tr>
+          <tr>
+            <td>{t('同步 + 窗口控制', 'Sync + window controls')}</td>
+            <td>~36px ({t('独立按钮行', 'Separate button row')})</td>
+            <td style="color: var(--opus-success);">0px ({t('合并到标题栏', 'Merged into header bar')})</td>
+          </tr>
+          <tr>
+            <td>{t('标签导航', 'Tab nav')}</td>
+            <td>~48px</td>
+            <td>~32px ({t('更紧凑', 'Tighter')})</td>
+          </tr>
+          <tr>
+            <td>{t('摘要卡片', 'Summary cards')}</td>
+            <td>~80px ({t('网格卡片', 'Grid cards')})</td>
+            <td style="color: var(--opus-success);">~22px ({t('单行数字条', 'Single-line strip')})</td>
+          </tr>
+          <tr>
+            <td>{t('筛选区', 'Filters')}</td>
+            <td>~120px+</td>
+            <td>{t('可折叠', 'Collapsible')}</td>
+          </tr>
+          <tr style="font-weight: 600;">
+            <td>{t('表格开始位置', 'Table starts at')}</td>
+            <td style="color: var(--opus-danger);">~350px ✗</td>
+            <td style="color: var(--opus-success);">~100px ✓</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <p class="section-note" style="margin-top: 14px;">{t(
+      '关键改动：(1) 标题缩为 2 个字 + 工具栏图标，一行 24px 搞定。(2) 同步/窗口控制/语言切换合并为标题栏右侧图标按钮（不再是独立按钮）。(3) 摘要卡片变成单行数字条（24·3·2·1·30 格式），永远可见不占空间。(4) 筛选区默认折叠，展开时不推表格太远。',
+      'Key changes: (1) Title shrinks to 2-char abbrev + toolbar icons, single 24px line. (2) Sync/window/language merged as icon buttons in header bar. (3) Summary cards become single-line stat strip (24·3·2·1·30 format), always visible. (4) Filters collapsed by default.'
+    )}</p>
+  </section>
+
+  <!-- ===== LAYOUT & UX: MAIN CLIENT ===== -->
+  <section class="section">
+    <h2>{t('布局方案：主客户端', 'Layout: Main Client')}</h2>
+
+    <h3>1. {t('语言切换', 'Language Switch')}</h3>
+    <p class="section-note">{t(
+      '保留手动切换按钮，但改为更低调的形式。原因：(a) 系统语言检测无法涵盖所有场景（海外中文用户系统可能是英文）。(b) 让用户立刻知道 app 双语。(c) 不占空间。',
+      'Keep manual toggle but make it subtler. Reasons: (a) System language detection misses overseas Chinese users with English OS. (b) Users immediately see bilingual support. (c) Minimal space.'
+    )}</p>
+    <div class="lang-toggle-demo">
+      <span class="lang-toggle-label">{t('当前', 'Current')}:</span>
+      <button class="lang-toggle-current">中文 / English → {t('切换整个 app 语言', 'Switches app language')}</button>
+      <span class="lang-toggle-arrow">→</span>
+      <span class="lang-toggle-label">{t('建议', 'Proposed')}:</span>
+      <button class="mh-icon-btn mh-lang-btn">中/En</button>
+      <span class="lang-toggle-note">{t('紧凑图标按钮', 'Compact icon button')}</span>
+    </div>
+
+    <h3>2. {t('页面宽度限制', 'Page Width Limits')}</h3>
+    <div class="width-rules-table">
+      <table class="compact-table" style="font-size: 15px;">
+        <thead>
+          <tr>
+            <th>{t('客户端', 'Client')}</th>
+            <th>min-width</th>
+            <th>max-width</th>
+            <th>{t('边距', 'Margin')}</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>{t('会议', 'Meeting')}</td>
+            <td>320px</td>
+            <td>{t('无限制（撑满）', 'None (fill)')}</td>
+            <td>8px {t('两侧', 'sides')}</td>
+          </tr>
+          <tr>
+            <td>{t('主客户端', 'Main Client')}</td>
+            <td>600px</td>
+            <td>1080px</td>
+            <td>auto ({t('居中', 'centered')})</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="section-note">{t(
+      '会议端：Zoom AppBar 整体 347-787px（即整个页面），弹出后 320-1914px。8px 边距后内容区 331-771px。不设 max-width，让表格用尽所有空间。主客户端：当作网页处理，1080px 上限保持可读性。',
+      'Meeting: Zoom AppBar is 347-787px (the entire page, not a sidebar). Popped out: 320-1914px. With 8px margin, content is 331-771px. No max-width, let tables use all space. Main client: treat as webpage, 1080px cap for readability.'
+    )}</p>
+
+    <h3>3. {t('主客户端导航改进', 'MainClient Navigation Improvement')}</h3>
+    <p class="section-note">{t(
+      '当前问题：主页 header 始终显示在子页面上方 + 子页面有额外的返回按钮 → 浪费空间、视觉混乱。方案：子页面独立渲染，主页 header 不跟随。用面包屑导航代替返回按钮。',
+      'Current issue: home header persists above sub-pages + sub-pages have extra back button → wasted space, visual clutter. Solution: sub-pages render independently, home header does not follow. Use breadcrumb nav instead of back button.'
+    )}</p>
+    <div class="breadcrumb-demo">
+      <div class="breadcrumb-bar">
+        <a href="#/client" class="breadcrumb-link">{t('主页', 'Home')}</a>
+        <span class="breadcrumb-sep">›</span>
+        <span class="breadcrumb-current">{t('花名册管理', 'Roster Management')}</span>
+      </div>
+      <p class="section-note" style="margin-top: 8px; font-size: 13px;">{t(
+        '⬆ 面包屑取代持久 header + 返回按钮。一行 ~28px，不会吃掉页面空间。',
+        '⬆ Breadcrumb replaces persistent header + back button. Single line ~28px, doesn\'t eat page space.'
+      )}</p>
+    </div>
+
+    <h3>4–5. {t('同步按钮 & 窗口控制', 'Sync Button & Window Controls')}</h3>
+    <p class="section-note">{t(
+      '同步按钮保留，但统一到标题栏/工具栏。窗口控制（展开/折叠/弹出）同样合并为标题栏图标，不单独成行。在会议客户端标题栏中已演示（上方 380px 示例）。主客户端不需要窗口控制。',
+      'Sync button stays but unified into header/toolbar. Window controls (expand/collapse/popout) merge as header bar icons rather than separate row. Already shown in Meeting header demo above. Main client doesn\'t need window controls.'
+    )}</p>
+
+    <h3>6. {t('App 标题处理', 'App Title Treatment')}</h3>
+    <div class="title-comparison-demo">
+      <div class="title-compare-row">
+        <div class="title-compare-item">
+          <span class="title-compare-label">{t('当前（会议）', 'Current (Meeting)')}</span>
+          <div class="title-compare-mock title-compare-old">
+            <h1 style="font-size: 2.2em; margin: 0;">Zoom 考勤</h1>
+          </div>
+          <span class="title-compare-size">~50px, {t('很大', 'very large')}</span>
+        </div>
+        <span class="title-compare-arrow">→</span>
+        <div class="title-compare-item">
+          <span class="title-compare-label">{t('建议（会议）', 'Proposed (Meeting)')}</span>
+          <div class="title-compare-mock title-compare-new">
+            <div class="mh-bar" style="border: none; background: transparent;">
+              <span class="mh-app-name">{t('考勤', 'Attend')}</span>
+              <div class="mh-bar-right">
+                <button class="mh-icon-btn">⇅</button>
+                <button class="mh-icon-btn">⤢</button>
+                <button class="mh-icon-btn mh-lang-btn">中/En</button>
+              </div>
+            </div>
+          </div>
+          <span class="title-compare-size">~28px, {t('紧凑', 'compact')}</span>
+        </div>
+      </div>
+      <p class="section-note" style="margin-top: 8px;">{t(
+        '会议端：标题缩短为 "考勤"（2 字），嵌入工具栏左侧，15px 半粗体。节省 ~25px 垂直空间。主客户端：标题可保留全名 "Zoom 考勤追踪"，但缩到 24px 嵌入导航栏，不再独占一行。',
+        'Meeting: Title shortened to "考勤" (2 chars), embedded in toolbar left, 15px semi-bold. Saves ~25px vertical space. Main client: title can keep full name but shrink to 24px in navbar, no dedicated line.'
+      )}</p>
+    </div>
+  </section>
+
+  <!-- ===== DOWNLOAD TRAY / EXPORT CENTER ===== -->
+  <section class="section">
+    <h2>{t('下载中心（重设计）', 'Download Center (Redesign)')}</h2>
+    <p class="section-note">{t(
+      '当前实现的问题：(1) 浮动按钮遮挡 SlideOverPanel 的提交按钮。(2) 样式不够精致。(3) 没有"正在发生"的进度感。方案：用底部通知栏代替浮动按钮，类似 Chrome 下载条。',
+      'Current issues: (1) Floating button blocks SlideOverPanel submit buttons. (2) Styles are underwhelming. (3) No sense of progress. Solution: bottom notification bar instead of floating button, similar to Chrome\'s download bar.'
+    )}</p>
+
+    <h3>{t('方案 A：底部通知条（推荐）', 'Option A: Bottom Notification Bar (Recommended)')}</h3>
+    <p class="section-note">{t(
+      '固定在视口底部的细条，不遮挡页面内容。有活动下载时自动出现，全部完成后可手动关闭。点击展开看详情。',
+      'Thin bar fixed to viewport bottom, does not block page content. Auto-appears when downloads are active, can be manually dismissed. Click to expand details.'
+    )}</p>
+
+    <!-- Demo: Collapsed bar -->
+    <div class="download-bar-demo-container">
+      <!-- svelte-ignore a11y_click_events_have_key_events -->
+      <!-- svelte-ignore a11y_no_static_element_interactions -->
+      <div class="download-bar" role="button" tabindex="0" onclick={() => downloadBarExpanded = !downloadBarExpanded}>
+        <div class="download-bar-left">
+          <span class="download-bar-icon">↓</span>
+          <span class="download-bar-text">
+            {t('2 个文件准备中 · 1 个已完成', '2 files preparing · 1 completed')}
+          </span>
+          <span class="download-bar-spinner"></span>
+        </div>
+        <div class="download-bar-right">
+          <button class="download-bar-expand" aria-label={t('展开', 'Expand')}>
+            {downloadBarExpanded ? '▼' : '▲'}
+          </button>
+          <button class="download-bar-close" onclick={(e) => { e.stopPropagation(); downloadBarExpanded = false; }} aria-label={t('关闭', 'Close')}>✕</button>
+        </div>
+      </div>
+
+      <!-- Expanded tray -->
+      {#if downloadBarExpanded}
+        <div class="download-tray-expanded">
+          <!-- Uploading item -->
+          <div class="download-item">
+            <div class="download-item-icon download-item-uploading">
+              <span class="download-spinner-ring"></span>
+            </div>
+            <div class="download-item-info">
+              <span class="download-item-name">session-2026-03-28-abc123.json</span>
+              <span class="download-item-status">{t('准备下载中…', 'Preparing download…')}</span>
+            </div>
+            <div class="download-item-actions">
+              <button class="btn btn-ghost btn-xs">{t('复制内容', 'Copy')}</button>
+              <button class="btn btn-ghost btn-xs download-item-remove">✕</button>
+            </div>
+          </div>
+
+          <!-- Ready item -->
+          <div class="download-item">
+            <div class="download-item-icon download-item-ready">↓</div>
+            <div class="download-item-info">
+              <span class="download-item-name">roster-export.csv</span>
+              <span class="download-item-status download-item-status-ready">{t('可下载 — 点击开始', 'Ready — click to download')}</span>
+            </div>
+            <div class="download-item-actions">
+              <button class="btn btn-primary btn-xs">{t('下载', 'Download')}</button>
+              <button class="btn btn-ghost btn-xs">{t('复制', 'Copy')}</button>
+              <button class="btn btn-ghost btn-xs download-item-remove">✕</button>
+            </div>
+          </div>
+
+          <!-- Completed item -->
+          <div class="download-item download-item-done">
+            <div class="download-item-icon download-item-completed">✓</div>
+            <div class="download-item-info">
+              <span class="download-item-name">zoom-name-matching.csv</span>
+              <span class="download-item-status download-item-status-done">{t('已下载 · 请到浏览器查看', 'Downloaded · check your browser')}</span>
+            </div>
+            <div class="download-item-actions">
+              <button class="btn btn-ghost btn-xs">{t('再次下载', 'Again')}</button>
+              <button class="btn btn-ghost btn-xs download-item-remove">✕</button>
+            </div>
+          </div>
+
+          <!-- Failed item -->
+          <div class="download-item download-item-failed">
+            <div class="download-item-icon download-item-error">!</div>
+            <div class="download-item-info">
+              <span class="download-item-name">session-summary.csv</span>
+              <span class="download-item-status download-item-status-error">{t('下载失败：网络超时', 'Failed: Network timeout')}</span>
+            </div>
+            <div class="download-item-actions">
+              <button class="btn btn-ghost btn-xs">{t('重试', 'Retry')}</button>
+              <button class="btn btn-ghost btn-xs">{t('复制', 'Copy')}</button>
+              <button class="btn btn-ghost btn-xs download-item-remove">✕</button>
+            </div>
+          </div>
+
+          <!-- Tray footer -->
+          <div class="download-tray-footer">
+            <span class="download-tray-count">4 {t('项', 'items')}</span>
+            <div class="download-tray-footer-actions">
+              <button class="btn btn-ghost btn-xs">{t('清空已完成', 'Clear completed')}</button>
+              <button class="btn btn-ghost btn-xs">{t('全部清空', 'Clear all')}</button>
+            </div>
+          </div>
+        </div>
+      {/if}
+    </div>
+
+    <h3 style="margin-top: 24px;">{t('空状态 + 小按钮入口', 'Empty State + Small Entry Button')}</h3>
+    <p class="section-note">{t(
+      '没有下载任务时底部条消失。入口改为页头工具栏的小图标按钮（不浮动、不遮挡）。有活动任务时图标显示数字角标。',
+      'When no downloads, the bar disappears. Entry becomes a small icon button in the header toolbar (not floating, no blocking). Shows badge count when active.'
+    )}</p>
+    <div class="download-entry-demo">
+      <div class="download-entry-toolbar">
+        <span class="download-entry-label">{t('页头工具栏 →', 'Header toolbar →')}</span>
+        <button class="download-entry-btn" title={t('下载中心', 'Download Center')}>
+          <span class="download-entry-icon">↓</span>
+          <span class="download-entry-badge">3</span>
+        </button>
+        <button class="download-entry-btn download-entry-btn-idle" title={t('下载中心', 'Download Center')}>
+          <span class="download-entry-icon">↓</span>
+        </button>
+        <span class="download-entry-note">{t('← 有任务时 / 无任务时 →', '← Active / Idle →')}</span>
+      </div>
+    </div>
+
+    <h3 style="margin-top: 20px;">{t('关键变化总结', 'Key Changes Summary')}</h3>
+    <div class="download-changes-table">
+      <table class="compact-table" style="font-size: 15px;">
+        <thead>
+          <tr>
+            <th>{t('方面', 'Aspect')}</th>
+            <th>{t('当前', 'Current')}</th>
+            <th>{t('新方案', 'New Design')}</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>{t('入口', 'Entry')}</td>
+            <td>{t('浮动按钮 (fixed)', 'Floating button (fixed)')}</td>
+            <td>{t('页头图标 + 底部条', 'Header icon + bottom bar')}</td>
+          </tr>
+          <tr>
+            <td>{t('遮挡问题', 'Blocking')}</td>
+            <td style="color: var(--opus-danger);">{t('遮挡提交按钮 ✗', 'Blocks submit buttons ✗')}</td>
+            <td style="color: var(--opus-success);">{t('不遮挡任何按钮 ✓', 'Blocks nothing ✓')}</td>
+          </tr>
+          <tr>
+            <td>{t('进度感', 'Progress')}</td>
+            <td>{t('仅文字状态', 'Text status only')}</td>
+            <td>{t('旋转动画 + 状态图标', 'Spinner + status icons')}</td>
+          </tr>
+          <tr>
+            <td>{t('空间占用', 'Space')}</td>
+            <td>{t('始终占位', 'Always present')}</td>
+            <td>{t('无任务时消失', 'Disappears when empty')}</td>
+          </tr>
+          <tr>
+            <td>{t('详情', 'Details')}</td>
+            <td>{t('SlideOverPanel', 'SlideOverPanel')}</td>
+            <td>{t('底部展开托盘', 'Bottom expand tray')}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <p class="section-note" style="margin-top: 14px;">{t(
+      '核心解决的问题：(1) 浮动按钮不再存在 → 不遮挡 SlideOverPanel 底部按钮。(2) 底部条仅 40px 高，展开后也不覆盖主内容（向上推开）。(3) "请到浏览器查看" 提示直接写在每个文件项的状态行。(4) 入口是页头工具栏图标，有角标显示活动数。',
+      'Key problems solved: (1) No more floating button → no SlideOverPanel blocking. (2) Bottom bar is only 40px tall, expands upward without covering main content. (3) "Check your browser" hint is inline on each file item. (4) Entry is a header toolbar icon with activity badge.'
+    )}</p>
   </section>
 
   <!-- ===== DESIGN TOKEN TABLE ===== -->
@@ -1679,5 +2784,1432 @@
   .bulk-actions {
     display: flex;
     gap: 8px;
+  }
+
+  /* === SECTION NOTE === */
+  .section-note {
+    font-size: 15px;
+    color: var(--opus-text-secondary);
+    margin: 0 0 16px;
+    line-height: 1.6;
+  }
+
+  /* === NARROW FRAMES (Meeting Sidebar Demo) === */
+  .narrow-frame {
+    border: 2px dashed var(--opus-border);
+    border-radius: var(--opus-radius-lg);
+    padding: 16px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .narrow-frame-label {
+    position: absolute;
+    top: 4px;
+    right: 8px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--opus-text-muted);
+    background: var(--opus-surface);
+    padding: 2px 8px;
+    border-radius: 4px;
+  }
+
+  /* Scrollable tabs for narrow widths */
+  .tab-bar-scroll {
+    overflow-x: auto;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+    flex-wrap: nowrap;
+    white-space: nowrap;
+  }
+
+  .tab-bar-scroll::-webkit-scrollbar {
+    height: 3px;
+  }
+
+  .tab-bar-scroll::-webkit-scrollbar-thumb {
+    background: var(--opus-border);
+    border-radius: 2px;
+  }
+
+  /* === COMPACT TABLE (Attendance Live) === */
+  .compact-table-wrapper {
+    box-shadow: none;
+  }
+
+  .compact-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+  }
+
+  .compact-table thead {
+    background: var(--opus-surface);
+  }
+
+  .compact-table th {
+    text-align: left;
+    padding: 8px 6px;
+    font-weight: 600;
+    font-size: 12px;
+    color: var(--opus-text-secondary);
+    border-bottom: 1px solid var(--opus-border);
+    white-space: nowrap;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+  }
+
+  .compact-table td {
+    padding: 6px 6px;
+    border-bottom: 1px solid var(--opus-border);
+    color: var(--opus-text);
+    vertical-align: middle;
+    font-size: 14px;
+  }
+
+  .compact-table tbody tr:last-child td {
+    border-bottom: none;
+  }
+
+  .compact-table tbody tr:hover {
+    background: var(--opus-primary-wash);
+  }
+
+  .row-missing {
+    opacity: 0.55;
+  }
+
+  .badge-compact {
+    font-size: 12px;
+    padding: 2px 8px;
+    font-weight: 600;
+  }
+
+  /* === COMPACT CHIPS === */
+  .chip-row-compact {
+    gap: 6px;
+  }
+
+  .chip-compact {
+    font-size: 13px;
+    padding: 5px 12px;
+  }
+
+  /* === PER-COLUMN FILTERS === */
+  .filter-header-row th {
+    background: var(--opus-bg);
+    padding: 6px 8px;
+    border-bottom: 2px solid var(--opus-border);
+  }
+
+  .col-filter {
+    font-family: inherit;
+    font-size: 13px;
+    padding: 5px 8px;
+    border: 1px solid var(--opus-border);
+    border-radius: var(--opus-radius-sm);
+    background: var(--opus-bg);
+    color: var(--opus-text);
+    width: 100%;
+    box-sizing: border-box;
+    transition: border-color var(--opus-transition), box-shadow var(--opus-transition);
+  }
+
+  .col-filter:focus {
+    border-color: var(--opus-primary);
+    box-shadow: 0 0 0 2px rgba(30, 58, 95, 0.12);
+    outline: none;
+  }
+
+  .col-filter::placeholder {
+    color: var(--opus-text-muted);
+    font-size: 12px;
+  }
+
+  /* === DRAGGABLE CHIPS === */
+  .chip-draggable {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 14px;
+    font-weight: 500;
+    padding: 6px 14px;
+    border-radius: var(--opus-radius-pill);
+    border: 1.5px solid var(--opus-border);
+    background: var(--opus-bg);
+    color: var(--opus-text-secondary);
+    cursor: pointer;
+    transition: all var(--opus-transition);
+  }
+
+  .chip-draggable:hover {
+    border-color: var(--opus-primary);
+  }
+
+  .chip-draggable.chip-active {
+    background: var(--opus-primary-tint);
+    border-color: var(--opus-primary);
+    color: var(--opus-primary);
+    font-weight: 600;
+  }
+
+  .drag-handle {
+    color: var(--opus-text-muted);
+    font-size: 12px;
+    cursor: grab;
+    line-height: 1;
+    letter-spacing: -2px;
+    opacity: 0.5;
+    transition: opacity var(--opus-transition), color var(--opus-transition);
+  }
+
+  .chip-draggable:hover .drag-handle {
+    opacity: 1;
+    color: var(--opus-primary);
+  }
+
+  .chip-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .chip-count {
+    font-size: 12px;
+    opacity: 0.7;
+    font-weight: 400;
+    margin-left: 2px;
+  }
+
+  /* === COLUMN RESIZE HANDLE === */
+  .th-resizable {
+    position: relative;
+  }
+
+  .resize-handle {
+    position: absolute;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    width: 4px;
+    cursor: col-resize;
+    background: transparent;
+    transition: background var(--opus-transition);
+  }
+
+  .resize-handle:hover,
+  .resize-handle-hover {
+    background: var(--opus-primary);
+  }
+
+  /* === CHIP COLLECTION GROUPS === */
+  .chip-groups {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .chip-groups-compact {
+    gap: 8px;
+  }
+
+  .chip-group {
+    border: 1px solid var(--opus-border);
+    border-radius: var(--opus-radius);
+    overflow: hidden;
+  }
+
+  .chip-group-compact {
+    border-radius: 8px;
+  }
+
+  .chip-group-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    background: var(--opus-surface);
+    border-bottom: 1px solid var(--opus-border);
+    font-size: 14px;
+  }
+
+  .chip-group-header-compact {
+    padding: 5px 10px;
+    font-size: 13px;
+    gap: 6px;
+  }
+
+  .chip-group-drag {
+    color: var(--opus-text-muted);
+    font-size: 12px;
+    cursor: grab;
+    letter-spacing: -2px;
+    opacity: 0.5;
+    transition: opacity var(--opus-transition), color var(--opus-transition);
+    line-height: 1;
+  }
+
+  .chip-group-header:hover .chip-group-drag {
+    opacity: 1;
+    color: var(--opus-primary);
+  }
+
+  .chip-group-title {
+    font-weight: 600;
+    color: var(--opus-text-secondary);
+    flex: 1;
+  }
+
+  .chip-group-count {
+    font-size: 12px;
+    color: var(--opus-text-muted);
+    background: var(--opus-bg);
+    padding: 1px 8px;
+    border-radius: var(--opus-radius-pill);
+    font-weight: 500;
+  }
+
+  .chip-group-reset {
+    font-family: inherit;
+    font-size: 14px;
+    background: none;
+    border: none;
+    color: var(--opus-text-muted);
+    cursor: pointer;
+    padding: 2px 4px;
+    border-radius: 4px;
+    transition: color var(--opus-transition), background var(--opus-transition);
+    line-height: 1;
+  }
+
+  .chip-group-reset:hover {
+    color: var(--opus-primary);
+    background: var(--opus-primary-wash);
+  }
+
+  .chip-group-toggle {
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 3px 10px;
+    border-radius: var(--opus-radius-pill);
+    border: 1px solid;
+    cursor: pointer;
+    transition: all var(--opus-transition);
+    white-space: nowrap;
+  }
+
+  .chip-group-toggle-compact {
+    font-size: 11px;
+    padding: 2px 8px;
+  }
+
+  .chip-group-toggle-on {
+    background: var(--opus-primary-tint);
+    color: var(--opus-primary);
+    border-color: var(--opus-primary);
+  }
+
+  .chip-group-toggle-on:hover {
+    background: var(--opus-primary);
+    color: #ffffff;
+  }
+
+  .chip-group-toggle-off {
+    background: var(--opus-surface);
+    color: var(--opus-text-muted);
+    border-color: var(--opus-border);
+  }
+
+  .chip-group-toggle-off:hover {
+    background: var(--opus-border);
+    color: var(--opus-text-secondary);
+  }
+
+  .chip-group-body {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 10px 12px;
+  }
+
+  .chip-group-body-compact {
+    gap: 5px;
+    padding: 8px 10px;
+  }
+
+  .chip-group-bypassed {
+    opacity: 0.6;
+  }
+
+  .chip-group-bypassed .chip-group-body {
+    opacity: 0.7;
+  }
+
+  .chip-bypassed {
+    border-color: var(--opus-border) !important;
+    background: var(--opus-surface) !important;
+    color: var(--opus-text-muted) !important;
+    cursor: default;
+  }
+
+  /* Small chip variant (standard width collections) */
+  .chip-draggable-sm {
+    font-size: 13px;
+    padding: 4px 10px;
+    gap: 5px;
+  }
+
+  .chip-draggable-sm .drag-handle {
+    font-size: 10px;
+  }
+
+  .chip-draggable-sm .chip-dot {
+    width: 7px;
+    height: 7px;
+  }
+
+  .chip-draggable-sm .chip-count {
+    font-size: 11px;
+  }
+
+  /* Extra-small chip variant (sidebar compact) */
+  .chip-draggable-xs {
+    font-size: 12px;
+    padding: 3px 8px;
+    gap: 4px;
+  }
+
+  .chip-draggable-xs .drag-handle {
+    font-size: 9px;
+  }
+
+  .chip-draggable-xs .chip-dot {
+    width: 6px;
+    height: 6px;
+  }
+
+  .chip-draggable-xs .chip-count {
+    font-size: 10px;
+  }
+
+  /* === TOOLTIPS === */
+  .tooltip-demo-row {
+    display: flex;
+    gap: 32px;
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .tooltip-anchor {
+    position: relative;
+    display: inline-block;
+  }
+
+  .tooltip-mock {
+    position: absolute;
+    z-index: 10;
+    background: #1a1a2e;
+    color: #ffffff;
+    font-size: 13px;
+    font-weight: 400;
+    padding: 6px 10px;
+    border-radius: 6px;
+    white-space: nowrap;
+    box-shadow: var(--opus-shadow-sm);
+    pointer-events: none;
+    line-height: 1.4;
+  }
+
+  .tooltip-mock::before {
+    content: '';
+    position: absolute;
+    width: 8px;
+    height: 8px;
+    background: #1a1a2e;
+    transform: rotate(45deg);
+  }
+
+  .tooltip-mock-bottom {
+    top: calc(100% + 10px);
+    left: 50%;
+    transform: translateX(-50%);
+  }
+
+  .tooltip-mock-bottom::before {
+    top: -4px;
+    left: 50%;
+    margin-left: -4px;
+  }
+
+  .tooltip-mock-cursor {
+    position: absolute;
+    top: -8px;
+    left: calc(100% + 12px);
+  }
+
+  .tooltip-mock-cursor::before {
+    left: -4px;
+    top: 8px;
+  }
+
+  .td-truncate {
+    position: relative;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .truncate-text {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .tooltip-spec-grid {
+    margin-top: 12px;
+  }
+
+  .tooltip-spec-item {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .tooltip-spec-item small {
+    font-size: 13px;
+    color: var(--opus-text-muted);
+  }
+
+  .tooltip-mock-static {
+    display: inline-block;
+    background: #1a1a2e;
+    color: #ffffff;
+    font-size: 13px;
+    padding: 6px 10px;
+    border-radius: 6px;
+    box-shadow: var(--opus-shadow-sm);
+  }
+
+  /* === CODE BLOCK === */
+  .code-block {
+    background: var(--opus-surface);
+    border: 1px solid var(--opus-border);
+    border-radius: var(--opus-radius);
+    padding: 16px 20px;
+    margin-bottom: 16px;
+  }
+
+  .code-block code {
+    font-family: 'SF Mono', 'Fira Code', Consolas, monospace;
+    font-size: 14px;
+    color: var(--opus-text);
+    line-height: 1.8;
+  }
+
+  /* === DARK MODE PREVIEW === */
+  .darkmode-preview {
+    margin-top: 12px;
+  }
+
+  .darkmode-card {
+    background: var(--opus-surface);
+    border: 1px solid var(--opus-border);
+    border-radius: var(--opus-radius-lg);
+    padding: 24px;
+  }
+
+  .darkmode-card h4 {
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--opus-text);
+    margin: 0 0 16px;
+  }
+
+  .darkmode-pairs {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .dm-pair {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 14px;
+  }
+
+  .dm-light, .dm-dark {
+    display: inline-block;
+    width: 32px;
+    height: 24px;
+    border-radius: 4px;
+    border: 1px solid var(--opus-border);
+  }
+
+  .dm-arrow {
+    color: var(--opus-text-muted);
+    font-size: 16px;
+  }
+
+  .dm-label {
+    font-family: 'SF Mono', 'Fira Code', Consolas, monospace;
+    font-size: 13px;
+    color: var(--opus-text-secondary);
+  }
+
+  .dm-note {
+    font-size: 14px;
+    color: var(--opus-text-secondary);
+    margin: 16px 0 0;
+    line-height: 1.6;
+  }
+
+  /* === COLLAPSIBLE FILTER SECTION === */
+  .filter-collapse-demo {
+    border: 1px solid var(--opus-border);
+    border-radius: var(--opus-radius);
+    background: #fff;
+    overflow: hidden;
+  }
+
+  .filter-section-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 14px;
+    background: var(--opus-surface);
+    border-bottom: 1px solid var(--opus-border);
+  }
+
+  .filter-section-bar-compact {
+    padding: 6px 10px;
+  }
+
+  .filter-section-toggle {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: none;
+    border: none;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--opus-text);
+    cursor: pointer;
+    padding: 0;
+  }
+
+  .filter-section-toggle-compact {
+    font-size: 13px;
+    gap: 6px;
+  }
+
+  .filter-toggle-icon {
+    font-size: 10px;
+    color: var(--opus-text-muted);
+    width: 14px;
+    text-align: center;
+  }
+
+  .filter-section-summary {
+    font-weight: 400;
+    font-size: 13px;
+    color: var(--opus-text-muted);
+    margin-left: 8px;
+  }
+
+  .filter-section-actions {
+    display: flex;
+    gap: 4px;
+  }
+
+  .filter-groups-container {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+  }
+
+  .filter-groups-compact {
+    gap: 0;
+  }
+
+  /* Name/Pinyin search row */
+  .filter-name-search {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 14px;
+    border-bottom: 1px solid var(--opus-border);
+    background: #fff;
+  }
+
+  .filter-name-search-compact {
+    padding: 5px 10px;
+  }
+
+  .filter-name-label {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--opus-text-secondary);
+    white-space: nowrap;
+  }
+
+  .filter-name-input-wrap {
+    position: relative;
+    flex: 1;
+  }
+
+  .filter-name-input {
+    width: 100%;
+    padding: 5px 28px 5px 10px;
+    border: 1px solid var(--opus-border);
+    border-radius: var(--opus-radius-sm);
+    font-size: 14px;
+    color: var(--opus-text);
+    background: #fff;
+    outline: none;
+    transition: border-color 0.15s ease;
+  }
+
+  .filter-name-input:focus {
+    border-color: var(--opus-primary);
+    box-shadow: 0 0 0 2px rgba(30, 58, 95, 0.12);
+  }
+
+  .filter-name-input::placeholder {
+    color: var(--opus-text-muted);
+  }
+
+  .filter-name-input-compact {
+    padding: 3px 24px 3px 8px;
+    font-size: 13px;
+  }
+
+  .filter-name-clear {
+    position: absolute;
+    right: 4px;
+    top: 50%;
+    transform: translateY(-50%);
+    background: none;
+    border: none;
+    cursor: pointer;
+    font-size: 12px;
+    color: var(--opus-text-muted);
+    padding: 2px 4px;
+    border-radius: 3px;
+    line-height: 1;
+  }
+
+  .filter-name-clear:hover {
+    color: var(--opus-danger);
+    background: rgba(185, 28, 28, 0.08);
+  }
+
+  .filter-group {
+    border-bottom: 1px solid var(--opus-border);
+  }
+
+  .filter-group:last-child {
+    border-bottom: none;
+  }
+
+  .filter-group-bypassed {
+    opacity: 0.55;
+  }
+
+  .filter-group-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 8px 14px;
+    background: none;
+    border: none;
+    cursor: pointer;
+    font-size: 14px;
+    color: var(--opus-text);
+    text-align: left;
+    transition: background 0.1s ease;
+  }
+
+  .filter-group-header:hover {
+    background: var(--opus-primary-tint);
+  }
+
+  .filter-group-header-compact {
+    padding: 5px 10px;
+    font-size: 13px;
+    gap: 6px;
+  }
+
+  .filter-group-name {
+    font-weight: 600;
+  }
+
+  .filter-group-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 6px;
+    border-radius: 10px;
+    background: var(--opus-primary-tint);
+    color: var(--opus-primary);
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  .filter-group-active-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--opus-success);
+    margin-left: auto;
+  }
+
+  .filter-group-bypassed-label {
+    font-size: 12px;
+    color: var(--opus-text-muted);
+    margin-left: auto;
+    font-style: italic;
+  }
+
+  .filter-group-body {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 6px 14px 12px;
+  }
+
+  .filter-group-body-compact {
+    gap: 5px;
+    padding: 4px 10px 8px;
+  }
+
+  .filter-group-inline {
+    border-bottom: 1px solid color-mix(in srgb, var(--opus-border) 50%, transparent);
+  }
+
+  /* === DOWNLOAD BAR === */
+  .download-bar-demo-container {
+    border: 1px solid var(--opus-border);
+    border-radius: var(--opus-radius);
+    overflow: hidden;
+    background: #fff;
+  }
+
+  .download-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 16px;
+    background: var(--opus-surface);
+    border-bottom: 1px solid var(--opus-border);
+    cursor: pointer;
+    min-height: 40px;
+    transition: background 0.1s ease;
+  }
+
+  .download-bar:hover {
+    background: var(--opus-primary-tint);
+  }
+
+  .download-bar-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .download-bar-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: var(--opus-primary);
+    color: #fff;
+    font-size: 14px;
+    font-weight: 700;
+  }
+
+  .download-bar-text {
+    font-size: 14px;
+    color: var(--opus-text);
+  }
+
+  .download-bar-spinner {
+    display: inline-block;
+    width: 14px;
+    height: 14px;
+    border: 2px solid var(--opus-border);
+    border-top-color: var(--opus-primary);
+    border-radius: 50%;
+    animation: opus-spin 0.8s linear infinite;
+  }
+
+  @keyframes opus-spin {
+    to { transform: rotate(360deg); }
+  }
+
+  .download-bar-right {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .download-bar-expand,
+  .download-bar-close {
+    background: none;
+    border: none;
+    cursor: pointer;
+    font-size: 13px;
+    color: var(--opus-text-muted);
+    padding: 4px 6px;
+    border-radius: 4px;
+    line-height: 1;
+  }
+
+  .download-bar-expand:hover,
+  .download-bar-close:hover {
+    background: rgba(0,0,0,0.06);
+    color: var(--opus-text);
+  }
+
+  /* Download tray expanded */
+  .download-tray-expanded {
+    display: flex;
+    flex-direction: column;
+    max-height: 320px;
+    overflow-y: auto;
+  }
+
+  .download-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 16px;
+    border-bottom: 1px solid color-mix(in srgb, var(--opus-border) 60%, transparent);
+    transition: background 0.1s ease;
+  }
+
+  .download-item:hover {
+    background: var(--opus-primary-tint);
+  }
+
+  .download-item:last-of-type {
+    border-bottom: none;
+  }
+
+  .download-item-done {
+    opacity: 0.7;
+  }
+
+  .download-item-failed {
+    background: #fef2f2;
+  }
+
+  .download-item-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    font-size: 14px;
+    font-weight: 700;
+    flex-shrink: 0;
+  }
+
+  .download-item-uploading {
+    background: var(--opus-primary-tint);
+    color: var(--opus-primary);
+    position: relative;
+  }
+
+  .download-spinner-ring {
+    display: inline-block;
+    width: 18px;
+    height: 18px;
+    border: 2px solid var(--opus-primary-tint);
+    border-top-color: var(--opus-primary);
+    border-radius: 50%;
+    animation: opus-spin 0.8s linear infinite;
+  }
+
+  .download-item-ready {
+    background: var(--opus-primary);
+    color: #fff;
+  }
+
+  .download-item-completed {
+    background: #dcfce7;
+    color: var(--opus-success);
+  }
+
+  .download-item-error {
+    background: #fee2e2;
+    color: var(--opus-danger);
+  }
+
+  .download-item-info {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    flex: 1;
+  }
+
+  .download-item-name {
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--opus-text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .download-item-status {
+    font-size: 12px;
+    color: var(--opus-text-muted);
+  }
+
+  .download-item-status-ready {
+    color: var(--opus-primary);
+    font-weight: 500;
+  }
+
+  .download-item-status-done {
+    color: var(--opus-success);
+  }
+
+  .download-item-status-error {
+    color: var(--opus-danger);
+  }
+
+  .download-item-actions {
+    display: flex;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+
+  .download-item-remove {
+    color: var(--opus-text-muted) !important;
+  }
+
+  .download-item-remove:hover {
+    color: var(--opus-danger) !important;
+  }
+
+  .download-tray-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 16px;
+    background: var(--opus-surface);
+    border-top: 1px solid var(--opus-border);
+  }
+
+  .download-tray-count {
+    font-size: 13px;
+    color: var(--opus-text-muted);
+  }
+
+  .download-tray-footer-actions {
+    display: flex;
+    gap: 6px;
+  }
+
+  /* Download entry button in toolbar */
+  .download-entry-demo {
+    margin-top: 8px;
+  }
+
+  .download-entry-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 16px;
+    background: var(--opus-surface);
+    border: 1px solid var(--opus-border);
+    border-radius: var(--opus-radius);
+  }
+
+  .download-entry-label,
+  .download-entry-note {
+    font-size: 13px;
+    color: var(--opus-text-muted);
+  }
+
+  .download-entry-btn {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    border: 1px solid var(--opus-border);
+    background: #fff;
+    cursor: pointer;
+    transition: background 0.1s ease;
+  }
+
+  .download-entry-btn:hover {
+    background: var(--opus-primary-tint);
+    border-color: var(--opus-primary);
+  }
+
+  .download-entry-icon {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--opus-primary);
+  }
+
+  .download-entry-btn-idle .download-entry-icon {
+    color: var(--opus-text-muted);
+  }
+
+  .download-entry-badge {
+    position: absolute;
+    top: -5px;
+    right: -5px;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    border-radius: 8px;
+    background: var(--opus-danger);
+    color: #fff;
+    font-size: 10px;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+  }
+
+  .download-changes-table {
+    margin-top: 8px;
+  }
+
+  /* === MEETING HEADER DEMO === */
+  .meeting-header-demo {
+    background: #fff;
+    border: 1px solid var(--opus-border);
+    border-radius: 0 0 var(--opus-radius) var(--opus-radius);
+    overflow: hidden;
+  }
+
+  .mh-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 4px 10px;
+    background: var(--opus-surface);
+    border-bottom: 1px solid var(--opus-border);
+    min-height: 28px;
+  }
+
+  .mh-app-name {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--opus-primary);
+    letter-spacing: 0.02em;
+  }
+
+  .mh-bar-center {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .mh-connection-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--opus-text-muted);
+  }
+
+  .mh-connection-dot.mh-connected {
+    background: var(--opus-success);
+  }
+
+  .mh-connection-text {
+    font-size: 11px;
+    color: var(--opus-text-muted);
+  }
+
+  .mh-bar-right {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+  }
+
+  .mh-icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    border: none;
+    background: none;
+    color: var(--opus-text-secondary);
+    font-size: 13px;
+    cursor: pointer;
+    border-radius: 5px;
+    padding: 0;
+    transition: background 0.1s ease;
+  }
+
+  .mh-icon-btn:hover {
+    background: var(--opus-primary-tint);
+    color: var(--opus-primary);
+  }
+
+  .mh-lang-btn {
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+  }
+
+  .mh-tabs {
+    display: flex;
+    overflow-x: auto;
+    scrollbar-width: none;
+    border-bottom: 1px solid var(--opus-border);
+  }
+
+  .mh-tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .mh-tab {
+    flex-shrink: 0;
+    padding: 6px 12px;
+    font-size: 13px;
+    border: none;
+    background: none;
+    color: var(--opus-text-secondary);
+    cursor: pointer;
+    white-space: nowrap;
+    border-bottom: 2px solid transparent;
+    transition: all 0.1s ease;
+  }
+
+  .mh-tab:hover {
+    color: var(--opus-primary);
+    background: var(--opus-primary-tint);
+  }
+
+  .mh-tab-active {
+    color: var(--opus-primary);
+    border-bottom-color: var(--opus-primary);
+    font-weight: 600;
+  }
+
+  .mh-summary-strip {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 4px 10px;
+    background: #fff;
+    border-bottom: 1px solid color-mix(in srgb, var(--opus-border) 60%, transparent);
+    font-size: 13px;
+  }
+
+  .mh-stat {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 2px;
+  }
+
+  .mh-stat-num {
+    font-weight: 700;
+    font-size: 15px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .mh-stat-label {
+    font-size: 11px;
+    color: var(--opus-text-muted);
+  }
+
+  .mh-stat-divider {
+    color: var(--opus-border);
+    font-size: 14px;
+  }
+
+  .mh-stat-present { color: var(--opus-success); }
+  .mh-stat-missing { color: var(--opus-text-muted); }
+  .mh-stat-late { color: var(--opus-warning); }
+  .mh-stat-total { color: var(--opus-text); }
+
+  .mh-table-placeholder {
+    padding: 0;
+  }
+
+  .mh-table-label {
+    text-align: center;
+    font-size: 12px;
+    color: var(--opus-primary);
+    background: var(--opus-primary-tint);
+    padding: 4px 0;
+    border-bottom: 1px solid var(--opus-border);
+  }
+
+  .mh-table-mock {
+    font-size: 13px;
+  }
+
+  .mh-table-row {
+    display: grid;
+    grid-template-columns: 2ch 1fr auto 4ch;
+    gap: 8px;
+    padding: 4px 10px;
+    border-bottom: 1px solid color-mix(in srgb, var(--opus-border) 50%, transparent);
+    align-items: center;
+  }
+
+  .mh-table-header-row {
+    background: var(--opus-surface);
+    font-weight: 600;
+    font-size: 12px;
+    color: var(--opus-text-secondary);
+  }
+
+  /* === LANG TOGGLE DEMO === */
+  .lang-toggle-demo {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    padding: 12px 16px;
+    background: var(--opus-surface);
+    border: 1px solid var(--opus-border);
+    border-radius: var(--opus-radius);
+  }
+
+  .lang-toggle-label {
+    font-size: 13px;
+    color: var(--opus-text-muted);
+    font-weight: 500;
+  }
+
+  .lang-toggle-current {
+    font-size: 13px;
+    padding: 4px 10px;
+    border: 1px solid var(--opus-border);
+    background: #fff;
+    border-radius: var(--opus-radius-sm);
+    color: var(--opus-text-secondary);
+    cursor: default;
+  }
+
+  .lang-toggle-arrow {
+    color: var(--opus-primary);
+    font-size: 16px;
+  }
+
+  .lang-toggle-note {
+    font-size: 12px;
+    color: var(--opus-text-muted);
+    font-style: italic;
+  }
+
+  /* === BREADCRUMB DEMO === */
+  .breadcrumb-demo {
+    margin-top: 8px;
+  }
+
+  .breadcrumb-bar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 14px;
+    background: var(--opus-surface);
+    border: 1px solid var(--opus-border);
+    border-radius: var(--opus-radius-sm);
+    font-size: 14px;
+  }
+
+  .breadcrumb-link {
+    color: var(--opus-primary);
+    text-decoration: none;
+  }
+
+  .breadcrumb-link:hover {
+    text-decoration: underline;
+  }
+
+  .breadcrumb-sep {
+    color: var(--opus-text-muted);
+  }
+
+  .breadcrumb-current {
+    color: var(--opus-text);
+    font-weight: 500;
+  }
+
+  /* === WIDTH RULES TABLE === */
+  .width-rules-table {
+    margin-top: 8px;
+  }
+
+  /* === TITLE COMPARISON === */
+  .title-comparison-demo {
+    margin-top: 8px;
+  }
+
+  .title-compare-row {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+
+  .title-compare-item {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    align-items: center;
+  }
+
+  .title-compare-label {
+    font-size: 12px;
+    color: var(--opus-text-muted);
+    font-weight: 500;
+  }
+
+  .title-compare-mock {
+    padding: 8px 16px;
+    border: 1px solid var(--opus-border);
+    border-radius: var(--opus-radius-sm);
+    background: #fff;
+  }
+
+  .title-compare-old {
+    border-color: var(--opus-danger);
+    border-style: dashed;
+  }
+
+  .title-compare-new {
+    border-color: var(--opus-success);
+    min-width: 200px;
+  }
+
+  .title-compare-arrow {
+    font-size: 20px;
+    color: var(--opus-primary);
+  }
+
+  .title-compare-size {
+    font-size: 12px;
+    color: var(--opus-text-muted);
   }
 </style>
