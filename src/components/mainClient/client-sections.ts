@@ -37,6 +37,16 @@ export const CONFIG_TABS: ClientSectionTab[] = [
 
 export const DESIGN_DEMO_TABS: ClientSectionTab[] = [
   {
+    href: '/client/design-system/meridian',
+    labelZh: 'Cursor Meridian',
+    labelEn: 'Cursor Meridian',
+  },
+  {
+    href: '/client/design-system/codex',
+    labelZh: 'Codex Atlas',
+    labelEn: 'Codex Atlas',
+  },
+  {
     href: '/client/design-system/grok',
     labelZh: 'Grok',
     labelEn: 'Grok',
@@ -47,6 +57,11 @@ export const DESIGN_DEMO_TABS: ClientSectionTab[] = [
     labelEn: 'Qwen',
   },
   {
+    href: '/client/design-system/claude',
+    labelZh: 'Claude ⭐',
+    labelEn: 'Claude ⭐',
+  },
+  {
     href: '/client/design-system/trinity',
     labelZh: 'Trinity',
     labelEn: 'Trinity',
@@ -55,5 +70,10 @@ export const DESIGN_DEMO_TABS: ClientSectionTab[] = [
     href: '/client/design-system/mimo',
     labelZh: 'Mimo',
     labelEn: 'Mimo',
+  },
+  {
+    href: '/client/design-system/opus',
+    labelZh: 'Opus ✦',
+    labelEn: 'Opus ✦',
   },
 ];
