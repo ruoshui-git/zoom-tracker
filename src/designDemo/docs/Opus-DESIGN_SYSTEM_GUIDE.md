@@ -1,7 +1,10 @@
 # Opus Design System Guide — "Calm Authority"
 **Author:** Claude Opus  
-**Version:** 1.0  
+**Version:** 1.1  
 **Created:** 2026-03-29  
+
+**CSS Variable Prefix:** `--haven-`  
+"Haven" — a safe harbor for the busy meeting operator. All design tokens use this prefix: `--haven-primary`, `--haven-bg`, `--haven-surface`, etc.
 
 ---
 
@@ -27,50 +30,50 @@ All values should use these tokens. **No hardcoded colors or sizes** in componen
 
 ```css
 /* === Colors === */
---opus-primary: #1e3a5f;          /* Primary buttons, links, focus rings, active states */
---opus-primary-hover: #274b78;     /* Primary hover */
---opus-primary-tint: #e8eef6;      /* Selected rows, active tab backgrounds, chip selected */
---opus-primary-wash: #f4f7fb;      /* Subtle hover backgrounds (table rows, ghost buttons) */
+--haven-primary: #1e3a5f;          /* Primary buttons, links, focus rings, active states */
+--haven-primary-hover: #274b78;     /* Primary hover */
+--haven-primary-tint: #e8eef6;      /* Selected rows, active tab backgrounds, chip selected */
+--haven-primary-wash: #f4f7fb;      /* Subtle hover backgrounds (table rows, ghost buttons) */
 
---opus-success: #15803d;           /* Present, add, success actions */
---opus-success-bg: #ecfdf5;        /* Success backgrounds */
---opus-success-border: #86efac;    /* Success borders */
---opus-warning: #b45309;           /* Late, warning, caution */
---opus-warning-bg: #fffbeb;
---opus-warning-border: #fcd34d;
---opus-danger: #b91c1c;            /* Delete, error, left early */
---opus-danger-bg: #fef2f2;
---opus-danger-border: #fca5a5;
---opus-info: #0369a1;              /* Info, returned */
---opus-info-bg: #ecfeff;
---opus-info-border: #67e8f9;
+--haven-success: #15803d;           /* Present, add, success actions */
+--haven-success-bg: #ecfdf5;        /* Success backgrounds */
+--haven-success-border: #86efac;    /* Success borders */
+--haven-warning: #b45309;           /* Late, warning, caution */
+--haven-warning-bg: #fffbeb;
+--haven-warning-border: #fcd34d;
+--haven-danger: #b91c1c;            /* Delete, error, left early */
+--haven-danger-bg: #fef2f2;
+--haven-danger-border: #fca5a5;
+--haven-info: #0369a1;              /* Info, returned */
+--haven-info-bg: #ecfeff;
+--haven-info-border: #67e8f9;
 
 /* === Neutrals (warm-tinted) === */
---opus-text: #1a1a2e;              /* Primary body text */
---opus-text-secondary: #3d3d56;    /* Secondary text, labels with weight */
---opus-text-muted: #6b7194;        /* Placeholders, metadata, captions */
---opus-border: #e2e4ec;            /* All borders, dividers */
---opus-surface: #f5f5f9;           /* Table headers, sidebar bg, disabled input bg */
---opus-bg: #ffffff;                /* Page background */
+--haven-text: #1a1a2e;              /* Primary body text */
+--haven-text-secondary: #3d3d56;    /* Secondary text, labels with weight */
+--haven-text-muted: #6b7194;        /* Placeholders, metadata, captions */
+--haven-border: #e2e4ec;            /* All borders, dividers */
+--haven-surface: #f5f5f9;           /* Table headers, sidebar bg, disabled input bg */
+--haven-bg: #ffffff;                /* Page background */
 
 /* === Radius === */
---opus-radius-sm: 6px;             /* Small elements (code snippets, tight badges) */
---opus-radius: 10px;               /* Buttons, inputs, cards, chips, toasts */
---opus-radius-lg: 14px;            /* Panels, dialogs, table wrappers */
---opus-radius-pill: 9999px;        /* Status badges, pill buttons, filter chips */
+--haven-radius-sm: 6px;             /* Small elements (code snippets, tight badges) */
+--haven-radius: 10px;               /* Buttons, inputs, cards, chips, toasts */
+--haven-radius-lg: 14px;            /* Panels, dialogs, table wrappers */
+--haven-radius-pill: 9999px;        /* Status badges, pill buttons, filter chips */
 
 /* === Shadows === */
---opus-shadow-sm: 0 1px 3px rgba(26, 26, 46, 0.06);     /* Table wrapper, info cards */
---opus-shadow-md: 0 4px 12px rgba(26, 26, 46, 0.08);     /* Toast, Export tray items */
---opus-shadow-lg: 0 12px 32px rgba(26, 26, 46, 0.12);    /* Dialogs, panels, overlays */
+--haven-shadow-sm: 0 1px 3px rgba(26, 26, 46, 0.06);     /* Table wrapper, info cards */
+--haven-shadow-md: 0 4px 12px rgba(26, 26, 46, 0.08);     /* Toast, Export tray items */
+--haven-shadow-lg: 0 12px 32px rgba(26, 26, 46, 0.12);    /* Dialogs, panels, overlays */
 
 /* === Typography === */
---opus-font-body: 18px;            /* Descriptions, instruction text */
---opus-font-body-sm: 16px;         /* Table cells, secondary text, form inputs */
---opus-font-caption: 13px;         /* Metadata labels, token names */
+--haven-font-body: 18px;            /* Descriptions, instruction text */
+--haven-font-body-sm: 16px;         /* Table cells, secondary text, form inputs */
+--haven-font-caption: 13px;         /* Metadata labels, token names */
 
 /* === Transition === */
---opus-transition: 0.15s ease;     /* All hover/focus transitions. No decorative ones. */
+--haven-transition: 0.15s ease;     /* All hover/focus transitions. No decorative ones. */
 ```
 
 ---
@@ -93,7 +96,7 @@ All values should use these tokens. **No hardcoded colors or sizes** in componen
 - Font-weight: 600
 - Text-transform: uppercase
 - Letter-spacing: 0.3px
-- Color: `--opus-text-secondary`
+- Color: `--haven-text-secondary`
 
 ---
 
@@ -103,14 +106,14 @@ All values should use these tokens. **No hardcoded colors or sizes** in componen
 
 | Variant | Background | Text | Border | Use Case |
 |---------|-----------|------|--------|----------|
-| **Primary** | `--opus-primary` | white | transparent | Main action per section (save, confirm, sync) |
-| **Secondary** | white | `--opus-text-secondary` | `--opus-border` | Cancel, back, neutral actions |
-| **Danger** | `--opus-danger` | white | transparent | Delete, destructive actions |
-| **Danger Outline** | white | `--opus-danger` | `--opus-danger` | Less emphasis destructive (e.g. in toolbar) |
-| **Success** | `--opus-success` | white | transparent | Add new items |
-| **Success Outline** | white | `--opus-success` | `--opus-success` | Export, positive secondary |
-| **Ghost** | transparent | `--opus-primary` | transparent | Tertiary actions (more options, links) |
-| **Icon** | `--opus-surface` | `--opus-text-secondary` | `--opus-border` | Close, menu, refresh. Always circular. |
+| **Primary** | `--haven-primary` | white | transparent | Main action per section (save, confirm, sync) |
+| **Secondary** | white | `--haven-text-secondary` | `--haven-border` | Cancel, back, neutral actions |
+| **Danger** | `--haven-danger` | white | transparent | Delete, destructive actions |
+| **Danger Outline** | white | `--haven-danger` | `--haven-danger` | Less emphasis destructive (e.g. in toolbar) |
+| **Success** | `--haven-success` | white | transparent | Add new items |
+| **Success Outline** | white | `--haven-success` | `--haven-success` | Export, positive secondary |
+| **Ghost** | transparent | `--haven-primary` | transparent | Tertiary actions (more options, links) |
+| **Icon** | `--haven-surface` | `--haven-text-secondary` | `--haven-border` | Close, menu, refresh. Always circular. |
 
 ### Sizes
 
@@ -124,7 +127,7 @@ All values should use these tokens. **No hardcoded colors or sizes** in componen
 - **Border-radius:** 10px for all buttons (except icon buttons which are circular).
 - **Border-width:** 1.5px for all outline/secondary buttons.
 - **Disabled state:** `opacity: 0.45`, `cursor: not-allowed`, `pointer-events: none`.
-- **Focus-visible:** `outline: 2px solid var(--opus-primary); outline-offset: 2px`.
+- **Focus-visible:** `outline: 2px solid var(--haven-primary); outline-offset: 2px`.
 - **One primary button rule:** Aim for at most one filled primary button per visible section.
 
 ---
@@ -132,36 +135,36 @@ All values should use these tokens. **No hardcoded colors or sizes** in componen
 ## Form Elements
 
 ### Inputs, Selects, Textareas
-- Font-size: `--opus-font-body-sm` (16px)
+- Font-size: `--haven-font-body-sm` (16px)
 - Padding: 10px 14px
-- Border: 1.5px solid `--opus-border`
-- Border-radius: `--opus-radius` (10px)
-- Focus: border `--opus-primary`, box-shadow `0 0 0 3px rgba(30, 58, 95, 0.12)`
-- Disabled: bg `--opus-surface`, color `--opus-text-muted`
+- Border: 1.5px solid `--haven-border`
+- Border-radius: `--haven-radius` (10px)
+- Focus: border `--haven-primary`, box-shadow `0 0 0 3px rgba(30, 58, 95, 0.12)`
+- Disabled: bg `--haven-surface`, color `--haven-text-muted`
 
 ### Labels
 - Font-size: 15px
 - Font-weight: 600
-- Color: `--opus-text-secondary`
+- Color: `--haven-text-secondary`
 
 ### Error State
-- Input border: `--opus-danger`
-- Input background: `--opus-danger-bg`
-- Error text: 14px, weight 500, color `--opus-danger`
+- Input border: `--haven-danger`
+- Input background: `--haven-danger-bg`
+- Error text: 14px, weight 500, color `--haven-danger`
 
 ### Error Summary Box
-- Background: `--opus-danger-bg`
-- Border: 1px solid `--opus-danger-border`
-- Radius: `--opus-radius` (10px)
+- Background: `--haven-danger-bg`
+- Border: 1px solid `--haven-danger-border`
+- Radius: `--haven-radius` (10px)
 - Padding: 16px 20px
 
 ### Checkboxes
 - Size: 20px × 20px
-- `accent-color: var(--opus-primary)`
+- `accent-color: var(--haven-primary)`
 - Label gap: 10px
 
 ### Boolean Display (in tables)
-- Use 12px circular dots: green for true (`--opus-success`), border-color for false (`--opus-border`).
+- Use 12px circular dots: green for true (`--haven-success`), border-color for false (`--haven-border`).
 
 ---
 
@@ -171,11 +174,11 @@ All badges use pill shape (`border-radius: 9999px`), 1px border, 14px font-size,
 
 | Status | Text Color | Background | Border |
 |--------|-----------|------------|--------|
-| Success/Present | `--opus-success` | `--opus-success-bg` | `--opus-success-border` |
-| Warning/Late | `--opus-warning` | `--opus-warning-bg` | `--opus-warning-border` |
-| Danger/Left Early | `--opus-danger` | `--opus-danger-bg` | `--opus-danger-border` |
-| Neutral/Missing | `--opus-text-secondary` | `--opus-surface` | `--opus-border` |
-| Info/Returned | `--opus-info` | `--opus-info-bg` | `--opus-info-border` |
+| Success/Present | `--haven-success` | `--haven-success-bg` | `--haven-success-border` |
+| Warning/Late | `--haven-warning` | `--haven-warning-bg` | `--haven-warning-border` |
+| Danger/Left Early | `--haven-danger` | `--haven-danger-bg` | `--haven-danger-border` |
+| Neutral/Missing | `--haven-text-secondary` | `--haven-surface` | `--haven-border` |
+| Info/Returned | `--haven-info` | `--haven-info-bg` | `--haven-info-border` |
 
 ---
 
@@ -185,30 +188,30 @@ Smaller than badges. Font: 13px weight 600, pill shape, no border.
 
 | Action | Color | Background |
 |--------|-------|------------|
-| Add | `--opus-success` | `--opus-success-bg` |
-| Update | `--opus-primary` | `--opus-primary-tint` |
-| Delete | `--opus-warning` | `--opus-warning-bg` |
-| Reject | `--opus-danger` | `--opus-danger-bg` |
-| Skip | `--opus-text-muted` | `--opus-surface` |
+| Add | `--haven-success` | `--haven-success-bg` |
+| Update | `--haven-primary` | `--haven-primary-tint` |
+| Delete | `--haven-warning` | `--haven-warning-bg` |
+| Reject | `--haven-danger` | `--haven-danger-bg` |
+| Skip | `--haven-text-muted` | `--haven-surface` |
 
 ---
 
 ## Filter Chips
 
 - Pill shape, 15px font, weight 500
-- Default: border `--opus-border`, bg white, color `--opus-text-secondary`
-- Hover: border `--opus-primary`, color `--opus-primary`
-- Active: bg `--opus-primary-tint`, border `--opus-primary`, color `--opus-primary`, weight 600
+- Default: border `--haven-border`, bg white, color `--haven-text-secondary`
+- Hover: border `--haven-primary`, color `--haven-primary`
+- Active: bg `--haven-primary-tint`, border `--haven-primary`, color `--haven-primary`, weight 600
 
 ---
 
 ## Tabs
 
 - Bottom-border navigation style (no background tabs).
-- Inactive: color `--opus-text-muted`, weight 500
-- Active: color `--opus-primary`, weight 600, 2px bottom border `--opus-primary`
-- Hover: color `--opus-text-secondary`
-- Font: `--opus-font-body-sm` (16px)
+- Inactive: color `--haven-text-muted`, weight 500
+- Active: color `--haven-primary`, weight 600, 2px bottom border `--haven-primary`
+- Hover: color `--haven-text-secondary`
+- Font: `--haven-font-body-sm` (16px)
 - Padding: 12px 24px
 
 ---
@@ -216,24 +219,24 @@ Smaller than badges. Font: 13px weight 600, pill shape, no border.
 ## Data Tables
 
 ### Wrapper
-- Border: 1px solid `--opus-border`
-- Border-radius: `--opus-radius-lg` (14px)
-- Shadow: `--opus-shadow-sm`
+- Border: 1px solid `--haven-border`
+- Border-radius: `--haven-radius-lg` (14px)
+- Shadow: `--haven-shadow-sm`
 - Overflow: hidden
 
 ### Header (`<thead>`)
-- Background: `--opus-surface`
+- Background: `--haven-surface`
 - Font: 14px, weight 600, uppercase, 0.3px letter-spacing
-- Color: `--opus-text-secondary`
+- Color: `--haven-text-secondary`
 
 ### Cells
 - Padding: 14px 16px
-- Border-bottom: 1px solid `--opus-border`
-- Font: `--opus-font-body-sm` (16px)
+- Border-bottom: 1px solid `--haven-border`
+- Font: `--haven-font-body-sm` (16px)
 
 ### Row States
-- Hover: `--opus-primary-wash` background
-- Selected: `--opus-primary-tint` background
+- Hover: `--haven-primary-wash` background
+- Selected: `--haven-primary-tint` background
 
 ### Toolbar
 - Flex row with search on left, action buttons on right
@@ -245,28 +248,28 @@ Smaller than badges. Font: 13px weight 600, pill shape, no border.
 
 ### Summary Cards
 - Padding: 20px
-- Radius: `--opus-radius-lg` (14px)
+- Radius: `--haven-radius-lg` (14px)
 - Grid: `repeat(auto-fit, minmax(150px, 1fr))`
 - Value: 36px, weight 700 (uses semantic color)
-- Label: 15px, weight 500, `--opus-text-secondary`
+- Label: 15px, weight 500, `--haven-text-secondary`
 
 ### Info Cards
 - Padding: 20px
-- Radius: `--opus-radius-lg` (14px)
-- Border: 1px solid `--opus-border`
-- Shadow: `--opus-shadow-sm`
-- Title: 14px uppercase, `--opus-text-muted`
+- Radius: `--haven-radius-lg` (14px)
+- Border: 1px solid `--haven-border`
+- Shadow: `--haven-shadow-sm`
+- Title: 14px uppercase, `--haven-text-muted`
 
 ---
 
 ## Toast Notifications
 
 - Border-left: 4px solid (semantic color)
-- Radius: `--opus-radius` (10px)
-- Shadow: `--opus-shadow-md`
+- Radius: `--haven-radius` (10px)
+- Shadow: `--haven-shadow-md`
 - Icon: 28px circle with white icon on semantic color background
 - Title: 16px weight bold
-- Message: 15px, `--opus-text-secondary`
+- Message: 15px, `--haven-text-secondary`
 
 ---
 
@@ -274,15 +277,15 @@ Smaller than badges. Font: 13px weight 600, pill shape, no border.
 
 - Background overlay: `rgba(0, 0, 0, 0.5)`
 - Card: max-width 420px, padding 28px
-- Radius: `--opus-radius-lg` (14px)
-- Shadow: `--opus-shadow-lg`
+- Radius: `--haven-radius-lg` (14px)
+- Shadow: `--haven-shadow-lg`
 - Action buttons right-aligned, 12px gap
 
 ---
 
 ## Slide-Over Panels
 
-- Header: bg `--opus-surface`, 16px 20px padding, bottom border
+- Header: bg `--haven-surface`, 16px 20px padding, bottom border
 - Title: 18px weight 600
 - Close: circular icon button (32px)
 - Body: 20px padding, 16px gap between fields
@@ -292,10 +295,10 @@ Smaller than badges. Font: 13px weight 600, pill shape, no border.
 
 ## Bulk Action Bar
 
-- Background: `--opus-primary-tint`
-- Border: 1px solid `--opus-primary`
-- Radius: `--opus-radius` (10px)
-- Selection count: 15px weight 600 `--opus-primary`
+- Background: `--haven-primary-tint`
+- Border: 1px solid `--haven-primary`
+- Radius: `--haven-radius` (10px)
+- Selection count: 15px weight 600 `--haven-primary`
 - Right side: action buttons
 
 ---
@@ -355,8 +358,8 @@ This means `App.svelte`'s container must use different width rules depending on 
 **Solution**: Compress to ≤100px total before the table.
 
 **Header bar** (replaces h1 title + sync/window buttons):
-- Single row, 28px height, background `--opus-surface`
-- Left: app name "考勤" (15px, 600 weight, `--opus-primary`)
+- Single row, 28px height, background `--haven-surface`
+- Left: app name "考勤" (15px, 600 weight, `--haven-primary`)
 - Center (optional): connection dot (6px) + "已连接" (11px muted)
 - Right: icon buttons (26×26px each): sync ⇅, expand ⤢, language 中/En
 - No dedicated title line. No separate button rows.
@@ -365,7 +368,7 @@ This means `App.svelte`'s container must use different width rules depending on 
 - Underline-style tabs (not pill/card tabs)
 - Height: ~32px (6px 12px padding, 13px font)
 - Horizontal scroll when tabs overflow, no wrapping
-- Active tab: `--opus-primary` text + 2px bottom border
+- Active tab: `--haven-primary` text + 2px bottom border
 
 **Summary strip** (replaces summary cards):
 - Single line of colored numbers: `24在场 · 3缺席 · 2迟到 · 1早退 · 30总计`
@@ -386,10 +389,10 @@ This means `App.svelte`'s container must use different width rules depending on 
 主页 › 花名册管理
 ```
 
-- Single row, ~28px, `--opus-surface` background
-- Home link is `--opus-primary` colored, clickable
-- Current page name is `--opus-text`, 500 weight
-- Separator: `›` in `--opus-text-muted`
+- Single row, ~28px, `--haven-surface` background
+- Home link is `--haven-primary` colored, clickable
+- Current page name is `--haven-text`, 500 weight
+- Separator: `›` in `--haven-text-muted`
 - Sub-pages render independently (no parent header overlay)
 
 ### App Title Treatment
@@ -407,7 +410,7 @@ This means `App.svelte`'s container must use different width rules depending on 
 - Show connection status as a colored dot (green/gray) + 11px text next to it
 - Window controls (expand/collapse, popout/dock): icon buttons in same toolbar row
 - Main client does not need window controls (Zoom SDK only applies to Meeting)
-- All buttons: 26×26px, no border, ghost style, hover shows `--opus-primary-tint`
+- All buttons: 26×26px, no border, ghost style, hover shows `--haven-primary-tint`
 
 ---
 
@@ -424,13 +427,13 @@ index.html (loads app.css)
 ```
 
 ### Rules:
-- **`app.css`** is the only global stylesheet. It loads for all three views. Place Opus design tokens (`--opus-*` custom properties) and universal resets here.
+- **`app.css`** is the only global stylesheet. It loads for all three views. Place Opus design tokens (`--haven-*` custom properties) and universal resets here.
 - **Install, Meeting, and Client styles are independent of each other.** They never render simultaneously, so their scoped styles cannot conflict at runtime. However, avoid class name collisions in `app.css` that assume a specific view context.
 - **Svelte scoped styles** (`<style>` blocks) are the primary mechanism. Use `app.css` only for:
-  - CSS custom property definitions (`:root { --opus-* }`)
+  - CSS custom property definitions (`:root { --haven-* }`)
   - Universal resets (box-sizing, font-family, body margin)
   - Shared utility classes if any (prefer scoped styles first)
-- **Do not duplicate token values** in component `<style>` blocks. Always reference `var(--opus-*)`.
+- **Do not duplicate token values** in component `<style>` blocks. Always reference `var(--haven-*)`.
 - **Meeting vs Client divergence** (padding, max-width, font scaling) is handled by scoped styles on their respective root components, not by `app.css` media queries.
 
 ### Install Page
@@ -438,7 +441,7 @@ The Install page is minimal (a centered install button + optional error message)
 
 - Apply Opus tokens so it looks consistent (same font, same button style)
 - Layout: centered vertically and horizontally, max-width 480px
-- Button: standard `--opus-primary` filled button
+- Button: standard `--haven-primary` filled button
 - Future consideration: may add a documentation link below the button
 - Does **not** need a header bar, tabs, or navigation
 
@@ -448,20 +451,20 @@ The Install page is minimal (a centered install button + optional error message)
 
 When converting a component to Opus, verify:
 
-- [ ] All colors reference `--opus-*` tokens (no hex literals)
-- [ ] Button radius is 10px (from `--opus-radius`)
+- [ ] All colors reference `--haven-*` tokens (no hex literals)
+- [ ] Button radius is 10px (from `--haven-radius`)
 - [ ] Input/select use 16px font, 10px 14px padding, 1.5px border
-- [ ] Focus ring is `0 0 0 3px rgba(30, 58, 95, 0.12)` plus `--opus-primary` border
-- [ ] Table wrapper has 14px radius, `--opus-shadow-sm`, hidden overflow
-- [ ] Table headers are 14px uppercase, `--opus-text-secondary`
+- [ ] Focus ring is `0 0 0 3px rgba(30, 58, 95, 0.12)` plus `--haven-primary` border
+- [ ] Table wrapper has 14px radius, `--haven-shadow-sm`, hidden overflow
+- [ ] Table headers are 14px uppercase, `--haven-text-secondary`
 - [ ] Status badges are pill-shaped with correct semantic coloring per table above
 - [ ] Body text is 18px or 16px (never smaller except captions at 13px)
 - [ ] No decorative animations (only 0.15s transitions on hover/focus) — **exception: SlideOverPanel**
 - [ ] Disabled buttons are `opacity: 0.45`
-- [ ] All borders use `--opus-border` (no arbitrary gray values)
-- [ ] Shadows use one of the three `--opus-shadow-*` tokens
+- [ ] All borders use `--haven-border` (no arbitrary gray values)
+- [ ] Shadows use one of the three `--haven-shadow-*` tokens
 - [ ] Boolean values in tables display as colored dots (not checkboxes)
-- [ ] Error states use `--opus-danger` border, `--opus-danger-bg` background
+- [ ] Error states use `--haven-danger` border, `--haven-danger-bg` background
 
 ---
 
@@ -505,11 +508,11 @@ In meeting sidebar, chips use reduced sizing:
 
 Filter inputs appear in a second `<tr>` inside `<thead>`, below the column headers.
 
-- Background: `--opus-bg` (white) to differentiate from `--opus-surface` header
-- Input: font 13px, padding 5px 8px, 1px border, `--opus-radius-sm` (6px)
-- Focus: `--opus-primary` border + `0 0 0 2px rgba(30, 58, 95, 0.12)` shadow
-- Placeholder: 12px, `--opus-text-muted`
-- Bottom border: 2px solid `--opus-border` to separate from data rows
+- Background: `--haven-bg` (white) to differentiate from `--haven-surface` header
+- Input: font 13px, padding 5px 8px, 1px border, `--haven-radius-sm` (6px)
+- Focus: `--haven-primary` border + `0 0 0 2px rgba(30, 58, 95, 0.12)` shadow
+- Placeholder: 12px, `--haven-text-muted`
+- Bottom border: 2px solid `--haven-border` to separate from data rows
 - Non-filterable columns get an empty `<th>` (no input)
 
 ---
@@ -520,8 +523,8 @@ Chips in the ChipFilter component are sortable via drag-and-drop.
 
 ### Visual indicators:
 - **Drag handle** `⋮⋮` always visible on the left of each chip
-- Handle color: `--opus-text-muted` at 50% opacity by default
-- On chip hover: handle goes full opacity with `--opus-primary` color
+- Handle color: `--haven-text-muted` at 50% opacity by default
+- On chip hover: handle goes full opacity with `--haven-primary` color
 - Handle cursor: `grab` (→ `grabbing` when dragging)
 - **Color dot** (8px circle) shows the semantic color of the status
 - **Count number** in lighter weight after the label
@@ -539,7 +542,7 @@ Multiple chip filter groups can be displayed as a vertically stacked collection.
 
 ### Group structure:
 Each group is a bordered container with:
-1. **Header bar** — background `--opus-surface`, contains:
+1. **Header bar** — background `--haven-surface`, contains:
    - `⋮⋮` drag handle (for reordering the group itself)
    - Group title (14px, weight 600)
    - Count badge (chip count in that group)
@@ -554,7 +557,7 @@ Each group is a bordered container with:
 | Compact (xs) | 12px | 3px 8px | 5px | Meeting AppBar (347–787px) |
 
 ### Group toggle states:
-- **On**: toggle pill has `--opus-primary-tint` bg, `--opus-primary` text/border. Chips fully interactive.
+- **On**: toggle pill has `--haven-primary-tint` bg, `--haven-primary` text/border. Chips fully interactive.
 - **Off (Bypass)**: toggle pill is gray. Group at 60% opacity, chips grayed out, no drag handles.
 
 ### Reset behavior:
@@ -568,7 +571,7 @@ For compact, space-constrained tables, column widths should be resizable without
 
 ### Visual design:
 - **Default**: No visible indicator. `<th>` elements appear as normal.
-- **On hover** (right edge of `<th>`): A 2px vertical line appears in `--opus-primary` color.
+- **On hover** (right edge of `<th>`): A 2px vertical line appears in `--haven-primary` color.
 - The hover zone is a 4px-wide invisible strip at the right border of each `<th>`.
 - Cursor changes to `col-resize` on hover.
 
@@ -586,7 +589,7 @@ th.th-resizable .resize-handle {
   transition: background 0.15s ease;
 }
 th.th-resizable .resize-handle:hover {
-  background: var(--opus-primary);
+  background: var(--haven-primary);
 }
 ```
 
@@ -607,7 +610,7 @@ When multiple filter groups (Status, Groups, Expected) compete for vertical spac
 3. Both tiers coexist without conflict: section collapse takes priority.
 
 ### Section bar:
-- Background: `--opus-surface`
+- Background: `--haven-surface`
 - Contains: toggle icon + label, optional summary text (muted, 13px), action buttons: "全部清除 (Clear all)" + "全部展开 (Expand all)" + "全部折叠 (Collapse all)" — all ghost xs buttons
 - "Clear all" resets the name search input AND deselects/resets all chip filters
 - Single row, `10px 14px` padding
@@ -616,14 +619,14 @@ When multiple filter groups (Status, Groups, Expected) compete for vertical spac
 - Sits **between the section bar and chip groups** — not inside any group
 - Collapses with the section (inside the `{#if filterSectionOpen}` block)
 - Contains: "搜索" label (13px, 500 weight) + text input + inline `✕` clear button
-- Input: 14px, `--opus-radius-sm` border radius, `--opus-border` border, focus ring `--opus-primary`
+- Input: 14px, `--haven-radius-sm` border radius, `--haven-border` border, focus ring `--haven-primary`
 - Clear button: appears only when input has text, positioned absolute inside input
 - Compact mode: no label, just input with shorter placeholder, 13px font, tighter padding
 
 ### Group header:
 - Full-width clickable row, `8px 14px` padding
-- Contains: `▶/▼` icon, group name (600 weight), count badge (`--opus-primary-tint` bg), active indicator (green dot, right-aligned)
-- Hover: `--opus-primary-tint` background
+- Contains: `▶/▼` icon, group name (600 weight), count badge (`--haven-primary-tint` bg), active indicator (green dot, right-aligned)
+- Hover: `--haven-primary-tint` background
 - Bypassed groups: entire group at 55% opacity, italic "已停用" label instead of green dot
 
 ### Group body:
@@ -653,8 +656,8 @@ The current floating button approach has critical issues: it blocks SlideOverPan
 
 **Entry point — Header toolbar icon:**
 - Small `32×32px` icon button in the app header, not floating
-- Shows `↓` arrow icon in `--opus-primary` when active, `--opus-text-muted` when idle
-- Activity badge: `--opus-danger` background, white text, 16px circle, positioned top-right
+- Shows `↓` arrow icon in `--haven-primary` when active, `--haven-text-muted` when idle
+- Activity badge: `--haven-danger` background, white text, 16px circle, positioned top-right
 - Badge only visible when there are active items
 
 **Bottom notification bar:**
@@ -662,29 +665,29 @@ The current floating button approach has critical issues: it blocks SlideOverPan
 - Auto-appears when downloads are active
 - Manually dismissible via `✕` button
 - Height: 40px collapsed, expands upward (push content, not overlay)
-- Background: `--opus-surface`, 1px top border
+- Background: `--haven-surface`, 1px top border
 
 **Collapsed bar contains:**
-- `↓` icon in circle (24px, `--opus-primary` bg, white text)
+- `↓` icon in circle (24px, `--haven-primary` bg, white text)
 - Status summary text (14px): "2 个文件准备中 · 1 个已完成"
-- Spinner (when uploading): 14px ring, `--opus-primary` top border
+- Spinner (when uploading): 14px ring, `--haven-primary` top border
 - Expand `▲/▼` button + close `✕` button
 
 **Expanded tray — file items:**
 Each item is a single row with:
 - **Status icon** (28px circle):
-  - Uploading: spinner ring on `--opus-primary-tint` bg
-  - Ready: `↓` on `--opus-primary` bg, white
+  - Uploading: spinner ring on `--haven-primary-tint` bg
+  - Ready: `↓` on `--haven-primary` bg, white
   - Completed: `✓` on `#dcfce7` bg, green
   - Failed: `!` on `#fee2e2` bg, red
 - **Info column**: filename (14px, 500 weight, truncated) + status text (12px muted)
-  - Ready status: `--opus-primary` color, "可下载 — 点击开始"
-  - Completed status: `--opus-success` color, "已下载 · 请到浏览器查看"
-  - Failed status: `--opus-danger` color, error message
+  - Ready status: `--haven-primary` color, "可下载 — 点击开始"
+  - Completed status: `--haven-success` color, "已下载 · 请到浏览器查看"
+  - Failed status: `--haven-danger` color, error message
 - **Action buttons**: ghost xs buttons (Download, Copy, Retry, Remove)
 
 **Tray footer:**
-- Background: `--opus-surface`
+- Background: `--haven-surface`
 - Item count (13px muted, left) + clear actions (right)
 
 ### Why this solves the problems:
@@ -698,12 +701,12 @@ Each item is a single row with:
 ## Tooltips
 
 ### Styling
-- Background: `#1a1a2e` (matches `--opus-text`)
+- Background: `#1a1a2e` (matches `--haven-text`)
 - Color: `#ffffff`
 - Font-size: 13px
 - Padding: 6px 10px
 - Border-radius: 6px
-- Shadow: `--opus-shadow-sm`
+- Shadow: `--haven-shadow-sm`
 - Arrow: 8px rotated square in same background color
 
 ### Behavior
@@ -752,15 +755,15 @@ The token system is dark-mode ready. Implementation approach:
 
 | Token | Light | Dark |
 |-------|-------|------|
-| `--opus-bg` | #ffffff | #1a1a2e |
-| `--opus-surface` | #f5f5f9 | #252540 |
-| `--opus-text` | #1a1a2e | #e2e4ec |
-| `--opus-text-secondary` | #3d3d56 | #b0b3c8 |
-| `--opus-text-muted` | #6b7194 | #8688a3 |
-| `--opus-border` | #e2e4ec | #3d3d56 |
-| `--opus-primary` | #1e3a5f | #5b8cc9 |
-| `--opus-primary-hover` | #274b78 | #7aa3d8 |
-| `--opus-primary-tint` | #e8eef6 | #2a3550 |
-| `--opus-primary-wash` | #f4f7fb | #222240 |
+| `--haven-bg` | #ffffff | #1a1a2e |
+| `--haven-surface` | #f5f5f9 | #252540 |
+| `--haven-text` | #1a1a2e | #e2e4ec |
+| `--haven-text-secondary` | #3d3d56 | #b0b3c8 |
+| `--haven-text-muted` | #6b7194 | #8688a3 |
+| `--haven-border` | #e2e4ec | #3d3d56 |
+| `--haven-primary` | #1e3a5f | #5b8cc9 |
+| `--haven-primary-hover` | #274b78 | #7aa3d8 |
+| `--haven-primary-tint` | #e8eef6 | #2a3550 |
+| `--haven-primary-wash` | #f4f7fb | #222240 |
 
 Semantic colors (success, warning, danger, info) remain unchanged — they're already chosen for good contrast on both light and dark backgrounds.

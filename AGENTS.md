@@ -568,6 +568,20 @@ This repo has a Dexie-centered live dashboard + archive workflow for Chinese-spe
 - Main delete/reimport/restore decisions must flow through `sessionPolicies`
 
 **Reusable Components:**
+
+> **⚠️ STYLE GUIDE — MANDATORY FOR ALL UI CHANGES**
+>
+> All UI work MUST conform to the **Opus "Calm Authority" Design System**.
+> - **Design guide:** [`src/designDemo/docs/Opus-DESIGN_SYSTEM_GUIDE.md`](src/designDemo/docs/Opus-DESIGN_SYSTEM_GUIDE.md) — authoritative reference for colors, typography, spacing, layout rules, component specs
+> - **Live demo:** [`src/designDemo/pages/OpusDesignDemo.svelte`](src/designDemo/pages/OpusDesignDemo.svelte) — interactive reference implementation
+> - **CSS variable prefix:** `--haven-` (e.g., `--haven-primary`, `--haven-bg`, `--haven-surface`)
+> - **Token definitions go in `src/app.css`** under `:root { }` — this is the only global stylesheet
+> - **No hardcoded hex colors** in component `<style>` blocks — always use `var(--haven-*)` tokens
+> - **Svelte scoped CSS** — styles in `.svelte` files do not cascade to children. Each component must reference tokens independently.
+> - **Key constraints:** 18px body text, 10px button radius, no decorative animations (only 0.15s hover/focus transitions + SlideOverPanel slide), disabled buttons at `opacity: 0.45`
+> - **Meeting viewport:** 347–787px (Zoom AppBar sidebar). Design for 100% width, 8px side padding, ultra-compact header ≤100px vertical.
+> - **Main Client:** 90vw / max-width 1080px, centered. Breadcrumb navigation.
+
 - **DataTable** (`src/components/common/DataTable.svelte`): Reusable table with bulk selection, multi-column filtering, clickable rows, height-limited scrolling, built-in "+" Add button, and auto-checkbox display for booleans. Features integrated header snippet support, bulk action bar with custom actions, import button integration, filter toolbar with separator, and selection count badge. Use for all data tables.
 - **ChipFilter** (`src/components/common/ChipFilter.svelte`): Draggable chip-based filter component with dnd-kit integration. Features expandable/collapsible sections, Active/Bypass toggle, custom cursor-following tooltip with debounce, and bilingual support. Used for status and group filtering in LiveSessionDashboard.
 - **Toast** (`src/components/common/Toast.svelte` + `src/stores/toast.ts`): Global notification system. Use `toast.success()`, `toast.error()`, `toast.info()`, `toast.warning()` for all user feedback. Auto-dismisses after 5s, pauses on hover, shows progress bar.
