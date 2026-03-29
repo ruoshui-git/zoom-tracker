@@ -104,15 +104,15 @@
 <style>
   .table-tooltip {
     position: fixed;
-    z-index: 99999;
-    padding: 0.4rem 0.6rem;
-    background: #1f2937;
+    z-index: 9999;
+    padding: 6px 10px;
+    background: var(--haven-text);
     color: #ffffff;
-    font-size: 0.85rem;
-    border-radius: 6px;
+    font-size: 13px;
+    border-radius: var(--haven-radius-sm);
     pointer-events: none;
     white-space: nowrap;
-    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+    box-shadow: var(--haven-shadow-sm);
     max-width: 400px;
     overflow: hidden;
     text-overflow: ellipsis;

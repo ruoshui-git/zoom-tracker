@@ -7,7 +7,7 @@
     SessionEvent,
     ZoomParticipantRecord,
   } from '../../lib/models';
-  import { pickText, uiLanguage } from '../../lib/i18n';
+  import { pickText, uiLanguage, toggleUiLanguage } from '../../lib/i18n';
   import {
     activeSessionQuery,
     appendRaiseHandEntry,
@@ -28,6 +28,13 @@
   } from '../../lib/dexie-sync';
   import { userRole } from '../../stores/zoom';
   import { toast } from '../../stores/toast';
+  import {
+    effectiveConnection,
+    isAppExpanded,
+    syncStatus,
+    isSyncing,
+    appActions,
+  } from '../../stores/app-state';
   import InsufficientPrivilege from './InsufficientPrivilege.svelte';
   import Loading from './Loading.svelte';
   import MeetingTabsRouter from './MeetingTabsRouter.svelte';
@@ -97,6 +104,20 @@
   const activeSession = activeSessionQuery;
   const meetingProfiles = meetingProfilesQuery;
   const rosterPeople = rosterPeopleQuery;
+
+  // Summary data derived from active session for the compact header strip
+  let headerSummary = $derived.by(() => {
+    const rows = $activeSession?.derivedRows ?? [];
+    return {
+      total: rows.length,
+      present: rows.filter((r) =>
+        ['present', 'late'].includes(r.currentStatus)
+      ).length,
+      missing: rows.filter((r) => r.currentStatus === 'missing').length,
+      late: rows.filter((r) => r.currentStatus === 'late').length,
+      leftEarly: rows.filter((r) => r.currentStatus === 'leftEarly').length,
+    };
+  });
 
   function t(zh: string, en: string) {
     return pickText($uiLanguage, zh, en);
@@ -766,22 +787,79 @@
 <div class="meeting-shell">
   {#if $userRole === 'host' || $userRole === 'coHost'}
     {#if initDone}
+      <!-- Ultra-compact header bar (28px) -->
+      <div class="mh-bar">
+        <span class="mh-app-name">{t('考勤', 'Attend')}</span>
+        <div class="mh-bar-center">
+          <span
+            class="mh-connection-dot"
+            class:mh-connected={$effectiveConnection}
+          ></span>
+          <span class="mh-connection-text">
+            {$effectiveConnection
+              ? t('已连接', 'Connected')
+              : t('未连接', 'Disconnected')}
+          </span>
+        </div>
+        <div class="mh-bar-right">
+          {#if $effectiveConnection}
+            <button
+              class="mh-icon-btn"
+              title={$syncStatus.state === 'sending'
+                ? t('同步中…', 'Syncing…')
+                : t('同步数据', 'Sync Data')}
+              onclick={() => $appActions.triggerSync?.()}
+              disabled={$isSyncing}
+            >⇅</button>
+          {/if}
+          <button
+            class="mh-icon-btn"
+            title={$isAppExpanded
+              ? t('折叠窗口', 'Collapse')
+              : t('展开窗口', 'Expand')}
+            onclick={() => $appActions.toggleAppExpand?.()}
+          >{$isAppExpanded ? '⇲' : '⤢'}</button>
+          <button
+            class="mh-icon-btn mh-lang-btn"
+            title={t('切换语言', 'Language')}
+            onclick={toggleUiLanguage}
+          >{$uiLanguage === 'en' ? '中文' : 'EN'}</button>
+        </div>
+      </div>
+
+      <!-- Underline tab navigation (32px) -->
       <nav
-        class="meeting-tab-nav"
+        class="mh-tabs"
         aria-label={t('会议标签导航', 'Meeting tab navigation')}
       >
         {#each meetingTabs as tab}
-          <a href={tab.href} class="meeting-tab-link" use:link use:active>
+          <a href={tab.href} class="mh-tab" use:link use:active={{ className: 'mh-tab-active' }}>
             {t(tab.zh, tab.en)}
           </a>
         {/each}
       </nav>
 
-      <div class="meeting-router-shell">
+      <!-- Summary strip (22px) -->
+      {#if headerSummary.total > 0}
+        <div class="mh-summary-strip">
+          <span class="mh-stat"><span class="mh-stat-num mh-stat-present">{headerSummary.present}</span><span class="mh-stat-label">{t('在场', 'Here')}</span></span>
+          <span class="mh-stat-divider">·</span>
+          <span class="mh-stat"><span class="mh-stat-num mh-stat-missing">{headerSummary.missing}</span><span class="mh-stat-label">{t('缺席', 'Miss')}</span></span>
+          <span class="mh-stat-divider">·</span>
+          <span class="mh-stat"><span class="mh-stat-num mh-stat-late">{headerSummary.late}</span><span class="mh-stat-label">{t('迟到', 'Late')}</span></span>
+          <span class="mh-stat-divider">·</span>
+          <span class="mh-stat"><span class="mh-stat-num mh-stat-danger">{headerSummary.leftEarly}</span><span class="mh-stat-label">{t('早退', 'Left')}</span></span>
+          <span class="mh-stat-divider">·</span>
+          <span class="mh-stat"><span class="mh-stat-num mh-stat-total">{headerSummary.total}</span><span class="mh-stat-label">{t('总计', 'Total')}</span></span>
+        </div>
+      {/if}
+
+      <!-- Tab content area — takes remaining viewport -->
+      <div class="meeting-content-area">
         <MeetingTabsRouter />
       </div>
     {:else}
-      <p>{t('正在初始化会议数据…', 'Initializing meeting data...')}</p>
+      <p class="mh-loading">{t('正在初始化会议数据…', 'Initializing meeting data...')}</p>
     {/if}
   {:else if $userRole === ''}
     <Loading />
@@ -791,7 +869,7 @@
 </div>
 
 <!-- Recording Controls - only show in development or when explicitly enabled -->
-{#if import.meta.env.DEV || import.meta.env.VITE_ENABLE_RECORDING === 'true'}
+<!-- {#if import.meta.env.DEV || import.meta.env.VITE_ENABLE_RECORDING === 'true'}
   <div class="recording-controls-container">
     <RecordingControls
       {isRecording}
@@ -801,68 +879,198 @@
       onStopRecording={stopRecording}
     />
   </div>
-{/if}
+{/if} -->
 
 <style>
   .meeting-shell {
     width: 100%;
     box-sizing: border-box;
-    min-width: 20rem;
+    min-width: 0;
     display: flex;
     flex-direction: column;
-    align-items: stretch;
+    height: 100vh;
+    overflow: hidden;
   }
 
-  .meeting-tab-nav {
+  /* === Header bar — 28px === */
+  .mh-bar {
     display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-    padding: 0.75rem 1rem;
-    background: linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%);
-    border: 1px solid #c7d2fe;
-    border-radius: 12px;
-    box-shadow:
-      0 1px 3px rgba(0, 0, 0, 0.08),
-      inset 0 1px 0 rgba(255, 255, 255, 0.6);
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 8px;
+    background: var(--haven-surface);
+    border-bottom: 1px solid var(--haven-border);
+    min-height: 28px;
+    flex-shrink: 0;
   }
 
-  .meeting-tab-link {
-    padding: 0.65rem 1rem;
-    border: 1px solid #c7d2fe;
-    border-radius: 8px;
-    background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
-    color: #1f2937;
-    text-decoration: none;
-    font-weight: 500;
-    font-size: 0.9rem;
-    transition: all 0.15s ease;
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+  .mh-app-name {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--haven-primary);
+    letter-spacing: 0.02em;
   }
 
-  .meeting-tab-link:hover {
-    border-color: #0b5cab;
-    color: #0b5cab;
-    background: linear-gradient(180deg, #f0f7ff 0%, #e8f2ff 100%);
-    box-shadow: 0 2px 4px rgba(11, 92, 171, 0.12);
-    transform: translateY(-1px);
-  }
-
-  .meeting-tab-link:global(.active) {
-    background: linear-gradient(180deg, #0b5cab 0%, #094a8a 100%);
-    color: #ffffff;
-    border-color: #094a8a;
-    box-shadow: 0 2px 4px rgba(11, 92, 171, 0.25);
-  }
-
-  .meeting-router-shell {
-    width: 100%;
-    min-width: 0;
-  }
-  /*
-  .recording-controls-container {
-    margin: 0.5rem 0;
+  .mh-bar-center {
     display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .mh-connection-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--haven-text-muted);
+    flex-shrink: 0;
+  }
+
+  .mh-connection-dot.mh-connected {
+    background: var(--haven-success);
+  }
+
+  .mh-connection-text {
+    font-size: 11px;
+    color: var(--haven-text-muted);
+  }
+
+  .mh-bar-right {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+  }
+
+  .mh-icon-btn {
+    display: inline-flex;
+    align-items: center;
     justify-content: center;
+    width: 26px;
+    height: 26px;
+    border: none;
+    background: none;
+    color: var(--haven-text-secondary);
+    font-size: 13px;
+    cursor: pointer;
+    border-radius: 5px;
+    padding: 0;
+    transition: background var(--haven-transition);
   }
-    */
+
+  .mh-icon-btn:hover {
+    background: var(--haven-primary-tint);
+    color: var(--haven-primary);
+  }
+
+  .mh-icon-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+    pointer-events: none;
+  }
+
+  .mh-lang-btn {
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+  }
+
+  /* === Tab navigation — 32px, underline style === */
+  .mh-tabs {
+    display: flex;
+    overflow-x: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--haven-border) transparent;
+    background: var(--haven-bg);
+    border-bottom: 1px solid var(--haven-border);
+    flex-shrink: 0;
+    min-height: 32px;
+  }
+
+  .mh-tabs::-webkit-scrollbar {
+    height: 3px;
+  }
+
+  .mh-tabs::-webkit-scrollbar-thumb {
+    background: var(--haven-border);
+    border-radius: 2px;
+  }
+
+  .mh-tab {
+    flex-shrink: 0;
+    padding: 6px 12px;
+    font-size: 13px;
+    font-weight: 500;
+    border: none;
+    background: none;
+    color: var(--haven-text-muted);
+    cursor: pointer;
+    white-space: nowrap;
+    text-decoration: none;
+    border-bottom: 2px solid transparent;
+    transition: color var(--haven-transition), border-color var(--haven-transition);
+  }
+
+  .mh-tab:hover {
+    color: var(--haven-text);
+  }
+
+  .mh-tab:global(.mh-tab-active) {
+    color: var(--haven-primary);
+    border-bottom-color: var(--haven-primary);
+    font-weight: 600;
+  }
+
+  /* === Summary strip — 22px === */
+  .mh-summary-strip {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 4px 10px;
+    background: var(--haven-bg);
+    border-bottom: 1px solid color-mix(in srgb, var(--haven-border) 60%, transparent);
+    font-size: 13px;
+    flex-shrink: 0;
+  }
+
+  .mh-stat {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 2px;
+  }
+
+  .mh-stat-num {
+    font-weight: 700;
+    font-size: 15px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .mh-stat-label {
+    font-size: 11px;
+    color: var(--haven-text-muted);
+  }
+
+  .mh-stat-divider {
+    color: var(--haven-border);
+    font-size: 14px;
+  }
+
+  .mh-stat-present { color: var(--haven-success); }
+  .mh-stat-missing { color: var(--haven-text-muted); }
+  .mh-stat-late { color: var(--haven-warning); }
+  .mh-stat-danger { color: var(--haven-danger); }
+  .mh-stat-total { color: var(--haven-text); }
+
+  /* === Content area — fills remaining viewport === */
+  .meeting-content-area {
+    flex: 1;
+    overflow-y: auto;
+    min-height: 0;
+  }
+
+  .mh-loading {
+    padding: 20px 8px;
+    color: var(--haven-text-muted);
+    font-size: var(--haven-font-body-sm);
+    text-align: center;
+  }
 </style>

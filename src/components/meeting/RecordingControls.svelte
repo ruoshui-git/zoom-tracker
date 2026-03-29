@@ -80,16 +80,16 @@
     align-items: center;
     gap: 0.5rem;
     padding: 0.5rem;
-    background: #f8f9fa;
-    border-radius: 6px;
-    border: 1px solid #e9ecef;
+    background: var(--haven-surface);
+    border-radius: var(--haven-radius);
+    border: 1px solid var(--haven-border);
   }
 
   .recording-indicator {
     display: flex;
     align-items: center;
     gap: 0.5rem;
-    color: #dc3545;
+    color: var(--haven-danger);
     font-weight: 500;
     font-size: 0.9rem;
   }
@@ -97,7 +97,7 @@
   .recording-dot {
     width: 8px;
     height: 8px;
-    background: #dc3545;
+    background: var(--haven-danger);
     border-radius: 50%;
     animation: pulse 1s infinite;
   }
@@ -112,51 +112,49 @@
   }
 
   .events-count {
-    color: #6c757d;
+    color: var(--haven-text-muted);
     font-size: 0.8rem;
   }
 
   button {
     padding: 0.375rem 0.75rem;
-    border: 1px solid transparent;
-    border-radius: 4px;
+    border: 1px solid var(--haven-border);
+    border-radius: var(--haven-radius);
     font-size: 0.875rem;
     font-weight: 500;
     cursor: pointer;
-    transition: all 0.15s ease;
+    transition: all var(--haven-transition);
     display: flex;
     align-items: center;
     gap: 0.25rem;
+    background: var(--haven-surface);
+    color: var(--haven-text);
   }
 
   .start-button {
-    background: #28a745;
-    color: white;
-    border-color: #28a745;
+    background: var(--haven-success);
+    color: var(--haven-bg);
+    border-color: var(--haven-success);
   }
 
   .start-button:hover {
-    background: #218838;
-    border-color: #1e7e34;
+    background: var(--haven-success-hover);
+    border-color: var(--haven-success-hover);
   }
 
   .stop-button {
-    background: #dc3545;
-    color: white;
-    border-color: #dc3545;
+    background: var(--haven-danger);
+    color: var(--haven-bg);
+    border-color: var(--haven-danger);
   }
 
   .stop-button:hover {
-    background: #c82333;
-    border-color: #bd2130;
-  }
-
-  button:active {
-    transform: translateY(1px);
+    background: var(--haven-danger-hover);
+    border-color: var(--haven-danger-hover);
   }
 
   button:disabled {
-    opacity: 0.6;
+    opacity: 0.45;
     cursor: not-allowed;
   }
 </style>

@@ -34,6 +34,8 @@ export interface FailedExportAttempt {
 }
 
 const exportArtifactsStore = writable<ExportArtifactRecord[]>([]);
+export const exportTrayExpanded = writable(false);
+export const exportTrayDismissed = writable(false);
 
 export const exportArtifacts = derived(exportArtifactsStore, (items) => items);
 export const pendingExportFiles = derived(exportArtifactsStore, (items) =>
@@ -43,6 +45,36 @@ export const completedExportFiles = derived(exportArtifactsStore, (items) =>
   items.filter((item) => item.status === 'opened')
 );
 export const failedExportAttempts = writable<FailedExportAttempt[]>([]);
+export const exportTrayAttentionCount = derived(
+  [pendingExportFiles, failedExportAttempts],
+  ([pendingItems, failedItems]) => pendingItems.length + failedItems.length
+);
+export const exportTrayItemCount = derived(
+  [pendingExportFiles, completedExportFiles, failedExportAttempts],
+  ([pendingItems, completedItems, failedItems]) =>
+    pendingItems.length + completedItems.length + failedItems.length
+);
+export const exportTrayVisible = derived(
+  [exportTrayItemCount, exportTrayAttentionCount, exportTrayDismissed],
+  ([itemCount, attentionCount, dismissed]) =>
+    itemCount > 0 && (attentionCount > 0 || !dismissed)
+);
+
+export function showExportTray(options: { expanded?: boolean } = {}) {
+  exportTrayDismissed.set(false);
+  if (options.expanded !== undefined) {
+    exportTrayExpanded.set(options.expanded);
+  }
+}
+
+export function collapseExportTray() {
+  exportTrayExpanded.set(false);
+}
+
+export function dismissExportTray() {
+  exportTrayExpanded.set(false);
+  exportTrayDismissed.set(true);
+}
 
 export function queueExportArtifact(args: {
   filename: string;
@@ -59,6 +91,7 @@ export function queueExportArtifact(args: {
   };
 
   exportArtifactsStore.update((items) => [item, ...items]);
+  showExportTray({ expanded: true });
   return item;
 }
 
@@ -123,6 +156,7 @@ export function registerFailedExportAttempt(
   };
 
   failedExportAttempts.update((items) => [item, ...items]);
+  showExportTray({ expanded: true });
   return item;
 }
 

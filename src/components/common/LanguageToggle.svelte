@@ -23,18 +23,18 @@
     justify-content: center;
     min-height: 2.5rem;
     padding: 0.5rem 1rem;
-    border-radius: 999px;
-    border: 1px solid #cbd5e1;
-    background: #ffffff;
-    color: #1f2937;
+    border-radius: var(--haven-radius-pill);
+    border: 1px solid var(--haven-border);
+    background: var(--haven-bg);
+    color: var(--haven-text);
     font-weight: 500;
     cursor: pointer;
-    transition: all 0.2s ease;
+    transition: all var(--haven-transition);
   }
 
   .language-toggle:hover {
-    background: #f8fafc;
-    border-color: #94a3b8;
+    background: var(--haven-surface);
+    border-color: var(--haven-text-muted);
   }
 
   .toggle-label {

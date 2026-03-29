@@ -15,12 +15,15 @@
 
   /* Semantic */
   --haven-success: #15803d;
+  --haven-success-hover: #166534;
   --haven-success-bg: #ecfdf5;
   --haven-success-border: #86efac;
   --haven-warning: #b45309;
+  --haven-warning-hover: #92400e;
   --haven-warning-bg: #fffbeb;
   --haven-warning-border: #fcd34d;
   --haven-danger: #b91c1c;
+  --haven-danger-hover: #991b1b;
   --haven-danger-bg: #fef2f2;
   --haven-danger-border: #fca5a5;
   --haven-info: #0369a1;

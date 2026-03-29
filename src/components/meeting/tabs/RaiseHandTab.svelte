@@ -73,10 +73,10 @@
   .panel-shell {
     margin-top: 1rem;
     padding: 1rem;
-    border: 1px solid #d1d9e6;
-    border-radius: 18px;
-    background: #fffdf7;
-    color: #1f2937;
+    border: 1px solid var(--haven-border);
+    border-radius: var(--haven-radius-lg);
+    background: var(--haven-bg);
+    color: var(--haven-text);
   }
 
   .panel-header {
@@ -91,9 +91,9 @@
   .empty-state {
     margin-top: 1rem;
     padding: 1rem;
-    border-radius: 12px;
-    border: 1px dashed #d6dfeb;
-    background: #ffffff;
-    color: #475467;
+    border-radius: var(--haven-radius-lg);
+    border: 1px dashed var(--haven-border);
+    background: var(--haven-bg);
+    color: var(--haven-text-secondary);
   }
 </style>

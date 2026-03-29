@@ -10,6 +10,9 @@
 
 <style>
     .loading {
-        color: orange;
+        color: var(--haven-warning);
+        font-size: 1rem;
+        text-align: center;
+        padding: 2rem;
     }
 </style>

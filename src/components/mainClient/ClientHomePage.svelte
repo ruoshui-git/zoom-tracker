@@ -18,12 +18,6 @@
   const aliasMappings = aliasMappingsQuery;
   const reviewItems = aliasMutationReviewItemsQuery;
 
-  let sessionsNeedingExport = $derived(
-    ($sessionRecords ?? []).filter(
-      (session) => !session.isActive && session.endedAt && session.needsExport
-    )
-  );
-
   let pendingReviewCount = $derived(
     ($reviewItems ?? []).filter((item) => item.status === 'pending_review')
       .length
@@ -43,13 +37,15 @@
 
 <section class="home-page">
   <header class="home-header">
-    <h2>{t('主页', 'Home')}</h2>
-    <p>
-      {t(
-        '会议记录、考勤配置和其他设置。',
-        'Meeting records, attendance configuration, and settings.'
-      )}
-    </p>
+    <div class="home-header-copy">
+      <h2>{t('主页', 'Home')}</h2>
+      <p>
+        {t(
+          '会议记录、考勤配置和其他设置。',
+          'Meeting records, attendance configuration, and settings.'
+        )}
+      </p>
+    </div>
   </header>
 
   <div class="home-grid">
@@ -69,6 +65,7 @@
           {t('总记录数', 'Total records')}: {$sessionRecords?.length ?? 0}
         </span>
       </div>
+      <span class="card-link-indicator">{t('打开', 'Open')} →</span>
     </a>
 
     <a href="/client/config/roster" class="home-card" use:link>
@@ -90,6 +87,7 @@
         >
         <span>{t('名称匹配', 'Matching')}: {$aliasMappings?.length ?? 0}</span>
       </div>
+      <span class="card-link-indicator">{t('打开', 'Open')} →</span>
     </a>
     <a href="/client/settings" class="home-card" use:link>
       <div class="card-topline">
@@ -102,6 +100,7 @@
           'Export or restore full app backups and more settings.'
         )}
       </p>
+      <span class="card-link-indicator">{t('打开', 'Open')} →</span>
     </a>
   </div>
 
@@ -115,6 +114,7 @@
         'Haven Design System reference — interactive demo of the Calm Authority style.'
       )}
     </p>
+    <span class="card-link-indicator">{t('查看', 'View')} →</span>
   </a>
 
   {#if pendingReviewCount > 0}
@@ -168,17 +168,39 @@
   .home-page {
     display: flex;
     flex-direction: column;
+    gap: 1.25rem;
+  }
+
+  .home-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
     gap: 1rem;
   }
 
-  .home-header h2,
+  .home-header-copy h2,
+  .home-header-copy p,
   .home-header p {
     margin: 0;
   }
 
-  .home-header p {
-    margin-top: 0.35rem;
-    color: #667085;
+  .home-header-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+
+  .home-header-copy h2 {
+    font-size: 24px;
+    line-height: 1.2;
+    font-weight: 700;
+    color: var(--haven-text);
+  }
+
+  .home-header-copy p {
+    max-width: 48rem;
+    font-size: 16px;
+    color: var(--haven-text-secondary);
   }
 
   .home-grid {
@@ -190,30 +212,23 @@
   .home-card {
     display: flex;
     flex-direction: column;
-    gap: 0.85rem;
+    gap: 0.875rem;
     min-height: 12rem;
-    padding: 1.15rem;
-    border: 1px solid #d6dfeb;
-    border-radius: 18px;
-    background:
-      radial-gradient(
-        circle at top right,
-        rgba(11, 92, 171, 0.08),
-        transparent 42%
-      ),
-      linear-gradient(180deg, #ffffff 0%, #f8fbff 100%);
-    color: #1f2937;
+    padding: 1.25rem;
+    border: 1px solid var(--haven-border);
+    border-radius: var(--haven-radius-lg);
+    background: var(--haven-bg);
+    box-shadow: var(--haven-shadow-sm);
+    color: var(--haven-text);
     text-decoration: none;
     transition:
-      transform 0.16s ease,
-      box-shadow 0.16s ease,
-      border-color 0.16s ease;
+      box-shadow var(--haven-transition),
+      border-color var(--haven-transition);
   }
 
   .home-card:hover {
-    transform: translateY(-2px);
-    border-color: #0b5cab;
-    box-shadow: 0 10px 24px rgba(15, 23, 42, 0.08);
+    border-color: var(--haven-primary);
+    box-shadow: var(--haven-shadow-md);
   }
 
   .card-topline {
@@ -224,27 +239,29 @@
   }
 
   .card-label {
-    font-size: 1.05rem;
+    font-size: 18px;
     font-weight: 600;
+    color: var(--haven-text);
   }
 
   .card-count {
     font-size: 1.9rem;
     line-height: 1;
-    color: #0b5cab;
+    color: var(--haven-primary);
     font-weight: 700;
   }
 
   .home-card p {
     margin: 0;
-    color: #475467;
-    line-height: 1.5;
+    font-size: 14px;
+    color: var(--haven-text-muted);
+    line-height: 1.6;
   }
 
   .card-meta {
     margin-top: auto;
-    color: #667085;
-    font-size: 0.9rem;
+    color: var(--haven-text-muted);
+    font-size: 14px;
   }
 
   .card-meta.grouped {
@@ -253,36 +270,62 @@
     gap: 0.75rem;
   }
 
+  .card-link-indicator {
+    color: var(--haven-primary);
+    font-size: 14px;
+    font-weight: 600;
+  }
+
   .active-meeting-strip {
     display: flex;
     gap: 0.75rem;
     flex-wrap: wrap;
-    padding: 0.9rem 1rem;
-    border-radius: 14px;
-    border: 1px solid #d6dfeb;
-    background: #f8fbff;
+    padding: 1rem 1.125rem;
+    border: 1px solid var(--haven-info-border);
+    border-left: 4px solid var(--haven-info);
+    border-radius: var(--haven-radius-lg);
+    background: var(--haven-info-bg);
     align-items: center;
-    font-size: 0.9rem;
+    font-size: 14px;
   }
 
   .review-alert {
     display: flex;
     gap: 0.75rem;
     flex-wrap: wrap;
-    padding: 0.95rem 1rem;
-    border-radius: 14px;
-    border: 1px solid #f0b6b2;
-    background: #fff7f7;
-    color: #7a271a;
+    padding: 1rem 1.125rem;
+    border: 1px solid var(--haven-danger-border);
+    border-left: 4px solid var(--haven-danger);
+    border-radius: var(--haven-radius-lg);
+    background: var(--haven-danger-bg);
+    color: var(--haven-danger);
     text-decoration: none;
+  }
+
+  .review-alert:hover {
+    box-shadow: var(--haven-shadow-sm);
+  }
+
+  .review-alert strong {
+    color: var(--haven-danger);
+  }
+
+  .review-alert span {
+    color: var(--haven-text-secondary);
   }
 
   .active-meeting-strip strong {
     font-weight: 600;
-    color: #1f2937;
+    color: var(--haven-info);
   }
 
   .active-meeting-strip span {
-    color: #475467;
+    color: var(--haven-text-secondary);
+  }
+
+  @media (max-width: 720px) {
+    .home-grid {
+      grid-template-columns: 1fr;
+    }
   }
 </style>

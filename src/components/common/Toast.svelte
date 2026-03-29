@@ -158,9 +158,9 @@
     align-items: flex-start;
     gap: 0.75rem;
     padding: 0.875rem 1rem;
-    border-radius: 8px;
-    background: #ffffff;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15), 0 2px 4px rgba(0, 0, 0, 0.1);
+    border-radius: var(--haven-radius);
+    background: var(--haven-bg);
+    box-shadow: var(--haven-shadow-md);
     border-left: 4px solid;
     pointer-events: auto;
     animation: slideIn 0.2s ease-out;
@@ -179,35 +179,35 @@
   }
 
   .toast-success {
-    border-left-color: #059669;
+    border-left-color: var(--haven-success);
   }
 
   .toast-success .toast-icon {
-    color: #059669;
+    color: var(--haven-success);
   }
 
   .toast-error {
-    border-left-color: #dc2626;
+    border-left-color: var(--haven-danger);
   }
 
   .toast-error .toast-icon {
-    color: #dc2626;
+    color: var(--haven-danger);
   }
 
   .toast-warning {
-    border-left-color: #f59e0b;
+    border-left-color: var(--haven-warning);
   }
 
   .toast-warning .toast-icon {
-    color: #f59e0b;
+    color: var(--haven-warning);
   }
 
   .toast-info {
-    border-left-color: #0b5cab;
+    border-left-color: var(--haven-info);
   }
 
   .toast-info .toast-icon {
-    color: #0b5cab;
+    color: var(--haven-info);
   }
 
   .toast-icon {
@@ -223,8 +223,8 @@
 
   .toast-message {
     flex: 1;
-    color: #1f2937;
-    font-size: 0.875rem;
+    color: var(--haven-text);
+    font-size: var(--haven-font-body-sm);
     line-height: 1.4;
   }
 
@@ -234,19 +234,19 @@
     height: 1.25rem;
     border: none;
     background: transparent;
-    color: #9ca3af;
+    color: var(--haven-text-muted);
     cursor: pointer;
     font-size: 1rem;
     display: flex;
     align-items: center;
     justify-content: center;
-    border-radius: 4px;
-    transition: all 0.15s ease;
+    border-radius: var(--haven-radius-sm);
+    transition: all var(--haven-transition);
   }
 
   .toast-dismiss:hover {
-    background: #f3f4f6;
-    color: #6b7280;
+    background: transparent;
+    color: var(--haven-text);
   }
 
   .toast-progress {
@@ -255,15 +255,14 @@
     left: 0;
     right: 0;
     height: 3px;
-    background: rgba(0, 0, 0, 0.1);
-    border-radius: 0 0 8px 8px;
+    background: var(--haven-border);
+    border-radius: 0 0 var(--haven-radius) var(--haven-radius);
     overflow: hidden;
   }
 
   .toast-progress-bar {
     height: 100%;
     background: currentColor;
-    opacity: 0.3;
     width: 100%;
     transition: width 0.05s linear;
   }

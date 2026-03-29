@@ -495,22 +495,24 @@
   }
 
   .date-text-input {
-    padding: 0.45rem 0.65rem;
-    border: 1px solid #cbd5e1;
-    border-radius: 8px;
-    font-size: 0.9rem;
+    padding: 10px 14px;
+    border: 1.5px solid var(--haven-border);
+    border-radius: var(--haven-radius);
+    font-size: var(--haven-font-body-sm);
+    color: var(--haven-text);
+    background: var(--haven-bg);
     font-family: 'SF Mono', 'Consolas', 'Monaco', monospace;
   }
 
   .date-text-input::placeholder {
-    color: #94a3b8;
+    color: var(--haven-text-muted);
     font-size: 0.85rem;
   }
 
   .date-text-input:focus {
     outline: none;
-    border-color: #0b5cab;
-    box-shadow: 0 0 0 2px rgba(11, 92, 171, 0.15);
+    border-color: var(--haven-primary);
+    box-shadow: 0 0 0 3px rgba(30, 58, 95, 0.12);
   }
 
   .hidden-input {
@@ -520,10 +522,10 @@
   .bulk-warning-message {
     margin: 0.75rem 0 0;
     padding: 0.5rem 0.75rem;
-    background: #fff9eb;
-    border: 1px solid #edd39c;
-    border-radius: 6px;
-    color: #9a3412;
+    background: var(--haven-warning-bg);
+    border: 1px solid var(--haven-warning-border);
+    border-radius: var(--haven-radius);
+    color: var(--haven-warning);
     font-size: 0.85rem;
   }
 </style>

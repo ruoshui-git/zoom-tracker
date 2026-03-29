@@ -69,7 +69,7 @@
     left: 0;
     right: 0;
     bottom: 0;
-    background: rgba(0, 0, 0, 0.5);
+    background: rgba(26, 26, 46, 0.5);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -77,72 +77,78 @@
   }
 
   .dialog-content {
-    background: #ffffff;
-    border-radius: 12px;
-    padding: 1.5rem;
-    max-width: 28rem;
+    background: var(--haven-bg);
+    border: 1px solid var(--haven-border);
+    border-radius: var(--haven-radius-lg);
+    padding: 24px;
+    max-width: 420px;
     width: 90%;
-    box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+    box-shadow: var(--haven-shadow-lg);
   }
 
   .dialog-title {
-    margin: 0 0 0.75rem;
-    font-size: 1.125rem;
+    margin: 0 0 12px;
+    font-size: 20px;
     font-weight: 600;
-    color: #1f2937;
+    color: var(--haven-text);
   }
 
   .dialog-message {
-    margin: 0 0 1.5rem;
-    color: #475467;
-    line-height: 1.5;
+    margin: 0 0 24px;
+    font-size: 16px;
+    color: var(--haven-text-secondary);
+    line-height: 1.6;
   }
 
   .dialog-actions {
     display: flex;
-    gap: 0.75rem;
+    gap: 12px;
     justify-content: flex-end;
   }
 
   .btn-cancel {
-    padding: 0.5rem 1rem;
-    border-radius: 6px;
-    border: 1px solid #cbd5e1;
-    background: #ffffff;
-    color: #1f2937;
-    font-size: 0.875rem;
+    padding: 8px 20px;
+    border-radius: var(--haven-radius);
+    border: 1.5px solid var(--haven-border);
+    background: var(--haven-bg);
+    color: var(--haven-text);
+    font-size: 16px;
+    font-weight: 600;
     cursor: pointer;
-    transition: all 0.2s ease;
+    transition: background var(--haven-transition);
   }
 
   .btn-cancel:hover {
-    background: #f3f4f6;
-    border-color: #9ca3af;
+    background: var(--haven-surface);
   }
 
   .btn-confirm {
-    padding: 0.5rem 1rem;
-    border-radius: 6px;
-    border: 1px solid #0b5cab;
-    background: #0b5cab;
-    color: #ffffff;
-    font-size: 0.875rem;
+    padding: 8px 20px;
+    border-radius: var(--haven-radius);
+    border: none;
+    background: var(--haven-primary);
+    color: var(--haven-bg);
+    font-size: 16px;
+    font-weight: 600;
     cursor: pointer;
-    transition: all 0.2s ease;
+    transition: background var(--haven-transition);
   }
 
   .btn-confirm:hover {
-    background: #0a4a8a;
-    border-color: #0a4a8a;
+    background: var(--haven-primary-hover);
   }
 
   .btn-destructive {
-    border-color: #dc2626;
-    background: #dc2626;
+    background: var(--haven-danger);
   }
 
   .btn-destructive:hover {
-    background: #b91c1c;
-    border-color: #b91c1c;
+    background: var(--haven-danger);
+  }
+
+  .btn-cancel:disabled,
+  .btn-confirm:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
   }
 </style>

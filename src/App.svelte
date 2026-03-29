@@ -4,11 +4,17 @@
   import Router, { replace } from 'svelte-spa-router';
 
   import { onMount } from 'svelte';
-  import LanguageToggle from './components/common/LanguageToggle.svelte';
   import Toast from './components/common/Toast.svelte';
-  import Tooltip from './components/common/Tooltip.svelte';
   import { userRole } from './stores/zoom';
   import { toast } from './stores/toast';
+  import {
+    effectiveConnection as effectiveConnectionStore,
+    isAppExpanded as isAppExpandedStore,
+    isAppPoppedOut as isAppPoppedOutStore,
+    syncStatus as syncStatusStore,
+    isSyncing as isSyncingStore,
+    appActions,
+  } from './stores/app-state';
   import { pickText, uiLanguage } from './lib/i18n';
   import { db } from './database/db';
   import {
@@ -52,6 +58,22 @@
   // Expand/Popout state
   let isAppExpanded = $state(false);
   let isAppPoppedOut = $state(false);
+
+  // Sync local state to stores so child components can read them
+  $effect(() => { effectiveConnectionStore.set(effectiveConnection); });
+  $effect(() => { isAppExpandedStore.set(isAppExpanded); });
+  $effect(() => { isAppPoppedOutStore.set(isAppPoppedOut); });
+  $effect(() => { syncStatusStore.set(syncStatus); });
+  $effect(() => { isSyncingStore.set(isSyncing); });
+
+  // Register action callbacks so child views (Meeting, Client) can trigger them
+  $effect(() => {
+    appActions.set({
+      triggerSync,
+      toggleAppExpand,
+    });
+    return () => { appActions.set({}); };
+  });
 
   // Detect initial expand state based on app width
   // Zoom considers < 346px as collapsed, >= 346px as expanded
@@ -667,70 +689,7 @@
 >
   <Toast toasts={$toast} onDismiss={(id) => toast.dismiss(id)} />
 
-  <div class="app-header">
-    <h1>{t('Zoom 考勤', 'Zoom Attendance')}</h1>
-    <div class="header-actions">
-      {#if syncStatus.state === 'sent'}
-        <span class="sync-status success"
-          >✓ {t('同步成功', 'Sync successful')}</span
-        >
-      {:else if syncStatus.state === 'error'}
-        <span class="sync-status error">
-          ✗ {syncStatus.errorCode === 'post_message_failed'
-            ? t('无法发送到已连接的应用', 'Failed to send to connected app')
-            : syncStatus.errorCode === 'not_connected'
-              ? t('未连接到 Zoom', 'Not connected to Zoom')
-              : syncStatus.errorCode
-                ? t('未知错误', 'Unknown error')
-                : t('未知错误', 'Unknown error')}
-        </span>
-      {/if}
-      {#if isZoom && effectiveConnection}
-        <button
-          class="sync-button"
-          onclick={triggerSync}
-          disabled={syncStatus.state === 'sending'}
-        >
-          {syncStatus.state === 'sending'
-            ? t('同步中...', 'Syncing...')
-            : t('同步数据', 'Sync Data')}
-        </button>
-        <span class="sync-status connected">{t('已连接', 'Connected')}</span>
-      {:else if isZoom && !effectiveConnection}
-        <span class="sync-status disconnected"
-          >{t('未连接', 'Not connected')}</span
-        >
-      {/if}
-      {#if isZoom && !isMainClient}
-        <div class="window-controls">
-          <Tooltip
-            content={isAppExpanded
-              ? t('折叠窗口', 'Collapse Window')
-              : t('展开窗口', 'Expand Window')}
-            position="bottom"
-          >
-            <button class="window-control-btn" onclick={toggleAppExpand}>
-              {isAppExpanded ? t('折叠', 'Collapse') : t('展开', 'Expand')}
-            </button>
-          </Tooltip>
-
-          <Tooltip
-            content={isAppPoppedOut
-              ? t('合并回主窗口', 'Merge to Main Window')
-              : t('弹出为独立窗口', 'Popout Window')}
-            position="bottom"
-          >
-            <button class="window-control-btn" onclick={toggleAppPopout}>
-              {isAppPoppedOut ? t('合并', 'Merge') : t('弹出', 'Popout')}
-            </button>
-          </Tooltip>
-        </div>
-      {/if}
-      <LanguageToggle />
-    </div>
-  </div>
-
-  {#if isZoom}
+  {#if isZoom && isMainClient}
     <ExportTray />
   {/if}
 
@@ -769,90 +728,5 @@
     width: 100%;
     max-width: 480px;
     margin: 0 auto;
-  }
-
-  .app-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
-    gap: 1rem;
-    margin-bottom: 1rem;
-  }
-
-  .app-header h1 {
-    font-size: 2.5em;
-    margin: 0;
-    text-align: left;
-  }
-
-  .header-actions {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-  }
-
-  .window-controls {
-    display: flex;
-    gap: 0.5rem;
-  }
-
-  .window-control-btn {
-    padding: 0.4rem 0.75rem;
-    border: 1px solid #0b5cab;
-    background: #ffffff;
-    color: #0b5cab;
-    font-size: 0.8rem;
-    border-radius: 6px;
-    cursor: pointer;
-    transition: all 0.15s ease;
-  }
-
-  .window-control-btn:hover {
-    background: #0b5cab;
-    color: #ffffff;
-  }
-
-  .sync-button {
-    display: inline-flex;
-    align-items: center;
-    padding: 0.4rem 0.9rem;
-    border-radius: 999px;
-    border: 1px solid #0b5cab;
-    background: #0b5cab;
-    color: #ffffff;
-    font-size: 0.85rem;
-    cursor: pointer;
-    transition: all 0.2s ease;
-  }
-
-  .sync-button:hover:not(:disabled) {
-    background: #0a4a8a;
-    border-color: #0a4a8a;
-  }
-
-  .sync-button:disabled {
-    opacity: 0.6;
-    cursor: not-allowed;
-  }
-
-  .sync-status {
-    font-size: 0.85rem;
-  }
-
-  .sync-status.success {
-    color: #059669;
-  }
-
-  .sync-status.connected {
-    color: #059669;
-    font-weight: 500;
-  }
-
-  .sync-status.disconnected {
-    color: #b45309;
-  }
-
-  .sync-status.error {
-    color: #b42318;
   }
 </style>

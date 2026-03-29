@@ -105,6 +105,35 @@
       : `zoom:${normalizeName(args.zoomName)}`;
   }
 
+  function getCurrentStatusBadgeClass(status: string) {
+    if (status === 'present') {
+      return 'status-success';
+    }
+    if (status === 'late') {
+      return 'status-warning';
+    }
+    if (status === 'leftEarly') {
+      return 'status-danger';
+    }
+    if (status === 'returnedAfterLongAbsence') {
+      return 'status-info';
+    }
+    return 'status-neutral';
+  }
+
+  function getMatchStatusBadgeClass(status: string) {
+    if (status === 'matched') {
+      return 'status-success';
+    }
+    if (status === 'split' || status === 'guest') {
+      return 'status-info';
+    }
+    if (status === 'ambiguous') {
+      return 'status-warning';
+    }
+    return 'status-neutral';
+  }
+
   async function handleOpenArchive(sessionId: number) {
     openMeetingRecordDetail(sessionId);
     await push('/client/meeting-records/records');
@@ -570,7 +599,7 @@
                 render: (row) => {
                   const label = row.meetingLabel;
                   const time = formatDateTime(row.startedAt);
-                  return `<strong>${label}</strong><div class="cell-note">${time}</div>`;
+                  return `<strong>${label}</strong><div class="cell-note session-date-note">${time}</div>`;
                 },
               },
               {
@@ -584,14 +613,22 @@
                 title: t('状态', 'Status'),
                 filterable: true,
                 filterPlaceholder: t('筛选状态', 'Filter status'),
-                render: (row) => getLiveStatusLabel(row.currentStatus, $uiLanguage),
+                render: (row) => {
+                  const label = getLiveStatusLabel(row.currentStatus, $uiLanguage);
+                  const badgeClass = getCurrentStatusBadgeClass(row.currentStatus);
+                  return `<span class="status-badge ${badgeClass}">${label}</span>`;
+                },
               },
               {
                 key: 'matchStatus',
                 title: t('匹配', 'Match'),
                 filterable: true,
                 filterPlaceholder: t('筛选匹配', 'Filter match'),
-                render: (row) => getMatchStatusLabel(row.matchStatus, $uiLanguage),
+                render: (row) => {
+                  const label = getMatchStatusLabel(row.matchStatus, $uiLanguage);
+                  const badgeClass = getMatchStatusBadgeClass(row.matchStatus);
+                  return `<span class="status-badge ${badgeClass}">${label}</span>`;
+                },
               },
               {
                 key: 'zoomNames',
@@ -620,6 +657,7 @@
                 key: 'totalPresenceMinutes',
                 title: t('在线分钟', 'Minutes Present'),
                 filterable: false,
+                render: (row) => `<span class="metric-muted">${row.totalPresenceMinutes}</span>`,
               },
               {
                 key: 'absenceCount',
@@ -655,14 +693,14 @@
 
   .participant-header {
     display: flex;
-    gap: 0.75rem;
+    gap: 12px;
     flex-wrap: wrap;
   }
 
   .participant-header {
     justify-content: space-between;
     align-items: flex-end;
-    margin-top: 1rem;
+    margin-top: 16px;
   }
 
   .participant-header h3,
@@ -673,7 +711,10 @@
   label {
     display: flex;
     flex-direction: column;
-    gap: 0.35rem;
+    gap: 6px;
+    color: var(--haven-text-secondary);
+    font-size: 15px;
+    font-weight: 600;
   }
 
   .participant-search {
@@ -681,64 +722,197 @@
   }
 
   input,
-  select,
-  button {
-    color: #1f2937;
-    background: #ffffff;
-    border: 1px solid #cbd5e1;
+  select {
+    color: var(--haven-text);
+    background: var(--haven-bg);
+    border: 1.5px solid var(--haven-border);
+    border-radius: var(--haven-radius);
+    font-size: var(--haven-font-body-sm);
+    padding: 10px 14px;
+    transition:
+      border-color var(--haven-transition),
+      box-shadow var(--haven-transition);
+  }
+
+  input:focus,
+  select:focus {
+    border-color: var(--haven-primary);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--haven-primary) 12%, transparent);
+  }
+
+  input:focus-visible,
+  select:focus-visible,
+  button:focus-visible,
+  :global(.archive-link-button:focus-visible),
+  :global(.participant-link:focus-visible) {
+    outline: 2px solid var(--haven-primary);
+    outline-offset: 2px;
   }
 
   .error-message {
-    color: #b42318;
+    color: var(--haven-danger);
+    margin: 0;
+    font-size: var(--haven-font-body-sm);
+    font-weight: 500;
   }
 
   .summary-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-    gap: 0.75rem;
-    margin-top: 1rem;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 16px;
+    margin-top: 16px;
   }
 
   .summary-grid.compact {
-    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
   }
 
   .summary-card {
     display: flex;
     flex-direction: column;
-    gap: 0.3rem;
-    padding: 0.8rem;
-    border: 1px solid #d6dfeb;
-    border-radius: 12px;
-    background: #f8fbff;
+    gap: 6px;
+    padding: 16px 20px;
+    border: 1px solid var(--haven-border);
+    border-radius: var(--haven-radius-lg);
+    background: var(--haven-bg);
+    box-shadow: var(--haven-shadow-sm);
+    color: var(--haven-text);
+  }
+
+  .summary-card strong {
+    color: var(--haven-text-muted);
+    font-size: var(--haven-font-caption);
+    font-weight: 500;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+  }
+
+  .summary-card span {
+    color: var(--haven-text);
+    font-size: 28px;
+    font-weight: 700;
+    line-height: 1.2;
+  }
+
+  .summary-grid.compact .summary-card span {
+    font-size: 24px;
   }
 
   .summary-card.warn {
-    border-color: #edd39c;
-    background: #fff8e8;
+    border-left: 4px solid var(--haven-warning);
+    padding-left: 16px;
   }
 
   .participant-panel {
-    margin-top: 1rem;
-    padding-top: 0.25rem;
+    margin-top: 16px;
+    padding-top: 4px;
   }
 
   .drilldown-panel {
-    margin-top: 1rem;
-    padding: 1rem;
-    border: 1px solid #d6dfeb;
-    border-radius: 14px;
-    background: #fffdf7;
-    color: #1f2937;
+    margin-top: 16px;
+    padding: 16px;
+    border: 1px solid var(--haven-border);
+    border-radius: var(--haven-radius-lg);
+    background: var(--haven-bg);
+    color: var(--haven-text);
+    box-shadow: var(--haven-shadow-md);
   }
 
   :global(.archive-link-button) {
-    padding: 0;
-    border: none;
+    align-items: center;
+    background: var(--haven-bg);
+    border: 1.5px solid var(--haven-border);
+    border-radius: var(--haven-radius);
+    color: var(--haven-primary);
+    cursor: pointer;
+    display: inline-flex;
+    font-size: 14px;
+    font-weight: 600;
+    justify-content: center;
+    padding: 7px 14px;
+    text-decoration: none;
+    transition:
+      border-color var(--haven-transition),
+      background-color var(--haven-transition),
+      color var(--haven-transition);
+  }
+
+  :global(.archive-link-button:hover) {
+    border-color: var(--haven-primary);
+    background: var(--haven-primary-wash);
+  }
+
+  :global(.participant-link) {
     background: transparent;
-    color: #0b5cab;
+    border: none;
+    color: var(--haven-primary);
     cursor: pointer;
     font: inherit;
+    padding: 0;
+    text-decoration: none;
+  }
+
+  :global(.participant-link:hover) {
     text-decoration: underline;
+  }
+
+  :global(.participant-link.selected-row) {
+    color: var(--haven-primary-hover);
+    font-weight: 700;
+  }
+
+  :global(.status-badge) {
+    align-items: center;
+    background: var(--haven-surface);
+    border: 1px solid var(--haven-border);
+    border-radius: var(--haven-radius-pill);
+    color: var(--haven-text-secondary);
+    display: inline-flex;
+    font-size: 14px;
+    font-weight: 600;
+    justify-content: center;
+    line-height: 1.2;
+    min-height: 28px;
+    padding: 4px 10px;
+    white-space: nowrap;
+  }
+
+  :global(.status-badge.status-success) {
+    background: var(--haven-success-bg);
+    border-color: var(--haven-success-border);
+    color: var(--haven-success);
+  }
+
+  :global(.status-badge.status-warning) {
+    background: var(--haven-warning-bg);
+    border-color: var(--haven-warning-border);
+    color: var(--haven-warning);
+  }
+
+  :global(.status-badge.status-danger) {
+    background: var(--haven-danger-bg);
+    border-color: var(--haven-danger-border);
+    color: var(--haven-danger);
+  }
+
+  :global(.status-badge.status-info) {
+    background: var(--haven-info-bg);
+    border-color: var(--haven-info-border);
+    color: var(--haven-info);
+  }
+
+  :global(.status-badge.status-neutral) {
+    background: var(--haven-surface);
+    border-color: var(--haven-border);
+    color: var(--haven-text-secondary);
+  }
+
+  :global(.session-date-note) {
+    color: var(--haven-text);
+    font-size: 14px;
+  }
+
+  :global(.metric-muted) {
+    color: var(--haven-text-muted);
   }
 </style>

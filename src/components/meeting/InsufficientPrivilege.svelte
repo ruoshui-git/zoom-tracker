@@ -29,6 +29,9 @@
 
 <style>
   .error {
-    color: red;
+    color: var(--haven-danger);
+    font-size: 1rem;
+    text-align: center;
+    padding: 2rem;
   }
 </style>

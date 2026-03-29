@@ -182,10 +182,10 @@
   .panel-shell {
     margin-top: 1rem;
     padding: 1rem;
-    border: 1px solid #d1d9e6;
-    border-radius: 18px;
-    background: #fffdf7;
-    color: #1f2937;
+    border: 1px solid var(--haven-border);
+    border-radius: var(--haven-radius-lg);
+    background: var(--haven-bg);
+    color: var(--haven-text);
   }
 
   .panel-header {
@@ -208,10 +208,10 @@
   }
 
   .snapshot-item {
-    border-radius: 12px;
-    background: #ffffff;
-    border: 1px solid #e6dcc8;
-    color: #1f2937;
+    border-radius: var(--haven-radius-lg);
+    background: var(--haven-bg);
+    border: 1px solid var(--haven-border);
+    color: var(--haven-text);
   }
 
   .snapshot-item summary {
@@ -225,9 +225,9 @@
 
   .snapshot-item > summary::after {
     content: '▸';
-    color: #667085;
+    color: var(--haven-text-muted);
     font-size: 1.5rem;
-    transition: transform 0.16s ease;
+    transition: transform 0.15s ease;
   }
 
   .snapshot-item[open] > summary::after {
@@ -260,52 +260,52 @@
   .snapshot-table-wrap {
     max-height: 20rem;
     overflow: auto;
-    border: 1px solid #e5e7eb;
-    border-radius: 10px;
+    border: 1px solid var(--haven-border);
+    border-radius: var(--haven-radius);
   }
 
   table {
     width: 100%;
     border-collapse: collapse;
-    background: #ffffff;
+    background: var(--haven-bg);
   }
 
   th,
   td {
-    border: 1px solid #e5e7eb;
+    border: 1px solid var(--haven-border);
     padding: 0.55rem;
     vertical-align: top;
   }
 
   th {
-    background: #f8fafc;
+    background: var(--haven-surface);
   }
 
   button {
     padding: 0.4rem 0.8rem;
-    border: 1px solid #d0d7de;
-    border-radius: 6px;
-    background: #f6f8fa;
-    color: #1f2937;
+    border: 1px solid var(--haven-border);
+    border-radius: var(--haven-radius-sm);
+    background: var(--haven-surface);
+    color: var(--haven-text);
     font-size: 0.9rem;
     cursor: pointer;
   }
 
   button:disabled {
-    opacity: 0.6;
+    opacity: 0.45;
     cursor: not-allowed;
   }
 
   .empty-note,
   .empty-state {
     padding: 1rem;
-    color: #667085;
+    color: var(--haven-text-muted);
   }
 
   .empty-state {
     margin-top: 1rem;
-    border-radius: 12px;
-    border: 1px dashed #d6dfeb;
-    background: #ffffff;
+    border-radius: var(--haven-radius-lg);
+    border: 1px dashed var(--haven-border);
+    background: var(--haven-bg);
   }
 </style>

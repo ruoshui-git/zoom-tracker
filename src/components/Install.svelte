@@ -71,34 +71,42 @@
     justify-content: center;
     min-height: 60vh;
     gap: 1rem;
+    max-width: 480px;
+    margin: 0 auto;
+    padding: 0 24px;
   }
 
   .install {
-    padding: 0.75rem 1.5rem;
+    padding: 10px 28px;
     font-size: 1rem;
-    font-weight: 500;
-    background: linear-gradient(180deg, #0b5cab 0%, #094a8a 100%);
+    font-weight: 600;
+    background: var(--haven-primary);
     color: #ffffff;
-    border: 1px solid #094a8a;
-    border-radius: 8px;
+    border: none;
+    border-radius: var(--haven-radius);
     cursor: pointer;
-    transition: all 0.2s ease;
-    box-shadow: 0 2px 4px rgba(11, 92, 171, 0.2);
+    transition: background var(--haven-transition);
+    box-shadow: var(--haven-shadow-sm);
   }
 
   .install:hover:not(:disabled) {
-    background: linear-gradient(180deg, #0a4a8a 0%, #083d72 100%);
-    box-shadow: 0 3px 6px rgba(11, 92, 171, 0.3);
-    transform: translateY(-1px);
+    background: var(--haven-primary-hover);
   }
 
   .install:disabled {
-    opacity: 0.6;
+    opacity: 0.45;
     cursor: not-allowed;
   }
 
   .error {
-    color: #b42318;
+    color: var(--haven-danger);
+    font-size: 0.9rem;
+    text-align: center;
+  }
+
+  p {
+    color: var(--haven-text-secondary);
+    font-size: 1rem;
     text-align: center;
   }
 </style>

@@ -188,10 +188,10 @@
   .review-note {
     margin: 0;
     padding: 0.75rem 0.9rem;
-    border-radius: 10px;
-    background: #fff7ed;
-    border: 1px solid #fdba74;
-    color: #9a3412;
+    border-radius: var(--haven-radius);
+    background: var(--haven-warning-bg);
+    border: 1px solid var(--haven-warning-border);
+    color: var(--haven-warning);
   }
 
   label {
@@ -203,10 +203,20 @@
   input,
   select,
   textarea {
-    padding: 0.55rem 0.7rem;
-    border: 1px solid #cbd5e1;
-    border-radius: 8px;
-    font-size: 0.95rem;
+    padding: 10px 14px;
+    border: 1.5px solid var(--haven-border);
+    border-radius: var(--haven-radius);
+    font-size: var(--haven-font-body-sm);
+    color: var(--haven-text);
+    background: var(--haven-bg);
+  }
+
+  input:focus,
+  select:focus,
+  textarea:focus {
+    outline: none;
+    border-color: var(--haven-primary);
+    box-shadow: 0 0 0 3px rgba(30, 58, 95, 0.12);
   }
 
   .actions {
@@ -218,19 +228,20 @@
   .primary-button,
   .danger-button {
     padding: 0.6rem 1rem;
-    border-radius: 8px;
+    border-radius: var(--haven-radius);
     font-weight: 600;
+    transition: all var(--haven-transition);
   }
 
   .primary-button {
-    border: 1px solid #0b5cab;
-    background: #0b5cab;
-    color: #fff;
+    border: 1px solid var(--haven-success);
+    background: var(--haven-success);
+    color: var(--haven-bg);
   }
 
   .danger-button {
-    border: 1px solid #b42318;
-    background: #fff;
-    color: #b42318;
+    border: 1px solid var(--haven-danger);
+    background: var(--haven-bg);
+    color: var(--haven-danger);
   }
 </style>

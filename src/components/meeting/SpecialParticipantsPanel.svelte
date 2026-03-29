@@ -182,9 +182,9 @@
   .special-participants-panel {
     margin-top: 1rem;
     padding: 1rem;
-    border: 1px solid #d6dfeb;
-    border-radius: 14px;
-    background: #fdfefe;
+    border: 1px solid var(--haven-border);
+    border-radius: var(--haven-radius-lg);
+    background: var(--haven-bg);
   }
 
   .panel-header {
@@ -196,18 +196,18 @@
 
   .panel-header h3 {
     margin: 0;
-    font-size: 1rem;
+    font-size: 16px;
     font-weight: 600;
-    color: #1f2937;
+    color: var(--haven-text);
   }
 
   .profile-chip {
     padding: 0.2rem 0.6rem;
-    border-radius: 999px;
+    border-radius: var(--haven-radius-pill);
     font-size: 0.75rem;
     font-weight: 500;
-    background: #e8f1ff;
-    color: #0b5cab;
+    background: var(--haven-primary-tint);
+    color: var(--haven-primary);
   }
 
   .section {
@@ -216,15 +216,15 @@
 
   .section h4 {
     margin: 0 0 0.5rem;
-    font-size: 0.875rem;
+    font-size: 16px;
     font-weight: 600;
-    color: #374151;
+    color: var(--haven-text);
   }
 
   .section-note {
     margin: 0 0 0.75rem;
     font-size: 0.75rem;
-    color: #667085;
+    color: var(--haven-text-muted);
   }
 
   .sp-list {
@@ -232,40 +232,63 @@
     margin: 0;
     padding: 0;
     display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
+    flex-direction: column;
   }
 
   .sp-item {
     display: flex;
     align-items: center;
-    gap: 0.5rem;
-    padding: 0.4rem 0.6rem;
-    border: 1px solid #e5e7eb;
-    border-radius: 6px;
-    background: #f9fafb;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.6rem 0.4rem;
+    border-bottom: 1px solid var(--haven-border);
+    background: var(--haven-bg);
+  }
+
+  .sp-item:last-child {
+    border-bottom: none;
   }
 
   .sp-name {
-    font-size: 0.875rem;
-    color: #1f2937;
+    font-size: 14px;
+    color: var(--haven-text);
   }
 
   .sp-status {
-    font-size: 0.7rem;
-    padding: 0.15rem 0.4rem;
-    border-radius: 999px;
-    font-weight: 500;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: 13px;
+    padding: 0.2rem 0.5rem;
+    border-radius: var(--haven-radius-pill);
+    font-weight: 600;
+  }
+
+  .sp-status::before {
+    content: '';
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex: 0 0 8px;
   }
 
   .sp-status.present {
-    background: #dff5e5;
-    color: #146c2e;
+    background: var(--haven-success-bg);
+    color: var(--haven-success);
+  }
+
+  .sp-status.present::before {
+    background: var(--haven-success);
   }
 
   .sp-status.absent {
-    background: #f3f4f6;
-    color: #6b7280;
+    background: var(--haven-surface);
+    color: var(--haven-text-muted);
+  }
+
+  .sp-status.absent::before {
+    background: var(--haven-text-muted);
+    opacity: 0.4;
   }
 
   .action-grid {
@@ -279,45 +302,45 @@
     align-items: center;
     justify-content: center;
     gap: 0.4rem;
-    padding: 0.5rem 0.75rem;
-    border: 1px solid #0b5cab;
-    border-radius: 6px;
-    background: #0b5cab;
-    color: #ffffff;
-    font-size: 0.875rem;
+    padding: 8px 14px;
+    border: 1px solid var(--haven-primary);
+    border-radius: var(--haven-radius);
+    background: var(--haven-primary);
+    color: var(--haven-bg);
+    font-size: 14px;
     font-weight: 500;
     cursor: pointer;
-    transition: all 0.2s ease;
+    transition: all var(--haven-transition);
   }
 
   .action-button:hover:not(:disabled) {
-    background: #0a4a8a;
-    border-color: #0a4a8a;
+    background: var(--haven-primary-hover);
+    border-color: var(--haven-primary-hover);
   }
 
   .action-button:disabled {
-    opacity: 0.5;
+    opacity: 0.45;
     cursor: not-allowed;
   }
 
   .action-button.warning {
-    background: #f59e0b;
-    border-color: #f59e0b;
+    background: var(--haven-warning);
+    border-color: var(--haven-warning);
   }
 
   .action-button.warning:hover:not(:disabled) {
-    background: #d97706;
-    border-color: #d97706;
+    background: var(--haven-warning-hover);
+    border-color: var(--haven-warning-hover);
   }
 
   .action-button.danger {
-    background: #dc2626;
-    border-color: #dc2626;
+    background: var(--haven-danger);
+    border-color: var(--haven-danger);
   }
 
   .action-button.danger:hover:not(:disabled) {
-    background: #b91c1c;
-    border-color: #b91c1c;
+    background: var(--haven-danger-hover);
+    border-color: var(--haven-danger-hover);
   }
 
   .count-badge {
@@ -329,7 +352,7 @@
     margin: 0;
     padding: 1rem;
     text-align: center;
-    color: #667085;
+    color: var(--haven-text-muted);
     font-size: 0.875rem;
   }
 </style>

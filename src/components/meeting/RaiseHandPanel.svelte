@@ -313,9 +313,9 @@
   .raise-hand-panel {
     margin-top: 1rem;
     padding: 1rem;
-    border: 1px solid #d6dfeb;
-    border-radius: 14px;
-    background: #fdfefe;
+    border: 1px solid var(--haven-border);
+    border-radius: var(--haven-radius-lg);
+    background: var(--haven-bg);
   }
 
   .panel-header {
@@ -327,10 +327,10 @@
   
   .subpanel {
     margin-top: 0.75rem;
-    padding: 0.75rem;
-    border: 1px solid #e6dcc8;
-    border-radius: 12px;
-    background: #ffffff;
+    border: 1px solid var(--haven-border);
+    border-radius: var(--haven-radius-lg);
+    background: var(--haven-bg);
+    overflow: hidden;
   }
 
   .subpanel summary {
@@ -348,25 +348,31 @@
     align-items: flex-start;
     gap: 0.75rem;
     flex-wrap: wrap;
+    padding: 8px 14px;
+    background: var(--haven-surface);
+    transition: background var(--haven-transition);
   }
 
   .generic-summary h3 {
     margin: 0;
-    font-size: 0.9rem;
+    font-size: 16px;
     font-weight: 600;
-    color: #374151;
+    color: var(--haven-text);
   }
 
   .generic-summary span {
-    font-size: 0.8rem;
-    color: #667085;
+    font-size: 12px;
+    color: var(--haven-primary);
+    background: var(--haven-primary-tint);
+    border-radius: var(--haven-radius-pill);
+    padding: 2px 8px;
   }
 
   .subpanel > summary::after {
     content: '▸';
-    color: #667085;
+    color: var(--haven-text-muted);
     font-size: 1.5rem;
-    transition: transform 0.16s ease;
+    transition: transform var(--haven-transition);
   }
 
   .subpanel[open] > summary::after {
@@ -377,8 +383,8 @@
     margin-top: 0.75rem;
     overflow: auto;
     max-height: 200px;
-    border: 1px solid #e5e7eb;
-    border-radius: 8px;
+    border: 1px solid var(--haven-border);
+    border-radius: var(--haven-radius);
   }
 
   table {
@@ -390,14 +396,15 @@
   td {
     padding: 0.5rem;
     text-align: left;
-    border-bottom: 1px solid #e5e7eb;
+    border-bottom: 1px solid var(--haven-border);
     font-size: 0.875rem;
+    color: var(--haven-text);
   }
 
   th {
-    background: #f9fafb;
+    background: var(--haven-surface);
     font-weight: 600;
-    color: #374151;
+    color: var(--haven-text-secondary);
     position: sticky;
     top: 0;
   }
@@ -407,29 +414,34 @@
   }
 
   tbody tr.raise:hover {
-    background: #f0fdf4;
+    background: var(--haven-success-bg);
   }
 
   tbody tr.lower:hover {
-    background: #fef2f2;
+    background: var(--haven-danger-bg);
   }
 
   .status-badge {
     display: inline-block;
     padding: 0.2rem 0.5rem;
-    border-radius: 999px;
+    border-radius: var(--haven-radius-pill);
     font-size: 0.75rem;
     font-weight: 500;
   }
 
   .status-badge.raise {
-    background: #dcfce7;
-    color: #166534;
+    background: var(--haven-success-bg);
+    color: var(--haven-success);
+  }
+
+  .status-badge.raise::before {
+    content: '✋ ';
+    color: var(--haven-warning);
   }
 
   .status-badge.lower {
-    background: #fee2e2;
-    color: #991b1b;
+    background: var(--haven-danger-bg);
+    color: var(--haven-danger);
   }
 
   .filters {
@@ -442,47 +454,55 @@
   .search-input {
     flex: 1;
     min-width: 140px;
-    padding: 0.4rem 0.6rem;
-    border: 1px solid #d0d5dd;
-    border-radius: 6px;
-    font-size: 0.875rem;
+    padding: 10px 14px;
+    border: 1px solid var(--haven-border);
+    border-radius: var(--haven-radius-sm);
+    font-size: 13px;
+    color: var(--haven-text);
+    background: var(--haven-bg);
+  }
+
+  .search-input:focus {
+    border-color: var(--haven-primary);
+    box-shadow: 0 0 0 3px rgba(30, 58, 95, 0.12);
+    outline: none;
   }
 
   .clear-filters {
     padding: 0.4rem 0.75rem;
-    border: 1px solid #d0d5dd;
-    border-radius: 6px;
-    background: #ffffff;
-    color: #374151;
+    border: 1px solid var(--haven-border);
+    border-radius: var(--haven-radius-sm);
+    background: var(--haven-bg);
+    color: var(--haven-text-secondary);
     font-size: 0.8rem;
     cursor: pointer;
-    transition: all 0.2s ease;
+    transition: all var(--haven-transition);
   }
 
   .clear-filters:hover {
-    background: #f9fafb;
-    border-color: #9ca3af;
+    background: var(--haven-primary-wash);
+    border-color: var(--haven-primary);
   }
 
   .capture-button {
-    padding: 0.4rem 0.75rem;
-    border: 1px solid #0b5cab;
-    border-radius: 6px;
-    background: #0b5cab;
-    color: #ffffff;
-    font-size: 0.8rem;
+    padding: 8px 16px;
+    border: 1px solid var(--haven-primary);
+    border-radius: var(--haven-radius);
+    background: var(--haven-primary);
+    color: var(--haven-bg);
+    font-size: 13px;
     font-weight: 500;
     cursor: pointer;
-    transition: all 0.2s ease;
+    transition: all var(--haven-transition);
   }
 
   .capture-button:hover:not(:disabled) {
-    background: #0a4a8a;
-    border-color: #0a4a8a;
+    background: var(--haven-primary-hover);
+    border-color: var(--haven-primary-hover);
   }
 
   .capture-button:disabled {
-    opacity: 0.5;
+    opacity: 0.45;
     cursor: not-allowed;
   }
 
@@ -494,9 +514,10 @@
   }
 
   .capture-item {
-    border: 1px solid #e5e7eb;
-    border-radius: 8px;
-    background: #f9fafb;
+    margin-left: 0.5rem;
+    border: 1px solid var(--haven-border);
+    border-radius: var(--haven-radius);
+    background: var(--haven-surface);
   }
 
   .capture-item summary {
@@ -511,9 +532,9 @@
 
   .capture-item > summary::after {
     content: '▸';
-    color: #667085;
+    color: var(--haven-text-muted);
     font-size: 1.2rem;
-    transition: transform 0.16s ease;
+    transition: transform var(--haven-transition);
   }
 
   .capture-item[open] > summary::after {
@@ -534,12 +555,12 @@
 
   .capture-summary strong {
     font-size: 0.875rem;
-    color: #1f2937;
+    color: var(--haven-text);
   }
 
   .capture-summary span {
     font-size: 0.8rem;
-    color: #667085;
+    color: var(--haven-text-muted);
   }
 
   .capture-names {
@@ -553,18 +574,18 @@
 
   .capture-names li {
     padding: 0.25rem 0.5rem;
-    background: #ffffff;
-    border: 1px solid #e5e7eb;
+    background: var(--haven-bg);
+    border: 1px solid var(--haven-border);
     border-radius: 4px;
     font-size: 0.85rem;
-    color: #374151;
+    color: var(--haven-text-secondary);
   }
 
   .empty-note {
     margin: 0.75rem 0 0;
     padding: 1rem;
     text-align: center;
-    color: #667085;
+    color: var(--haven-text-muted);
     font-size: 0.875rem;
   }
 </style>

@@ -207,10 +207,10 @@
   .workspace-card {
     margin-top: 1rem;
     padding: 1rem;
-    border: 1px solid #d6dfeb;
-    border-radius: 16px;
-    background: #ffffff;
-    color: #1f2937;
+    border: 1px solid var(--haven-border);
+    border-radius: var(--haven-radius-lg);
+    background: var(--haven-bg);
+    color: var(--haven-text);
     text-align: left;
   }
 
@@ -242,10 +242,10 @@
   .command-panel,
   .subpanel,
   .empty-state {
-    border: 1px solid #d6dfeb;
-    border-radius: 12px;
-    background: #fdfefe;
-    color: #1f2937;
+    border: 1px solid var(--haven-border);
+    border-radius: var(--haven-radius-lg);
+    background: var(--haven-surface);
+    color: var(--haven-text);
     margin-top: 1rem;
     padding: 1rem;
   }
@@ -256,19 +256,20 @@
 
   button,
   select {
-    color: #1f2937;
-    background: #ffffff;
-    border: 1px solid #cbd5e1;
+    color: var(--haven-text);
+    background: var(--haven-bg);
+    border: 1px solid var(--haven-border);
     padding: 0.5rem 0.75rem;
-    border-radius: 6px;
+    border-radius: var(--haven-radius-sm);
   }
 
   button {
     cursor: pointer;
+    transition: background 0.15s ease;
   }
 
   button:disabled {
-    opacity: 0.6;
+    opacity: 0.45;
     cursor: not-allowed;
   }
 
@@ -282,7 +283,7 @@
 
   .current-profile {
     margin: 0.75rem 0 0;
-    color: #475467;
+    color: var(--haven-text-secondary);
   }
 
   .alert-list {
@@ -296,9 +297,9 @@
 
   .alert-list li {
     padding: 0.75rem;
-    border-radius: 12px;
-    background: #ffffff;
-    border: 1px solid #e5e7eb;
-    color: #1f2937;
+    border-radius: var(--haven-radius-lg);
+    background: var(--haven-bg);
+    border: 1px solid var(--haven-border);
+    color: var(--haven-text);
   }
 </style>

@@ -30,5 +30,6 @@
   .main-client-router {
     width: 100%;
     min-width: 0;
+    background: inherit;
   }
 </style>

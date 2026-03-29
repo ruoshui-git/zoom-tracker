@@ -269,69 +269,92 @@
   .chip-filter {
     display: flex;
     flex-direction: column;
-    gap: 0.5rem;
-    padding: 0.5rem 0;
+    gap: 8px;
+    padding: 4px 0 8px;
   }
 
   .chip-header {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    gap: 0.5rem;
+    gap: 10px;
     flex-wrap: wrap;
     cursor: pointer;
+    padding: 10px 14px;
+    border: 1px solid var(--haven-border);
+    border-radius: var(--haven-radius);
+    background: var(--haven-surface);
+    transition: background var(--haven-transition), border-color var(--haven-transition),
+      box-shadow var(--haven-transition);
   }
 
   .chip-header:hover {
-    background-color: #f6f8fa;
+    background: var(--haven-primary-tint);
   }
 
-  .chip-header:focus {
-    outline: 2px solid #0969da;
+  .chip-header:focus-visible {
+    outline: 2px solid var(--haven-primary);
     outline-offset: 2px;
-    border-radius: 6px;
+    border-radius: var(--haven-radius);
   }
 
   .expand-btn {
     display: flex;
     align-items: center;
-    gap: 0.4rem;
-    padding: 0.25rem 0.5rem;
+    gap: 8px;
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 0;
     border: none;
     background: transparent;
     cursor: pointer;
     font-weight: 600;
-    font-size: 0.95rem;
-    color: #24292f;
-    transition: all 0.15s ease;
+    font-size: 15px;
+    color: var(--haven-text);
+    text-align: left;
+    transition: color var(--haven-transition);
   }
 
   .expand-btn:hover {
-    color: #0969da;
+    color: var(--haven-primary);
+  }
+
+  .expand-btn:focus-visible {
+    outline: none;
   }
 
   .expand-icon {
-    font-size: 0.75rem;
-    transition: transform 0.15s ease;
+    flex-shrink: 0;
+    font-size: 12px;
+    color: var(--haven-text-muted);
+    transition: color var(--haven-transition);
   }
 
   .chip-title {
     font-weight: 600;
-    font-size: 0.95rem;
+    font-size: 15px;
+    color: inherit;
   }
 
   .chip-actions {
     display: flex;
-    gap: 0.5rem;
+    gap: 8px;
     align-items: center;
+    flex-wrap: wrap;
   }
 
   .toggle-switch {
-    display: flex;
+    display: inline-flex;
     align-items: center;
-    gap: 0.4rem;
+    gap: 8px;
+    padding: 5px 10px;
+    border: 1.5px solid var(--haven-border);
+    border-radius: var(--haven-radius-pill);
+    background: var(--haven-bg);
     cursor: pointer;
     user-select: none;
+    transition: border-color var(--haven-transition), background var(--haven-transition),
+      color var(--haven-transition), opacity var(--haven-transition);
   }
 
   .toggle-switch input {
@@ -341,75 +364,99 @@
   .toggle-slider {
     position: relative;
     display: inline-block;
-    width: 40px;
+    width: 38px;
     height: 22px;
-    background-color: #e1e4e8;
+    flex-shrink: 0;
+    border: 1.5px solid var(--haven-border);
     border-radius: 22px;
-    transition: all 0.2s ease;
+    background: var(--haven-surface);
+    transition: background var(--haven-transition), border-color var(--haven-transition),
+      box-shadow var(--haven-transition);
   }
 
   .toggle-slider::before {
     content: '';
     position: absolute;
-    width: 18px;
-    height: 18px;
+    width: 14px;
+    height: 14px;
     border-radius: 50%;
-    background-color: #ffffff;
+    background: var(--haven-text-muted);
     top: 2px;
     left: 2px;
-    transition: all 0.2s ease;
-    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+    transition: transform var(--haven-transition), background var(--haven-transition);
   }
 
   .toggle-switch input:checked + .toggle-slider {
-    background-color: #0969da;
+    border-color: var(--haven-primary);
+    background: var(--haven-primary-tint);
   }
 
   .toggle-switch input:checked + .toggle-slider::before {
-    transform: translateX(18px);
+    transform: translateX(16px);
+    background: var(--haven-primary);
   }
 
-  .toggle-switch input:focus + .toggle-slider {
-    box-shadow: 0 0 0 2px #ddf4ff;
+  .toggle-switch:focus-within {
+    outline: 2px solid var(--haven-primary);
+    outline-offset: 2px;
   }
 
   .toggle-label {
-    font-size: 0.85rem;
+    font-size: 13px;
     font-weight: 500;
-    color: #24292f;
+    color: var(--haven-text-muted);
+    transition: color var(--haven-transition);
+  }
+
+  .toggle-switch:has(input:checked) {
+    border-color: var(--haven-primary);
+    background: var(--haven-primary-tint);
+  }
+
+  .toggle-switch:has(input:checked) .toggle-label {
+    color: var(--haven-primary);
   }
 
   .action-btn {
-    padding: 0.25rem 0.6rem;
-    font-size: 0.85rem;
-    border: 1px solid #d0d7de;
-    border-radius: 6px;
-    background: #f6f8fa;
-    color: #24292f;
+    padding: 7px 14px;
+    font-size: 13px;
+    font-weight: 500;
+    border: 1.5px solid var(--haven-border);
+    border-radius: var(--haven-radius);
+    background: var(--haven-bg);
+    color: var(--haven-text-secondary);
     cursor: pointer;
-    transition: all 0.15s ease;
+    transition: background var(--haven-transition), border-color var(--haven-transition),
+      color var(--haven-transition), box-shadow var(--haven-transition);
   }
 
   .action-btn:hover {
-    background: #eef1f4;
-    border-color: #a3a9b0;
+    background: var(--haven-primary-wash);
+    border-color: var(--haven-primary);
+    color: var(--haven-primary);
   }
 
   .action-btn:active {
-    background: #d0d7de;
+    background: var(--haven-primary-tint);
+  }
+
+  .action-btn:focus-visible {
+    outline: 2px solid var(--haven-primary);
+    outline-offset: 2px;
   }
 
   .reset-btn {
-    font-size: 1rem;
-    padding: 0.25rem 0.5rem;
+    min-width: 40px;
+    padding-inline: 10px;
+    font-size: 15px;
   }
 
   .chip-list {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.5rem;
+    gap: 8px;
     align-items: center;
-    padding-top: 0.5rem;
+    padding-top: 2px;
   }
 
   .chip-list.bypassed {
@@ -420,15 +467,17 @@
   .chip {
     display: inline-flex;
     align-items: center;
-    gap: 0.4rem;
-    padding: 0.35rem 0.6rem;
-    border: 2px solid #e1e4e8;
-    border-radius: 20px;
-    background: #ffffff;
-    color: #24292f;
-    font-size: 0.9rem;
-    cursor: grab;
-    transition: all 0.15s ease;
+    gap: 8px;
+    padding: 8px 18px;
+    border: 1.5px solid var(--haven-border);
+    border-radius: var(--haven-radius-pill);
+    background: var(--haven-surface);
+    color: var(--haven-text);
+    font-size: 15px;
+    font-weight: 500;
+    line-height: 1;
+    cursor: pointer;
+    transition: all var(--haven-transition);
     user-select: none;
     touch-action: none;
     position: relative;
@@ -440,59 +489,70 @@
     opacity: 0.8;
     z-index: 1000;
     cursor: grabbing;
+    box-shadow: var(--haven-shadow-md);
   }
 
   .chip.dragging-shadow {
-    /* opacity: 0.5; */
-    color: #a3a9b0;
-    border: none;
-    /* background: #a3a9b0;
-    border-color: #a3a9b0; */
+    border-style: dashed;
+    border-color: var(--haven-border);
+    background: var(--haven-primary-wash);
+    opacity: 0.35;
+    box-shadow: none;
   }
+
   :global(.chip.dragging-shadow span) {
     visibility: hidden;
   }
 
   .chip.disabled {
-    opacity: 0.5;
+    opacity: 1;
     cursor: not-allowed;
     pointer-events: none;
   }
 
-  .chip:hover {
-    border-color: #a3a9b0;
-    background: #f6f8fa;
+  .chip:hover:not(.selected) {
+    background: var(--haven-primary-wash);
+    border-color: color-mix(in srgb, var(--haven-primary) 40%, var(--haven-border));
+  }
+
+  .chip:focus-visible {
+    outline: 2px solid var(--haven-primary);
+    outline-offset: 2px;
   }
 
   .chip.selected {
-    border-color: #0969da;
-    background: #ddf4ff;
-    color: #0969da;
+    border-color: var(--haven-primary);
+    background: var(--haven-primary-tint);
+    color: var(--haven-primary);
     font-weight: 600;
   }
 
   .drag-handle {
-    color: #8b949e;
-    font-size: 0.75rem;
+    color: color-mix(in srgb, var(--haven-text-muted) 50%, transparent);
+    opacity: 0.7;
+    font-size: 12px;
     cursor: grab;
-    padding: 0 0.1rem;
     line-height: 1;
+    flex-shrink: 0;
+    transition: color var(--haven-transition), opacity var(--haven-transition);
   }
 
   .drag-handle:active {
     cursor: grabbing;
   }
 
+  .chip:hover .drag-handle,
+  .chip:focus-visible .drag-handle,
   .chip.selected .drag-handle {
-    color: #0969da;
+    opacity: 1;
+    color: var(--haven-primary);
   }
 
   .color-indicator {
-    width: 12px;
-    height: 12px;
-    border-radius: 2px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
     flex-shrink: 0;
-    border: 1px solid rgba(0, 0, 0, 0.1);
   }
 
   .chip-label {
@@ -500,23 +560,99 @@
   }
 
   .chip-count {
-    font-size: 0.8rem;
-    color: #57606a;
-    font-weight: normal;
-    margin-left: 0.1rem;
-  }
-
-  .chip.selected .chip-count {
-    color: #0969da;
+    font-size: 14px;
+    color: var(--haven-text-muted);
+    font-weight: 400;
   }
 
   .bypass-note {
     margin: 0;
-    padding: 0.5rem 0.75rem;
-    background: #fff9eb;
-    border: 1px solid #edd39c;
-    border-radius: 6px;
-    color: #9a3412;
-    font-size: 0.85rem;
+    padding: 8px 12px;
+    border: 1px solid color-mix(in srgb, var(--haven-warning) 40%, transparent);
+    border-radius: var(--haven-radius);
+    background: var(--haven-warning-bg);
+    color: var(--haven-text-secondary);
+    font-size: 13px;
+    line-height: 1.5;
+  }
+
+  .chip-list.bypassed .chip,
+  .chip.disabled {
+    background: var(--haven-surface);
+    border-color: var(--haven-border);
+    color: var(--haven-text-muted);
+    font-weight: 500;
+  }
+
+  .chip-list.bypassed .drag-handle,
+  .chip.disabled .drag-handle {
+    opacity: 0;
+  }
+
+  .chip-list.bypassed .color-indicator,
+  .chip.disabled .color-indicator {
+    opacity: 0.6;
+  }
+
+  @media (max-width: 480px) {
+    .chip-filter {
+      gap: 6px;
+    }
+
+    .chip-header {
+      gap: 8px;
+      padding: 8px 12px;
+    }
+
+    .expand-btn,
+    .chip-title {
+      font-size: 13px;
+    }
+
+    .chip-actions {
+      gap: 6px;
+    }
+
+    .toggle-switch {
+      gap: 6px;
+      padding: 4px 8px;
+    }
+
+    .toggle-slider {
+      width: 34px;
+      height: 20px;
+    }
+
+    .toggle-slider::before {
+      width: 12px;
+      height: 12px;
+    }
+
+    .toggle-switch input:checked + .toggle-slider::before {
+      transform: translateX(14px);
+    }
+
+    .toggle-label,
+    .action-btn {
+      font-size: 12px;
+    }
+
+    .chip-list {
+      gap: 6px;
+    }
+
+    .chip {
+      gap: 6px;
+      padding: 5px 12px;
+      font-size: 13px;
+    }
+
+    .drag-handle {
+      font-size: 11px;
+    }
+
+    .chip-count {
+      font-size: 12px;
+    }
   }
 </style>

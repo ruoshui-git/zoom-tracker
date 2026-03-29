@@ -255,6 +255,7 @@
     flex-direction: column;
     gap: 1.5rem;
     padding: 1rem 0;
+    color: var(--haven-text);
   }
 
   .form-group {
@@ -264,31 +265,41 @@
   }
 
   .field-label {
-    font-weight: 600;
-    font-size: 1.1rem;
-    color: #1f2937;
+    font-weight: 500;
+    font-size: 14px;
+    color: var(--haven-text);
   }
 
+  .profile-select,
   input[type="number"],
   input[type="time"] {
-    padding: 0.625rem;
-    border: 1px solid #9ca3af;
-    border-radius: 6px;
-    font-size: 1rem;
-    color: #1f2937;
-    background: #ffffff;
+    padding: 10px 14px;
+    border: 1.5px solid var(--haven-border);
+    border-radius: var(--haven-radius);
+    font-size: 16px;
+    color: var(--haven-text);
+    background: var(--haven-bg);
   }
 
+  .profile-select:focus,
+  input[type="number"]:focus,
+  input[type="time"]:focus {
+    border-color: var(--haven-primary);
+    box-shadow: 0 0 0 3px rgba(30, 58, 95, 0.12);
+    outline: none;
+  }
+
+  .profile-select:disabled,
   input[type="number"]:disabled,
   input[type="time"]:disabled {
-    background: #f3f4f6;
-    color: #6b7280;
+    background: var(--haven-surface);
+    color: var(--haven-text-muted);
     cursor: not-allowed;
   }
 
   .help-text {
-    font-size: 0.9rem;
-    color: #4b5563;
+    font-size: 13px;
+    color: var(--haven-text-muted);
   }
 
   .input-row {
@@ -305,29 +316,22 @@
   }
 
   .input-with-label input {
-    padding: 0.625rem;
-    border: 1px solid #9ca3af;
-    border-radius: 6px;
-    font-size: 1rem;
-    color: #1f2937;
-    background: #ffffff;
+    min-width: 120px;
   }
 
   .input-with-label input:disabled {
-    background: #f3f4f6;
-    color: #6b7280;
     cursor: not-allowed;
   }
 
   .input-suffix {
     font-size: 0.95rem;
-    color: #4b5563;
+    color: var(--haven-text-secondary);
     white-space: nowrap;
   }
 
   .input-divider {
     font-size: 0.9rem;
-    color: #9ca3af;
+    color: var(--haven-text-muted);
   }
 
   .form-actions {
@@ -335,76 +339,64 @@
     gap: 0.75rem;
     justify-content: flex-end;
     padding-top: 1rem;
-    border-top: 1px solid #e5e7eb;
+    border-top: 1px solid var(--haven-border);
   }
 
   .btn-primary {
-    padding: 0.625rem 1.25rem;
-    border-radius: 6px;
-    border: 1px solid #0b5cab;
-    background: #0b5cab;
-    color: #ffffff;
+    padding: 10px 20px;
+    border-radius: var(--haven-radius);
+    border: 1px solid var(--haven-primary);
+    background: var(--haven-primary);
+    color: var(--haven-bg);
     font-size: 1rem;
     font-weight: 600;
     cursor: pointer;
-    transition: all 0.2s ease;
+    transition: all var(--haven-transition);
   }
 
   .btn-primary:hover:not(:disabled) {
-    background: #0a4a8a;
-    border-color: #0a4a8a;
+    background: var(--haven-primary-hover);
+    border-color: var(--haven-primary-hover);
   }
 
   .btn-primary:disabled {
-    opacity: 0.6;
+    opacity: 0.45;
     cursor: not-allowed;
   }
 
   .btn-cancel {
-    padding: 0.625rem 1.25rem;
-    border-radius: 6px;
-    border: 1px solid #d1d5db;
-    background: #ffffff;
-    color: #1f2937;
+    padding: 10px 20px;
+    border-radius: var(--haven-radius);
+    border: 1px solid var(--haven-border);
+    background: var(--haven-bg);
+    color: var(--haven-text);
     font-size: 1rem;
     font-weight: 500;
     cursor: pointer;
-    transition: all 0.2s ease;
+    transition: all var(--haven-transition);
   }
 
   .btn-cancel:hover:not(:disabled) {
-    background: #f3f4f6;
+    background: var(--haven-surface);
   }
 
   .btn-cancel:disabled {
-    opacity: 0.6;
+    opacity: 0.45;
     cursor: not-allowed;
   }
 
   .profile-select {
-    padding: 0.625rem;
-    border: 1px solid #9ca3af;
-    border-radius: 6px;
-    font-size: 1rem;
-    color: #1f2937;
-    background: #ffffff;
     cursor: pointer;
-    transition: all 0.2s ease;
+    transition: all var(--haven-transition);
     min-width: 200px;
   }
 
-  .profile-select:disabled {
-    background: #f3f4f6;
-    color: #6b7280;
-    cursor: not-allowed;
-  }
-
   .error-summary {
-    background: #fef2f2;
-    border: 1px solid #fecaca;
-    border-radius: 6px;
+    background: var(--haven-danger-bg);
+    border: 1px solid var(--haven-danger-border);
+    border-radius: var(--haven-radius);
     padding: 0.75rem 1rem;
-    color: #991b1b;
+    color: var(--haven-danger);
   }
 
   .error-summary strong {
@@ -425,21 +417,21 @@
 
   .field-error {
     font-size: 0.85rem;
-    color: #991b1b;
+    color: var(--haven-danger);
     margin-top: 0.25rem;
     display: block;
     font-weight: 500;
   }
 
   input.error {
-    border-color: #dc2626;
-    background: #fef2f2;
-    color: #1f2937;
+    border-color: var(--haven-danger);
+    background: var(--haven-danger-bg);
+    color: var(--haven-text);
   }
 
   input.error:focus {
-    border-color: #dc2626;
-    box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.15);
+    border-color: var(--haven-danger);
+    box-shadow: 0 0 0 3px rgba(185, 28, 28, 0.15);
     outline: none;
   }
 </style>

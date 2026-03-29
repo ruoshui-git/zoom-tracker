@@ -185,7 +185,7 @@
       </button>
     </article>
 
-    <article class="settings-card warn">
+    <article class="settings-card">
       <div class="card-header">
         <h3>{t('恢复完整备份', 'Restore Full Backup')}</h3>
         <p>
@@ -271,7 +271,7 @@
       </button>
     </article>
 
-    <article class="settings-card warn">
+    <article class="settings-card danger-zone">
       <div class="card-header">
         <h3>{t('清空本地数据', 'Clear Local Data')}</h3>
         <p>
@@ -384,94 +384,165 @@
   .settings-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-    gap: 1rem;
+    gap: 16px;
   }
 
   .settings-card {
     display: flex;
     flex-direction: column;
-    gap: 1rem;
-    padding: 1rem;
-    border: 1px solid #d6dfeb;
-    border-radius: 16px;
-    background: #ffffff;
+    gap: 16px;
+    padding: 20px;
+    margin: 0;
+    border: 1px solid var(--haven-border);
+    border-radius: var(--haven-radius-lg);
+    background: var(--haven-bg);
+    box-shadow: var(--haven-shadow-sm);
   }
 
-  .settings-card.warn {
-    border-color: #f0b6b2;
-    background: #fff8f7;
+  .danger-zone {
+    border: 2px solid var(--haven-danger);
+    background: var(--haven-danger-bg);
   }
-  
+
   .card-header h3,
   .card-header p {
     margin: 0;
   }
 
+  .card-header h3 {
+    font-size: 18px;
+    font-weight: 600;
+    color: var(--haven-text);
+    line-height: 1.35;
+  }
+
   .card-header p {
-    margin-top: 0.4rem;
-    color: #667085;
-    line-height: 1.5;
+    margin-top: 12px;
+    font-size: 14px;
+    color: var(--haven-text-muted);
+    line-height: 1.6;
+  }
+
+  .danger-zone .card-header h3 {
+    color: var(--haven-danger);
+  }
+
+  .danger-zone .card-header p {
+    color: var(--haven-text-secondary);
   }
 
   .primary-button,
   .danger-button,
   .secondary-button {
     width: fit-content;
-    padding: 0.6rem 1rem;
-    border-radius: 8px;
+    padding: 10px 20px;
+    border: 1.5px solid transparent;
+    border-radius: var(--haven-radius);
+    font-size: 16px;
     font-weight: 600;
+    line-height: 1.4;
+    transition: background var(--haven-transition), border-color var(--haven-transition),
+      color var(--haven-transition), box-shadow var(--haven-transition);
   }
 
   .primary-button {
-    border: 1px solid #0b5cab;
-    background: #0b5cab;
-    color: #ffffff;
+    background: var(--haven-primary);
+    color: var(--haven-bg);
+  }
+
+  .primary-button:hover:not(:disabled) {
+    background: var(--haven-primary-hover);
   }
 
   .danger-button {
-    border: 1px solid #b42318;
-    background: #ffffff;
-    color: #b42318;
+    border-color: var(--haven-danger);
+    background: var(--haven-bg);
+    color: var(--haven-danger);
+  }
+
+  .danger-button:hover:not(:disabled) {
+    background: var(--haven-danger-bg);
   }
 
   .secondary-button {
-    border: 1px solid #cbd5e1;
-    background: #ffffff;
-    color: #1f2937;
+    border-color: var(--haven-border);
+    background: var(--haven-bg);
+    color: var(--haven-text);
+  }
+
+  .secondary-button:hover:not(:disabled) {
+    background: var(--haven-surface);
   }
 
   .alt-button {
-    border-color: #0f766e;
-    background: #0f766e;
+    background: var(--haven-success);
+    color: var(--haven-bg);
+  }
+
+  .alt-button:hover:not(:disabled) {
+    background: var(--haven-success);
+    box-shadow: var(--haven-shadow-sm);
+  }
+
+  .danger-zone .danger-button {
+    background: var(--haven-danger);
+    color: var(--haven-bg);
+  }
+
+  .danger-zone .danger-button:hover:not(:disabled) {
+    background: var(--haven-danger);
+    box-shadow: var(--haven-shadow-sm);
   }
 
   .primary-button:disabled,
   .danger-button:disabled,
   .secondary-button:disabled {
-    opacity: 0.6;
+    opacity: 0.45;
     cursor: not-allowed;
+  }
+
+  .primary-button:focus-visible,
+  .danger-button:focus-visible,
+  .secondary-button:focus-visible,
+  .radio-label:focus-within {
+    outline: 2px solid var(--haven-primary);
+    outline-offset: 2px;
   }
 
   .language-selector {
     display: flex;
-    gap: 1.5rem;
+    gap: 24px;
     align-items: center;
+    flex-wrap: wrap;
   }
 
   .radio-label {
     display: flex;
     align-items: center;
-    gap: 0.5rem;
+    gap: 10px;
+    padding: 10px 14px;
+    border: 1.5px solid var(--haven-border);
+    border-radius: var(--haven-radius);
+    background: var(--haven-bg);
     cursor: pointer;
-    font-size: 0.95rem;
-    color: #374151;
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--haven-text);
+    transition: border-color var(--haven-transition), box-shadow var(--haven-transition),
+      background var(--haven-transition);
+  }
+
+  .radio-label:hover {
+    border-color: var(--haven-primary);
+    background: var(--haven-primary-wash);
   }
 
   .radio-label input[type="radio"] {
-    width: 1.1rem;
-    height: 1.1rem;
+    width: 20px;
+    height: 20px;
+    margin: 0;
     cursor: pointer;
-    accent-color: #0b5cab;
+    accent-color: var(--haven-primary);
   }
 
   .hidden-input {
@@ -481,21 +552,21 @@
   .seed-dialog-backdrop {
     position: fixed;
     inset: 0;
-    padding: 1rem;
-    background: rgba(15, 23, 42, 0.45);
+    padding: 16px;
+    background: rgba(26, 26, 46, 0.5);
     display: flex;
     align-items: center;
     justify-content: center;
-    z-index: 1200;
+    z-index: 9999;
   }
 
   .seed-dialog {
     width: min(30rem, 100%);
-    padding: 1.25rem;
-    border-radius: 16px;
-    border: 1px solid #d6dfeb;
-    background: #ffffff;
-    box-shadow: 0 24px 48px rgba(15, 23, 42, 0.18);
+    padding: 28px;
+    border-radius: var(--haven-radius-lg);
+    border: 1px solid var(--haven-border);
+    background: var(--haven-bg);
+    box-shadow: var(--haven-shadow-lg);
   }
 
   .seed-dialog h3,
@@ -503,16 +574,45 @@
     margin: 0;
   }
 
+  .seed-dialog h3 {
+    font-size: 18px;
+    font-weight: 600;
+    color: var(--haven-text);
+  }
+
   .seed-dialog p {
-    margin-top: 0.6rem;
-    color: #667085;
-    line-height: 1.5;
+    margin-top: 12px;
+    font-size: 14px;
+    color: var(--haven-text-secondary);
+    line-height: 1.6;
   }
 
   .seed-dialog-actions {
-    margin-top: 1rem;
+    margin-top: 20px;
     display: flex;
-    gap: 0.75rem;
+    justify-content: flex-end;
+    gap: 12px;
     flex-wrap: wrap;
+  }
+
+  @media (max-width: 640px) {
+    .settings-grid {
+      grid-template-columns: 1fr;
+    }
+
+    .seed-dialog {
+      padding: 20px;
+    }
+
+    .seed-dialog-actions {
+      justify-content: stretch;
+    }
+
+    .primary-button,
+    .danger-button,
+    .secondary-button {
+      width: 100%;
+      justify-content: center;
+    }
   }
 </style>

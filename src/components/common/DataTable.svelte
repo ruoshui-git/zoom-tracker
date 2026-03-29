@@ -176,7 +176,7 @@
 
   function renderBooleanAsCheckbox(value: any): any {
     if (typeof value === 'boolean') {
-      return `<input type="checkbox" ${value ? 'checked' : ''} disabled class="boolean-checkbox" />`;
+      return `<span class="boolean-dot ${value ? 'boolean-dot-true' : 'boolean-dot-false'}" aria-label="${value ? 'true' : 'false'}"></span>`;
     }
     return value;
   }
@@ -363,136 +363,138 @@
           </div>
         {/if}
 
-        <table class="data-table" class:compact>
-        <thead>
-          <tr>
-            {#if bulkMode}
-              <th class="checkbox-column sticky-header" scope="col">
-                <input
-                  type="checkbox"
-                  aria-label={t('全选', 'Select All')}
-                  checked={isAllSelected}
-                  onchange={(e) => handleSelectAll((e.currentTarget as HTMLInputElement).checked)}
-                  onclick={(e) => e.stopPropagation()}
-                />
-              </th>
-            {/if}
-            {#each columns as column}
-              <th
-                scope="col"
-                class="sticky-header {column.headerClass || ''}"
-                style={column.width ? `width: ${column.width}` : ''}
-              >
-                {column.title}
-              </th>
-            {/each}
-            {#if showActions}
-              <th scope="col" class="sticky-header action-column">
-                {t('操作', 'Actions')}
-              </th>
-            {/if}
-          </tr>
-          {#if showFilterRow && columns.some((c) => c.filterable)}
-            <tr class="filter-row">
-              {#if bulkMode}
-                <th></th>
-              {/if}
-              {#each columns as column}
-                <th>
-                  {#if column.filterable}
-                    <input
-                      type="text"
-                      class="filter-input"
-                      value={columnFilters[column.key] || ''}
-                      placeholder={column.filterPlaceholder || t('筛选', 'Filter')}
-                      oninput={(e) =>
-                        handleColumnFilterChange(
-                          column.key,
-                          (e.currentTarget as HTMLInputElement).value
-                        )}
-                      onclick={(e) => e.stopPropagation()}
-                    />
-                  {/if}
-                </th>
-              {/each}
-              {#if showActions}
-                <th></th>
-              {/if}
-            </tr>
-          {/if}
-        </thead>
-        <tbody>
-          {#if items.length > 0}
-            {#each items as item, index}
-              {@const itemId = getItemId(item)}
-              <tr
-                class="data-row"
-                class:selected={selectedIds?.has(itemId)}
-                class:clickable={clickableRows || bulkMode}
-                onclick={(e) => handleRowClick(item, e)}
-              >
+        <div class="table-scroll">
+          <table class="data-table" class:compact>
+            <thead>
+              <tr>
                 {#if bulkMode}
-                  <td class="checkbox-cell">
+                  <th class="checkbox-column sticky-header" scope="col">
                     <input
                       type="checkbox"
-                      checked={selectedIds?.has(itemId)}
-                      aria-label={t('选择', 'Select')}
-                      onchange={(e) => handleCheckboxClick(item, e)}
+                      aria-label={t('全选', 'Select All')}
+                      checked={isAllSelected}
+                      onchange={(e) => handleSelectAll((e.currentTarget as HTMLInputElement).checked)}
                       onclick={(e) => e.stopPropagation()}
                     />
-                  </td>
+                  </th>
                 {/if}
                 {#each columns as column}
-                  <td class={column.cellClass || ''}>
-                    {#if column.render}
-                      {@const rendered = renderColumn(column, item, index)}
-                      {#if typeof rendered === 'string'}
-                        {@html rendered}
-                      {:else}
-                        {@const withCheckbox = renderBooleanAsCheckbox(rendered)}
-                        {#if typeof withCheckbox === 'string'}
-                          {@html withCheckbox}
-                        {:else}
-                          {withCheckbox}
-                        {/if}
-                      {/if}
-                    {:else}
-                      {@const value = getCellValue(item, column)}
-                      {@const withCheckbox = renderBooleanAsCheckbox(value)}
-                      {#if typeof withCheckbox === 'string'}
-                        {@html withCheckbox}
-                      {:else}
-                        {withCheckbox}
-                      {/if}
-                    {/if}
-                  </td>
+                  <th
+                    scope="col"
+                    class="sticky-header {column.headerClass || ''}"
+                    style={column.width ? `width: ${column.width}` : ''}
+                  >
+                    {column.title}
+                  </th>
                 {/each}
                 {#if showActions}
-                  <td class="action-cell">
-                    {#if actions}
-                      {@const renderedActions = renderActions(actions, item)}
-                      {#if typeof renderedActions === 'string'}
-                        {@html renderedActions}
-                      {:else}
-                        {renderedActions}
-                      {/if}
-                    {/if}
-                  </td>
+                  <th scope="col" class="sticky-header action-column">
+                    {t('操作', 'Actions')}
+                  </th>
                 {/if}
               </tr>
-            {/each}
-          {:else}
-            <tr>
-              <td
-                class="empty-cell"
-                colspan={bulkMode ? (showActions ? columns.length + 2 : columns.length + 1) : (showActions ? columns.length + 1 : columns.length)}
-              >
-                {emptyMessage || t('暂无数据', 'No data')}
-              </td>
-            </tr>
-          {/if}
-        </tbody>
-      </table>
+              {#if showFilterRow && columns.some((c) => c.filterable)}
+                <tr class="filter-row">
+                  {#if bulkMode}
+                    <th></th>
+                  {/if}
+                  {#each columns as column}
+                    <th>
+                      {#if column.filterable}
+                        <input
+                          type="text"
+                          class="filter-input"
+                          value={columnFilters[column.key] || ''}
+                          placeholder={column.filterPlaceholder || t('筛选', 'Filter')}
+                          oninput={(e) =>
+                            handleColumnFilterChange(
+                              column.key,
+                              (e.currentTarget as HTMLInputElement).value
+                            )}
+                          onclick={(e) => e.stopPropagation()}
+                        />
+                      {/if}
+                    </th>
+                  {/each}
+                  {#if showActions}
+                    <th></th>
+                  {/if}
+                </tr>
+              {/if}
+            </thead>
+            <tbody>
+              {#if items.length > 0}
+                {#each items as item, index}
+                  {@const itemId = getItemId(item)}
+                  <tr
+                    class="data-row"
+                    class:selected={selectedIds?.has(itemId)}
+                    class:clickable={clickableRows || bulkMode}
+                    onclick={(e) => handleRowClick(item, e)}
+                  >
+                    {#if bulkMode}
+                      <td class="checkbox-cell">
+                        <input
+                          type="checkbox"
+                          checked={selectedIds?.has(itemId)}
+                          aria-label={t('选择', 'Select')}
+                          onchange={(e) => handleCheckboxClick(item, e)}
+                          onclick={(e) => e.stopPropagation()}
+                        />
+                      </td>
+                    {/if}
+                    {#each columns as column}
+                      <td class={column.cellClass || ''}>
+                        {#if column.render}
+                          {@const rendered = renderColumn(column, item, index)}
+                          {#if typeof rendered === 'string'}
+                            {@html rendered}
+                          {:else}
+                            {@const withCheckbox = renderBooleanAsCheckbox(rendered)}
+                            {#if typeof withCheckbox === 'string'}
+                              {@html withCheckbox}
+                            {:else}
+                              {withCheckbox}
+                            {/if}
+                          {/if}
+                        {:else}
+                          {@const value = getCellValue(item, column)}
+                          {@const withCheckbox = renderBooleanAsCheckbox(value)}
+                          {#if typeof withCheckbox === 'string'}
+                            {@html withCheckbox}
+                          {:else}
+                            {withCheckbox}
+                          {/if}
+                        {/if}
+                      </td>
+                    {/each}
+                    {#if showActions}
+                      <td class="action-cell">
+                        {#if actions}
+                          {@const renderedActions = renderActions(actions, item)}
+                          {#if typeof renderedActions === 'string'}
+                            {@html renderedActions}
+                          {:else}
+                            {renderedActions}
+                          {/if}
+                        {/if}
+                      </td>
+                    {/if}
+                  </tr>
+                {/each}
+              {:else}
+                <tr>
+                  <td
+                    class="empty-cell"
+                    colspan={bulkMode ? (showActions ? columns.length + 2 : columns.length + 1) : (showActions ? columns.length + 1 : columns.length)}
+                  >
+                    {emptyMessage || t('暂无数据', 'No data')}
+                  </td>
+                </tr>
+              {/if}
+            </tbody>
+          </table>
+        </div>
     </div>
   {/if}
   {#if showAddButton}
@@ -521,16 +523,18 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    padding: 3rem;
-    color: #667085;
-    gap: 1rem;
+    padding: 40px;
+    color: var(--haven-text-muted);
+    gap: 16px;
+    font-size: var(--haven-font-body-sm);
+    text-align: center;
   }
 
   .loading-spinner {
-    width: 2rem;
-    height: 2rem;
-    border: 3px solid #e5e7eb;
-    border-top-color: #0b5cab;
+    width: 32px;
+    height: 32px;
+    border: 3px solid var(--haven-border);
+    border-top-color: var(--haven-primary);
     border-radius: 50%;
     animation: spin 1s linear infinite;
   }
@@ -542,137 +546,145 @@
   }
 
   .table-wrapper {
-    /* max-height: var(--table-max-height, 24rem); */
     min-height: var(--table-min-height, auto);
+    overflow: hidden;
+    border: 1px solid var(--haven-border);
+    border-radius: var(--haven-radius-lg);
+    background: var(--haven-bg);
+    box-shadow: var(--haven-shadow-sm);
+  }
+
+  .table-scroll {
+    overflow-x: auto;
     overflow-y: auto;
-    overflow-x: hidden;
-    border: 1px solid #d6dfeb;
-    border-radius: 12px;
-    background: #ffffff;
   }
 
   .table-toolbar {
     position: sticky;
     top: 0;
     z-index: 10;
-    background: #ffffff;
-    padding: 0.75rem 1rem;
+    background: var(--haven-bg);
+    padding: 12px 16px;
     display: flex;
     flex-direction: column;
-    gap: 0.75rem;
-    border-bottom: 1px solid #e5e7eb;
-    margin: -1px -1px 0 -1px;
-    border-radius: 12px 12px 0 0;
+    gap: 12px;
+    border-bottom: 1px solid var(--haven-border);
   }
 
   .table-toolbar-main {
     display: flex;
     justify-content: space-between;
     align-items: flex-start;
-    gap: 1rem;
+    gap: 16px;
+    flex-wrap: wrap;
   }
 
   .table-header-content {
     display: flex;
     flex-direction: column;
-    gap: 0.25rem;
+    gap: 4px;
     flex: 1;
     min-width: 0;
   }
 
   :global(.table-header-content h2) {
     margin: 0;
-    font-size: 1.5rem;
+    font-size: 20px;
     font-weight: 600;
-    color: #1f2937;
+    color: var(--haven-text);
   }
 
   :global(.table-header-content .dirty-indicator) {
-    font-size: 0.85rem;
+    font-size: var(--haven-font-caption);
     font-weight: 400;
-    color: #667085;
+    color: var(--haven-text-muted);
   }
 
   .table-toolbar-right {
     display: flex;
     justify-content: flex-end;
     align-items: center;
-    gap: 0.75rem;
+    gap: 8px;
     flex-shrink: 0;
+    flex-wrap: wrap;
   }
 
   .table-toolbar-separator {
     height: 1px;
-    background: #e5e7eb;
-    margin: 0 -1rem;
+    background: var(--haven-border);
+    margin: 0 -16px;
   }
 
   .table-toolbar-filters {
-    padding-top: 0.75rem;
+    padding-top: 12px;
   }
 
   .count-badge {
-    padding: 0.35rem 0.75rem;
-    border-radius: 999px;
-    background: #f3f4f6;
-    color: #667085;
-    font-size: 0.85rem;
-    font-weight: 500;
+    display: inline-flex;
+    align-items: center;
+    padding: 5px 14px;
+    border-radius: var(--haven-radius-pill);
+    background: var(--haven-surface);
+    color: var(--haven-text-secondary);
+    font-size: 14px;
+    font-weight: 600;
   }
 
   .btn-bulk-toggle {
-    padding: 0.4rem 0.9rem;
-    border-radius: 999px;
-    border: 1px solid #0b5cab;
-    background: #0b5cab;
-    color: #ffffff;
-    font-size: 0.85rem;
+    padding: 7px 14px;
+    border-radius: var(--haven-radius-pill);
+    border: 1px solid var(--haven-primary);
+    background: var(--haven-primary);
+    color: var(--haven-bg);
+    font-size: 14px;
+    font-weight: 600;
     cursor: pointer;
-    transition: all 0.2s ease;
+    transition: background var(--haven-transition), border-color var(--haven-transition), opacity var(--haven-transition);
     flex-shrink: 0;
   }
 
   .btn-bulk-toggle:hover {
-    background: #0a4a8a;
-    border-color: #0a4a8a;
+    background: var(--haven-primary-hover);
+    border-color: var(--haven-primary-hover);
+  }
+
+  .btn-import,
+  .btn-export,
+  .btn-exit-bulk,
+  .btn-bulk-action {
+    padding: 7px 14px;
+    border-radius: var(--haven-radius);
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background var(--haven-transition), border-color var(--haven-transition), color var(--haven-transition), opacity var(--haven-transition);
+    flex-shrink: 0;
   }
 
   .btn-import {
-    padding: 0.4rem 0.9rem;
-    border-radius: 6px;
-    border: 1px solid #0b5cab;
-    background: #ffffff;
-    color: #0b5cab;
-    font-size: 0.85rem;
-    cursor: pointer;
-    transition: all 0.2s ease;
-    flex-shrink: 0;
+    border: 1.5px solid var(--haven-border);
+    background: var(--haven-bg);
+    color: var(--haven-text-secondary);
   }
 
   .btn-import:hover {
-    background: #0b5cab;
-    color: #ffffff;
+    background: var(--haven-surface);
+    border-color: var(--haven-text-muted);
   }
 
   .btn-export {
-    padding: 0.4rem 0.9rem;
-    border-radius: 6px;
-    border: 1px solid #146c2e;
-    background: #ffffff;
-    color: #146c2e;
-    font-size: 0.85rem;
-    cursor: pointer;
-    transition: all 0.2s ease;
-    flex-shrink: 0;
+    border: 1.5px solid var(--haven-success);
+    background: var(--haven-bg);
+    color: var(--haven-success);
   }
 
   .btn-export:hover:not(:disabled) {
-    background: #146c2e;
-    color: #ffffff;
+    background: var(--haven-success);
+    color: var(--haven-bg);
   }
 
   .btn-export:disabled {
-    opacity: 0.5;
+    opacity: 0.45;
     cursor: not-allowed;
   }
 
@@ -680,123 +692,121 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    gap: 1rem;
+    gap: 16px;
     flex-wrap: wrap;
+    padding: 8px 16px;
+    background: var(--haven-primary);
+    color: var(--haven-bg);
+    border-radius: var(--haven-radius);
   }
 
   .bulk-actions-left,
   .bulk-actions-right {
     display: flex;
     align-items: center;
-    gap: 0.5rem;
+    gap: 8px;
     flex-wrap: wrap;
   }
 
   .btn-exit-bulk {
-    padding: 0.4rem 0.8rem;
-    border-radius: 6px;
-    border: 1px solid #cbd5e1;
-    background: #ffffff;
-    color: #1f2937;
-    font-size: 0.85rem;
-    cursor: pointer;
-    transition: all 0.2s ease;
+    border: 1px solid rgba(255, 255, 255, 0.4);
+    background: transparent;
+    color: var(--haven-bg);
   }
 
   .btn-exit-bulk:hover {
-    background: #f3f4f6;
-    border-color: #9ca3af;
+    background: rgba(255, 255, 255, 0.12);
   }
 
   .selection-count {
-    color: #667085;
-    font-size: 0.85rem;
-    font-weight: 500;
-  }
-
-  .btn-bulk-action {
-    padding: 0.4rem 0.8rem;
-    border-radius: 6px;
-    font-size: 0.85rem;
-    cursor: pointer;
-    transition: all 0.2s ease;
-    border: 1px solid transparent;
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 12px;
+    border-radius: var(--haven-radius-pill);
+    background: var(--haven-bg);
+    color: var(--haven-primary);
+    font-size: 14px;
+    font-weight: 600;
   }
 
   .btn-bulk-action.variant-default {
-    background: #ffffff;
-    color: #1f2937;
-    border: 1px solid #cbd5e1;
+    background: var(--haven-bg);
+    color: var(--haven-primary);
+    border: 1px solid var(--haven-bg);
   }
 
   .btn-bulk-action.variant-default:hover:not(:disabled) {
-    background: #f3f4f6;
-    border-color: #9ca3af;
+    background: var(--haven-primary-wash);
+    border-color: var(--haven-bg);
   }
 
   .btn-bulk-action.variant-primary {
-    background: #0b5cab;
-    color: #ffffff;
-    border: 1px solid #0b5cab;
+    background: var(--haven-bg);
+    color: var(--haven-primary);
+    border: 1px solid var(--haven-bg);
   }
 
   .btn-bulk-action.variant-primary:hover:not(:disabled) {
-    background: #0a4a8a;
-    border-color: #0a4a8a;
+    background: var(--haven-primary-wash);
+    border-color: var(--haven-bg);
   }
 
   .btn-bulk-action.variant-danger {
-    background: #dc2626;
-    color: #ffffff;
-    border: 1px solid #dc2626;
+    background: transparent;
+    color: var(--haven-bg);
+    border: 1px solid rgba(255, 255, 255, 0.6);
   }
 
   .btn-bulk-action.variant-danger:hover:not(:disabled) {
-    background: #b91c1c;
-    border-color: #b91c1c;
+    background: rgba(255, 255, 255, 0.12);
+    border-color: rgba(255, 255, 255, 0.8);
   }
 
   .btn-bulk-action:disabled {
-    opacity: 0.5;
+    opacity: 0.45;
     cursor: not-allowed;
   }
 
   .data-table {
     width: 100%;
     border-collapse: collapse;
-    font-size: 0.9375rem;
+    font-size: var(--haven-font-body-sm);
+    background: var(--haven-bg);
   }
 
   .data-table.compact {
-    font-size: 0.875rem;
+    font-size: 14px;
   }
 
   .data-table.compact th,
   .data-table.compact td {
-    padding: 0.625rem 0.875rem;
+    padding: 10px 12px;
   }
 
   th,
   td {
-    padding: 0.875rem 1rem;
-    border-bottom: 1px solid #e5e7eb;
-    border-right: 1px solid #e5e7eb;
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--haven-border);
     text-align: left;
-    vertical-align: top;
-  }
-
-  th:last-child,
-  td:last-child {
-    border-right: none;
+    vertical-align: middle;
   }
 
   th {
     position: sticky;
     top: 0;
-    background: #f8fbff;
+    background: var(--haven-surface);
     z-index: 3;
     font-weight: 600;
-    color: #374151;
+    font-size: 14px;
+    color: var(--haven-text-secondary);
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    border-bottom: 2px solid var(--haven-border);
+    white-space: nowrap;
+  }
+
+  td {
+    color: var(--haven-text);
   }
 
   .sticky-header {
@@ -804,33 +814,41 @@
   }
 
   .filter-row th {
-    top: 52px;
-    background: #ffffff;
-    padding: 0.5rem 0.75rem;
-    border-bottom: 1px solid #e5e7eb;
+    top: 47px;
+    background: var(--haven-bg);
+    padding: 8px 16px;
+    border-bottom: 2px solid var(--haven-border);
     z-index: 2;
+    text-transform: none;
+    letter-spacing: normal;
   }
 
   .filter-input {
-    width: calc(100% - 0.5rem);
+    width: 100%;
     min-width: 70px;
-    padding: 0.375rem 0.5rem;
-    font-size: 0.8125rem;
-    border: 1px solid #d1d5db;
-    border-radius: 4px;
-    background: #ffffff;
-    color: #1f2937;
+    padding: 5px 8px;
+    font-size: 13px;
+    border: 1px solid var(--haven-border);
+    border-radius: var(--haven-radius-sm);
+    background: var(--haven-bg);
+    color: var(--haven-text);
     box-sizing: border-box;
+    transition: border-color var(--haven-transition), box-shadow var(--haven-transition);
+  }
+
+  .filter-input::placeholder {
+    font-size: 12px;
+    color: var(--haven-text-muted);
   }
 
   .filter-input:focus {
     outline: none;
-    border-color: #0b5cab;
-    box-shadow: 0 0 0 2px rgba(11, 92, 171, 0.15);
+    border-color: var(--haven-primary);
+    box-shadow: 0 0 0 2px rgba(30, 58, 95, 0.12);
   }
 
   .checkbox-column {
-    width: 2.5rem;
+    width: 48px;
     text-align: center;
   }
 
@@ -839,34 +857,35 @@
   }
 
   input[type="checkbox"] {
-    width: 1rem;
-    height: 1rem;
+    width: 18px;
+    height: 18px;
+    accent-color: var(--haven-primary);
     cursor: pointer;
   }
 
   .data-row {
-    transition: all 0.15s ease;
+    background: var(--haven-bg);
+    transition: background var(--haven-transition);
   }
 
   .data-row.clickable:hover {
-    background: #eef4ff;
-    box-shadow: inset 2px 0 0 #0b5cab;
+    background: var(--haven-primary-wash);
     cursor: pointer;
   }
 
   .data-row.selected {
-    background: #e8f1ff;
+    background: var(--haven-primary-tint);
   }
 
   .data-row.selected:hover {
-    background: #d0e2ff;
-    box-shadow: inset 2px 0 0 #0b5cab;
+    background: var(--haven-primary-tint);
   }
 
   .empty-cell {
     text-align: center;
-    color: #667085;
-    padding: 2rem;
+    color: var(--haven-text-muted);
+    padding: 40px;
+    font-size: var(--haven-font-body-sm);
   }
 
   tbody tr:last-child td {
@@ -880,19 +899,33 @@
 
   .action-cell {
     display: flex;
-    gap: 0.5rem;
+    gap: 8px;
     flex-wrap: wrap;
+    align-items: center;
+  }
+
+  .boolean-dot {
+    display: block;
+    width: 10px;
+    height: 10px;
+    margin: 0 auto;
+    border-radius: 50%;
+  }
+
+  .boolean-dot-true {
+    background: var(--haven-success);
+  }
+
+  .boolean-dot-false {
+    background: var(--haven-border);
   }
 
   .boolean-checkbox {
-    width: 1.25rem;
-    height: 1.25rem;
-    cursor: not-allowed;
-    accent-color: #146c2e;
+    display: none;
   }
 
   .table-footer {
-    margin-top: 1rem;
+    margin-top: 16px;
     display: flex;
     justify-content: flex-end;
     align-items: center;
@@ -901,32 +934,37 @@
   .add-text-button {
     display: inline-flex;
     align-items: center;
-    gap: 0.5rem;
-    padding: 0.5rem 1rem;
-    background: #146c2e;
-    color: #ffffff;
+    gap: 8px;
+    padding: 6px 14px;
+    background: var(--haven-success);
+    color: var(--haven-bg);
     border: none;
-    border-radius: 8px;
-    font-size: 0.9375rem;
+    border-radius: var(--haven-radius-pill);
+    font-size: 14px;
     font-weight: 600;
     cursor: pointer;
-    transition: all 0.2s ease;
-    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+    transition: background var(--haven-transition), opacity var(--haven-transition);
   }
 
   .add-icon {
-    font-size: 1.25rem;
+    font-size: 16px;
     font-weight: 700;
     line-height: 1;
   }
 
-  .add-text-button:hover:not(:disabled) {
-    background: #0f5a24;
-    transform: translateY(-2px);
-    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.15);
+  .add-label {
+    line-height: 1;
   }
 
-  .add-text-button:active {
-    transform: translateY(0);
+  .add-text-button:hover:not(:disabled) {
+    opacity: 0.92;
+  }
+
+  .add-text-button:disabled,
+  .btn-bulk-toggle:disabled,
+  .btn-import:disabled,
+  .btn-exit-bulk:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
   }
 </style>

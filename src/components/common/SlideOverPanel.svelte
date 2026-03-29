@@ -1,7 +1,6 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import { slide, fade } from 'svelte/transition';
-  import { cubicOut } from 'svelte/easing';
+  import type { TransitionConfig } from 'svelte/transition';
 
   type SlideOverPanelProps = {
     isOpen: boolean;
@@ -30,6 +29,84 @@
   let resizeStartX = 0;
   let resizeStartWidth = 0;
   let justFinishedResizing = $state(false);
+
+  function createCubicBezierEasing(x1: number, y1: number, x2: number, y2: number) {
+    const cx = 3 * x1;
+    const bx = 3 * (x2 - x1) - cx;
+    const ax = 1 - cx - bx;
+    const cy = 3 * y1;
+    const by = 3 * (y2 - y1) - cy;
+    const ay = 1 - cy - by;
+
+    function sampleCurveX(t: number) {
+      return ((ax * t + bx) * t + cx) * t;
+    }
+
+    function sampleCurveY(t: number) {
+      return ((ay * t + by) * t + cy) * t;
+    }
+
+    function sampleDerivativeX(t: number) {
+      return (3 * ax * t + 2 * bx) * t + cx;
+    }
+
+    return (t: number) => {
+      let currentT = t;
+
+      for (let iteration = 0; iteration < 8; iteration += 1) {
+        const x = sampleCurveX(currentT) - t;
+        const derivative = sampleDerivativeX(currentT);
+        if (Math.abs(x) < 1e-6) {
+          return sampleCurveY(currentT);
+        }
+        if (Math.abs(derivative) < 1e-6) {
+          break;
+        }
+        currentT -= x / derivative;
+      }
+
+      let lowerBound = 0;
+      let upperBound = 1;
+      currentT = t;
+
+      while (lowerBound < upperBound) {
+        const x = sampleCurveX(currentT);
+        if (Math.abs(x - t) < 1e-6) {
+          return sampleCurveY(currentT);
+        }
+        if (t > x) {
+          lowerBound = currentT;
+        } else {
+          upperBound = currentT;
+        }
+        currentT = (upperBound - lowerBound) * 0.5 + lowerBound;
+        if (Math.abs(upperBound - lowerBound) < 1e-6) {
+          break;
+        }
+      }
+
+      return sampleCurveY(currentT);
+    };
+  }
+
+  const slideOverEasing = createCubicBezierEasing(0.32, 0.72, 0, 1);
+  const easeEasing = createCubicBezierEasing(0.25, 0.1, 0.25, 1);
+
+  function slideOverTransition(_node: Element): TransitionConfig {
+    return {
+      duration: 250,
+      easing: slideOverEasing,
+      css: (t) => `transform: translateX(${(1 - t) * 100}%);`,
+    };
+  }
+
+  function backdropTransition(_node: Element): TransitionConfig {
+    return {
+      duration: 200,
+      easing: easeEasing,
+      css: (t) => `opacity: ${t * 0.5};`,
+    };
+  }
 
   // Sync panelWidth with initialWidth prop
   $effect(() => {
@@ -129,14 +206,12 @@
     aria-label={title || 'Panel'}
     tabindex="-1"
     style="--panel-z-index: {zIndex}"
-    in:fade={{ duration: 200 }}
-    out:fade={{ duration: 200 }}
+    transition:backdropTransition
   >
     <div 
       class="slide-over-panel" 
       style="--panel-width: {panelWidth}px"
-      in:slide={{ duration: 400, easing: cubicOut }}
-      out:slide={{ duration: 300, easing: cubicOut }}
+      transition:slideOverTransition
     >
       <div class="panel-header">
         {#if title}
@@ -180,18 +255,22 @@
   .slide-over-backdrop {
     position: fixed;
     inset: 0;
-    background: rgba(0, 0, 0, 0.5);
+    background: rgba(26, 26, 46, 0.5);
     z-index: var(--panel-z-index, 1000);
     display: flex;
     justify-content: flex-end;
   }
 
   .slide-over-panel {
-    position: relative;
+    position: fixed;
+    top: 0;
+    right: 0;
     width: var(--panel-width, 450px);
-    height: 100%;
-    background: #ffffff;
-    box-shadow: -4px 0 12px rgba(0, 0, 0, 0.15);
+    max-width: 100vw;
+    height: 100vh;
+    background: var(--haven-bg);
+    border-left: 1px solid var(--haven-border);
+    box-shadow: -4px 0 16px rgba(26, 26, 46, 0.1);
     display: flex;
     flex-direction: column;
     z-index: calc(var(--panel-z-index, 1000) + 1);
@@ -201,16 +280,17 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    padding: 1rem 1.25rem;
-    border-bottom: 1px solid #e5e7eb;
+    padding: 20px 24px;
+    border-bottom: 1px solid var(--haven-border);
+    background: var(--haven-surface);
     flex-shrink: 0;
   }
 
   .panel-header h2 {
     margin: 0;
-    font-size: 1.125rem;
+    font-size: 20px;
     font-weight: 600;
-    color: #1f2937;
+    color: var(--haven-text);
   }
 
   .close-button > svg {
@@ -221,33 +301,37 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 2.25rem;
-    height: 2.25rem;
-    border: 1px solid #d1d5db;
-    border-radius: 9999px;
-    background: #f9fafb;
-    color: #374151;
+    width: 32px;
+    height: 32px;
+    border: 1px solid var(--haven-border);
+    border-radius: var(--haven-radius-pill);
+    background: var(--haven-surface);
+    color: var(--haven-text-muted);
     cursor: pointer;
-    transition: all 0.15s ease;
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+    transition:
+      color var(--haven-transition),
+      background-color var(--haven-transition),
+      border-color var(--haven-transition),
+      box-shadow var(--haven-transition);
+    box-shadow: var(--haven-shadow-sm);
+    flex-shrink: 0;
   }
 
   .close-button:hover {
-    background: #f3f4f6;
-    border-color: #9ca3af;
-    color: #111827;
-    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+    background: var(--haven-border);
+    color: var(--haven-text);
   }
 
-  .close-button:active {
-    background: #e5e7eb;
-    transform: scale(0.95);
+  .close-button:focus-visible,
+  .resize-handle:focus-visible {
+    outline: 2px solid var(--haven-primary);
+    outline-offset: 2px;
   }
 
   .panel-content {
     flex: 1;
     overflow-y: auto;
-    padding: 1.25rem;
+    padding: 20px 24px;
   }
 
   .resize-handle {
@@ -258,18 +342,13 @@
     width: 12px;
     cursor: col-resize;
     z-index: 10;
-    transition: background-color 0.15s;
+    background: transparent;
+    transition: border-right-color var(--haven-transition);
     border-right: 2px solid transparent;
   }
 
   .resize-handle:hover {
-    background: rgba(11, 92, 171, 0.15);
-    border-right-color: #0b5cab;
-  }
-
-  .resize-handle:active {
-    background: rgba(11, 92, 171, 0.25);
-    border-right-color: #0b5cab;
+    border-right-color: var(--haven-primary);
   }
 
   .sr-only {

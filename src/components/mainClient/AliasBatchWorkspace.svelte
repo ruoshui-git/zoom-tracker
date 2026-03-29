@@ -1100,32 +1100,35 @@
 
   .dirty-indicator {
     font-size: 0.85rem;
-    font-weight: 400;
-    color: #667085;
+    font-weight: 500;
+    color: var(--haven-warning);
   }
 
   .count-badge {
+    display: inline-flex;
+    align-items: center;
     font-size: 0.85rem;
-    color: #667085;
+    color: var(--haven-primary);
     padding: 0.2rem 0.55rem;
-    border-radius: 999px;
-    background: #f3f4f6;
+    border-radius: var(--haven-radius-pill);
+    background: var(--haven-primary-tint);
   }
 
   .route-chip {
     padding: 0.2rem 0.55rem;
-    border-radius: 999px;
-    background: #eef4ff;
-    color: #0b5cab;
+    border-radius: var(--haven-radius-pill);
+    background: var(--haven-primary-wash);
+    color: var(--haven-primary);
     font-size: 0.85rem;
   }
 
   .subpanel {
     margin-top: 1rem;
     padding: 1rem;
-    border: 1px solid #d6dfeb;
-    border-radius: 14px;
-    background: #fdfefe;
+    border: 1px solid var(--haven-border);
+    border-radius: var(--haven-radius-lg);
+    background: var(--haven-bg);
+    box-shadow: var(--haven-shadow-sm);
   }
 
   .summary-grid {
@@ -1144,24 +1147,24 @@
     flex-direction: column;
     gap: 0.3rem;
     padding: 0.8rem;
-    border: 1px solid #d6dfeb;
-    border-radius: 12px;
-    background: #f8fbff;
+    border: 1px solid var(--haven-border);
+    border-radius: var(--haven-radius-lg);
+    background: var(--haven-surface);
   }
 
   .summary-card.good {
-    border-color: #b7e0c1;
-    background: #f2fbf4;
+    border-color: var(--haven-success-border);
+    background: var(--haven-success-bg);
   }
 
   .summary-card.warn {
-    border-color: #edd39c;
-    background: #fff8e8;
+    border-color: var(--haven-warning-border);
+    background: var(--haven-warning-bg);
   }
 
   .summary-card.alert {
-    border-color: #f0b6b2;
-    background: #fff3f2;
+    border-color: var(--haven-danger-border);
+    background: var(--haven-danger-bg);
   }
 
   .control-grid {
@@ -1189,24 +1192,53 @@
   }
 
   .rule-list {
-    color: #475467;
+    color: var(--haven-text-secondary);
   }
 
   .warning-list {
-    color: #7a2e0b;
+    color: var(--haven-warning);
   }
 
   textarea,
   input,
   select,
   button {
-    color: #1f2937;
-    background: #ffffff;
-    border: 1px solid #cbd5e1;
+    color: var(--haven-text);
+    background: var(--haven-bg);
+    border: 1.5px solid var(--haven-border);
+    border-radius: var(--haven-radius);
+    font-size: var(--haven-font-body-sm);
   }
 
   textarea {
     resize: vertical;
+  }
+
+  textarea,
+  input,
+  select {
+    padding: 10px 14px;
+  }
+
+  textarea:focus,
+  input:focus,
+  select:focus {
+    outline: none;
+    border-color: var(--haven-primary);
+    box-shadow: 0 0 0 3px rgba(30, 58, 95, 0.12);
+  }
+
+  button {
+    padding: 10px 20px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all var(--haven-transition);
+  }
+
+  button:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+    pointer-events: none;
   }
 
   .button-row,
@@ -1217,25 +1249,27 @@
   }
 
   .primary-button {
-    background: #0b5cab;
-    color: #ffffff;
-    border-color: #0b5cab;
+    background: var(--haven-primary);
+    color: var(--haven-bg);
+    border-color: var(--haven-primary);
   }
 
   .confirm-button {
-    background: #146c2e;
-    color: #ffffff;
-    border-color: #146c2e;
+    background: var(--haven-success);
+    color: var(--haven-bg);
+    border-color: var(--haven-success);
   }
 
   .secondary-button {
-    background: #f8fafc;
+    background: var(--haven-bg);
+    color: var(--haven-text-secondary);
+    border-color: var(--haven-border);
   }
 
   .danger-button {
-    border-color: #b42318;
-    color: #b42318;
-    background: #fff5f5;
+    border-color: var(--haven-danger);
+    color: var(--haven-danger);
+    background: var(--haven-bg);
   }
 
   .panel-summary {
@@ -1248,7 +1282,7 @@
 
   .panel-summary::after {
     content: '▾';
-    color: #667085;
+    color: var(--haven-text-muted);
     margin-left: auto;
     transition: transform 0.18s ease;
   }
@@ -1260,8 +1294,9 @@
   .table-wrap {
     margin-top: 1rem;
     overflow: auto;
-    border: 1px solid #d6dfeb;
-    border-radius: 12px;
+    border: 1px solid var(--haven-border);
+    border-radius: var(--haven-radius-lg);
+    box-shadow: var(--haven-shadow-sm);
   }
 
   .preview-table-wrap,
@@ -1278,7 +1313,7 @@
   th,
   td {
     padding: 0.75rem;
-    border-bottom: 1px solid #e5e7eb;
+    border-bottom: 1px solid var(--haven-border);
     text-align: left;
     vertical-align: top;
   }
@@ -1286,16 +1321,21 @@
   th {
     position: sticky;
     top: 0;
-    background: #f8fbff;
+    background: var(--haven-surface);
+    color: var(--haven-text-secondary);
+    font-size: 0.875rem;
+    font-weight: 600;
+    letter-spacing: 0.3px;
+    text-transform: uppercase;
     z-index: 1;
   }
 
   .editing-row {
-    background: #f8fbff;
+    background: var(--haven-primary-wash);
   }
 
   .inline-editor-row td {
-    background: #f8fbff;
+    background: var(--haven-primary-wash);
   }
 
   .inline-editor-grid {
@@ -1310,52 +1350,52 @@
   }
 
   .preview-row.action-add {
-    background: #f5fbf6;
+    background: var(--haven-success-bg);
   }
 
   .preview-row.action-update {
-    background: #f8fbff;
+    background: var(--haven-info-bg);
   }
 
   .preview-row.action-delete {
-    background: #fff8ee;
+    background: var(--haven-danger-bg);
   }
 
   .preview-row.action-reject {
-    background: #fff5f5;
+    background: var(--haven-surface);
   }
 
   .action-pill {
     display: inline-flex;
     padding: 0.2rem 0.55rem;
-    border-radius: 999px;
-    font-size: 0.85rem;
+    border-radius: var(--haven-radius-pill);
+    font-size: var(--haven-font-caption);
     font-weight: 600;
   }
 
   .action-pill.action-add {
-    background: #dff5e5;
-    color: #146c2e;
+    background: var(--haven-success-bg);
+    color: var(--haven-success);
   }
 
   .action-pill.action-update {
-    background: #e8f1ff;
-    color: #0b5cab;
+    background: var(--haven-info-bg);
+    color: var(--haven-info);
   }
 
   .action-pill.action-delete {
-    background: #fff0d8;
-    color: #9a5b00;
+    background: var(--haven-danger-bg);
+    color: var(--haven-danger);
   }
 
   .action-pill.action-reject {
-    background: #ffe4e1;
-    color: #b42318;
+    background: var(--haven-surface);
+    color: var(--haven-text-muted);
   }
 
   .record-text {
     white-space: pre-line;
-    color: #475467;
+    color: var(--haven-text-secondary);
   }
 
   .action-cell {
@@ -1373,19 +1413,19 @@
 
   .form-header {
     padding-bottom: 1rem;
-    border-bottom: 1px solid #e5e7eb;
+    border-bottom: 1px solid var(--haven-border);
   }
 
   .form-header h3 {
     margin: 0 0 0.5rem;
     font-size: 1.25rem;
     font-weight: 600;
-    color: #1f2937;
+    color: var(--haven-text);
   }
 
   .form-note {
     margin: 0;
-    color: #667085;
+    color: var(--haven-text-muted);
     font-size: 0.95rem;
   }
 
@@ -1407,14 +1447,14 @@
 
   .field-label {
     font-size: 0.95rem;
-    font-weight: 500;
-    color: #374151;
+    font-weight: 600;
+    color: var(--haven-text-secondary);
   }
 
   .field-error {
     margin: 0.25rem 0 0;
     padding: 0;
-    color: #b42318;
+    color: var(--haven-danger);
     font-size: 0.8125rem;
     font-weight: 500;
   }
@@ -1422,10 +1462,10 @@
   .form-error {
     margin: 0.5rem 0;
     padding: 0.75rem;
-    background: #fef3f2;
-    border: 1px solid #f0b6b2;
-    border-radius: 6px;
-    color: #b42318;
+    background: var(--haven-danger-bg);
+    border: 1px solid var(--haven-danger-border);
+    border-radius: var(--haven-radius);
+    color: var(--haven-danger);
     font-size: 0.875rem;
     font-weight: 500;
   }
@@ -1441,7 +1481,7 @@
     gap: 0.75rem;
     justify-content: flex-end;
     padding-top: 1rem;
-    border-top: 1px solid #e5e7eb;
+    border-top: 1px solid var(--haven-border);
   }
 
   .autocomplete-container {
@@ -1452,16 +1492,16 @@
     width: 100%;
     padding: 0.5rem 0.75rem;
     font-size: 0.95rem;
-    border: 1px solid #cbd5e1;
-    border-radius: 6px;
-    background: #ffffff;
-    color: #1f2937;
+    border: 1.5px solid var(--haven-border);
+    border-radius: var(--haven-radius);
+    background: var(--haven-bg);
+    color: var(--haven-text);
   }
 
   .autocomplete-container input:focus {
     outline: none;
-    border-color: #0b5cab;
-    box-shadow: 0 0 0 2px rgba(11, 92, 171, 0.15);
+    border-color: var(--haven-primary);
+    box-shadow: 0 0 0 3px rgba(30, 58, 95, 0.12);
   }
 
   .suggestions-list {
@@ -1473,10 +1513,10 @@
     overflow-y: auto;
     margin: 0.25rem 0 0;
     padding: 0;
-    border: 1px solid #cbd5e1;
-    border-radius: 6px;
-    background: #ffffff;
-    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+    border: 1px solid var(--haven-border);
+    border-radius: var(--haven-radius);
+    background: var(--haven-bg);
+    box-shadow: var(--haven-shadow-md);
     z-index: 100;
     list-style: none;
   }
@@ -1484,89 +1524,90 @@
   .suggestions-list li {
     padding: 0.5rem 0.75rem;
     cursor: pointer;
-    transition: background 0.15s ease;
+    transition: background var(--haven-transition);
   }
 
   .suggestions-list li:hover {
-    background: #eef4ff;
+    background: var(--haven-primary-wash);
   }
 
   .suggestions-list li:first-child {
-    border-top-left-radius: 6px;
-    border-top-right-radius: 6px;
+    border-top-left-radius: var(--haven-radius);
+    border-top-right-radius: var(--haven-radius);
   }
 
   .suggestions-list li:last-child {
-    border-bottom-left-radius: 6px;
-    border-bottom-right-radius: 6px;
+    border-bottom-left-radius: var(--haven-radius);
+    border-bottom-right-radius: var(--haven-radius);
   }
 
   .btn-primary {
     padding: 0.5rem 1rem;
-    border-radius: 6px;
-    border: 1px solid #0b5cab;
-    background: #0b5cab;
-    color: #ffffff;
+    border-radius: var(--haven-radius);
+    border: 1px solid var(--haven-primary);
+    background: var(--haven-primary);
+    color: var(--haven-bg);
     font-size: 0.875rem;
-    font-weight: 500;
+    font-weight: 600;
     cursor: pointer;
-    transition: all 0.2s ease;
+    transition: all var(--haven-transition);
   }
 
   .btn-primary:hover:not(:disabled) {
-    background: #0a4a8a;
-    border-color: #0a4a8a;
+    background: var(--haven-primary-hover);
+    border-color: var(--haven-primary-hover);
   }
 
   .btn-primary:disabled {
-    background: #9ca3af;
-    border-color: #6b7280;
+    background: var(--haven-primary);
+    border-color: var(--haven-primary);
     cursor: not-allowed;
-    opacity: 0.6;
+    opacity: 0.45;
   }
 
   .btn-cancel {
     padding: 0.5rem 1rem;
-    border-radius: 6px;
-    border: 1px solid #cbd5e1;
-    background: #ffffff;
-    color: #1f2937;
+    border-radius: var(--haven-radius);
+    border: 1px solid var(--haven-border);
+    background: var(--haven-bg);
+    color: var(--haven-text-secondary);
     font-size: 0.875rem;
-    font-weight: 500;
+    font-weight: 600;
     cursor: pointer;
-    transition: all 0.2s ease;
+    transition: all var(--haven-transition);
   }
 
   .btn-cancel:hover {
-    background: #f3f4f6;
-    border-color: #9ca3af;
+    background: var(--haven-primary-wash);
+    border-color: var(--haven-primary);
+    color: var(--haven-primary);
   }
 
   .btn-danger {
     padding: 0.5rem 1rem;
-    border-radius: 6px;
-    border: 1px solid #b42318;
-    background: #ffffff;
-    color: #b42318;
+    border-radius: var(--haven-radius);
+    border: 1px solid var(--haven-danger);
+    background: var(--haven-bg);
+    color: var(--haven-danger);
     font-size: 0.875rem;
-    font-weight: 500;
+    font-weight: 600;
     cursor: pointer;
-    transition: all 0.2s ease;
+    transition: all var(--haven-transition);
     margin-right: auto;
   }
 
   .btn-danger:hover:not(:disabled) {
-    background: #b42318;
-    color: #ffffff;
+    background: var(--haven-danger);
+    color: var(--haven-bg);
   }
 
   .btn-danger:disabled {
-    opacity: 0.5;
+    opacity: 0.45;
     cursor: not-allowed;
   }
 
   .empty-cell {
-    color: #667085;
+    color: var(--haven-text-muted);
   }
 
   .import-button-row {
@@ -1591,7 +1632,7 @@
   .import-form .rule-list {
     margin: 0;
     padding-left: 1.2rem;
-    color: #475467;
+    color: var(--haven-text-secondary);
   }
 
   .import-form .preview-table-wrap {

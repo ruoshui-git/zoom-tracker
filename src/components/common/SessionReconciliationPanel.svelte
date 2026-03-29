@@ -673,10 +673,11 @@
 
   .subpanel,
   .reconciliation-card {
-    border-radius: 14px;
-    border: 1px solid #e6dcc8;
-    background: #ffffff;
-    color: #1f2937;
+    border-radius: var(--haven-radius-lg);
+    border: 1px solid var(--haven-border);
+    background: var(--haven-bg);
+    color: var(--haven-text);
+    box-shadow: var(--haven-shadow-sm);
   }
 
   .subpanel {
@@ -685,7 +686,7 @@
   }
 
   .status-message {
-    color: #0b5cab;
+    color: var(--haven-primary);
     margin-top: 0.75rem;
   }
 
@@ -708,9 +709,30 @@
   .manual-match-row select,
   .manual-match-row input,
   button {
-    color: #1f2937;
-    background: #ffffff;
-    border: 1px solid #cbd5e1;
+    color: var(--haven-text);
+    background: var(--haven-bg);
+    border: 1.5px solid var(--haven-border);
+    border-radius: var(--haven-radius);
+    font-size: var(--haven-font-body-sm);
+    padding: 10px 14px;
+  }
+
+  .manual-match-row select:focus,
+  .manual-match-row input:focus {
+    border-color: var(--haven-primary);
+    box-shadow: 0 0 0 3px rgba(30, 58, 95, 0.12);
+    outline: none;
+  }
+
+  button {
+    border-radius: var(--haven-radius);
+    transition: background var(--haven-transition), border-color var(--haven-transition);
+  }
+
+  button:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+    pointer-events: none;
   }
 
   .manual-match-row select,
@@ -735,6 +757,6 @@
     display: flex;
     align-items: center;
     gap: 0.5rem;
-    color: #1f2937;
+    color: var(--haven-text);
   }
 </style>

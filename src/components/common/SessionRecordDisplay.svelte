@@ -692,11 +692,11 @@
   .session-detail {
     margin-top: 1rem;
     padding: 1rem;
-    border: 1px solid #d1d9e6;
-    border-radius: 14px;
+    border: 1px solid var(--haven-border);
+    border-radius: var(--haven-radius-lg);
     text-align: left;
-    background: #fffdf7;
-    color: #1f2937;
+    background: var(--haven-bg);
+    color: var(--haven-text);
   }
 
   .header-row,
@@ -728,14 +728,15 @@
 
   .summary-grid > div,
   .summary-card {
-    color: #1f2937;
+    color: var(--haven-text);
   }
 
   .summary-card,
   .subpanel {
-    border-radius: 12px;
-    border: 1px solid #e6dcc8;
-    background: #ffffff;
+    border-radius: var(--haven-radius-lg);
+    border: 1px solid var(--haven-border);
+    background: var(--haven-bg);
+    box-shadow: var(--haven-shadow-sm);
   }
 
   .summary-card {
@@ -758,19 +759,25 @@
   table {
     width: 100%;
     border-collapse: collapse;
-    background: white;
-    color: #1f2937;
+    background: var(--haven-bg);
+    color: var(--haven-text);
   }
 
   th,
   td {
-    border: 1px solid #e5e7eb;
-    padding: 0.5rem;
+    border: 1px solid var(--haven-border);
+    padding: 14px 16px;
     vertical-align: top;
+    font-size: var(--haven-font-body-sm);
   }
 
   th {
-    background: #f8fafc;
+    background: var(--haven-surface);
+    font-size: 14px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+    color: var(--haven-text-secondary);
   }
 
   .detail-box {
@@ -793,10 +800,11 @@
 
   .comparison-entry,
   .comparison-card {
-    border-radius: 12px;
-    border: 1px solid #e6dcc8;
-    background: #ffffff;
-    color: #1f2937;
+    border-radius: var(--haven-radius-lg);
+    border: 1px solid var(--haven-border);
+    background: var(--haven-bg);
+    color: var(--haven-text);
+    box-shadow: var(--haven-shadow-sm);
   }
 
   .comparison-entry {
@@ -831,7 +839,7 @@
   .comparison-card p,
   .comparison-empty {
     margin: 0.75rem 0 0;
-    color: #475467;
+    color: var(--haven-text-muted);
   }
 
   .event-list {
@@ -845,9 +853,9 @@
     gap: 1rem;
     flex-wrap: wrap;
     padding: 0.75rem;
-    border-radius: 12px;
-    background: #ffffff;
-    border: 1px solid #e6dcc8;
+    border-radius: var(--haven-radius-lg);
+    background: var(--haven-bg);
+    border: 1px solid var(--haven-border);
   }
 
   .export-buttons {
@@ -857,38 +865,53 @@
   }
 
   .export-buttons button {
-    color: #1f2937;
-    background: #ffffff;
-    border: 1px solid #cbd5e1;
+    color: var(--haven-text);
+    background: var(--haven-bg);
+    border: 1.5px solid var(--haven-border);
+    border-radius: var(--haven-radius);
+    font-size: var(--haven-font-body-sm);
+    padding: 10px 20px;
+    transition: background var(--haven-transition), border-color var(--haven-transition);
   }
 
   .export-buttons .btn-delete {
-    border-color: #dc2626;
-    background: #dc2626;
+    border-color: var(--haven-danger);
+    background: var(--haven-danger);
     color: #ffffff;
   }
 
   .export-buttons .btn-delete:hover {
-    background: #b91c1c;
-    border-color: #b91c1c;
+    background: var(--haven-danger);
+    border-color: var(--haven-danger);
+    opacity: 0.9;
   }
 
   .export-buttons .btn-disabled {
-    border-color: #d1d5db;
-    background: #f3f4f6;
-    color: #9ca3af;
+    border-color: var(--haven-border);
+    background: var(--haven-surface);
+    color: var(--haven-text-muted);
     cursor: not-allowed;
-    opacity: 0.7;
+    opacity: 0.45;
   }
 
   .export-buttons .btn-disabled:hover {
-    background: #f3f4f6;
-    border-color: #d1d5db;
+    background: var(--haven-surface);
+    border-color: var(--haven-border);
   }
 
   button {
-    color: #1f2937;
-    background: #ffffff;
-    border: 1px solid #cbd5e1;
+    color: var(--haven-text);
+    background: var(--haven-bg);
+    border: 1.5px solid var(--haven-border);
+    border-radius: var(--haven-radius);
+    font-size: var(--haven-font-body-sm);
+    padding: 10px 20px;
+    transition: background var(--haven-transition), border-color var(--haven-transition);
+  }
+
+  button:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+    pointer-events: none;
   }
 </style>

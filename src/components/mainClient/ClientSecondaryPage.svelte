@@ -27,20 +27,13 @@
 </script>
 
 <section class="secondary-page">
-  <div class="page-topbar">
-    <a href="/client" class="back-button" use:link>
-      ← {t('返回首页', 'Back')}
+  <nav class="breadcrumb-bar" aria-label={t('面包屑导航', 'Breadcrumb Navigation')}>
+    <a href="/client" class="breadcrumb-link" use:link>
+      {t('首页', 'Home')}
     </a>
-  </div>
-
-  <header class="page-header">
-    <div>
-      <h2>{t(titleZh, titleEn)}</h2>
-      {#if summaryZh || summaryEn}
-        <p>{t(summaryZh, summaryEn)}</p>
-      {/if}
-    </div>
-  </header>
+    <span class="breadcrumb-separator">/</span>
+    <span class="breadcrumb-current">{t(titleZh, titleEn)}</span>
+  </nav>
 
   {#if tabs.length > 1}
     <nav class="tab-nav" aria-label={t('页面标签', 'Page Tabs')}>
@@ -61,54 +54,64 @@
   .secondary-page {
     display: flex;
     flex-direction: column;
-    gap: 1rem;
+    gap: 0.75rem;
   }
 
-  .page-topbar {
+  .breadcrumb-bar {
     display: flex;
-    justify-content: flex-start;
-  }
-
-  .back-button {
-    display: inline-flex;
     align-items: center;
+    flex-wrap: wrap;
     gap: 0.35rem;
-    padding: 0.45rem 0.8rem;
-    border: 1px solid #d6dfeb;
-    border-radius: 999px;
-    background: #ffffff;
-    color: #0b5cab;
+    padding: 0.625rem 0;
+    font-size: 14px;
+    line-height: 1.4;
+  }
+
+  .breadcrumb-link {
+    color: var(--haven-primary);
     text-decoration: none;
-    font-weight: 500;
   }
 
-  .page-header h2,
-  .page-header p {
-    margin: 0;
+  .breadcrumb-link:hover {
+    color: var(--haven-primary-hover);
+    text-decoration: underline;
   }
 
-  .page-header p {
-    margin-top: 0.35rem;
-    color: #667085;
+  .breadcrumb-separator {
+    color: var(--haven-text-muted);
+  }
+
+  .breadcrumb-current {
+    color: var(--haven-text);
+    font-weight: 600;
   }
 
   .tab-nav {
     display: flex;
-    gap: 0.6rem;
+    gap: 0.25rem;
     flex-wrap: wrap;
+    align-items: flex-end;
+    padding-bottom: 0.125rem;
+    border-bottom: 1px solid var(--haven-border);
   }
 
   .tab-link {
     display: inline-flex;
     align-items: center;
-    min-height: 2.35rem;
-    padding: 0.45rem 0.9rem;
-    border-radius: 999px;
-    border: 1px solid #d6dfeb;
-    background: #ffffff;
-    color: #0b5cab;
+    min-height: 2.5rem;
+    padding: 0.625rem 1rem;
+    margin-bottom: -1px;
+    border-bottom: 2px solid transparent;
+    background: var(--haven-bg);
+    color: var(--haven-text-muted);
     text-decoration: none;
+    font-size: 15px;
     font-weight: 500;
+    transition: color var(--haven-transition);
+  }
+
+  .tab-link:hover {
+    color: var(--haven-text-secondary);
   }
 
   .page-content {
@@ -116,8 +119,8 @@
   }
 
   :global(.tab-link.active) {
-    background: #0b5cab;
-    border-color: #0b5cab;
-    color: #ffffff;
+    color: var(--haven-primary);
+    border-bottom-color: var(--haven-primary);
+    font-weight: 600;
   }
 </style>
