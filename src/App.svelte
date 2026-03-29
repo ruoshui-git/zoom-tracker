@@ -659,7 +659,12 @@
   }
 </script>
 
-<main>
+<main
+  class="app-shell"
+  class:container-meeting={isZoom === true && !isMainClient}
+  class:container-client={isZoom === true && isMainClient}
+  class:container-install={isZoom !== true}
+>
   <Toast toasts={$toast} onDismiss={(id) => toast.dismiss(id)} />
 
   <div class="app-header">
@@ -742,13 +747,27 @@
 </main>
 
 <style>
-  main {
+  .app-shell {
     text-align: center;
     padding: 10px;
-    /* Width based on viewport, constrained by max */
-    width: 90vw;
-    max-width: 1024px;
     box-sizing: border-box;
+  }
+
+  .container-meeting {
+    width: 100%;
+    max-width: none;
+    padding: 0 8px;
+  }
+
+  .container-client {
+    width: 90vw;
+    max-width: 1080px;
+    margin: 0 auto;
+  }
+
+  .container-install {
+    width: 100%;
+    max-width: 480px;
     margin: 0 auto;
   }
 

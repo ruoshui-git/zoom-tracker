@@ -1,12 +1,70 @@
 :root {
-  font-family: Inter, system-ui, Avenir, Helvetica, Arial, sans-serif;
-  line-height: 1.5;
-  font-weight: 400;
+  /* Primary */
+  --haven-primary: #1e3a5f;
+  --haven-primary-hover: #274b78;
+  --haven-primary-tint: #e8eef6;
+  --haven-primary-wash: #f4f7fb;
 
-  color-scheme: light dark;
-  color: rgba(255, 255, 255, 0.87);
-  background-color: #242424;
+  /* Neutrals */
+  --haven-bg: #ffffff;
+  --haven-surface: #f5f5f9;
+  --haven-text: #1a1a2e;
+  --haven-text-secondary: #3d3d56;
+  --haven-text-muted: #6b7194;
+  --haven-border: #e2e4ec;
 
+  /* Semantic */
+  --haven-success: #15803d;
+  --haven-success-bg: #ecfdf5;
+  --haven-success-border: #86efac;
+  --haven-warning: #b45309;
+  --haven-warning-bg: #fffbeb;
+  --haven-warning-border: #fcd34d;
+  --haven-danger: #b91c1c;
+  --haven-danger-bg: #fef2f2;
+  --haven-danger-border: #fca5a5;
+  --haven-info: #0369a1;
+  --haven-info-bg: #ecfeff;
+  --haven-info-border: #67e8f9;
+
+  /* Radius */
+  --haven-radius-sm: 6px;
+  --haven-radius: 10px;
+  --haven-radius-lg: 14px;
+  --haven-radius-pill: 9999px;
+
+  /* Shadows */
+  --haven-shadow-sm: 0 1px 3px rgba(26, 26, 46, 0.06);
+  --haven-shadow-md: 0 4px 12px rgba(26, 26, 46, 0.08);
+  --haven-shadow-lg: 0 12px 32px rgba(26, 26, 46, 0.12);
+
+  /* Typography */
+  --haven-font: 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', system-ui,
+    -apple-system, sans-serif;
+  --haven-font-mono: 'SF Mono', 'Cascadia Code', 'Fira Code', monospace;
+  --haven-font-body: 18px;
+  --haven-font-body-sm: 16px;
+  --haven-font-caption: 13px;
+
+  /* Transition */
+  --haven-transition: 0.15s ease;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+  font-family: var(--haven-font);
+  font-size: var(--haven-font-body);
+  line-height: 1.6;
+  color: var(--haven-text);
+  background: var(--haven-bg);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
@@ -14,69 +72,7 @@
   -webkit-text-size-adjust: 100%;
 }
 
-a {
-  font-weight: 500;
-  color: #646cff;
-  text-decoration: inherit;
-}
-a:hover {
-  color: #535bf2;
-}
-
-body {
-  margin: 0;
-  display: flex;
-  place-items: flex-start;
-  min-width: 320px;
-  min-height: 100vh;
-}
-
-h1 {
-  font-size: 3.2em;
-  line-height: 1.1;
-}
-
-.card {
-  padding: 2em;
-}
-
-#app {
-  max-width: 1280px;
-  margin: 0 auto;
-  padding: 2rem;
-  text-align: center;
-}
-
-button {
-  border-radius: 8px;
-  border: 1px solid transparent;
-  padding: 0.6em 1.2em;
-  font-size: 1em;
-  font-weight: 500;
-  font-family: inherit;
-  background-color: #1a1a1a;
-  cursor: pointer;
-  transition: border-color 0.25s;
-}
-
-button:hover {
-  border-color: #646cff;
-}
-button:focus,
-button:focus-visible {
-  outline: 4px auto -webkit-focus-ring-color;
-}
-
-@media (prefers-color-scheme: light) {
-  :root {
-    color: #213547;
-    background-color: #ffffff;
-  }
-  a:hover {
-    color: #747bff;
-  }
-  button {
-    background-color: #f9f9f9;
-    color: #213547;
-  }
+:lang(zh),
+[lang='zh'] {
+  line-height: 1.7;
 }
