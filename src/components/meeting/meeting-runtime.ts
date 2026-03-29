@@ -25,6 +25,7 @@ import {
   setSessionProfile,
   splitSessionParticipant,
 } from '../../lib/repository';
+import { DateTime } from 'luxon';
 
 type MeetingRuntimeContext = {
   getCurrentSessionId: () => number | null;
@@ -190,7 +191,7 @@ export async function takeManualSnapshotAction() {
 
   toast.success(
     t('已记录手动考勤名单：{timestamp}，共 {count} 人。', 'Manual snapshot recorded: {timestamp}, {count} participants.')
-      .replace('{timestamp}', snapshot.timestamp)
+      .replace('{timestamp}', DateTime.fromISO(snapshot.timestamp).toFormat('yyyy-MM-dd HH:mm:ss'))
       .replace('{count}', snapshot.participants.length.toString())
   );
 }

@@ -327,10 +327,11 @@
   
   .subpanel {
     margin-top: 0.75rem;
-    border: 1px solid var(--haven-border);
-    border-radius: var(--haven-radius-lg);
-    background: var(--haven-bg);
-    overflow: hidden;
+    border: none;
+    border-top: 1px solid var(--haven-border);
+    border-radius: 0;
+    background: transparent;
+    overflow: visible;
   }
 
   .subpanel summary {
@@ -348,14 +349,14 @@
     align-items: flex-start;
     gap: 0.75rem;
     flex-wrap: wrap;
-    padding: 8px 14px;
-    background: var(--haven-surface);
+    padding: 6px 0;
+    background: transparent;
     transition: background var(--haven-transition);
   }
 
   .generic-summary h3 {
     margin: 0;
-    font-size: 16px;
+    font-size: 14px;
     font-weight: 600;
     color: var(--haven-text);
   }
@@ -371,7 +372,7 @@
   .subpanel > summary::after {
     content: '▸';
     color: var(--haven-text-muted);
-    font-size: 1.5rem;
+    font-size: 1.2rem;
     transition: transform var(--haven-transition);
   }
 
@@ -380,7 +381,7 @@
   }
 
   .table-wrap {
-    margin-top: 0.75rem;
+    margin-top: 0.45rem;
     overflow: auto;
     max-height: 200px;
     border: 1px solid var(--haven-border);
@@ -454,14 +455,14 @@
   .filters {
     display: flex;
     gap: 0.5rem;
-    margin: 0.75rem 0;
+    margin: 0.45rem 0;
     align-items: center;
   }
 
   .search-input {
     flex: 1;
     min-width: 140px;
-    padding: 10px 14px;
+    padding: 4px 8px;
     border: 1px solid var(--haven-border);
     border-radius: var(--haven-radius-sm);
     font-size: 13px;
@@ -476,12 +477,12 @@
   }
 
   .clear-filters {
-    padding: 0.4rem 0.75rem;
+    padding: 4px 8px;
     border: 1px solid var(--haven-border);
     border-radius: var(--haven-radius-sm);
     background: var(--haven-bg);
     color: var(--haven-text-secondary);
-    font-size: 0.8rem;
+    font-size: 12px;
     cursor: pointer;
     transition: all var(--haven-transition);
   }
@@ -492,12 +493,12 @@
   }
 
   .capture-button {
-    padding: 8px 16px;
+    padding: 4px 10px;
     border: 1px solid var(--haven-primary);
-    border-radius: var(--haven-radius);
+    border-radius: var(--haven-radius-sm);
     background: var(--haven-primary);
     color: var(--haven-bg);
-    font-size: 13px;
+    font-size: 12px;
     font-weight: 500;
     cursor: pointer;
     transition: all var(--haven-transition);
@@ -517,20 +518,21 @@
     display: flex;
     flex-direction: column;
     gap: 0.5rem;
-    margin-top: 0.75rem;
+    margin-top: 0.5rem;
   }
 
   .capture-item {
-    margin-left: 0.5rem;
-    border: 1px solid var(--haven-border);
-    border-radius: var(--haven-radius);
-    background: var(--haven-surface);
+    margin-left: 0;
+    border: none;
+    border-top: 1px solid var(--haven-border);
+    border-radius: 0;
+    background: transparent;
   }
 
   .capture-item summary {
     cursor: pointer;
     list-style: none;
-    padding: 0.5rem 0.75rem;
+    padding: 0.35rem 0;
   }
 
   .capture-item summary::-webkit-details-marker {
@@ -573,7 +575,7 @@
   .capture-names {
     list-style: none;
     margin: 0;
-    padding: 0.5rem 0.75rem 0.75rem;
+    padding: 0.35rem 0 0.6rem;
     display: flex;
     flex-wrap: wrap;
     gap: 0.4rem;
@@ -583,7 +585,7 @@
     padding: 0.25rem 0.5rem;
     background: var(--haven-bg);
     border: 1px solid var(--haven-border);
-    border-radius: 4px;
+    border-radius: var(--haven-radius-sm);
     font-size: 0.85rem;
     color: var(--haven-text-secondary);
   }

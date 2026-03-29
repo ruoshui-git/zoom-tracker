@@ -1,5 +1,6 @@
-<script lang="ts">
+﻿<script lang="ts">
   import { DateTime } from 'luxon';
+  import ChipFilter, { type Chip } from '../../common/ChipFilter.svelte';
   import type { MeetingEventType, MovementEvent, NameChangeEvent } from '../../../lib/models';
   import { activeSessionQuery } from '../../../lib/repository';
   import { pickText, uiLanguage } from '../../../lib/i18n';
@@ -9,18 +10,8 @@
   const activeSession = activeSessionQuery;
 
   let eventLogSearch = $state('');
-  let eventLogFilter = $state<MeetingEventType | 'all'>('all');
   let renameLogSearch = $state('');
-
-  const eventTypeDotColors: Record<MeetingEventType, string> = {
-    joinedBefore: 'var(--haven-success)',
-    join: 'var(--haven-success)',
-    leave: 'var(--haven-danger)',
-    waitingRoomJoinFromOutside: 'var(--haven-warning)',
-    waitingRoomJoinFromMeeting: 'var(--haven-warning)',
-    waitingRoomJoinedBefore: 'var(--haven-warning)',
-    waitingRoomLeave: 'var(--haven-text-muted)',
-  };
+  let expandedFilters = $state(true);
 
   function t(zh: string, en: string) {
     return pickText($uiLanguage, zh, en);
@@ -28,23 +19,73 @@
 
   let session = $derived($activeSession);
 
+  let eventTypeCounts = $derived.by(() => {
+    const counts: Partial<Record<MeetingEventType, number>> = {};
+    for (const event of session?.movementEvents ?? []) {
+      counts[event.type] = (counts[event.type] ?? 0) + 1;
+    }
+    return counts;
+  });
+
+  function getEventTypeDotColor(eventType: MeetingEventType) {
+    const eventTypeDotColors: Record<MeetingEventType, string> = {
+      joinedBefore: 'var(--haven-success)',
+      join: 'var(--haven-success)',
+      leave: 'var(--haven-danger)',
+      waitingRoomJoinFromOutside: 'var(--haven-warning)',
+      waitingRoomJoinFromMeeting: 'var(--haven-warning)',
+      waitingRoomJoinedBefore: 'var(--haven-warning)',
+      waitingRoomLeave: 'var(--haven-text-muted)',
+    };
+
+    return eventTypeDotColors[eventType] ?? 'var(--haven-text-muted)';
+  }
+
+  let eventTypeChips = $derived.by(() =>
+    Object.entries(eventTypeLabels).map(([eventType, label]) => ({
+      id: eventType,
+      label: t(label.zh, label.en),
+      count: eventTypeCounts[eventType as MeetingEventType] ?? 0,
+      color: getEventTypeDotColor(eventType as MeetingEventType),
+      type: 'status',
+    } satisfies Chip))
+  );
+
+  let selectedEventTypes = $state<string[]>([]);
+
+  $effect(() => {
+    const allChipIds = eventTypeChips.map((chip) => chip.id);
+    if (allChipIds.length === 0) {
+      selectedEventTypes = [];
+      return;
+    }
+
+    if (
+      selectedEventTypes.length === 0 ||
+      selectedEventTypes.some((id) => !allChipIds.includes(id))
+    ) {
+      selectedEventTypes = allChipIds;
+    }
+  });
+
   let filteredEvents = $derived.by(() => {
     const normalizedSearch = eventLogSearch.trim().toLowerCase();
+    const allowedTypes = new Set(selectedEventTypes);
+
     return (session?.movementEvents ?? [])
       .filter((event: MovementEvent) => {
-        if (eventLogFilter !== 'all' && event.type !== eventLogFilter) {
+        if (allowedTypes.size > 0 && !allowedTypes.has(event.type)) {
           return false;
         }
+
         if (normalizedSearch) {
           const nameLower = event.participant.screenName.toLowerCase();
           const pinyin = buildPinyin(event.participant.screenName).toLowerCase();
-          if (
-            !nameLower.includes(normalizedSearch) &&
-            !pinyin.includes(normalizedSearch)
-          ) {
+          if (!nameLower.includes(normalizedSearch) && !pinyin.includes(normalizedSearch)) {
             return false;
           }
         }
+
         return true;
       })
       .sort((left: MovementEvent, right: MovementEvent) =>
@@ -59,10 +100,12 @@
         if (!normalizedSearch) {
           return true;
         }
+
         const beforeLower = event.previousScreenName.toLowerCase();
         const afterLower = event.nextScreenName.toLowerCase();
         const beforePinyin = buildPinyin(event.previousScreenName).toLowerCase();
         const afterPinyin = buildPinyin(event.nextScreenName).toLowerCase();
+
         return (
           beforeLower.includes(normalizedSearch) ||
           afterLower.includes(normalizedSearch) ||
@@ -92,15 +135,15 @@
 
   function clearEventLogFilters() {
     eventLogSearch = '';
-    eventLogFilter = 'all';
+    selectedEventTypes = eventTypeChips.map((chip) => chip.id);
   }
 </script>
 
 {#if session}
-  <section class="panel-shell">
-    <div class="panel-header">
+  <section class="log-section">
+    <div class="section-heading-row">
       <div>
-        <h2>{t('进出记录', 'Entry/Exit Log')}</h2>
+        <h3>{t('进出记录', 'Entry/Exit Logs')}</h3>
         <p>{t('查看参与者进入、离开和等候室事件。', 'Review join, leave, and waiting room events.')}</p>
       </div>
       <span class="record-count">
@@ -108,118 +151,137 @@
       </span>
     </div>
 
-    <div class="event-log-controls">
-      <input
-        type="text"
-        class="search-input"
-        placeholder={t('搜索姓名/拼音...', 'Search by name/pinyin...')}
-        bind:value={eventLogSearch}
-      />
-      <select bind:value={eventLogFilter} class="filter-select">
-        <option value="all">{t('全部类型', 'All Types')}</option>
-        {#each Object.entries(eventTypeLabels) as [eventType, label]}
-          <option value={eventType}>{t(label.zh, label.en)}</option>
-        {/each}
-      </select>
-      <button type="button" class="clear-filters" onclick={clearEventLogFilters}>
-        {t('清除筛选', 'Clear Filters')}
-      </button>
+    <div class="filter-card">
+      <div class="filter-section-bar">
+        <span>{t('筛选与搜索', 'Filters & Search')}</span>
+        <button type="button" class="filter-section-btn" onclick={clearEventLogFilters}>
+          {t('清除筛选', 'Clear Filters')}
+        </button>
+      </div>
+      <div class="filter-panel-body">
+        <ChipFilter
+          chips={eventTypeChips}
+          selected={selectedEventTypes}
+          title={t('事件类型', 'Event Type')}
+          compact={true}
+          sortable={false}
+          showActiveToggle={false}
+          showReorderActions={false}
+          isExpanded={expandedFilters}
+          onSelectedChange={(value) => (selectedEventTypes = value)}
+          onReorder={() => {}}
+          onToggleExpand={() => (expandedFilters = !expandedFilters)}
+        />
+
+        <div class="search-row">
+            <input
+              type="text"
+              class="search-input"
+              placeholder={t('搜索姓名或拼音...', 'Search by name or pinyin...')}
+              bind:value={eventLogSearch}
+            />
+        </div>
+      </div>
     </div>
 
-    <div class="event-log-list">
-      {#if filteredEvents.length > 0}
-        <div class="table-wrap">
-          <table>
-            <thead>
+    {#if filteredEvents.length > 0}
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col" class="col-time">{t('时间', 'Time')}</th>
+              <th scope="col" class="col-name">{t('姓名', 'Name')}</th>
+              <th scope="col" class="col-event-type">{t('事件类型', 'Event Type')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {#each filteredEvents as event}
               <tr>
-                <th scope="col" class="col-time">{t('时间', 'Time')}</th>
-                <th scope="col">{t('事件类型', 'Event Type')}</th>
-                <th scope="col">{t('姓名', 'Name')}</th>
-                <th scope="col">{t('位置', 'Location')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {#each filteredEvents as event}
-                <tr>
-                  <td class="event-time">{formatEventTime(event.timestamp)}</td>
-                  <td>
+                <td class="event-time">{formatEventTime(event.timestamp)}</td>
+                <td class="event-name">{event.participant.screenName}</td>
+                <td>
+                  <div class="event-type-cell">
                     <span class="event-type-chip">
                       <span
                         class="event-dot"
-                        style="background:{eventTypeDotColors[event.type] ?? 'var(--haven-text-muted)'}"
+                        style="background:{getEventTypeDotColor(event.type)}"
                       ></span>
                       {getEventTypeLabel(event.type)}
                     </span>
-                  </td>
-                  <td class="event-name">{event.participant.screenName}</td>
-                  <td class="event-location">{getLocationLabel(event.participant.location)}</td>
-                </tr>
-              {/each}
-            </tbody>
-          </table>
-        </div>
-      {:else}
-        <p class="empty-message">
-          {eventLogSearch || eventLogFilter !== 'all'
-            ? t('没有符合筛选条件的事件。', 'No matching events.')
-            : t('暂无事件记录。', 'No events recorded yet.')}
-        </p>
-      {/if}
-    </div>
+                    <span class="location-badge" class:waiting-room={event.participant.location === 'waiting-room'}>
+                      {getLocationLabel(event.participant.location)}
+                    </span>
+                  </div>
+                </td>
+              </tr>
+            {/each}
+          </tbody>
+        </table>
+      </div>
+    {:else}
+      <p class="empty-message">
+        {eventLogSearch || selectedEventTypes.length !== eventTypeChips.length
+          ? t('没有符合筛选条件的事件。', 'No matching events.')
+          : t('暂无事件记录。', 'No events recorded yet.')}
+      </p>
+    {/if}
   </section>
 
-  <section class="panel-shell">
-    <div class="panel-header">
+  <section class="log-section split-section">
+    <div class="section-heading-row">
       <div>
-        <h2>{t('改名记录', 'Name Change Log')}</h2>
+        <h3>{t('改名记录', 'Name Change Logs')}</h3>
         <p>{t('单独记录同一参与者在会议中的 Zoom 名称变化。', 'Track Zoom name changes separately from movement events.')}</p>
       </div>
-      <span class="record-count">
-        {session.nameChangeEvents.length} {t('条记录', 'records')}
-      </span>
+      <span class="record-count">{session.nameChangeEvents.length} {t('条记录', 'records')}</span>
     </div>
 
-    <div class="event-log-controls">
-      <input
-        type="text"
-        class="search-input"
-        placeholder={t('搜索旧名/新名/拼音...', 'Search old/new name or pinyin...')}
-        bind:value={renameLogSearch}
-      />
-    </div>
-
-    <div class="event-log-list">
-      {#if filteredRenames.length > 0}
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th scope="col" class="col-time">{t('时间', 'Time')}</th>
-                <th scope="col">{t('旧名称', 'Previous Name')}</th>
-                <th scope="col" class="col-arrow">→</th>
-                <th scope="col">{t('新名称', 'New Name')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {#each filteredRenames as event}
-                <tr>
-                  <td class="event-time">{formatEventTime(event.timestamp)}</td>
-                  <td class="rename-name">{event.previousScreenName}</td>
-                  <td class="rename-arrow">→</td>
-                  <td class="rename-name">{event.nextScreenName}</td>
-                </tr>
-              {/each}
-            </tbody>
-          </table>
+    <div class="filter-card rename-filter-card">
+      <div class="filter-section-bar">
+        <span>{t('筛选与搜索', 'Filters & Search')}</span>
+      </div>
+      <div class="filter-panel-body">
+        <div class="search-row single-search-row">
+            <input
+              type="text"
+              class="search-input"
+              placeholder={t('搜索旧名、新名或拼音...', 'Search old/new name or pinyin...')}
+              bind:value={renameLogSearch}
+            />
         </div>
-      {:else}
-        <p class="empty-message">
-          {renameLogSearch
-            ? t('没有符合筛选条件的改名记录。', 'No matching rename events.')
-            : t('暂无改名记录。', 'No rename events recorded yet.')}
-        </p>
-      {/if}
+      </div>
     </div>
+
+    {#if filteredRenames.length > 0}
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col" class="col-time">{t('时间', 'Time')}</th>
+              <th scope="col">{t('旧名称', 'Previous Name')}</th>
+              <th scope="col" class="col-arrow">&rarr;</th>
+              <th scope="col">{t('新名称', 'New Name')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {#each filteredRenames as event}
+              <tr>
+                <td class="event-time">{formatEventTime(event.timestamp)}</td>
+                <td class="rename-name">{event.previousScreenName}</td>
+                <td class="rename-arrow">&rarr;</td>
+                <td class="rename-name">{event.nextScreenName}</td>
+              </tr>
+            {/each}
+          </tbody>
+        </table>
+      </div>
+    {:else}
+      <p class="empty-message">
+        {renameLogSearch
+          ? t('没有符合筛选条件的改名记录。', 'No matching rename events.')
+          : t('暂无改名记录。', 'No rename events recorded yet.')}
+      </p>
+    {/if}
   </section>
 {:else}
   <div class="empty-state">
@@ -228,158 +290,290 @@
 {/if}
 
 <style>
-  .panel-shell {
-    margin-top: 1rem;
-    padding: 0.75rem;
-    border: 1px solid var(--haven-border);
-    border-radius: var(--haven-radius-lg);
-    background: var(--haven-bg);
+  .log-section {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
     color: var(--haven-text);
   }
 
-  .panel-header {
-    display: flex;
-    justify-content: space-between;
-    gap: 0.75rem;
-    flex-wrap: wrap;
-    align-items: flex-start;
-    text-align: left;
+  .split-section {
+    margin-top: 14px;
+    padding-top: 14px;
+    border-top: 1px solid var(--haven-border);
   }
 
-  .panel-header h2,
-  .panel-header p {
+  .section-heading-row {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .section-heading-row h3,
+  .section-heading-row p {
     margin: 0;
   }
 
-  .record-count {
+  .section-heading-row h3 {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--haven-text);
+  }
+
+  .section-heading-row p {
+    margin-top: 4px;
+    font-size: 13px;
+    line-height: 1.5;
     color: var(--haven-text-muted);
   }
 
-  .event-log-controls {
+  .record-count {
+    display: inline-flex;
+    align-items: center;
+    min-height: 24px;
+    padding: 2px 8px;
+    border-radius: var(--haven-radius-pill);
+    background: var(--haven-surface);
+    color: var(--haven-text-secondary);
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  .filter-card {
     display: flex;
-    gap: 0.5rem;
-    flex-wrap: wrap;
-    margin: 1rem 0 0.75rem;
-    padding: 0.75rem;
-    background: var(--haven-bg);
+    flex-direction: column;
+    gap: 0;
     border: 1px solid var(--haven-border);
     border-radius: var(--haven-radius);
-    color: var(--haven-text);
+    background: var(--haven-surface);
+    overflow: hidden;
   }
 
-  .search-input {
-    flex: 1;
-    min-width: 140px;
-    padding: 0.4rem 0.6rem;
-    border: 1px solid var(--haven-border);
-    border-radius: var(--haven-radius-sm);
-    font-size: 13px;
-    color: var(--haven-text);
-    background: var(--haven-bg);
+  .rename-filter-card {
+    margin-top: 2px;
   }
 
-  .filter-select,
-  .clear-filters {
-    padding: 0.4rem 0.6rem;
-    border: 1px solid var(--haven-border);
-    border-radius: var(--haven-radius-sm);
-    font-size: 13px;
-    background: var(--haven-bg);
-    color: var(--haven-text);
-  }
-
-  .clear-filters {
-    cursor: pointer;
+  .filter-section-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-height: 30px;
+    padding: 5px 8px;
+    border-bottom: 1px solid var(--haven-border);
     background: var(--haven-surface);
   }
 
-  .table-wrap {
-    max-height: 28rem;
-    overflow-y: auto;
+  .filter-section-bar span {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--haven-text);
+  }
+
+  .filter-section-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 24px;
+    padding: 0 8px;
     border: 1px solid var(--haven-border);
-    border-radius: var(--haven-radius);
+    border-radius: var(--haven-radius-sm);
+    background: var(--haven-bg);
+    color: var(--haven-text-secondary);
+    font-size: 12px;
+    cursor: pointer;
+    transition: background var(--haven-transition), border-color var(--haven-transition), color var(--haven-transition);
+  }
+
+  .filter-section-btn:hover {
+    background: var(--haven-primary-wash);
+    border-color: var(--haven-primary);
+    color: var(--haven-primary);
+  }
+
+  .filter-panel-body {
+    background: var(--haven-bg);
+    padding: 0;
+  }
+
+  .search-row {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 8px;
+    flex-wrap: wrap;
+    padding: 6px 8px;
+    border-top: 1px solid var(--haven-border);
+  }
+
+  .single-search-row {
+    justify-content: flex-start;
+  }
+
+  .search-input {
+    width: 100%;
+    min-height: 32px;
+    padding: 4px 28px 4px 8px;
+    border: 1.5px solid var(--haven-border);
+    border-radius: var(--haven-radius-sm);
+    background: var(--haven-bg);
+    color: var(--haven-text);
+    font-size: 13px;
+  }
+
+  .search-input:focus {
+    border-color: var(--haven-primary);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--haven-primary) 16%, transparent);
+    outline: none;
+  }
+
+  .table-wrap {
+    overflow: auto;
+    border: 1px solid var(--haven-border);
+    border-radius: var(--haven-radius-lg);
     background: var(--haven-bg);
   }
 
   table {
     width: 100%;
+    min-width: 0;
     border-collapse: collapse;
     table-layout: fixed;
     background: var(--haven-bg);
     color: var(--haven-text);
-    font-size: 14px;
   }
 
   th,
   td {
-    border: 1px solid var(--haven-border);
-    padding: 6px;
-    vertical-align: middle;
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--haven-border);
     text-align: left;
+    vertical-align: top;
+    font-size: 13px;
   }
 
   th {
-    background: var(--haven-surface);
-    white-space: normal;
-    font-size: 12px;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.3px;
+    background: color-mix(in srgb, var(--haven-surface) 86%, var(--haven-bg));
     color: var(--haven-text-secondary);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  tbody tr:last-child td {
+    border-bottom: none;
   }
 
   .col-time {
-    width: 60px;
+    width: 92px;
+  }
+
+  .col-name {
+    width: 128px;
+  }
+
+  .col-event-type {
+    width: 236px;
   }
 
   .col-arrow {
-    width: 32px;
+    width: 40px;
     text-align: center;
   }
 
   .event-time {
-    color: var(--haven-text-muted);
     font-family: monospace;
-    font-size: 13px;
+    font-size: 12px;
+    color: var(--haven-text-muted);
+    white-space: nowrap;
   }
 
   .event-name,
   .rename-name {
-    font-weight: 500;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--haven-text);
+    word-break: break-word;
+  }
+
+  .event-type-cell {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
   }
 
   .event-type-chip {
     display: inline-flex;
     align-items: center;
-    gap: 5px;
+    gap: 6px;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--haven-text);
   }
 
   .event-dot {
     width: 8px;
     height: 8px;
-    border-radius: 50%;
+    border-radius: 999px;
     flex-shrink: 0;
   }
 
-  .event-location {
-    color: var(--haven-text-muted);
+  .location-badge {
+    display: inline-flex;
+    align-items: center;
+    min-height: 22px;
+    padding: 1px 8px;
+    border-radius: var(--haven-radius-pill);
+    background: var(--haven-primary-wash);
+    color: var(--haven-primary);
+    font-size: 11px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  .location-badge.waiting-room {
+    background: var(--haven-warning-bg);
+    color: var(--haven-warning);
   }
 
   .rename-arrow {
     text-align: center;
+    font-size: 16px;
     color: var(--haven-text-secondary);
   }
 
   .empty-message,
   .empty-state {
-    padding: 1rem;
+    padding: 14px;
+    border: 1px dashed var(--haven-border);
+    border-radius: var(--haven-radius-lg);
+    background: var(--haven-surface);
     color: var(--haven-text-muted);
+    font-size: 13px;
+    line-height: 1.5;
   }
 
-  .empty-state {
-    margin-top: 1rem;
-    border-radius: var(--haven-radius-lg);
-    border: 1px dashed var(--haven-border);
-    background: var(--haven-bg);
+  @media (max-width: 640px) {
+    .col-time {
+      width: 84px;
+    }
+
+    .col-name {
+      width: 112px;
+    }
+
+    .col-event-type {
+      width: 208px;
+    }
+
+    th,
+    td {
+      padding: 7px 8px;
+    }
   }
 </style>
+

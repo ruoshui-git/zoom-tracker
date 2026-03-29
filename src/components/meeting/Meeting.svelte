@@ -74,8 +74,8 @@
     },
     {
       href: '/tracker/entry-exit-log',
-      zh: '进出记录',
-      en: 'Entry/Exit Log',
+      zh: '事件日志',
+      en: 'Event Logs',
     },
     {
       href: '/tracker/raise-hand',
@@ -111,9 +111,8 @@
     const rows = $activeSession?.derivedRows ?? [];
     return {
       total: rows.length,
-      present: rows.filter((r) =>
-        ['present', 'late'].includes(r.currentStatus)
-      ).length,
+      present: rows.filter((r) => ['present', 'late'].includes(r.currentStatus))
+        .length,
       missing: rows.filter((r) => r.currentStatus === 'missing').length,
       late: rows.filter((r) => r.currentStatus === 'late').length,
       leftEarly: rows.filter((r) => r.currentStatus === 'leftEarly').length,
@@ -304,7 +303,7 @@
     const sessionId = `recording-${Date.now()}`;
 
     zoomSdk.startRecording(sessionId, metadata);
-    
+
     // Sync state after starting
     isRecording = zoomSdk.getIsRecording();
     recordingStartTime = new Date();
@@ -748,12 +747,16 @@
       isRecording = true;
       recordingStartTime = new Date();
       recordedEventsCount = zoomSdk.getEventsCount();
-      console.log('[Meeting.svelte] Recording state synced from wrapper (auto-started)');
+      console.log(
+        '[Meeting.svelte] Recording state synced from wrapper (auto-started)'
+      );
     } else if (isRecording && !zoomSdk.getIsRecording()) {
       // Recording was stopped externally
       isRecording = false;
       recordingStartTime = null;
-      console.log('[Meeting.svelte] Recording state synced from wrapper (stopped)');
+      console.log(
+        '[Meeting.svelte] Recording state synced from wrapper (stopped)'
+      );
     }
 
     // Update event count periodically while recording
@@ -783,6 +786,30 @@
       void checkAndHandleBlacklistAction();
     }
   });
+
+  import { changeModeAction } from './meeting-runtime';
+
+  let isBusy = $state(false);
+
+  async function handleModeChange(mode: 'generic' | 'roster') {
+    isBusy = true;
+    try {
+      await changeModeAction(mode);
+    } finally {
+      isBusy = false;
+    }
+  }
+
+  async function handleToggleMode() {
+    if (!$activeSession) {
+      return;
+    }
+    if ($activeSession.mode === 'generic') {
+      await handleModeChange('roster');
+      return;
+    }
+    await handleModeChange('generic');
+  }
 </script>
 
 <div class="meeting-shell">
@@ -804,29 +831,33 @@
         </div>
         <div class="mh-bar-right">
           {#if $effectiveConnection}
-            <Tooltip content={$syncStatus.state === 'sending'
-              ? t('同步中…', 'Syncing…')
-              : t('同步数据', 'Sync Data')}>
+            <Tooltip
+              content={$syncStatus.state === 'sending'
+                ? t('同步中…', 'Syncing…')
+                : t('同步数据', 'Sync Data')}
+            >
               <button
                 class="mh-icon-btn"
                 onclick={() => $appActions.triggerSync?.()}
-                disabled={$isSyncing}
-              >⇅</button>
+                disabled={$isSyncing}>⇅</button
+              >
             </Tooltip>
           {/if}
-          <Tooltip content={$isAppExpanded
-            ? t('折叠窗口', 'Collapse')
-            : t('展开窗口', 'Expand')}>
+          <Tooltip
+            content={$isAppExpanded
+              ? t('折叠窗口', 'Collapse')
+              : t('展开窗口', 'Expand')}
+          >
             <button
               class="mh-icon-btn"
               onclick={() => $appActions.toggleAppExpand?.()}
-            >{$isAppExpanded ? '⇲' : '⤢'}</button>
+              >{$isAppExpanded ? '⇲' : '⤢'}</button
+            >
           </Tooltip>
           <Tooltip content={t('切换语言', 'Language')}>
-            <button
-              class="mh-icon-btn mh-lang-btn"
-              onclick={toggleUiLanguage}
-            >{$uiLanguage === 'en' ? '中文' : 'EN'}</button>
+            <button class="mh-icon-btn mh-lang-btn" onclick={toggleUiLanguage}
+              >{$uiLanguage === 'en' ? '中文' : 'EN'}</button
+            >
           </Tooltip>
         </div>
       </div>
@@ -837,7 +868,12 @@
         aria-label={t('会议标签导航', 'Meeting tab navigation')}
       >
         {#each meetingTabs as tab}
-          <a href={tab.href} class="mh-tab" use:link use:active={{ className: 'mh-tab-active' }}>
+          <a
+            href={tab.href}
+            class="mh-tab"
+            use:link
+            use:active={{ className: 'mh-tab-active' }}
+          >
             {t(tab.zh, tab.en)}
           </a>
         {/each}
@@ -846,15 +882,58 @@
       <!-- Summary strip (22px) -->
       {#if headerSummary.total > 0}
         <div class="mh-summary-strip">
-          <span class="mh-stat"><span class="mh-stat-num mh-stat-present">{headerSummary.present}</span><span class="mh-stat-label">{t('在场', 'Here')}</span></span>
-          <span class="mh-stat-divider">·</span>
-          <span class="mh-stat"><span class="mh-stat-num mh-stat-missing">{headerSummary.missing}</span><span class="mh-stat-label">{t('缺席', 'Miss')}</span></span>
-          <span class="mh-stat-divider">·</span>
-          <span class="mh-stat"><span class="mh-stat-num mh-stat-late">{headerSummary.late}</span><span class="mh-stat-label">{t('迟到', 'Late')}</span></span>
-          <span class="mh-stat-divider">·</span>
-          <span class="mh-stat"><span class="mh-stat-num mh-stat-danger">{headerSummary.leftEarly}</span><span class="mh-stat-label">{t('早退', 'Left')}</span></span>
-          <span class="mh-stat-divider">·</span>
-          <span class="mh-stat"><span class="mh-stat-num mh-stat-total">{headerSummary.total}</span><span class="mh-stat-label">{t('总计', 'Total')}</span></span>
+          <div class="left">
+            <span class="mh-stat"
+              ><span class="mh-stat-num mh-stat-present"
+                >{headerSummary.present}</span
+              ><span class="mh-stat-label">{t('在场', 'Here')}</span></span
+            >
+            <span class="mh-stat-divider">·</span>
+            {#if $activeSession.mode === 'roster'}
+              <span class="mh-stat"
+                ><span class="mh-stat-num mh-stat-missing"
+                  >{headerSummary.missing}</span
+                ><span class="mh-stat-label">{t('缺席', 'Miss')}</span></span
+              >
+              <span class="mh-stat-divider">·</span>
+            {/if}
+            <span class="mh-stat"
+              ><span class="mh-stat-num mh-stat-late">{headerSummary.late}</span
+              ><span class="mh-stat-label">{t('迟到', 'Late')}</span></span
+            >
+            <span class="mh-stat-divider">·</span>
+            <span class="mh-stat"
+              ><span class="mh-stat-num mh-stat-danger"
+                >{headerSummary.leftEarly}</span
+              ><span class="mh-stat-label">{t('早退', 'Left')}</span></span
+            >
+            <span class="mh-stat-divider">·</span>
+            <span class="mh-stat"
+              ><span class="mh-stat-num mh-stat-total"
+                >{headerSummary.total}</span
+              ><span class="mh-stat-label">{t('总计', 'Total')}</span></span
+            >
+          </div>
+          <div class="right">
+            {#if $activeSession}
+              <Tooltip
+                content={$activeSession.mode === 'generic'
+                  ? t('考勤模式：切换为花名册模式', 'Switch to Roster Mode')
+                  : t('考勤模式：切换为普通模式', 'Switch to Generic Mode')}
+              >
+                <button
+                  type="button"
+                  class="meeting-btn-secondary"
+                  onclick={handleToggleMode}
+                  disabled={isBusy || ($rosterPeople?.length ?? 0) === 0}
+                >
+                  {$activeSession.mode === 'generic'
+                    ? t('普通模式', 'Generic')
+                    : t('花名册模式', 'Roster')}
+                </button>
+              </Tooltip>
+            {/if}
+          </div>
         </div>
       {/if}
 
@@ -863,7 +942,9 @@
         <MeetingTabsRouter />
       </div>
     {:else}
-      <p class="mh-loading">{t('正在初始化会议数据…', 'Initializing meeting data...')}</p>
+      <p class="mh-loading">
+        {t('正在初始化会议数据…', 'Initializing meeting data...')}
+      </p>
     {/if}
   {:else if $userRole === ''}
     <Loading />
@@ -1010,7 +1091,9 @@
     white-space: nowrap;
     text-decoration: none;
     border-bottom: 2px solid transparent;
-    transition: color var(--haven-transition), border-color var(--haven-transition);
+    transition:
+      color var(--haven-transition),
+      border-color var(--haven-transition);
   }
 
   .mh-tab:hover {
@@ -1027,11 +1110,12 @@
   .mh-summary-strip {
     display: flex;
     align-items: center;
-    justify-content: center;
+    justify-content: space-between;
     gap: 6px;
     padding: 4px 10px;
     background: var(--haven-bg);
-    border-bottom: 1px solid color-mix(in srgb, var(--haven-border) 60%, transparent);
+    border-bottom: 1px solid
+      color-mix(in srgb, var(--haven-border) 60%, transparent);
     font-size: 13px;
     flex-shrink: 0;
   }
@@ -1058,11 +1142,21 @@
     font-size: 14px;
   }
 
-  .mh-stat-present { color: var(--haven-success); }
-  .mh-stat-missing { color: var(--haven-text-muted); }
-  .mh-stat-late { color: var(--haven-warning); }
-  .mh-stat-danger { color: var(--haven-danger); }
-  .mh-stat-total { color: var(--haven-text); }
+  .mh-stat-present {
+    color: var(--haven-success);
+  }
+  .mh-stat-missing {
+    color: var(--haven-text-muted);
+  }
+  .mh-stat-late {
+    color: var(--haven-warning);
+  }
+  .mh-stat-danger {
+    color: var(--haven-danger);
+  }
+  .mh-stat-total {
+    color: var(--haven-text);
+  }
 
   /* === Content area — fills remaining viewport === */
   .meeting-content-area {
@@ -1076,5 +1170,39 @@
     color: var(--haven-text-muted);
     font-size: var(--haven-font-body-sm);
     text-align: center;
+  }
+
+  .meeting-btn-primary,
+  .meeting-btn-secondary,
+  .meeting-btn-danger-outline,
+  .meeting-btn-ghost,
+  .meeting-btn-icon {
+    font-size: 14px;
+    padding: 7px 14px;
+    border-radius: var(--haven-radius);
+    cursor: pointer;
+    transition: all var(--haven-transition);
+    border: 1.5px solid transparent;
+  }
+  .meeting-btn-primary {
+    background: var(--haven-primary);
+    color: white;
+  }
+  .meeting-btn-primary:hover:not(:disabled) {
+    background: var(--haven-primary-hover);
+  }
+  .meeting-btn-primary:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+    pointer-events: none;
+  }
+
+  .meeting-btn-secondary {
+    background: var(--haven-bg);
+    color: var(--haven-text-secondary);
+    border-color: var(--haven-border);
+  }
+  .meeting-btn-secondary:hover {
+    background: var(--haven-surface);
   }
 </style>

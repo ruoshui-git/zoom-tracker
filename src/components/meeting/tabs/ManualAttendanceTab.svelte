@@ -91,12 +91,10 @@
 {#if session}
   <section class="panel-shell">
     <div class="panel-header">
-      <div>
-        <h2>{t('手动考勤', 'Manual Attendance')}</h2>
-        <!-- <p>{t('用于捕捉和回看手动考勤记录。', 'Capture and review manual attendance records.')}</p> -->
-      </div>
+      <p class="panel-copy">{t('用于捕捉和回看手动考勤记录。', 'Capture and review manual attendance records.')}</p>
       <button
         type="button"
+        class="capture-btn"
         onclick={handleTakeManualSnapshot}
         disabled={isBusy}
       >
@@ -132,7 +130,7 @@
                 <table>
                   <thead>
                     <tr>
-                      <th scope="col">{t('序号', 'Index')}</th>
+                      <th scope="col">#</th>
                       <th scope="col">{t('姓名', 'Name')}</th>
                       <th scope="col">{t('位置', 'Location')}</th>
                       <!-- <th scope="col">{t('匹配状态', 'Match Status')}</th> -->
@@ -180,31 +178,33 @@
 
 <style>
   .panel-shell {
-    margin-top: 1rem;
-    padding: 0.75rem;
-    border: 1px solid var(--haven-border);
-    border-radius: var(--haven-radius-lg);
-    background: var(--haven-bg);
+    margin-top: 0;
+    padding: 0;
+    border: none;
+    border-radius: 0;
+    background: transparent;
     color: var(--haven-text);
   }
 
   .panel-header {
     display: flex;
     justify-content: space-between;
-    align-items: flex-start;
-    gap: 0.75rem;
+    align-items: center;
+    gap: 8px;
     flex-wrap: wrap;
   }
 
-  .panel-header h2 {
+  .panel-copy {
     margin: 0;
+    font-size: 13px;
+    color: var(--haven-text-muted);
   }
 
   .snapshot-list {
     display: flex;
     flex-direction: column;
     gap: 0.6rem;
-    margin: 1rem 0 0;
+    margin: 0.65rem 0 0;
   }
 
   .snapshot-item {
@@ -253,6 +253,17 @@
     margin: 0;
   }
 
+  .snapshot-summary strong {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--haven-text);
+  }
+
+  .snapshot-summary span {
+    font-size: 12px;
+    color: var(--haven-text-muted);
+  }
+
   .snapshot-table-shell {
     padding: 0 0.75rem 0.75rem;
   }
@@ -290,17 +301,28 @@
     color: var(--haven-text-secondary);
   }
 
-  button {
-    padding: 0.4rem 0.8rem;
-    border: 1px solid var(--haven-border);
-    border-radius: var(--haven-radius-sm);
-    background: var(--haven-surface);
-    color: var(--haven-text);
-    font-size: 0.9rem;
+  .capture-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 30px;
+    padding: 7px 14px;
+    border: 1.5px solid var(--haven-primary);
+    border-radius: var(--haven-radius);
+    background: var(--haven-primary);
+    color: var(--haven-bg);
+    font-size: 14px;
+    font-weight: 500;
     cursor: pointer;
+    transition: background var(--haven-transition), border-color var(--haven-transition);
   }
 
-  button:disabled {
+  .capture-btn:hover:not(:disabled) {
+    background: var(--haven-primary-hover);
+    border-color: var(--haven-primary-hover);
+  }
+
+  .capture-btn:disabled {
     opacity: 0.45;
     cursor: not-allowed;
   }

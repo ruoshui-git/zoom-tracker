@@ -26,6 +26,9 @@
     isActive?: boolean;
     hideEmptyChips?: boolean;
     compact?: boolean;
+    sortable?: boolean;
+    showActiveToggle?: boolean;
+    showReorderActions?: boolean;
     onSelectAll?: () => void;
     onDeselectAll?: () => void;
     onInvertOrder?: () => void;
@@ -45,6 +48,9 @@
     isActive = true,
     hideEmptyChips = false,
     compact = false,
+    sortable = true,
+    showActiveToggle = true,
+    showReorderActions = true,
     onSelectAll,
     onDeselectAll,
     onInvertOrder,
@@ -95,6 +101,7 @@
 
   // Handle drag end - reorder chips
   function handleDragEnd(event: any) {
+    if (!sortable) return;
     if (event.canceled) return;
 
     const newChips = move(chips, event);
@@ -118,7 +125,9 @@
     aria-expanded={isExpanded}
     tabindex="0"
   >
-    <span class="header-drag-handle" aria-hidden="true">⋮⋮</span>
+    {#if sortable}
+      <span class="header-drag-handle" aria-hidden="true">⋮⋮</span>
+    {/if}
     <span class="expand-icon">{isExpanded ? '▼' : '▶'}</span>
     <span class="chip-title">{title}</span>
     <span class="count-badge" class:count-warning={isActive && visibleChipsSelectedCount === 0}>
@@ -126,7 +135,7 @@
     </span>
     <span class="header-spacer"></span>
     <div class="chip-actions" onclick={(e) => e.stopPropagation()} role="group">
-      {#if onIsActiveChange}
+      {#if showActiveToggle && onIsActiveChange}
         <Tooltip content={isActive ? t('停用筛选', 'Disable filter') : t('启用筛选', 'Enable filter')}>
           <button
             type="button"
@@ -141,7 +150,7 @@
           </button>
         </Tooltip>
       {/if}
-      {#if onInvertOrder}
+      {#if sortable && showReorderActions && onInvertOrder}
         <Tooltip content={t('反转顺序', 'Reverse Order')}>
           <button
             type="button"
@@ -173,70 +182,99 @@
   </div>
 
   {#if isExpanded}
-    <DragDropProvider onDragEnd={handleDragEnd}>
+    {#if sortable}
+      <DragDropProvider onDragEnd={handleDragEnd}>
+        <div class="chip-list" role="group" class:bypassed={!isActive}>
+          {#each visibleChips as chip, index}
+            {@const sortableItem = createSortable({
+              id: chip.id,
+              get index() {
+                return index;
+              },
+              disabled: !isActive,
+            })}
+            <Tooltip content={t('拖动排序', 'Drag to reorder')} position="cursor">
+              <div
+                {@attach sortableItem.attach}
+                class="chip {isSelected(chip.id)
+                  ? 'selected'
+                  : ''} {sortableItem.isDragging ? 'dragging-shadow' : ''} {!isActive
+                  ? 'disabled'
+                  : ''}"
+                role="checkbox"
+                aria-checked={isSelected(chip.id)}
+                tabindex={isActive ? 0 : -1}
+                onclick={() => isActive && toggleSelection(chip.id)}
+                onkeydown={(event: KeyboardEvent) => {
+                  if (!isActive) return;
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    toggleSelection(chip.id);
+                  }
+                }}
+              >
+                <span class="drag-handle" role="button" tabindex="0">⋮⋮</span>
+                {#if chip.color}
+                  <span
+                    class="color-indicator"
+                    style="background-color: {chip.color}"
+                  ></span>
+                {/if}
+                <span class="chip-label">{chip.label}</span>
+                {#if chip.count !== undefined}
+                  <span class="chip-count">({chip.count})</span>
+                {/if}
+              </div>
+            </Tooltip>
+          {/each}
+          <DragOverlay>
+            {#snippet children(source: any)}
+              {@const localChip = chips.find((c) => c.id === source.id)}
+              <div class="chip selected dragging">
+                <span class="drag-handle" role="button" tabindex="0">⋮⋮</span>
+                {#if localChip?.color}
+                  <span
+                    class="color-indicator"
+                    style="background-color: {localChip.color}"
+                  ></span>
+                {/if}
+                <span class="chip-label">{localChip?.label}</span>
+                {#if localChip?.count !== undefined}
+                  <span class="chip-count">({localChip?.count})</span>
+                {/if}
+              </div>
+            {/snippet}
+          </DragOverlay>
+        </div>
+      </DragDropProvider>
+    {:else}
       <div class="chip-list" role="group" class:bypassed={!isActive}>
-        {#each visibleChips as chip, index}
-          {@const sortable = createSortable({
-            id: chip.id,
-            get index() {
-              return index;
-            },
-            disabled: !isActive,
-          })}
-          <Tooltip content={t('拖动排序', 'Drag to reorder')} position="cursor">
-            <div
-              {@attach sortable.attach}
-              class="chip {isSelected(chip.id)
-                ? 'selected'
-                : ''} {sortable.isDragging ? 'dragging-shadow' : ''} {!isActive
-                ? 'disabled'
-                : ''}"
-              role="checkbox"
-              aria-checked={isSelected(chip.id)}
-              tabindex={isActive ? 0 : -1}
-              onclick={() => isActive && toggleSelection(chip.id)}
-              onkeydown={(event: KeyboardEvent) => {
-                if (!isActive) return;
-                if (event.key === 'Enter' || event.key === ' ') {
-                  event.preventDefault();
-                  toggleSelection(chip.id);
-                }
-              }}
-            >
-              <span class="drag-handle" role="button" tabindex="0">⋮⋮</span>
-              {#if chip.color}
-                <span
-                  class="color-indicator"
-                  style="background-color: {chip.color}"
-                ></span>
-              {/if}
-              <span class="chip-label">{chip.label}</span>
-              {#if chip.count !== undefined}
-                <span class="chip-count">({chip.count})</span>
-              {/if}
-            </div>
-          </Tooltip>
+        {#each visibleChips as chip}
+          <div
+            class="chip {isSelected(chip.id) ? 'selected' : ''} {!isActive ? 'disabled' : ''}"
+            role="checkbox"
+            aria-checked={isSelected(chip.id)}
+            tabindex={isActive ? 0 : -1}
+            onclick={() => isActive && toggleSelection(chip.id)}
+            onkeydown={(event: KeyboardEvent) => {
+              if (!isActive) return;
+              if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                toggleSelection(chip.id);
+              }
+            }}
+          >
+            {#if chip.color}
+              <span class="color-indicator" style="background-color: {chip.color}"></span>
+            {/if}
+            <span class="chip-label">{chip.label}</span>
+            {#if chip.count !== undefined}
+              <span class="chip-count">({chip.count})</span>
+            {/if}
+          </div>
         {/each}
-        <DragOverlay>
-          {#snippet children(source: any)}
-            {@const localChip = chips.find((c) => c.id === source.id)}
-            <div class="chip selected dragging">
-              <span class="drag-handle" role="button" tabindex="0">⋮⋮</span>
-              {#if localChip?.color}
-                <span
-                  class="color-indicator"
-                  style="background-color: {localChip.color}"
-                ></span>
-              {/if}
-              <span class="chip-label">{localChip?.label}</span>
-              {#if localChip?.count !== undefined}
-                <span class="chip-count">({localChip?.count})</span>
-              {/if}
-            </div>
-          {/snippet}
-        </DragOverlay>
       </div>
-    </DragDropProvider>
+    {/if}
   {/if}
 
   {#if !isActive}

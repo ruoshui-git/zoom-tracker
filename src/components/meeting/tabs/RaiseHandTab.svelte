@@ -33,21 +33,12 @@
 {#if session}
   <section class="panel-shell">
     <div class="panel-header">
-      <div>
-        <h2>{t('举手跟踪', 'Raise Hand Tracking')}</h2>
-        <p>
-          {t(
-            '查看当前举手、历史记录和捕捉列表。',
-            'Monitor active hands, history, and captured lists.'
-          )}
-        </p>
-        <p>
-          {t(
-            '因Zoom Apps SDK限制，此软件无法记录软件打开前的举手情况。',
-            'Due to limitation of Zoom Apps SDK, this App cannot track hands raised before this App opened.'
-          )}
-        </p>
-      </div>
+      <p>
+        {t(
+          '查看当前举手、历史记录和捕捉列表。因 Zoom Apps SDK 限制，无法记录本软件打开前的举手情况。',
+          'Monitor active hands, history, and captured lists. Due to Zoom Apps SDK limits, hands raised before the app opened cannot be recorded.'
+        )}
+      </p>
     </div>
 
     <RaiseHandPanel
@@ -71,11 +62,11 @@
 
 <style>
   .panel-shell {
-    margin-top: 1rem;
-    padding: 0.75rem;
-    border: 1px solid var(--haven-border);
-    border-radius: var(--haven-radius-lg);
-    background: var(--haven-bg);
+    margin-top: 0;
+    padding: 0;
+    border: none;
+    border-radius: 0;
+    background: transparent;
     color: var(--haven-text);
   }
 
@@ -83,9 +74,11 @@
     text-align: left;
   }
 
-  .panel-header h2,
   .panel-header p {
     margin: 0;
+    font-size: 13px;
+    color: var(--haven-text-muted);
+    line-height: 1.5;
   }
 
   .empty-state {

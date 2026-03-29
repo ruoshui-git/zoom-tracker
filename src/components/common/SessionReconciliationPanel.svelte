@@ -657,7 +657,7 @@
   .quick-actions,
   .reconciliation-meta {
     display: flex;
-    gap: 0.75rem;
+    gap: 8px;
     flex-wrap: wrap;
   }
 
@@ -671,39 +671,64 @@
     margin: 0;
   }
 
+  .subpanel-header h3 {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--haven-text);
+  }
+
+  .subpanel-header span {
+    font-size: 12px;
+    color: var(--haven-text-muted);
+  }
+
   .subpanel,
   .reconciliation-card {
-    border-radius: var(--haven-radius-lg);
+    border-radius: var(--haven-radius);
     border: 1px solid var(--haven-border);
     background: var(--haven-bg);
     color: var(--haven-text);
-    box-shadow: var(--haven-shadow-sm);
+    box-shadow: none;
   }
 
   .subpanel {
-    padding: 1rem;
-    margin-top: 1rem;
+    padding: 10px;
+    margin-top: 10px;
   }
 
   .status-message {
     color: var(--haven-primary);
-    margin-top: 0.75rem;
+    margin-top: 8px;
+    font-size: 13px;
+    line-height: 1.5;
   }
 
   .reconciliation-list {
     display: grid;
-    gap: 0.75rem;
-    margin-top: 0.75rem;
+    gap: 8px;
+    margin-top: 8px;
   }
 
   .reconciliation-card {
-    padding: 0.85rem;
+    padding: 10px;
   }
 
   .reconciliation-meta {
     flex-direction: column;
-    gap: 0.25rem;
-    margin-bottom: 0.75rem;
+    gap: 2px;
+    margin-bottom: 8px;
+  }
+
+  .reconciliation-meta strong {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--haven-text);
+  }
+
+  .reconciliation-meta span {
+    font-size: 13px;
+    color: var(--haven-text-muted);
+    line-height: 1.4;
   }
 
   .manual-match-row select,
@@ -713,8 +738,9 @@
     background: var(--haven-bg);
     border: 1.5px solid var(--haven-border);
     border-radius: var(--haven-radius);
-    font-size: var(--haven-font-body-sm);
-    padding: 10px 14px;
+    font-size: 14px;
+    padding: 7px 14px;
+    min-height: 30px;
   }
 
   .manual-match-row select:focus,
@@ -725,8 +751,15 @@
   }
 
   button {
-    border-radius: var(--haven-radius);
-    transition: background var(--haven-transition), border-color var(--haven-transition);
+    font-weight: 500;
+    cursor: pointer;
+    transition: background var(--haven-transition), border-color var(--haven-transition), color var(--haven-transition);
+  }
+
+  button:hover:not(:disabled) {
+    background: var(--haven-primary-wash);
+    border-color: var(--haven-primary);
+    color: var(--haven-primary);
   }
 
   button:disabled {
@@ -743,20 +776,27 @@
   .split-panel {
     display: flex;
     flex-direction: column;
-    gap: 0.6rem;
-    margin-top: 0.75rem;
+    gap: 6px;
+    margin-top: 8px;
+  }
+
+  .split-panel strong {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--haven-text-secondary);
   }
 
   .split-options {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-    gap: 0.5rem;
+    gap: 6px;
   }
 
   .split-option {
     display: flex;
     align-items: center;
-    gap: 0.5rem;
+    gap: 6px;
     color: var(--haven-text);
+    font-size: 13px;
   }
 </style>
