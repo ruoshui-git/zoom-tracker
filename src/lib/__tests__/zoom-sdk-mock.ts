@@ -1,8 +1,6 @@
 // src/lib/__tests__/zoom-sdk-mock.ts
 import { vi } from 'vitest';
-import sinon from 'sinon';
-import { Subject, from, timer } from 'rxjs';
-import { concatMap } from 'rxjs/operators';
+import { Subject } from 'rxjs';
 import type { RecordedSession, ZoomEvent } from '../../lib/zoom-sdk-wrapper';
 import { zoomSdkWrapper } from '../../lib/zoom-sdk-wrapper';
 
@@ -33,7 +31,6 @@ vi.mock('@zoom/appssdk', () => ({
 
 export class ZoomSdkMock {
   private recordedSession: RecordedSession | null = null;
-  private clock: sinon.SinonFakeTimers | null = null;
   private eventSubject = new Subject<ZoomEvent>();
 
   async loadRecording(filePath: string) {
@@ -51,62 +48,42 @@ export class ZoomSdkMock {
       throw new Error('No recording loaded. Call loadRecording() first.');
     }
 
-    // Use Sinon's fake timers for precise control
-    this.clock = sinon.useFakeTimers();
-    
-    // Enable mock mode in the wrapper
+    // Enable mock mode in the wrapper (no more Sinon fake timers needed)
     zoomSdkWrapper.enableMockMode(this.recordedSession.events);
   }
 
-  // Enhanced replay with RxJS for better event stream control
+  // Enhanced replay with simple async/await pattern
   async playEvents(options: { speed?: number; realTime?: boolean } = {}) {
-    const { speed = 1, realTime = false } = options;
+    const { speed = 1 } = options;
 
     if (!this.recordedSession) return;
 
     const events = this.recordedSession.events;
-    const startTime = events[0]?.timestamp || Date.now();
+    const minDelayMs = Math.max(1, Math.round(1000 / speed)); // Minimum delay between events
 
-    // Create observable stream of events
-    from(events).pipe(
-      concatMap((event, index) => {
-        const delay = index === 0 ? 0 :
-          realTime ? (event.timestamp - startTime) / speed :
-          10; // Fixed 10ms delay for fast testing
-
-        return timer(delay).pipe(
-          concatMap(() => [event])
-        );
-      })
-    ).subscribe({
-      next: (event) => {
-        zoomSdkWrapper.fireNextMockEvent();
-      },
-      complete: () => {
-        console.log('Event replay completed');
+    // Fire each event sequentially with appropriate delays
+    for (let i = 0; i < events.length; i++) {
+      zoomSdkWrapper.fireNextMockEvent();
+      
+      // Small delay between events to allow async handlers to process
+      if (i < events.length - 1) {
+        await new Promise(resolve => setTimeout(resolve, minDelayMs));
       }
-    });
-
-    // If using fake timers, advance time to trigger all events
-    if (this.clock && !realTime) {
-      // Calculate total duration and advance time
-      const duration = events.length * 10;
-      this.clock.tick(duration);
     }
   }
 
-  // Utility to advance time manually in tests
+  // Utility to advance time manually in tests (kept for backward compatibility)
   advanceTime(ms: number) {
-    if (this.clock) {
-      this.clock.tick(ms);
-    }
+    // With simple async/await pattern, manual time advancement isn't needed
+    // This method is kept for backward compatibility but is now a no-op
+  }
+
+  // Fire a specific event (used for step-by-step testing)
+  fireSpecificEvent(event: ZoomEvent) {
+    zoomSdkWrapper.fireSpecificEvent(event);
   }
 
   teardown() {
-    if (this.clock) {
-      this.clock.restore();
-      this.clock = null;
-    }
     zoomSdkWrapper.disableMockMode();
     vi.restoreAllMocks();
     this.eventSubject.complete();

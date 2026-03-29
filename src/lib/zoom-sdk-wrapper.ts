@@ -49,33 +49,57 @@ class ZoomSdkWrapper {
   private currentRecording: RecordedSession | null = null;
   private eventListeners: Map<string, Function[]> = new Map();
   private eventSubject = ENABLE_RECORDING ? new Subject<ZoomEvent>() : null;
+  private mockMode = false;
+  private mockEvents: ZoomEvent[] = [];
+  private mockEventIndex = 0;
 
-  // Real SDK methods
+  // Real SDK methods - check mock mode first
   async config(options: any) {
+    if (this.mockMode) {
+      return { runningContext: 'inMeeting' };
+    }
     return zoomSdk.config(options);
   }
 
   async connect() {
+    if (this.mockMode) {
+      return undefined;
+    }
     return zoomSdk.connect();
   }
 
   async getMeetingContext() {
+    if (this.mockMode) {
+      return { meetingID: 'test-session', meetingTopic: 'Test Meeting' };
+    }
     return zoomSdk.getMeetingContext();
   }
 
   async getMeetingUUID() {
+    if (this.mockMode) {
+      return { meetingUUID: 'test-uuid' };
+    }
     return zoomSdk.getMeetingUUID();
   }
 
   async getUserContext() {
+    if (this.mockMode) {
+      return { role: 'host', participantUUID: 'host-uuid' };
+    }
     return zoomSdk.getUserContext();
   }
 
   async getMeetingParticipants() {
+    if (this.mockMode) {
+      return { participants: [] };
+    }
     return zoomSdk.getMeetingParticipants();
   }
 
   async getWaitingRoomParticipants(): Promise<GetWaitingRoomParticipantsResponse> {
+    if (this.mockMode) {
+      return { participants: [] };
+    }
     return zoomSdk.getWaitingRoomParticipants();
   }
 
@@ -120,7 +144,7 @@ class ZoomSdkWrapper {
   // Event registration with recording capability
   onMeeting(callback: GenericEventHandler<OnMeetingEvent>) {
     this.addListener('onMeeting', callback);
-    if (!this.isRecording) {
+    if (!this.mockMode) {
       zoomSdk.onMeeting((event) => {
         if (ENABLE_RECORDING) this.recordEvent('onMeeting', event);
         callback(event);
@@ -130,7 +154,7 @@ class ZoomSdkWrapper {
 
   onParticipantChange(callback: GenericEventHandler<OnParticipantChangeEvent>) {
     this.addListener('onParticipantChange', callback);
-    if (!this.isRecording) {
+    if (!this.mockMode) {
       zoomSdk.onParticipantChange((event) => {
         if (ENABLE_RECORDING) this.recordEvent('onParticipantChange', event);
         callback(event);
@@ -142,7 +166,7 @@ class ZoomSdkWrapper {
     callback: GenericEventHandler<OnWaitingRoomParticipantJoinEvent>
   ) {
     this.addListener('onWaitingRoomParticipantJoin', callback);
-    if (!this.isRecording) {
+    if (!this.mockMode) {
       zoomSdk.onWaitingRoomParticipantJoin((event) => {
         if (ENABLE_RECORDING)
           this.recordEvent('onWaitingRoomParticipantJoin', event);
@@ -155,7 +179,7 @@ class ZoomSdkWrapper {
     callback: GenericEventHandler<OnWaitingRoomParticipantLeaveEvent>
   ) {
     this.addListener('onWaitingRoomParticipantLeave', callback);
-    if (!this.isRecording) {
+    if (!this.mockMode) {
       zoomSdk.onWaitingRoomParticipantLeave((event) => {
         if (ENABLE_RECORDING)
           this.recordEvent('onWaitingRoomParticipantLeave', event);
@@ -166,7 +190,7 @@ class ZoomSdkWrapper {
 
   onFeedbackReaction(callback: GenericEventHandler<OnFeedbackReactionEvent>) {
     this.addListener('onFeedbackReaction', callback);
-    if (!this.isRecording) {
+    if (!this.mockMode) {
       zoomSdk.onFeedbackReaction((event) => {
         if (ENABLE_RECORDING) this.recordEvent('onFeedbackReaction', event);
         callback(event);
@@ -178,7 +202,7 @@ class ZoomSdkWrapper {
     callback: GenericEventHandler<OnRemoveFeedbackReactionEvent>
   ) {
     this.addListener('onRemoveFeedbackReaction', callback);
-    if (!this.isRecording) {
+    if (!this.mockMode) {
       zoomSdk.onRemoveFeedbackReaction((event) => {
         if (ENABLE_RECORDING)
           this.recordEvent('onRemoveFeedbackReaction', event);
@@ -191,7 +215,7 @@ class ZoomSdkWrapper {
     callback: GenericEventHandler<OnMyUserContextChangeEvent>
   ) {
     this.addListener('onMyUserContextChange', callback);
-    if (!this.isRecording) {
+    if (!this.mockMode) {
       zoomSdk.onMyUserContextChange((event) => {
         if (ENABLE_RECORDING) this.recordEvent('onMyUserContextChange', event);
         callback(event);
@@ -201,7 +225,7 @@ class ZoomSdkWrapper {
 
   onConnect(callback: GenericEventHandler<OnConnectEvent>) {
     this.addListener('onConnect', callback);
-    if (!this.isRecording) {
+    if (!this.mockMode) {
       zoomSdk.onConnect((event) => {
         if (ENABLE_RECORDING) this.recordEvent('onConnect', event);
         callback(event);
@@ -211,7 +235,7 @@ class ZoomSdkWrapper {
 
   onMessage(callback: GenericEventHandler<OnMessageEvent>) {
     this.addListener('onMessage', callback);
-    if (!this.isRecording) {
+    if (!this.mockMode) {
       zoomSdk.onMessage((event) => {
         if (ENABLE_RECORDING) this.recordEvent('onMessage', event);
         callback(event);
@@ -221,7 +245,7 @@ class ZoomSdkWrapper {
 
   onExpandApp(callback: GenericEventHandler<OnExpandAppEvent>) {
     this.addListener('onExpandApp', callback);
-    if (!this.isRecording) {
+    if (!this.mockMode) {
       zoomSdk.onExpandApp((event) => {
         if (ENABLE_RECORDING) this.recordEvent('onExpandApp', event);
         callback(event);
@@ -231,15 +255,13 @@ class ZoomSdkWrapper {
 
   onAppPopout(callback: GenericEventHandler<OnAppPopoutEvent>) {
     this.addListener('onAppPopout', callback);
-    if (!this.isRecording) {
+    if (!this.mockMode) {
       zoomSdk.onAppPopout((event) => {
         if (ENABLE_RECORDING) this.recordEvent('onAppPopout', event);
         callback(event);
       });
     }
   }
-
-  // Add other event listeners as needed (onConnect, onMessage, etc.)
 
   private addListener(eventType: string, callback: Function) {
     if (!this.eventListeners.has(eventType)) {
@@ -297,10 +319,23 @@ class ZoomSdkWrapper {
     return recording;
   }
 
+  // Recording state accessors
+  getIsRecording(): boolean {
+    return this.isRecording;
+  }
+
+  getCurrentRecording(): RecordedSession | null {
+    return this.currentRecording;
+  }
+
+  getEventsCount(): number {
+    return this.currentRecording?.events.length ?? 0;
+  }
+
   // Mock mode methods (for testing)
-  private mockMode = false;
-  private mockEvents: ZoomEvent[] = [];
-  private mockEventIndex = 0;
+  // private mockMode = false;
+  // private mockEvents: ZoomEvent[] = [];
+  // private mockEventIndex = 0;
 
   enableMockMode(events: ZoomEvent[]) {
     this.mockMode = true;
@@ -319,6 +354,17 @@ class ZoomSdkWrapper {
     if (!this.mockMode || this.mockEventIndex >= this.mockEvents.length) return;
 
     const event = this.mockEvents[this.mockEventIndex++];
+    this.fireEventToListeners(event);
+  }
+
+  // Fire a specific event (by reference or event object)
+  fireSpecificEvent(event: ZoomEvent) {
+    if (!this.mockMode) return;
+    this.fireEventToListeners(event);
+  }
+
+  // Helper to actually fire an event to registered listeners
+  private fireEventToListeners(event: ZoomEvent) {
     const listeners = this.eventListeners.get(event.type) || [];
 
     listeners.forEach((callback) => {
