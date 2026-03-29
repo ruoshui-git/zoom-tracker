@@ -16,6 +16,7 @@
     syncStatus,
   } from '../../stores/app-state';
   import MainClientRouter from './MainClientRouter.svelte';
+  import Tooltip from '../common/Tooltip.svelte';
 
   function t(zh: string, en: string) {
     return pickText($uiLanguage, zh, en);
@@ -65,6 +66,19 @@
       : String($exportTrayAttentionCount)
   );
 
+  let connectionTooltip = $derived.by(() => {
+    if ($effectiveConnection) {
+      return t(
+        '已连接到会议端。可以同步配置和会议数据。',
+        'Connected to Meeting panel. Config and session data can sync.'
+      );
+    }
+    return t(
+      '未连接到会议端。请在 Zoom 会议中打开本应用。',
+      'Not connected to Meeting panel. Open this app in a Zoom meeting.'
+    );
+  });
+
   // On mount, clean up any orphaned active sessions from previous crashes
   onMount(() => {
     void cleanupOrphanedActiveSessions();
@@ -79,58 +93,63 @@
     </div>
 
     <div class="client-toolbar-actions">
-      <button
-        type="button"
-        class="toolbar-icon-button toolbar-export-button"
-        class:toolbar-export-button-active={$exportTrayItemCount > 0}
-        title={exportTrayButtonTitle}
-        aria-label={exportTrayButtonTitle}
-        aria-pressed={$exportTrayExpanded}
-        onclick={toggleExportTrayFromHeader}
-      >
-        <span aria-hidden="true">↓</span>
-        {#if $exportTrayAttentionCount > 0}
-          <span class="toolbar-export-badge">{exportTrayBadgeLabel}</span>
-        {/if}
-      </button>
-
-      <span
-        class="connection-pill"
-        class:connection-pill-connected={$effectiveConnection}
-        aria-label={$effectiveConnection
-          ? t('已连接', 'Connected')
-          : t('未连接', 'Disconnected')}
-      >
-        <span class="connection-dot"></span>
-        <span class="connection-label">
-          {$effectiveConnection
-            ? t('已连接', 'Connected')
-            : t('未连接', 'Disconnected')}
-        </span>
-      </span>
-
-      {#if $effectiveConnection}
+      <Tooltip content={exportTrayButtonTitle}>
         <button
           type="button"
-          class="toolbar-icon-button"
-          title={syncButtonTitle}
-          aria-label={syncButtonTitle}
-          onclick={() => $appActions.triggerSync?.()}
-          disabled={$isSyncing}
+          class="toolbar-icon-button toolbar-export-button"
+          class:toolbar-export-button-active={$exportTrayItemCount > 0}
+          aria-label={exportTrayButtonTitle}
+          aria-pressed={$exportTrayExpanded}
+          onclick={toggleExportTrayFromHeader}
         >
-          ⇅
+          <span aria-hidden="true">↓</span>
+          {#if $exportTrayAttentionCount > 0}
+            <span class="toolbar-export-badge">{exportTrayBadgeLabel}</span>
+          {/if}
         </button>
+      </Tooltip>
+
+      <Tooltip content={connectionTooltip}>
+        <span
+          class="connection-pill"
+          class:connection-pill-connected={$effectiveConnection}
+          aria-label={$effectiveConnection
+            ? t('已连接', 'Connected')
+            : t('未连接', 'Disconnected')}
+        >
+          <span class="connection-dot"></span>
+          <span class="connection-label">
+            {$effectiveConnection
+              ? t('已连接', 'Connected')
+              : t('未连接', 'Disconnected')}
+          </span>
+        </span>
+      </Tooltip>
+
+      {#if $effectiveConnection}
+        <Tooltip content={syncButtonTitle}>
+          <button
+            type="button"
+            class="toolbar-icon-button"
+            aria-label={syncButtonTitle}
+            onclick={() => $appActions.triggerSync?.()}
+            disabled={$isSyncing}
+          >
+            ⇅
+          </button>
+        </Tooltip>
       {/if}
 
-      <button
-        type="button"
-        class="toolbar-icon-button toolbar-language-button"
-        title={t('切换语言', 'Switch language')}
-        aria-label={t('切换语言', 'Switch language')}
-        onclick={toggleUiLanguage}
-      >
-        {$uiLanguage === 'en' ? '中' : 'EN'}
-      </button>
+      <Tooltip content={t('切换语言', 'Switch language')}>
+        <button
+          type="button"
+          class="toolbar-icon-button toolbar-language-button"
+          aria-label={t('切换语言', 'Switch language')}
+          onclick={toggleUiLanguage}
+        >
+          {$uiLanguage === 'en' ? '中' : 'EN'}
+        </button>
+      </Tooltip>
     </div>
   </header>
 
@@ -155,6 +174,10 @@
     justify-content: space-between;
     gap: 1rem;
     padding: 0.25rem 0 1rem;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: var(--haven-bg);
   }
 
   .client-toolbar-copy h1 {

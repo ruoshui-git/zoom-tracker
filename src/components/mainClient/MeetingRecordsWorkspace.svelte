@@ -262,13 +262,7 @@
 </script>
 
 {#snippet archiveHeader()}
-  <h3>{t('全部会议记录', 'Meeting Records')}</h3>
-  <p>
-    {t(
-      '查看、导入和整理当前保存的会议记录。',
-      'View, import, and manage saved meeting records.'
-    )}
-  </p>
+  <span class="table-header-title">{t('全部会议记录', 'Meeting Records')}</span>
 {/snippet}
 
 {#snippet archiveFilters()}
@@ -319,15 +313,15 @@
     : t('暂无会议记录。', 'No meeting records yet.')}
   onBulkModeToggle={enterSelectionMode}
   importAction={{
-    label: '导入 JSON',
-    labelEn: 'Import JSON',
+    label: '导入',
+    labelEn: 'Import',
     onClick: () => {
       archiveImportInput?.click();
     },
   }}
   exportAction={{
-    label: '导出全部',
-    labelEn: 'Export All',
+    label: '导出',
+    labelEn: 'Export',
     onClick: async () => {
       try {
         await exportAllSessionsJson();

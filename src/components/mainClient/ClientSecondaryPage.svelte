@@ -65,6 +65,10 @@
     padding: 0.625rem 0;
     font-size: 14px;
     line-height: 1.4;
+    position: sticky;
+    top: 0;
+    z-index: 90;
+    background: var(--haven-bg);
   }
 
   .breadcrumb-link {

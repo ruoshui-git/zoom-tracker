@@ -90,13 +90,7 @@
 </script>
 
 {#snippet reviewHeader()}
-  <h3>{t('同步复核', 'Sync Review')}</h3>
-  <p>
-    {t(
-      '处理来自 Meeting Client 的被拒绝别名变更，避免同步冲突长期堆积。',
-      'Resolve rejected alias changes from Meeting Client before they pile up.'
-    )}
-  </p>
+  <span class="table-header-title">{t('同步复核', 'Sync Review')}</span>
 {/snippet}
 
 <DataTable

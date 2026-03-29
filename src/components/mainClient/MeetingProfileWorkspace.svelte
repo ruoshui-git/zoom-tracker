@@ -1,6 +1,7 @@
 <script lang="ts">
   import ConfirmDialog from '../common/ConfirmDialog.svelte';
   import SlideOverPanel from '../common/SlideOverPanel.svelte';
+  import FormActions from '../common/FormActions.svelte';
   import DataTable from '../common/DataTable.svelte';
   import type { MeetingProfile } from '../../lib/models';
   import {
@@ -468,9 +469,6 @@
 
   {#snippet tableHeader()}
     <h2>{t('会议配置', 'Meeting Profiles')}</h2>
-    <span class="dirty-indicator">
-      {$dirtyState?.profiles ? t('有未导出的本地修改', 'Local changes need export') : t('当前已同步', 'Currently synced')}
-    </span>
   {/snippet}
 
   <DataTable
@@ -486,13 +484,13 @@
     countLabel="条记录"
     countLabelEn="records"
     importAction={{
-      label: '导入配置',
-      labelEn: 'Import Profiles',
+      label: '导入',
+      labelEn: 'Import',
       onClick: () => { isProfileImportOpen = true; }
     }}
     exportAction={{
-      label: '导出全部',
-      labelEn: 'Export All',
+      label: '导出',
+      labelEn: 'Export',
       onClick: async () => {
         try {
           await exportProfilesJson();
@@ -761,24 +759,13 @@
       </div>
     {/if}
 
-    <div class="form-actions">
-      <button
-        type="button"
-        class="btn-cancel"
-        onclick={resetEditor}
-        disabled={isBusy}
-      >
-        {t('取消', 'Cancel')}
-      </button>
-      <button
-        type="button"
-        class="btn-primary"
-        onclick={saveProfile}
-        disabled={isBusy}
-      >
-        {editingProfile ? t('保存', 'Save') : t('新增', 'Add')}
-      </button>
-    </div>
+    <FormActions
+      {isBusy}
+      saveLabel={editingProfile ? '保存' : '新增'}
+      saveLabelEn={editingProfile ? 'Save' : 'Add'}
+      onCancel={resetEditor}
+      onSave={saveProfile}
+    />
 
     {#if profileFormError}
       <p class="form-error">{profileFormError}</p>
@@ -874,24 +861,13 @@
       </div>
     </div>
 
-    <div class="form-actions">
-      <button
-        type="button"
-        class="btn-cancel"
-        onclick={closeBulkEditPanel}
-        disabled={isBusy}
-      >
-        {t('取消', 'Cancel')}
-      </button>
-      <button
-        type="button"
-        class="btn-primary"
-        onclick={confirmBulkEdit}
-        disabled={isBusy}
-      >
-        {t('确认批量更新', 'Confirm Bulk Update')}
-      </button>
-    </div>
+    <FormActions
+      {isBusy}
+      saveLabel="确认批量更新"
+      saveLabelEn="Confirm Bulk Update"
+      onCancel={closeBulkEditPanel}
+      onSave={confirmBulkEdit}
+    />
   </div>
 </SlideOverPanel>
 
@@ -1011,12 +987,6 @@
 
   .button-row {
     margin-bottom: 0.75rem;
-  }
-
-  .dirty-indicator {
-    font-size: 0.85rem;
-    font-weight: 500;
-    color: var(--haven-warning);
   }
 
   .control-grid {
@@ -1184,38 +1154,6 @@
   .checkbox-label {
     font-size: 0.875rem;
     color: var(--haven-text-secondary);
-  }
-
-  .form-actions {
-    display: flex;
-    gap: 0.75rem;
-    justify-content: flex-end;
-    padding-top: 1rem;
-    border-top: 1px solid var(--haven-border);
-  }
-
-  .btn-primary {
-    padding: 0.5rem 1rem;
-    border-radius: var(--haven-radius);
-    border: 1px solid var(--haven-primary);
-    background: var(--haven-primary);
-    color: var(--haven-bg);
-    font-size: 0.875rem;
-    font-weight: 600;
-    cursor: pointer;
-    transition: all var(--haven-transition);
-  }
-
-  .btn-primary:hover:not(:disabled) {
-    background: var(--haven-primary-hover);
-    border-color: var(--haven-primary-hover);
-  }
-
-  .btn-primary:disabled {
-    background: var(--haven-primary);
-    border-color: var(--haven-primary);
-    cursor: not-allowed;
-    opacity: 0.45;
   }
 
   .import-form {

@@ -532,7 +532,7 @@
     border-bottom: none;
     border-radius: var(--haven-radius-lg) var(--haven-radius-lg) 0 0;
     background: var(--haven-bg);
-    box-shadow: var(--haven-shadow-lg);
+    box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.12);
     max-height: 300px;
     overflow-y: auto;
   }

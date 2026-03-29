@@ -81,7 +81,7 @@
     font-size: 1rem;
     font-weight: 600;
     background: var(--haven-primary);
-    color: #ffffff;
+    color: var(--haven-bg);
     border: none;
     border-radius: var(--haven-radius);
     cursor: pointer;

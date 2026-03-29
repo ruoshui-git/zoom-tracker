@@ -25,6 +25,7 @@
     showReset?: boolean;
     isActive?: boolean;
     hideEmptyChips?: boolean;
+    compact?: boolean;
     onSelectAll?: () => void;
     onDeselectAll?: () => void;
     onInvertOrder?: () => void;
@@ -43,6 +44,7 @@
     showReset = false,
     isActive = true,
     hideEmptyChips = false,
+    compact = false,
     onSelectAll,
     onDeselectAll,
     onInvertOrder,
@@ -98,7 +100,7 @@
   }
 </script>
 
-<div class="chip-filter">
+<div class="chip-filter" class:compact>
   <div
     class="chip-header"
     onclick={handleHeaderClick}
@@ -123,32 +125,31 @@
     >
       <span class="expand-icon">{isExpanded ? '▼' : '▶'}</span>
       <span class="chip-title">{title}</span>
+      <span class="count-badge" class:count-warning={isActive && selected.length === 0}>{selected.length}/{chips.length}</span>
     </button>
     <!-- svelte-ignore a11y_click_events_have_key_events -->
     <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
     <div class="chip-actions" onclick={(e) => e.stopPropagation()} role="group">
-      <label
-        class="toggle-switch"
-        title={isActive
-          ? t('点击绕过筛选', 'Click to bypass filter')
-          : t('点击启用筛选', 'Click to enable filter')}
-      >
-        <input type="checkbox" checked={isActive} onchange={toggleIsActive} />
-        <span class="toggle-slider"></span>
-        <span class="toggle-label">{t('启用筛选', 'Enable Filter')}</span>
-      </label>
+      <Tooltip content={isActive ? t('点击绕过筛选', 'Click to bypass filter') : t('点击启用筛选', 'Click to enable filter')}>
+        <label class="toggle-switch">
+          <input type="checkbox" checked={isActive} onchange={toggleIsActive} />
+          <span class="toggle-slider"></span>
+          <span class="toggle-label">{t('启用', 'On')}</span>
+        </label>
+      </Tooltip>
       {#if onSelectAll}
-        <button
-          type="button"
-          class="action-btn"
-          onclick={(e) => {
-            e.stopPropagation();
-            onSelectAll?.();
-          }}
-          title={t('全选', 'Select All')}
-        >
-          {t('全选', 'Select All')}
-        </button>
+        <Tooltip content={t('全选', 'Select All')}>
+          <button
+            type="button"
+            class="action-btn"
+            onclick={(e) => {
+              e.stopPropagation();
+              onSelectAll?.();
+            }}
+          >
+            ✓
+          </button>
+        </Tooltip>
       {/if}
       {#if onInvertOrder}
         <Tooltip content={t('反转顺序', 'Invert Order')}>
@@ -334,6 +335,26 @@
     font-weight: 600;
     font-size: 15px;
     color: inherit;
+  }
+
+  .count-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 20px;
+    padding: 1px 7px;
+    border-radius: var(--haven-radius-pill);
+    background: var(--haven-primary-tint);
+    color: var(--haven-primary);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.3;
+    flex-shrink: 0;
+  }
+
+  .count-badge.count-warning {
+    background: var(--haven-warning-bg);
+    color: var(--haven-warning);
   }
 
   .chip-actions {
@@ -594,6 +615,94 @@
     opacity: 0.6;
   }
 
+  /* Compact mode: via prop or narrow viewport */
+  .compact,
+  :global(.chip-filter-auto-compact) {
+    gap: 6px;
+  }
+
+  .compact .chip-header,
+  :global(.chip-filter-auto-compact) .chip-header {
+    gap: 8px;
+    padding: 6px 10px;
+  }
+
+  .compact .expand-btn,
+  .compact .chip-title,
+  :global(.chip-filter-auto-compact) .expand-btn,
+  :global(.chip-filter-auto-compact) .chip-title {
+    font-size: 13px;
+  }
+
+  .compact .count-badge,
+  :global(.chip-filter-auto-compact) .count-badge {
+    font-size: 11px;
+    padding: 0px 5px;
+    min-width: 18px;
+  }
+
+  .compact .chip-actions,
+  :global(.chip-filter-auto-compact) .chip-actions {
+    gap: 4px;
+  }
+
+  .compact .toggle-switch,
+  :global(.chip-filter-auto-compact) .toggle-switch {
+    gap: 5px;
+    padding: 3px 7px;
+  }
+
+  .compact .toggle-slider,
+  :global(.chip-filter-auto-compact) .toggle-slider {
+    width: 34px;
+    height: 20px;
+  }
+
+  .compact .toggle-slider::before,
+  :global(.chip-filter-auto-compact) .toggle-slider::before {
+    width: 12px;
+    height: 12px;
+  }
+
+  .compact .toggle-switch input:checked + .toggle-slider::before,
+  :global(.chip-filter-auto-compact) .toggle-switch input:checked + .toggle-slider::before {
+    transform: translateX(14px);
+  }
+
+  .compact .toggle-label,
+  .compact .action-btn,
+  :global(.chip-filter-auto-compact) .toggle-label,
+  :global(.chip-filter-auto-compact) .action-btn {
+    font-size: 12px;
+  }
+
+  .compact .action-btn,
+  :global(.chip-filter-auto-compact) .action-btn {
+    padding: 4px 8px;
+  }
+
+  .compact .chip-list,
+  :global(.chip-filter-auto-compact) .chip-list {
+    gap: 6px;
+  }
+
+  .compact .chip,
+  :global(.chip-filter-auto-compact) .chip {
+    gap: 6px;
+    padding: 5px 12px;
+    font-size: 13px;
+  }
+
+  .compact .drag-handle,
+  :global(.chip-filter-auto-compact) .drag-handle {
+    font-size: 11px;
+  }
+
+  .compact .chip-count,
+  :global(.chip-filter-auto-compact) .chip-count {
+    font-size: 12px;
+  }
+
   @media (max-width: 480px) {
     .chip-filter {
       gap: 6px;
@@ -601,7 +710,7 @@
 
     .chip-header {
       gap: 8px;
-      padding: 8px 12px;
+      padding: 6px 10px;
     }
 
     .expand-btn,
@@ -609,13 +718,19 @@
       font-size: 13px;
     }
 
+    .count-badge {
+      font-size: 11px;
+      padding: 0px 5px;
+      min-width: 18px;
+    }
+
     .chip-actions {
-      gap: 6px;
+      gap: 4px;
     }
 
     .toggle-switch {
-      gap: 6px;
-      padding: 4px 8px;
+      gap: 5px;
+      padding: 3px 7px;
     }
 
     .toggle-slider {
@@ -635,6 +750,10 @@
     .toggle-label,
     .action-btn {
       font-size: 12px;
+    }
+
+    .action-btn {
+      padding: 4px 8px;
     }
 
     .chip-list {

@@ -877,7 +877,7 @@
   .export-buttons .btn-delete {
     border-color: var(--haven-danger);
     background: var(--haven-danger);
-    color: #ffffff;
+    color: var(--haven-bg);
   }
 
   .export-buttons .btn-delete:hover {

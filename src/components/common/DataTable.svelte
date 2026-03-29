@@ -174,13 +174,6 @@
     return item[column.key];
   }
 
-  function renderBooleanAsCheckbox(value: any): any {
-    if (typeof value === 'boolean') {
-      return `<span class="boolean-dot ${value ? 'boolean-dot-true' : 'boolean-dot-false'}" aria-label="${value ? 'true' : 'false'}"></span>`;
-    }
-    return value;
-  }
-
   function handleColumnFilterChange(columnKey: string, value: string) {
     columnFilters[columnKey] = value;
     onFilterChange?.(columnKey, value);
@@ -252,7 +245,7 @@
     </div>
   {:else}
     <div class="table-wrapper">
-      {#if header || filters || bulkMode || showCountBadge || showBulkModeToggle || importAction}
+      {#if header || filters || bulkMode || showCountBadge || showBulkModeToggle || importAction || showAddButton}
         <div class="table-toolbar">
           <div class="table-toolbar-main">
             {#if header}
@@ -262,6 +255,16 @@
             {/if}
 
             <div class="table-toolbar-right">
+              {#if showAddButton}
+                <button
+                  type="button"
+                  class="btn-add"
+                  onclick={onAdd}
+                >
+                  <span class="add-icon">+</span> {addButtonText || t('添加', 'Add')}
+                </button>
+              {/if}
+
               {#if importAction}
                 <button
                   type="button"
@@ -449,21 +452,17 @@
                           {@const rendered = renderColumn(column, item, index)}
                           {#if typeof rendered === 'string'}
                             {@html rendered}
+                          {:else if typeof rendered === 'boolean'}
+                            <span class="boolean-dot" class:boolean-dot-true={rendered} class:boolean-dot-false={!rendered} aria-label={rendered ? 'true' : 'false'}></span>
                           {:else}
-                            {@const withCheckbox = renderBooleanAsCheckbox(rendered)}
-                            {#if typeof withCheckbox === 'string'}
-                              {@html withCheckbox}
-                            {:else}
-                              {withCheckbox}
-                            {/if}
+                            {rendered}
                           {/if}
                         {:else}
                           {@const value = getCellValue(item, column)}
-                          {@const withCheckbox = renderBooleanAsCheckbox(value)}
-                          {#if typeof withCheckbox === 'string'}
-                            {@html withCheckbox}
+                          {#if typeof value === 'boolean'}
+                            <span class="boolean-dot" class:boolean-dot-true={value} class:boolean-dot-false={!value} aria-label={value ? 'true' : 'false'}></span>
                           {:else}
-                            {withCheckbox}
+                            {value}
                           {/if}
                         {/if}
                       </td>
@@ -495,19 +494,6 @@
             </tbody>
           </table>
         </div>
-    </div>
-  {/if}
-  {#if showAddButton}
-    <div class="table-footer">
-      <button
-        type="button"
-        class="add-text-button"
-        onclick={onAdd}
-        title={addButtonText || t('添加', 'Add')}
-      >
-        <span class="add-icon">+</span>
-        <span class="add-label">{addButtonText || t('添加', 'Add')}</span>
-      </button>
     </div>
   {/if}
 </div>
@@ -587,7 +573,8 @@
     min-width: 0;
   }
 
-  :global(.table-header-content h2) {
+  :global(.table-header-content h2),
+  :global(.table-header-content .table-header-title) {
     margin: 0;
     font-size: 20px;
     font-weight: 600;
@@ -661,6 +648,32 @@
     flex-shrink: 0;
   }
 
+  .btn-add {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 7px 14px;
+    border-radius: var(--haven-radius);
+    border: 1.5px solid var(--haven-primary);
+    background: var(--haven-primary);
+    color: var(--haven-bg);
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background var(--haven-transition), border-color var(--haven-transition);
+    flex-shrink: 0;
+  }
+
+  .btn-add:hover {
+    background: var(--haven-primary-hover);
+    border-color: var(--haven-primary-hover);
+  }
+
+  .btn-add .add-icon {
+    font-size: 16px;
+    line-height: 1;
+  }
+
   .btn-import {
     border: 1.5px solid var(--haven-border);
     background: var(--haven-bg);
@@ -673,14 +686,14 @@
   }
 
   .btn-export {
-    border: 1.5px solid var(--haven-success);
+    border: 1.5px solid var(--haven-border);
     background: var(--haven-bg);
-    color: var(--haven-success);
+    color: var(--haven-text-secondary);
   }
 
   .btn-export:hover:not(:disabled) {
-    background: var(--haven-success);
-    color: var(--haven-bg);
+    background: var(--haven-surface);
+    border-color: var(--haven-text-muted);
   }
 
   .btn-export:disabled {
@@ -924,43 +937,8 @@
     display: none;
   }
 
-  .table-footer {
-    margin-top: 16px;
-    display: flex;
-    justify-content: flex-end;
-    align-items: center;
-  }
-
-  .add-text-button {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    padding: 6px 14px;
-    background: var(--haven-success);
-    color: var(--haven-bg);
-    border: none;
-    border-radius: var(--haven-radius-pill);
-    font-size: 14px;
-    font-weight: 600;
-    cursor: pointer;
-    transition: background var(--haven-transition), opacity var(--haven-transition);
-  }
-
-  .add-icon {
-    font-size: 16px;
-    font-weight: 700;
-    line-height: 1;
-  }
-
-  .add-label {
-    line-height: 1;
-  }
-
-  .add-text-button:hover:not(:disabled) {
-    opacity: 0.92;
-  }
-
   .add-text-button:disabled,
+  .btn-add:disabled,
   .btn-bulk-toggle:disabled,
   .btn-import:disabled,
   .btn-exit-bulk:disabled {

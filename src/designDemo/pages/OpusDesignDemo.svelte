@@ -59,14 +59,14 @@
   ];
 
   function statusMeta(status: string) {
-    const map: Record<string, { label: string; cls: string }> = {
-      'present': { label: t('在场', 'Present'), cls: 'badge-success' },
-      'late': { label: t('迟到', 'Late'), cls: 'badge-warning' },
-      'left-early': { label: t('早退', 'Left Early'), cls: 'badge-danger' },
-      'missing': { label: t('缺席', 'Missing'), cls: 'badge-neutral' },
-      'returned': { label: t('返回', 'Returned'), cls: 'badge-info' },
+    const map: Record<string, { label: string; cls: string; dotColor: string }> = {
+      'present': { label: t('在场', 'Present'), cls: 'badge-success', dotColor: 'var(--haven-success)' },
+      'late': { label: t('迟到', 'Late'), cls: 'badge-warning', dotColor: 'var(--haven-warning)' },
+      'left-early': { label: t('早退', 'Left Early'), cls: 'badge-danger', dotColor: 'var(--haven-danger)' },
+      'missing': { label: t('缺席', 'Missing'), cls: 'badge-neutral', dotColor: 'var(--haven-text-muted)' },
+      'returned': { label: t('返回', 'Returned'), cls: 'badge-info', dotColor: 'var(--haven-info)' },
     };
-    return map[status] ?? { label: status, cls: 'badge-neutral' };
+    return map[status] ?? { label: status, cls: 'badge-neutral', dotColor: 'var(--haven-text-muted)' };
   }
 
   function toggleChip(id: string) {
@@ -394,7 +394,7 @@
         <input type="text" class="table-search" placeholder={t('搜索姓名或拼音...', 'Search name or pinyin...')} />
       </div>
       <div class="table-toolbar-right">
-        <button class="btn btn-success btn-sm">+ {t('新增', 'Add')}</button>
+        <button class="btn btn-primary btn-sm">+ {t('新增', 'Add')}</button>
         <button class="btn btn-secondary btn-sm">{t('导入', 'Import')}</button>
         <button class="btn btn-secondary btn-sm">{t('导出', 'Export')}</button>
       </div>
@@ -421,7 +421,7 @@
               <td>{row.id}</td>
               <td class="td-name">{row.name}</td>
               <td>{row.pinyin}</td>
-              <td><span class="badge {st.cls}">{st.label}</span></td>
+              <td><span class="status-chip"><span class="status-dot" style="background: {st.dotColor};"></span>{st.label}</span></td>
               <td>{row.group}</td>
               <td>
                 <span class="bool-dot" class:bool-dot-on={row.active} class:bool-dot-off={!row.active}></span>
@@ -561,6 +561,41 @@
             <button class="btn btn-primary">{t('保存', 'Save')}</button>
           </div>
         </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== FORM ACTIONS ===== -->
+  <section class="section">
+    <h2>{t('表单操作栏', 'Form Actions Bar')}</h2>
+    <p class="section-note">{t(
+      '统一的表单底部操作栏：删除靠左，取消 + 保存靠右。用于花名册、别名、配置文件编辑面板。',
+      'Standardized form action bar: delete on left, cancel + save on right. Used in Roster, Alias, and Profile edit panels.'
+    )}</p>
+
+    <h3>{t('编辑模式（含删除）', 'Edit Mode (with Delete)')}</h3>
+    <div class="form-actions-demo">
+      <button class="btn btn-danger btn-sm">{t('删除', 'Delete')}</button>
+      <div class="form-actions-right">
+        <button class="btn btn-secondary btn-sm">{t('取消', 'Cancel')}</button>
+        <button class="btn btn-primary btn-sm">{t('保存', 'Save')}</button>
+      </div>
+    </div>
+
+    <h3>{t('新增模式（无删除）', 'Add Mode (no Delete)')}</h3>
+    <div class="form-actions-demo">
+      <div class="form-actions-right" style="margin-left: auto;">
+        <button class="btn btn-secondary btn-sm">{t('取消', 'Cancel')}</button>
+        <button class="btn btn-primary btn-sm">{t('新增', 'Add')}</button>
+      </div>
+    </div>
+
+    <h3>{t('忙碌状态', 'Busy State')}</h3>
+    <div class="form-actions-demo">
+      <button class="btn btn-danger btn-sm" disabled style="opacity: 0.45;">{t('删除', 'Delete')}</button>
+      <div class="form-actions-right">
+        <button class="btn btn-secondary btn-sm" disabled style="opacity: 0.45;">{t('取消', 'Cancel')}</button>
+        <button class="btn btn-primary btn-sm" disabled style="opacity: 0.45;">{t('保存中...', 'Saving...')}</button>
       </div>
     </div>
   </section>
@@ -807,7 +842,7 @@
         <div class="chip-group-header">
           <span class="chip-group-drag">⋮⋮</span>
           <span class="chip-group-title">{t('状态', 'Status')}</span>
-          <span class="chip-group-count">5</span>
+          <span class="chip-group-count">4/5</span>
           <button class="chip-group-reset" title={t('重置排序', 'Reset order')}>↺</button>
           <button class="chip-group-toggle chip-group-toggle-on">{t('启用', 'On')}</button>
         </div>
@@ -845,7 +880,7 @@
         <div class="chip-group-header">
           <span class="chip-group-drag">⋮⋮</span>
           <span class="chip-group-title">{t('分组', 'Groups')}</span>
-          <span class="chip-group-count">3</span>
+          <span class="chip-group-count">2/3</span>
           <button class="chip-group-reset" title={t('重置排序', 'Reset order')}>↺</button>
           <button class="chip-group-toggle chip-group-toggle-on">{t('启用', 'On')}</button>
         </div>
@@ -870,7 +905,7 @@
         <div class="chip-group-header">
           <span class="chip-group-drag">⋮⋮</span>
           <span class="chip-group-title">{t('预期', 'Expected')}</span>
-          <span class="chip-group-count">2</span>
+          <span class="chip-group-count chip-group-count-warning">0/2</span>
           <button class="chip-group-reset" title={t('重置排序', 'Reset order')}>↺</button>
           <button class="chip-group-toggle chip-group-toggle-off">{t('停用', 'Off')}</button>
         </div>
@@ -2463,6 +2498,20 @@
   .bool-dot-on { background: var(--haven-success); }
   .bool-dot-off { background: var(--haven-border); }
 
+  /* Status chips (dot + text label in table cells) */
+  .status-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 14px;
+  }
+  .status-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
   .token-table code {
     font-size: 14px;
     background: var(--haven-surface);
@@ -2677,6 +2726,20 @@
     gap: 12px;
     padding-top: 16px;
     border-top: 1px solid var(--haven-border);
+  }
+
+  /* === FORM ACTIONS DEMO === */
+  .form-actions-demo {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px 0;
+    border-top: 1px solid var(--haven-border);
+    margin-bottom: 16px;
+  }
+  .form-actions-right {
+    display: flex;
+    gap: 8px;
   }
 
   /* === SPACING DEMO === */
@@ -3070,6 +3133,10 @@
     padding: 1px 8px;
     border-radius: var(--haven-radius-pill);
     font-weight: 500;
+  }
+  .chip-group-count-warning {
+    background: var(--haven-warning);
+    color: white;
   }
 
   .chip-group-reset {

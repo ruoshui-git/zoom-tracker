@@ -104,7 +104,7 @@
     z-index: 9999;
     padding: 6px 10px;
     background: var(--haven-text);
-    color: #ffffff;
+    color: var(--haven-bg);
     font-size: 13px;
     border-radius: var(--haven-radius-sm);
     pointer-events: none;

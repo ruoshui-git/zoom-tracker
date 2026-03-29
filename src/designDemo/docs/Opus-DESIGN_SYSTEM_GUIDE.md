@@ -166,6 +166,16 @@ All values should use these tokens. **No hardcoded colors or sizes** in componen
 ### Boolean Display (in tables)
 - Use 12px circular dots: green for true (`--haven-success`), border-color for false (`--haven-border`).
 
+### FormActions Component
+- Use `FormActions.svelte` for all config edit forms (Roster, Alias, Meeting Profile)
+- Layout: `justify-content: space-between` — Delete on left, Cancel + Save on right
+- Top border separator: `1px solid --haven-border`, `padding-top: 1rem`, `margin-top: 1rem`
+- Delete: danger outline style (1.5px `--haven-danger` border, fills on hover)
+- Cancel: neutral outline (1.5px `--haven-border`, hover shows `--haven-surface`)
+- Save: primary fill (`--haven-primary` bg, white text)
+- All buttons disabled at `opacity: 0.45` when `isBusy`
+- Props: `showDelete`, `isBusy`, `onDelete`, `onCancel`, `onSave`, label overrides
+
 ---
 
 ## Status Badges
@@ -239,8 +249,19 @@ Smaller than badges. Font: 13px weight 600, pill shape, no border.
 - Selected: `--haven-primary-tint` background
 
 ### Toolbar
-- Flex row with search on left, action buttons on right
-- Search input: max-width 320px
+- Flex row: header content on left, action buttons on right
+- **Button order** (left to right): `+ Add` (primary fill) | `Import` (neutral outline) | `Export` (neutral outline) | record count badge | `Bulk Select` (primary fill)
+- Import/Export buttons use identical neutral styling: `1.5px solid --haven-border`, `--haven-bg` background
+- Count badge: pill with `--haven-surface` bg, `--haven-text-secondary` color, 14px font-weight 600
+- When `showAddButton` is true, the `+` button appears as the first action button in the toolbar (not in table footer)
+
+### Boolean Display in Cells
+- Auto-detected: when a cell value is `typeof boolean`, renders as a colored dot (not checkbox, not text)
+- 10px circle, centered: `--haven-success` for true, `--haven-border` for false
+
+### Status Chips in Cells
+- Inline `dot + label` pattern: 8px colored dot + status text
+- Dot colors use semantic tokens: `--haven-success` (present), `--haven-warning` (late/waiting), `--haven-danger` (leftEarly), `--haven-info` (returned), `--haven-text-muted` (missing/unmatched/guest)
 
 ---
 
@@ -392,6 +413,11 @@ This means `App.svelte`'s container must use different width rules depending on 
 - Single row, ~28px, `--haven-surface` background
 - Home link is `--haven-primary` colored, clickable
 - Current page name is `--haven-text`, 500 weight
+
+### Sticky Navigation
+- **Main Client toolbar**: `position: sticky; top: 0; z-index: 100; background: --haven-bg`
+- **Breadcrumb bar** (ClientSecondaryPage): `position: sticky; top: 0; z-index: 90; background: --haven-bg`
+- This ensures the user always has access to navigation and header actions when scrolling deep in data tables
 - Separator: `›` in `--haven-text-muted`
 - Sub-pages render independently (no parent header overlay)
 
@@ -621,7 +647,7 @@ When multiple filter groups (Status, Groups, Expected) compete for vertical spac
 - Contains: "搜索" label (13px, 500 weight) + text input + inline `✕` clear button
 - Input: 14px, `--haven-radius-sm` border radius, `--haven-border` border, focus ring `--haven-primary`
 - Clear button: appears only when input has text, positioned absolute inside input
-- Compact mode: no label, just input with shorter placeholder, 13px font, tighter padding
+- Compact mode (`compact` prop): no label, just input with shorter placeholder, 13px font, tighter padding
 
 ### Group header:
 - Full-width clickable row, `8px 14px` padding
@@ -633,11 +659,31 @@ When multiple filter groups (Status, Groups, Expected) compete for vertical spac
 - `flex-wrap` chip row, `6px 14px 12px` padding
 - Standard chips with drag handles
 
-### Compact mode (sidebar):
-- Section bar: `6px 10px` padding, 13px font
-- Group header: `5px 10px` padding, 13px font
-- Group body: `4px 10px 8px` padding, xs chips
-- Group dividers: 50% opacity borders
+### Compact mode:
+Compact mode is activated via the `compact` boolean prop on `<ChipFilter>`. It is always used in the Meeting sidebar (347–787px viewport) where vertical space is scarce. A `@media (max-width: 480px)` fallback also applies compact sizing automatically.
+
+**Sizing differences (compact vs default):**
+- Header: `5px 10px` padding, 13px font
+- Expand icon + title: 13px font
+- Count badge: 11px font, `2px 5px` padding
+- Action buttons (toggle, select all, invert, reset): smaller padding, 13px font
+- Toggle switch: `28px × 14px` (vs `36px × 18px` default), knob `10px` (vs `14px`)
+- Chips container: `4px 10px 8px` padding
+
+**Usage:**
+```svelte
+<ChipFilter compact={true} ... />
+```
+
+### Header layout:
+Each ChipFilter group header contains:
+1. **Expand toggle** (`▶/▼`) + **group title** + **count badge** (`selected/total`)
+2. **Action buttons** (right-aligned): toggle switch, select all (`✓`), invert (`⇄`), reset
+
+- **Count badge**: Shows `selected.length/chips.length`. Background `--haven-primary-tint`. When filter is active but 0 chips selected, badge turns `--haven-warning` background with white text (`.count-warning`).
+- **Action buttons**: All wrapped in `<Tooltip>` for discoverability (important since compact mode uses icon-only buttons).
+- **Toggle label**: Shortened to "启用" / "On" to save horizontal space.
+- **Select All**: Uses `✓` icon instead of full text label.
 
 ### Behavior:
 - Section retains its collapsed/expanded state independently of groups

@@ -2,6 +2,7 @@
   import { DateTime } from 'luxon';
   import ConfirmDialog from '../common/ConfirmDialog.svelte';
   import SlideOverPanel from '../common/SlideOverPanel.svelte';
+  import FormActions from '../common/FormActions.svelte';
   import DataTable from '../common/DataTable.svelte';
   import type {
     AliasImportCommitPlan,
@@ -520,9 +521,6 @@
 
   {#snippet tableHeader()}
     <h2>{t('Zoom 名称与实名匹配', 'Zoom Name Matching')}</h2>
-    <span class="dirty-indicator">
-      {$dirtyState?.aliases ? t('有未导出的本地修改', 'Local changes need export') : t('当前已同步', 'Currently synced')}
-    </span>
   {/snippet}
 
   <DataTable
@@ -539,13 +537,13 @@
     countLabel="条记录"
     countLabelEn="records"
     importAction={{
-      label: '导入匹配',
-      labelEn: 'Import Matching',
+      label: '导入',
+      labelEn: 'Import',
       onClick: () => { isAliasImportOpen = true; }
     }}
     exportAction={{
-      label: '导出全部',
-      labelEn: 'Export All',
+      label: '导出',
+      labelEn: 'Export',
       onClick: async () => {
         try {
           await exportAliasCsv();
@@ -762,39 +760,20 @@
       </div>
     </div>
 
-    <div class="form-actions">
-      {#if editingAlias}
-        <button
-          type="button"
-          class="btn-danger"
-          onclick={() => {
-            if (editingAlias?.id !== undefined) {
-              pendingDeleteAlias = editingAlias;
-              isSingleDeleteDialogOpen = true;
-            }
-          }}
-          disabled={isBusy}
-        >
-          {t('删除', 'Delete')}
-        </button>
-      {/if}
-      <button
-        type="button"
-        class="btn-cancel"
-        onclick={resetAliasEditor}
-        disabled={isBusy}
-      >
-        {t('取消', 'Cancel')}
-      </button>
-      <button
-        type="button"
-        class="btn-primary"
-        onclick={saveAliasDraft}
-        disabled={isBusy}
-      >
-        {editingAlias ? t('保存', 'Save') : t('新增', 'Add')}
-      </button>
-    </div>
+    <FormActions
+      showDelete={!!editingAlias}
+      {isBusy}
+      saveLabel={editingAlias ? '保存' : '新增'}
+      saveLabelEn={editingAlias ? 'Save' : 'Add'}
+      onDelete={() => {
+        if (editingAlias?.id !== undefined) {
+          pendingDeleteAlias = editingAlias;
+          isSingleDeleteDialogOpen = true;
+        }
+      }}
+      onCancel={resetAliasEditor}
+      onSave={saveAliasDraft}
+    />
 
     {#if aliasFormError}
       <p class="form-error">{aliasFormError}</p>
@@ -846,24 +825,13 @@
       </div>
     </div>
 
-    <div class="form-actions">
-      <button
-        type="button"
-        class="btn-cancel"
-        onclick={closeBulkEditPanel}
-        disabled={isBusy}
-      >
-        {t('取消', 'Cancel')}
-      </button>
-      <button
-        type="button"
-        class="btn-primary"
-        onclick={confirmBulkEdit}
-        disabled={isBusy}
-      >
-        {t('确认批量更新', 'Confirm Bulk Update')}
-      </button>
-    </div>
+    <FormActions
+      {isBusy}
+      saveLabel="确认批量更新"
+      saveLabelEn="Confirm Bulk Update"
+      onCancel={closeBulkEditPanel}
+      onSave={confirmBulkEdit}
+    />
   </div>
 </SlideOverPanel>
 
@@ -1096,12 +1064,6 @@
     gap: 0.9rem;
     align-items: flex-start;
     flex-wrap: wrap;
-  }
-
-  .dirty-indicator {
-    font-size: 0.85rem;
-    font-weight: 500;
-    color: var(--haven-warning);
   }
 
   .count-badge {
@@ -1476,14 +1438,6 @@
     padding: 0.5rem 0.75rem;
   }
 
-  .form-actions {
-    display: flex;
-    gap: 0.75rem;
-    justify-content: flex-end;
-    padding-top: 1rem;
-    border-top: 1px solid var(--haven-border);
-  }
-
   .autocomplete-container {
     position: relative;
   }
@@ -1539,71 +1493,6 @@
   .suggestions-list li:last-child {
     border-bottom-left-radius: var(--haven-radius);
     border-bottom-right-radius: var(--haven-radius);
-  }
-
-  .btn-primary {
-    padding: 0.5rem 1rem;
-    border-radius: var(--haven-radius);
-    border: 1px solid var(--haven-primary);
-    background: var(--haven-primary);
-    color: var(--haven-bg);
-    font-size: 0.875rem;
-    font-weight: 600;
-    cursor: pointer;
-    transition: all var(--haven-transition);
-  }
-
-  .btn-primary:hover:not(:disabled) {
-    background: var(--haven-primary-hover);
-    border-color: var(--haven-primary-hover);
-  }
-
-  .btn-primary:disabled {
-    background: var(--haven-primary);
-    border-color: var(--haven-primary);
-    cursor: not-allowed;
-    opacity: 0.45;
-  }
-
-  .btn-cancel {
-    padding: 0.5rem 1rem;
-    border-radius: var(--haven-radius);
-    border: 1px solid var(--haven-border);
-    background: var(--haven-bg);
-    color: var(--haven-text-secondary);
-    font-size: 0.875rem;
-    font-weight: 600;
-    cursor: pointer;
-    transition: all var(--haven-transition);
-  }
-
-  .btn-cancel:hover {
-    background: var(--haven-primary-wash);
-    border-color: var(--haven-primary);
-    color: var(--haven-primary);
-  }
-
-  .btn-danger {
-    padding: 0.5rem 1rem;
-    border-radius: var(--haven-radius);
-    border: 1px solid var(--haven-danger);
-    background: var(--haven-bg);
-    color: var(--haven-danger);
-    font-size: 0.875rem;
-    font-weight: 600;
-    cursor: pointer;
-    transition: all var(--haven-transition);
-    margin-right: auto;
-  }
-
-  .btn-danger:hover:not(:disabled) {
-    background: var(--haven-danger);
-    color: var(--haven-bg);
-  }
-
-  .btn-danger:disabled {
-    opacity: 0.45;
-    cursor: not-allowed;
   }
 
   .empty-cell {

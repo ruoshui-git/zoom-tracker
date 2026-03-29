@@ -1,6 +1,7 @@
 <script lang="ts">
   import ConfirmDialog from '../common/ConfirmDialog.svelte';
   import SlideOverPanel from '../common/SlideOverPanel.svelte';
+  import FormActions from '../common/FormActions.svelte';
   import DataTable from '../common/DataTable.svelte';
   import type {
     AliasMappingPreviewRecord,
@@ -524,9 +525,6 @@
 
   {#snippet tableHeader()}
     <h2>{t('花名册', 'Roster')}</h2>
-    <span class="dirty-indicator">
-      {$dirtyState?.roster ? t('有未导出的本地修改', 'Local changes need export') : t('当前已同步', 'Currently synced')}
-    </span>
   {/snippet}
 
   <DataTable
@@ -543,13 +541,13 @@
     countLabel="条记录"
     countLabelEn="records"
     importAction={{
-      label: '导入花名册',
-      labelEn: 'Import Roster',
+      label: '导入',
+      labelEn: 'Import',
       onClick: () => { isRosterImportOpen = true; }
     }}
     exportAction={{
-      label: '导出全部',
-      labelEn: 'Export All',
+      label: '导出',
+      labelEn: 'Export',
       onClick: async () => {
         try {
           await exportRosterCsv();
@@ -753,37 +751,18 @@
       <p class="form-error">{rosterFormError}</p>
     {/if}
 
-    <div class="form-actions">
-        <button
-          type="button"
-          class="btn-delete"
-          onclick={() => {
-            if (editingRosterPerson) {
-              openSingleDeleteDialog(editingRosterPerson);
-              resetRosterEditor();
-            }
-          }}
-          disabled={isBusy}
-        >
-          {t('删除', 'Delete')}
-        </button>
-        <button
-          type="button"
-          class="btn-cancel"
-          onclick={resetRosterEditor}
-          disabled={isBusy}
-        >
-          {t('取消', 'Cancel')}
-        </button>
-        <button
-          type="button"
-          class="btn-primary"
-          onclick={saveRosterDraft}
-          disabled={isBusy}
-        >
-          {t('保存', 'Save')}
-        </button>
-      </div>
+    <FormActions
+      showDelete={!!editingRosterPerson}
+      {isBusy}
+      onDelete={() => {
+        if (editingRosterPerson) {
+          openSingleDeleteDialog(editingRosterPerson);
+          resetRosterEditor();
+        }
+      }}
+      onCancel={resetRosterEditor}
+      onSave={saveRosterDraft}
+    />
     </div>
 </SlideOverPanel>
 
@@ -828,24 +807,13 @@
       </div>
     </div>
 
-    <div class="form-actions">
-      <button
-        type="button"
-        class="btn-cancel"
-        onclick={closeBulkEditPanel}
-        disabled={isBusy}
-      >
-        {t('取消', 'Cancel')}
-      </button>
-      <button
-        type="button"
-        class="btn-primary"
-        onclick={confirmBulkEdit}
-        disabled={isBusy}
-      >
-        {t('确认更新', 'Confirm Update')}
-      </button>
-    </div>
+    <FormActions
+      {isBusy}
+      saveLabel="确认更新"
+      saveLabelEn="Confirm Update"
+      onCancel={closeBulkEditPanel}
+      onSave={confirmBulkEdit}
+    />
   </div>
 </SlideOverPanel>
 
@@ -1111,12 +1079,6 @@
     padding: 0 0.65rem;
     border-radius: var(--haven-radius-pill);
     background: var(--haven-primary-tint);
-  }
-
-  .dirty-indicator {
-    font-size: 0.85rem;
-    font-weight: 500;
-    color: var(--haven-warning);
   }
 
   .count-badge {
@@ -1518,74 +1480,6 @@
   .checkbox-label {
     font-size: 0.875rem;
     color: var(--haven-text-secondary);
-  }
-
-  .form-actions {
-    display: flex;
-    gap: 0.75rem;
-    justify-content: flex-end;
-    padding-top: 1rem;
-    border-top: 1px solid var(--haven-border);
-  }
-
-  .btn-primary {
-    padding: 0.5rem 1rem;
-    border-radius: var(--haven-radius);
-    border: 1px solid var(--haven-primary);
-    background: var(--haven-primary);
-    color: var(--haven-bg);
-    font-size: 0.875rem;
-    font-weight: 600;
-    cursor: pointer;
-    transition: all var(--haven-transition);
-  }
-
-  .btn-primary:hover:not(:disabled) {
-    background: var(--haven-primary-hover);
-    border-color: var(--haven-primary-hover);
-  }
-
-  .btn-primary:disabled {
-    background: var(--haven-primary);
-    border-color: var(--haven-primary);
-    cursor: not-allowed;
-    opacity: 0.45;
-  }
-
-  .btn-cancel {
-    padding: 0.5rem 1rem;
-    border-radius: var(--haven-radius);
-    border: 1px solid var(--haven-border);
-    background: var(--haven-bg);
-    color: var(--haven-text-secondary);
-    font-size: 0.875rem;
-    font-weight: 600;
-    cursor: pointer;
-    transition: all var(--haven-transition);
-  }
-
-  .btn-cancel:hover {
-    background: var(--haven-primary-wash);
-    border-color: var(--haven-primary);
-    color: var(--haven-primary);
-  }
-
-  .btn-delete {
-    padding: 0.5rem 1rem;
-    border-radius: var(--haven-radius);
-    border: 1px solid var(--haven-danger);
-    background: var(--haven-bg);
-    color: var(--haven-danger);
-    font-size: 0.875rem;
-    font-weight: 600;
-    cursor: pointer;
-    transition: all var(--haven-transition);
-  }
-
-  .btn-delete:hover {
-    background: var(--haven-danger);
-    color: var(--haven-bg);
-    border-color: var(--haven-danger);
   }
 
   .editing-row {

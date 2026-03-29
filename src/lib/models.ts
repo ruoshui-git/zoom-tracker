@@ -348,8 +348,8 @@ export const DEFAULT_LATE_AFTER_MINUTES = 10;
 
 export const FACTORY_DEFAULT_PROFILE: MeetingProfile = {
   id: 'default-all',
-  name: 'Default Meeting Profile/默认会议设置',
-  description: '系统默认配置',
+  name: 'System Initial Profile/系统初始会议配制',
+  description: 'Profile that is used when no other meeting configuration is available/无其它会议配置时使用的默认会议配置',
   includedSubgroups: [],
   lateAfterMinutes: DEFAULT_LATE_AFTER_MINUTES,
   returnWindowMinutes: DEFAULT_RETURN_WINDOW_MINUTES,

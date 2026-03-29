@@ -48,6 +48,16 @@
     waitingRoom: 'color-mix(in srgb, var(--haven-warning-bg) 50%, white)',
     missing: '',
   };
+  const statusDotColors: Record<string, string> = {
+    present: 'var(--haven-success)',
+    late: 'var(--haven-warning)',
+    returnedAfterLongAbsence: 'var(--haven-info)',
+    leftEarly: 'var(--haven-danger)',
+    waitingRoom: 'var(--haven-warning)',
+    missing: 'var(--haven-text-muted)',
+    unmatched: 'var(--haven-text-muted)',
+    guest: 'var(--haven-text-muted)',
+  };
   const DEFAULT_STATUS_SELECTION = [
     'present',
     'late',
@@ -581,6 +591,7 @@
           <div class="chip-filter-section">
             {#key expectationChipOrder}
               <ChipFilter
+                compact={true}
                 title={t('范围筛选', 'Roster Scope Filter')}
                 chips={expectationChipOrder.map((id) => ({
                   id,
@@ -626,6 +637,7 @@
         <div class="chip-filter-section">
           {#key statusChipOrder}
             <ChipFilter
+              compact={true}
               title={t('状态筛选', 'Status Filter')}
               chips={statusChipOrder.map((id) => ({
                 id,
@@ -672,6 +684,7 @@
           <div class="chip-filter-section">
             {#key groupChipOrder}
               <ChipFilter
+                compact={true}
                 title={t('分组筛选', 'Group Filter')}
                 chips={groupChipOrder.map((id) => ({
                   id,
@@ -878,26 +891,20 @@
                 </td>
                 <td>
                   {#if isRosterMode}
-                    {@const tooltipContent = `${row.canonicalName ?? t('未匹配', 'Unmatched')}${row.canonicalName && row.canonicalName !== row.zoomName ? ` (${row.zoomName})` : ''}${row.sharedName ? ' · ' + t('疑似共用账号名', 'Possible Shared Account Name') : ''}`}
+                    {@const nameInfo = `${row.canonicalName ?? t('未匹配', 'Unmatched')}${row.canonicalName && row.canonicalName !== row.zoomName ? ` (${row.zoomName})` : ''}${row.sharedName ? ' · ' + t('疑似共用账号名', 'Possible Shared Account Name') : ''}`}
+                    {@const tooltipContent = !row.isExpected ? `${nameInfo}\n${t('⚠️ 范围外参会者：此成员已匹配到花名册，但其分组不在当前会议配置的包含范围内。', '⚠️ Unexpected participant: matched to the roster, but their group is outside the current meeting profile.')}` : nameInfo}
                     <span class="cell-content name-cell-content" data-tooltip={tooltipContent}>
                       {#if !row.isExpected}
-                        <Tooltip
-                          content={t(
-                            '范围外参会者：此成员已匹配到花名册，但其分组不在当前会议配置的包含范围内。',
-                            "Unexpected participant: matched to the roster, but their group is outside the current meeting profile."
+                        <span
+                          class="unexpected-indicator"
+                          role="img"
+                          aria-label={t(
+                            '范围外参会者',
+                            'Unexpected roster participant'
                           )}
                         >
-                          <span
-                            class="unexpected-indicator"
-                            role="img"
-                            aria-label={t(
-                              '范围外参会者',
-                              'Unexpected roster participant'
-                            )}
-                          >
-                            ⚠️
-                          </span>
-                        </Tooltip>
+                          ⚠️
+                        </span>
                       {/if}
                       <strong>{row.canonicalName ?? t('未匹配', 'Unmatched')}</strong>
                       {#if row.canonicalName && row.canonicalName !== row.zoomName}
@@ -933,12 +940,13 @@
                 </td>
                 <td>
                   <span
-                    class="cell-content"
+                    class="cell-content status-chip"
                     data-tooltip={getLiveStatusLabel(
                       row.currentStatus,
                       $uiLanguage
                     )}
                   >
+                    <span class="status-dot" style="background:{statusDotColors[row.currentStatus] ?? 'var(--haven-text-muted)'}"></span>
                     {getLiveStatusLabel(row.currentStatus, $uiLanguage)}
                   </span>
                 </td>
@@ -1169,7 +1177,7 @@
 
   .mode-switcher button.active {
     background: var(--haven-primary);
-    color: #ffffff;
+    color: var(--haven-bg);
     border-color: var(--haven-primary);
   }
 
@@ -1294,6 +1302,19 @@
     vertical-align: top;
   }
 
+  .status-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .status-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
   .name-cell-content {
     display: inline-flex;
     align-items: flex-start;
@@ -1343,8 +1364,7 @@
     user-select: none;
   }
 
-  .th-resizable > span,
-  .th-resizable > strong {
+  .th-resizable > span {
     user-select: text;
     cursor: text;
   }
@@ -1394,7 +1414,7 @@
 
   .unmatched-link:hover {
     background: var(--haven-primary);
-    color: #ffffff;
+    color: var(--haven-bg);
   }
 
   .unmatched-link strong {
