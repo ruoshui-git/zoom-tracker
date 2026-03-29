@@ -541,12 +541,7 @@
       {
         key: 'name',
         title: t('名称', 'Name'),
-        render: (profile) => `
-          <span style="display: flex; align-items: center; gap: 0.5rem;">
-            <span>${profile.name}</span>
-            ${profile.isDefault ? '<span style="display:inline-flex;align-items:center;gap:0.25rem;padding:0.125rem 0.5rem;background:var(--haven-warning-bg);border:1px solid var(--haven-warning-border);border-radius:var(--haven-radius-pill);font-size:0.75rem;color:var(--haven-warning);font-weight:500;">📋 ' + t('默认', 'Default') + '</span>' : ''}
-          </span>
-        `,
+        render: (profile) => profile.name,
       },
       {
         key: 'description',

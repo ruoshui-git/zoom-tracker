@@ -657,7 +657,7 @@
                 key: 'totalPresenceMinutes',
                 title: t('在线分钟', 'Minutes Present'),
                 filterable: false,
-                render: (row) => `<span class="metric-muted">${row.totalPresenceMinutes}</span>`,
+                render: (row) => row.totalPresenceMinutes,
               },
               {
                 key: 'absenceCount',

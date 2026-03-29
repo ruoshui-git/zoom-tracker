@@ -368,11 +368,7 @@
     {
       key: 'meeting',
       title: t('会议', 'Meeting'),
-      render: (session) => `
-        <div>
-          <strong>${session.meetingTopic ?? session.sessionId}</strong>
-        </div>
-      `,
+      render: (session) => session.meetingTopic ?? session.sessionId,
     },
     {
       key: 'startedAt',

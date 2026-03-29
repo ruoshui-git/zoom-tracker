@@ -450,9 +450,7 @@
                       <td class={column.cellClass || ''}>
                         {#if column.render}
                           {@const rendered = renderColumn(column, item, index)}
-                          {#if typeof rendered === 'string'}
-                            {@html rendered}
-                          {:else if typeof rendered === 'boolean'}
+                          {#if typeof rendered === 'boolean'}
                             <span class="boolean-dot" class:boolean-dot-true={rendered} class:boolean-dot-false={!rendered} aria-label={rendered ? 'true' : 'false'}></span>
                           {:else}
                             {rendered}
@@ -471,11 +469,7 @@
                       <td class="action-cell">
                         {#if actions}
                           {@const renderedActions = renderActions(actions, item)}
-                          {#if typeof renderedActions === 'string'}
-                            {@html renderedActions}
-                          {:else}
-                            {renderedActions}
-                          {/if}
+                          {renderedActions}
                         {/if}
                       </td>
                     {/if}
