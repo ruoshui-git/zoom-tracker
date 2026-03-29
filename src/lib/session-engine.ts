@@ -586,19 +586,53 @@ function buildAttendanceStates(
   }
 
   const referenceMillis = DateTime.fromISO(referenceTime).toMillis();
+  const rosterUpdates: Array<{
+    sessionParticipantId: string;
+    name: string;
+    previousLastSeenAt: string | undefined;
+    newLastSeenAt: string;
+    isPresent: boolean;
+    wasInLatestRoster: boolean;
+  }> = [];
+
   for (const state of states.values()) {
     const latestRecord = session.latestRoster.find((participant) =>
       state.participant.participantUUIDs.includes(participant.participantUUID)
     );
 
     if (latestRecord) {
+      // Participant is currently present in the latest roster
+      const previousLastSeenAt = state.lastSeenAt;
       state.isPresent = true;
       state.currentLocation = latestRecord.location;
-      state.lastSeenAt = referenceTime;
+
+      // Don't update lastSeenAt from roster observations - only movement events
+      // should update lastSeenAt. The roster just confirms current presence.
+      // lastSeenAt should reflect when they actually joined/left, not when we
+      // observed them in the roster.
+
       if (!state.currentPresenceStartedAt) {
         state.currentPresenceStartedAt = referenceTime;
       }
+
+      rosterUpdates.push({
+        sessionParticipantId: state.participant.sessionParticipantId,
+        name: state.participant.currentScreenName,
+        previousLastSeenAt,
+        newLastSeenAt: state.lastSeenAt ?? referenceTime,
+        isPresent: state.isPresent,
+        wasInLatestRoster: true,
+      });
     } else if (state.isPresent) {
+      rosterUpdates.push({
+        sessionParticipantId: state.participant.sessionParticipantId,
+        name: state.participant.currentScreenName,
+        previousLastSeenAt: state.lastSeenAt,
+        newLastSeenAt: state.lastSeenAt ?? referenceTime,
+        isPresent: false,
+        wasInLatestRoster: false,
+      });
+
       state.isPresent = false;
       state.currentLocation = undefined;
     }
