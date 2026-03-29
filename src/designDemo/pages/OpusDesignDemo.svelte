@@ -693,6 +693,94 @@
       'The Zoom Meeting AppBar viewport is 347–787px (the entire page, not a sidebar). When popped out, resizable from 320–1914px. Below shows layout at constrained widths.'
     )}</p>
 
+    <h3>{t('排版比例', 'Typography Scale')}</h3>
+    <div class="meeting-spec-card">
+      <div class="spec-row">
+        <span class="spec-sample" style="font-size: 16px; font-weight: 600;">16px / 600</span>
+        <span class="spec-label">{t('标签标题 / 节标题', 'Tab title / Section heading')}</span>
+      </div>
+      <div class="spec-row">
+        <span class="spec-sample" style="font-size: 14px;">14px / 400</span>
+        <span class="spec-label">{t('正文 / 表格单元格', 'Body / Table cells')}</span>
+      </div>
+      <div class="spec-row">
+        <span class="spec-sample" style="font-size: 13px; font-weight: 500; color: var(--haven-text-muted);">13px / 500</span>
+        <span class="spec-label">{t('标签、筛选标题', 'Labels, filter headings')}</span>
+      </div>
+      <div class="spec-row">
+        <span class="spec-sample" style="font-size: 12px; font-weight: 600; color: var(--haven-text-secondary); text-transform: uppercase; letter-spacing: 0.3px;">12PX / 600</span>
+        <span class="spec-label">{t('表头（大写）', 'Table headers (UPPERCASE)')}</span>
+      </div>
+      <div class="spec-row">
+        <span class="spec-sample" style="font-size: 12px; color: var(--haven-text-muted);">12px / 400</span>
+        <span class="spec-label">{t('元数据、标签值、药丸', 'Metadata, pill labels')}</span>
+      </div>
+      <div class="spec-row">
+        <span class="spec-sample" style="font-size: 11px; color: var(--haven-text-muted);">11px / 400</span>
+        <span class="spec-label">{t('时间戳（最小允许尺寸）', 'Timestamps (minimum allowed)')}</span>
+      </div>
+    </div>
+
+    <h3>{t('间距比例', 'Spacing Scale')}</h3>
+    <div class="meeting-spec-card">
+      <div class="spacing-scale-row">
+        <div class="spacing-block" style="width: 2px;"></div>
+        <span class="spec-value">2px</span>
+        <span class="spec-label">{t('行间微距、图标间隙', 'Micro: line spacing, icon gaps')}</span>
+      </div>
+      <div class="spacing-scale-row">
+        <div class="spacing-block" style="width: 4px;"></div>
+        <span class="spec-value">4px</span>
+        <span class="spec-label">{t('紧凑：输入内边距、按钮纵向', 'Tight: input padding, button vertical')}</span>
+      </div>
+      <div class="spacing-scale-row">
+        <div class="spacing-block" style="width: 6px;"></div>
+        <span class="spec-value">6px</span>
+        <span class="spec-label">{t('表格单元格内边距（6×6）', 'Table cell padding (6×6)')}</span>
+      </div>
+      <div class="spacing-scale-row">
+        <div class="spacing-block" style="width: 8px;"></div>
+        <span class="spec-value">8px</span>
+        <span class="spec-label">{t('基础单位：根内边距、节间距', 'Base unit: root padding, section gaps')}</span>
+      </div>
+      <div class="spacing-scale-row">
+        <div class="spacing-block" style="width: 12px;"></div>
+        <span class="spec-value">12px</span>
+        <span class="spec-label">{t('宽松：空状态、警告横幅', 'Generous: empty states, warning banners')}</span>
+      </div>
+    </div>
+
+    <h3>{t('按钮（小号）', 'Buttons (Small)')}</h3>
+    <div class="meeting-spec-card">
+      <div class="spec-row" style="gap: 12px; flex-wrap: wrap;">
+        <button class="meeting-btn-primary">{t('主要', 'Primary')}</button>
+        <button class="meeting-btn-secondary">{t('次要', 'Secondary')}</button>
+        <button class="meeting-btn-danger-outline">{t('危险', 'Danger')}</button>
+        <button class="meeting-btn-ghost">{t('幽灵', 'Ghost')}</button>
+        <button class="meeting-btn-icon">↻</button>
+        <button class="meeting-btn-primary" disabled>{t('禁用', 'Disabled')}</button>
+      </div>
+      <p class="spec-note">{t(
+        '会议端使用主设计系统的小号按钮: padding 7px 14px, font 14px, border-radius 10px。图标按钮: 28×28 圆形。',
+        'Meeting uses main design system Small buttons: padding 7px 14px, font 14px, border-radius 10px. Icon buttons: 28×28 circle.'
+      )}</p>
+    </div>
+
+    <h3>{t('信息条 & 结果栏', 'Info Strip & Result Bar')}</h3>
+    <div class="narrow-frame" style="width: 400px;">
+      <div class="narrow-frame-label">400px</div>
+      <div class="meeting-info-strip-demo">
+        <span class="strip-item"><span class="strip-label">{t('迟到', 'Late')}</span><span class="strip-value">10{t('分', 'min')}</span></span>
+        <span class="strip-sep">·</span>
+        <span class="strip-item"><span class="strip-label">{t('返回', 'Return')}</span><span class="strip-value">8{t('分', 'min')}</span></span>
+        <span class="strip-sep">·</span>
+        <span class="strip-item strip-time">{t('开始', 'Start')}: 09:00</span>
+      </div>
+      <div class="meeting-result-bar-demo">
+        <span class="result-count-demo">{t('显示', 'Showing')} <strong>18</strong> / 26</span>
+      </div>
+    </div>
+
     <h3>{t('窄屏标签栏（可滚动）', 'Narrow Tab Bar (Scrollable)')}</h3>
     <div class="narrow-frame" style="width: 360px;">
       <div class="narrow-frame-label">360px</div>
@@ -2876,6 +2964,176 @@
     color: var(--haven-text-secondary);
     margin: 0 0 16px;
     line-height: 1.6;
+  }
+
+  /* === MEETING COMPACT DESIGN REFERENCE === */
+  .meeting-spec-card {
+    background: var(--haven-surface);
+    border: 1px solid var(--haven-border);
+    border-radius: var(--haven-radius);
+    padding: 16px;
+    margin-bottom: 16px;
+  }
+
+  .spec-row {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 6px 0;
+    border-bottom: 1px solid var(--haven-border);
+  }
+  .spec-row:last-child {
+    border-bottom: none;
+  }
+
+  .spec-sample {
+    flex: 0 0 140px;
+    color: var(--haven-text);
+  }
+
+  .spec-label {
+    font-size: 13px;
+    color: var(--haven-text-muted);
+  }
+
+  .spec-value {
+    flex: 0 0 40px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--haven-primary);
+  }
+
+  .spec-note {
+    font-size: 12px;
+    color: var(--haven-text-muted);
+    margin: 8px 0 0;
+  }
+
+  .spacing-scale-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 5px 0;
+  }
+
+  .spacing-block {
+    height: 16px;
+    background: var(--haven-primary);
+    border-radius: 2px;
+    flex-shrink: 0;
+  }
+
+  /* === MEETING BUTTON DEMOS (Haven Small size) === */
+  .meeting-btn-primary,
+  .meeting-btn-secondary,
+  .meeting-btn-danger-outline,
+  .meeting-btn-ghost,
+  .meeting-btn-icon {
+    font-size: 14px;
+    padding: 7px 14px;
+    border-radius: var(--haven-radius);
+    cursor: pointer;
+    transition: all var(--haven-transition);
+    border: 1.5px solid transparent;
+  }
+  .meeting-btn-primary {
+    background: var(--haven-primary);
+    color: white;
+  }
+  .meeting-btn-primary:hover:not(:disabled) {
+    background: var(--haven-primary-hover);
+  }
+  .meeting-btn-primary:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+    pointer-events: none;
+  }
+  .meeting-btn-secondary {
+    background: var(--haven-bg);
+    color: var(--haven-text-secondary);
+    border-color: var(--haven-border);
+  }
+  .meeting-btn-secondary:hover {
+    background: var(--haven-surface);
+  }
+  .meeting-btn-danger-outline {
+    background: var(--haven-bg);
+    color: var(--haven-danger);
+    border-color: var(--haven-danger);
+  }
+  .meeting-btn-danger-outline:hover {
+    background: var(--haven-danger);
+    color: white;
+  }
+  .meeting-btn-ghost {
+    background: transparent;
+    color: var(--haven-primary);
+    padding: 7px 14px;
+  }
+  .meeting-btn-ghost:hover {
+    background: var(--haven-surface);
+  }
+  .meeting-btn-icon {
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--haven-surface);
+    color: var(--haven-text-secondary);
+    border-color: var(--haven-border);
+  }
+  .meeting-btn-icon:hover {
+    border-color: var(--haven-primary);
+    color: var(--haven-primary);
+  }
+
+  .meeting-info-strip-demo {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    padding: 4px 8px;
+    background: var(--haven-surface);
+    border: 1px solid var(--haven-border);
+    border-radius: var(--haven-radius);
+    font-size: 12px;
+    margin-bottom: 6px;
+  }
+  .strip-item {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+  }
+  .strip-label {
+    color: var(--haven-text-muted);
+    font-weight: 500;
+  }
+  .strip-value {
+    color: var(--haven-primary);
+    font-weight: 600;
+  }
+  .strip-sep {
+    color: var(--haven-border);
+  }
+  .strip-time {
+    color: var(--haven-text-muted);
+    font-size: 11px;
+  }
+
+  .meeting-result-bar-demo {
+    margin: 6px 0;
+  }
+  .result-count-demo {
+    font-size: 14px;
+    color: var(--haven-text-muted);
+    font-weight: 500;
+  }
+  .result-count-demo strong {
+    font-weight: 600;
+    color: var(--haven-primary);
   }
 
   /* === NARROW FRAMES (Meeting Sidebar Demo) === */

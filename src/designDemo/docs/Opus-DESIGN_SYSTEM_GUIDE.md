@@ -550,6 +550,219 @@ In meeting sidebar, chips use reduced sizing:
 
 ---
 
+## Meeting Compact Design Specification
+
+This section is the **authoritative reference** for all Meeting-side tab UIs. Every meeting tab must follow these rules for a consistent, space-efficient experience inside the 347–787px Zoom AppBar.
+
+### Root Container
+- `padding: 8px` all sides
+- `background: var(--haven-bg)`
+- `color: var(--haven-text)`
+- `text-align: left`
+- No max-width constraint — component fills 100% of viewport
+
+### Typography Scale (Meeting)
+
+| Role | Size | Weight | Color Token | Case | Notes |
+|------|------|--------|-------------|------|-------|
+| Tab title / section heading | 16px | 600 | `--haven-text` | Normal | Largest text in any tab |
+| Body text / table cells | 14px | 400 | `--haven-text` | Normal | Default reading size |
+| Labels, captions, filter headings | 13px | 500–600 | `--haven-text` or `--haven-text-muted` | Normal | Secondary information |
+| Metadata, settings values, pills | 12px | 400–600 | varies | Normal | Compact info strips |
+| Table column headers | 12px | 600 | `--haven-text-secondary` | UPPERCASE | `letter-spacing: 0.3px` |
+| Timestamps, tertiary info | 11px | 400 | `--haven-text-muted` | Normal | Smallest allowed size |
+| Expand/collapse icons | 9px | 400 | `--haven-text-muted` | N/A | Chevron arrows only |
+
+**Rule**: Never use font sizes below 11px. Never use sizes above 16px (except app title, which is in the header above tabs).
+
+### Spacing Scale (Meeting)
+
+All meeting-side spacing uses a constrained set of values. Do not introduce new values outside this list.
+
+| Value | Usage |
+|-------|-------|
+| 2px | Micro: line spacing between stacked text, inline icon gaps |
+| 4px | Tight: input internal padding, settings strip padding, button padding vertical, cell padding |
+| 5px | Filter bar padding, search row gaps, filter header padding |
+| 6px | Table cell padding (`6px 6px`), table-to-content margin, flex gaps |
+| 8px | **Base unit**: root padding, section bottom borders, horizontal padding in strips/bars/pills, gaps between major sections |
+| 12px | Generous: empty states, warning banners, result bar margins |
+
+**Gap values in flex layouts:**
+- `0.25rem` (4px) — between label + value pairs, icon + text
+- `0.35rem` (5.6px) — between small button groups
+- `0.5rem` (8px) — between header sections, settings items
+- `0.75rem` (12px) — between distinct groups (e.g., result count to action link)
+
+### Buttons (Meeting)
+
+Meeting buttons use the **same Haven button variants** from the main spec, always at **Small** size. No custom button system.
+
+| Variant | Background | Text | Border | Meeting Use |
+|---------|-----------|------|--------|-------------|
+| **Primary** | `--haven-primary` | white | transparent | Main action (e.g., snapshot, confirm) |
+| **Secondary** | `var(--haven-bg)` | `--haven-text-secondary` | `--haven-border` | Cancel, neutral (e.g., sort toggle) |
+| **Danger Outline** | `var(--haven-bg)` | `--haven-danger` | `--haven-danger` | Destructive secondary |
+| **Ghost** | transparent | `--haven-primary` | transparent | Tertiary / inline links |
+| **Icon** | `--haven-surface` | `--haven-text-secondary` | `--haven-border` | Refresh, filter toggle, close. Circular. |
+
+**Small size** (all meeting buttons):
+```
+font-size: 14px
+padding: 7px 14px
+border-radius: var(--haven-radius)       /* 10px */
+border-width: 1.5px (outline/secondary)
+```
+
+**Icon buttons**: 28px × 28px circle, centered content.
+
+**Disabled**: `opacity: 0.45; cursor: not-allowed; pointer-events: none`
+
+**Active / toggle state** (e.g., selected filter): Primary variant styling — `background: var(--haven-primary); color: white; border-color: var(--haven-primary)`
+
+### Inputs (Meeting)
+
+```
+padding: 6px 10px
+border: 1.5px solid var(--haven-border)
+border-radius: var(--haven-radius)       /* 10px */
+font-size: 14px
+min-height: 2rem                         /* selects only */
+```
+
+**Focus**: `border-color: var(--haven-primary); box-shadow: 0 0 0 2px rgba(30, 58, 95, 0.12)`
+
+### Table (Meeting — Compact)
+
+| Property | Value |
+|----------|-------|
+| `font-size` | 14px (body), 12px (headers) |
+| `table-layout` | `fixed` (required for resizable columns) |
+| Cell padding | `6px 6px` |
+| Header background | `var(--haven-surface)` |
+| Header text | UPPERCASE, 600 weight, `letter-spacing: 0.3px`, `--haven-text-secondary` |
+| Cell overflow | `white-space: nowrap; overflow: hidden; text-overflow: ellipsis` |
+| Border | `1px solid var(--haven-border)` on all cells |
+| Column widths | Set via `ch` units (e.g., `2.5ch`, `8ch`, `10ch`, `12ch`), resizable via drag handles |
+| Min column width | 60px (20px for index column) |
+
+**Status row backgrounds** (subtle tints, not solid fills):
+- `present`: `var(--haven-bg)` (no tint)
+- `missing`: `var(--haven-bg)` + `opacity: 0.55` + `font-style: italic`
+- `late`: `color-mix(in srgb, var(--haven-warning-bg) 50%, white)`
+- `leftEarly`: `color-mix(in srgb, var(--haven-danger-bg) 50%, white)`
+- `returnedAfterLongAbsence`: `color-mix(in srgb, var(--haven-info-bg) 50%, white)`
+- `guest`, `unmatched`: `var(--haven-surface)`
+
+**Status chips in cells**: `display: inline-flex; align-items: center; gap: 5px` with 8px colored dot + text label.
+
+**Column resize handles**: 8px invisible grab zone on right edge of `<th>`, shows `2px border-right: var(--haven-primary)` on hover, `cursor: col-resize`.
+
+### Info Strips (Meeting)
+
+Horizontal metadata bars that show compact key-value information:
+
+```
+display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap
+padding: 4px 8px
+background: var(--haven-surface)
+border: 1px solid var(--haven-border)
+border-radius: var(--haven-radius)
+font-size: 12px
+```
+
+Each item: `display: flex; align-items: center; gap: 0.25rem`
+- Labels: `--haven-text-muted`, 500 weight
+- Values: `--haven-primary`, 600 weight
+- Separators: `--haven-border` colored `·` characters
+
+### Result Bars (Meeting)
+
+Simple count line between filters and table content:
+
+```
+margin: 6px 0
+font-size: 14px; font-weight: 500; color: var(--haven-text-muted)
+```
+
+Count number: `font-weight: 600; color: var(--haven-primary)`.
+Example: "显示 **18** / 26"
+
+### Pills & Badges (Meeting)
+
+**Status pill** (e.g., waiting room):
+```
+display: inline-flex; align-items: center
+padding: 2px 8px
+border-radius: var(--haven-radius-pill)
+border: 1px solid [semantic-border]
+background: [semantic-bg]
+color: [semantic-color]
+font-size: 12px; font-weight: 600
+```
+
+**Inline action link** (e.g., "N unmatched"):
+```
+padding: 2px 8px
+border: 1px solid var(--haven-primary)
+border-radius: var(--haven-radius)
+font-size: 14px
+```
+Hover: fills with `var(--haven-primary)` background.
+
+### Collapsible Filter Panels (Meeting)
+
+Filter panels use a specific compact structure:
+
+**Container**: `border: 1px solid var(--haven-border); border-radius: var(--haven-radius); background: var(--haven-surface)`
+
+**Section bar** (clickable header): `padding: 5px 8px; background: var(--haven-surface)`
+- Left: expand icon (9px) + title (13px / 600)
+- Right: action buttons (24px squares, 2px gap between them)
+- Hover: `background: var(--haven-primary-tint)`
+
+**Name search row**: `padding: 5px 8px; border-bottom: 1px solid var(--haven-border)` — contains search input + sort direction button.
+
+**Chip groups**: Stacked vertically with no gaps. Individual ChipFilter borders removed, only `border-bottom` between groups. Last group has no bottom border. Uses `compact={true}` prop.
+
+### Warning Banners (Meeting)
+
+```
+padding: 8px 12px; margin: 8px 0
+border-radius: var(--haven-radius)
+background: var(--haven-danger-bg)
+border: 1px solid var(--haven-danger-border)
+color: var(--haven-danger)
+font-size: 13px
+display: flex; gap: 0.5rem; flex-wrap: wrap
+```
+
+### Empty States (Meeting)
+
+```
+padding: 12px; margin-top: 8px
+border-radius: var(--haven-radius)
+border: 1px dashed var(--haven-border)
+background: var(--haven-bg)
+color: var(--haven-text-muted)
+font-size: 14px
+```
+
+### Animations (Meeting)
+
+Only one animation permitted: **flash highlight** on data refresh.
+```css
+@keyframes flash-highlight {
+  0%   { background-color: var(--haven-warning-bg); }
+  100% { background-color: var(--haven-bg); }
+}
+```
+Duration: 1.5s ease-out. Applied to the table element on roster refresh.
+
+All other transitions use `var(--haven-transition)` (0.15s ease) for hover/focus states only. No decorative animations.
+
+---
+
 ## Per-Column Filters (DataTable)
 
 Filter inputs appear in a second `<tr>` inside `<thead>`, below the column headers.
