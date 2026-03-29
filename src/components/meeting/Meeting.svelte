@@ -276,15 +276,17 @@
 
   // Recording functions
   async function startRecording() {
-    if (isRecording) return;
+    if (zoomSdk.getIsRecording()) return;
 
     const metadata = await getMeetingMetadata();
     const sessionId = `recording-${Date.now()}`;
 
     zoomSdk.startRecording(sessionId, metadata);
-    isRecording = true;
+    
+    // Sync state after starting
+    isRecording = zoomSdk.getIsRecording();
     recordingStartTime = new Date();
-    recordedEventsCount = 0;
+    recordedEventsCount = zoomSdk.getEventsCount();
 
     toast.success(
       t('已开始录制 Zoom SDK 事件', 'Started recording Zoom SDK events')
@@ -292,7 +294,7 @@
   }
 
   async function stopRecording() {
-    if (!isRecording) return;
+    if (!zoomSdk.getIsRecording()) return;
 
     const recording = zoomSdk.stopRecording();
     if (!recording) {
@@ -717,6 +719,31 @@
     };
   });
 
+  // Sync recording state from wrapper
+  $effect(() => {
+    if (!isRecording && zoomSdk.getIsRecording()) {
+      // Recording was started externally (e.g., auto-start in App.svelte)
+      isRecording = true;
+      recordingStartTime = new Date();
+      recordedEventsCount = zoomSdk.getEventsCount();
+      console.log('[Meeting.svelte] Recording state synced from wrapper (auto-started)');
+    } else if (isRecording && !zoomSdk.getIsRecording()) {
+      // Recording was stopped externally
+      isRecording = false;
+      recordingStartTime = null;
+      console.log('[Meeting.svelte] Recording state synced from wrapper (stopped)');
+    }
+
+    // Update event count periodically while recording
+    if (isRecording) {
+      const updateEventCount = () => {
+        recordedEventsCount = zoomSdk.getEventsCount();
+      };
+      const intervalId = setInterval(updateEventCount, 1000);
+      return () => clearInterval(intervalId);
+    }
+  });
+
   $effect(() => {
     if (
       ($userRole === 'host' || $userRole === 'coHost') &&
@@ -764,7 +791,7 @@
 </div>
 
 <!-- Recording Controls - only show in development or when explicitly enabled -->
-<!-- {#if import.meta.env.DEV || import.meta.env.VITE_ENABLE_RECORDING === 'true'}
+{#if import.meta.env.DEV || import.meta.env.VITE_ENABLE_RECORDING === 'true'}
   <div class="recording-controls-container">
     <RecordingControls
       {isRecording}
@@ -774,7 +801,7 @@
       onStopRecording={stopRecording}
     />
   </div>
-{/if} -->
+{/if}
 
 <style>
   .meeting-shell {

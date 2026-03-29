@@ -38,6 +38,7 @@
   import Install from './components/Install.svelte';
   import Client from './components/mainClient/Client.svelte';
   import ExportTray from './components/common/ExportTray.svelte';
+  import { APP_CONFIG } from './config/app-config';
 
   let context = $state<string | undefined>(undefined);
   let isZoom = $state<boolean | undefined>(undefined);
@@ -195,6 +196,50 @@
         console.debug('Zoom JS SDK Configuration', configResponse);
 
         isMainClient = context === 'inMainClient';
+
+        // Auto-start recording if enabled (must start right after SDK config)
+        // If in Main Client, recording will be aborted immediately
+        if (APP_CONFIG.autoStartRecording && isZoom) {
+          const recordingSessionId = `recording-${Date.now()}`;
+          
+          // Capture config info in metadata (the config call itself can't be recorded
+          // because recording depends on the SDK being initialized first)
+          const recordingMetadata: Record<string, string> = {
+            autoStarted: 'true',
+            context: context ?? 'unknown',
+            configTimestamp: new Date().toISOString(),
+            capabilitiesRequested: JSON.stringify([
+              'openUrl', 'getRunningContext', 'onRunningContextChange',
+              'getMeetingContext', 'onMyUserContextChange', 'getUserContext',
+              'getMeetingUUID', 'connect', 'postMessage', 'onConnect', 'onMessage',
+              'onMeeting', 'getMeetingParticipants', 'onParticipantChange',
+              'getWaitingRoomParticipants', 'onWaitingRoomParticipantJoin',
+              'onWaitingRoomParticipantLeave', 'onFeedbackReaction',
+              'onRemoveFeedbackReaction', 'removeAllFeedbackReaction',
+              'setFeedbackReaction', 'removeFeedbackReaction', 'expandApp',
+              'onExpandApp', 'appPopout', 'onAppPopout',
+            ]),
+          };
+          
+          console.log('[App.svelte] Auto-starting recording (VITE_AUTO_START_RECORDING=true):', {
+            sessionId: recordingSessionId,
+            isMainClient,
+            context,
+          });
+          
+          zoomSdk.startRecording(recordingSessionId, recordingMetadata);
+          
+          // If in Main Client, abort recording immediately
+          if (isMainClient) {
+            console.log('[App.svelte] Aborting recording (in Main Client, not Meeting)');
+            const recording = zoomSdk.stopRecording();
+            if (recording) {
+              console.log('[App.svelte] Recording aborted, captured', recording.events.length, 'events');
+            }
+          } else {
+            console.log('[App.svelte] Recording started in Meeting client');
+          }
+        }
 
         // Establish connection for cross-context communication
         if (isZoom) {

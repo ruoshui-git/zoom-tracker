@@ -10,16 +10,35 @@ This feature allows you to record Zoom App SDK events during meetings for testin
 
 ## Usage
 
-### Development Mode
-Recording controls appear automatically in development builds.
+### Manual Recording (Default)
+
+Recording controls appear in the meeting interface:
+- **Record Button** (⏺️): Start recording Zoom SDK events
+- **Stop Button** (⏹️): Stop recording and trigger download
+
+### Auto-Start Recording (For Testing)
+
+To automatically start recording when a meeting session begins (useful for collecting mock data):
+
+1. Create a `.env` file in the project root (or copy `.env.example`)
+2. Set `VITE_AUTO_START_RECORDING=true`
+3. Start/restart your dev server
+4. Recording will automatically start when you join a meeting
+
+```bash
+# .env file
+VITE_AUTO_START_RECORDING=true
+```
 
 ### Production Debugging
+
 Set `VITE_ENABLE_RECORDING=true` in your environment to enable recording controls in production.
 
 ### UI Controls
-- **Record Button** (⏺️): Start recording Zoom SDK events
-- **Stop Button** (⏹️): Stop recording and trigger download
+
+When recording is active:
 - **Live Indicator**: Shows recording status, duration, and event count
+- **Stop Button**: Stop recording and trigger download
 
 ## Recorded Data
 

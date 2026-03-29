@@ -1,5 +1,7 @@
 export const APP_CONFIG = {
   featureSet: 'mvp',
+  // Auto-start recording when meeting session begins (for testing/mock data collection)
+  autoStartRecording: import.meta.env.VITE_AUTO_START_RECORDING === 'true',
 } as const;
 
 export const isMvpMode = APP_CONFIG.featureSet === 'mvp';

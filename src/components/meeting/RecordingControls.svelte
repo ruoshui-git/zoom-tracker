@@ -11,6 +11,9 @@
 
   let { isRecording, recordingStartTime, recordedEventsCount, onStartRecording, onStopRecording }: Props = $props();
 
+  // Track elapsed time for reactive timer updates
+  let elapsedSeconds = $state(0);
+
   function t(zh: string, en: string) {
     return pickText($uiLanguage, zh, en);
   }
@@ -18,19 +21,27 @@
   function formatDuration(startTime: Date | null): string {
     if (!startTime) return '00:00';
 
-    const elapsed = Math.floor((Date.now() - startTime.getTime()) / 1000);
-    const minutes = Math.floor(elapsed / 60);
-    const seconds = elapsed % 60;
-    return `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+    const seconds = elapsedSeconds;
+    const minutes = Math.floor(seconds / 60);
+    const secs = seconds % 60;
+    return `${minutes.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
   }
 
+  // Update elapsed time every second when recording
   $effect(() => {
-    if (isRecording) {
-      const interval = setInterval(() => {
-        // Force re-render for timer update
-      }, 1000);
-      return () => clearInterval(interval);
+    if (!isRecording || !recordingStartTime) {
+      elapsedSeconds = 0;
+      return;
     }
+
+    // Calculate initial elapsed time
+    elapsedSeconds = Math.floor((Date.now() - recordingStartTime.getTime()) / 1000);
+
+    const interval = setInterval(() => {
+      elapsedSeconds = Math.floor((Date.now() - recordingStartTime.getTime()) / 1000);
+    }, 1000);
+
+    return () => clearInterval(interval);
   });
 </script>
 
