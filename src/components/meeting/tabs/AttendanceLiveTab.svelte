@@ -33,7 +33,7 @@
 
 {#if session}
   <section class="attendance-shell">
-    <nav class="subnav" aria-label={t('\u81ea\u52a8\u8003\u52e4\u5b50\u5bfc\u822a', 'Auto attendance sub navigation')}>
+    <nav class="subnav" aria-label={t('自动考勤子导航', 'Auto attendance sub navigation')}>
       <button
         type="button"
         class="subnav-item"
@@ -42,7 +42,7 @@
           activeSubview = 'status';
         }}
       >
-        {t('\u72b6\u6001', 'Status')}
+        {t('状态', 'Status')}
       </button>
       <button
         type="button"
@@ -53,7 +53,7 @@
           activeSubview = 'matching';
         }}
       >
-        <span>{t('\u59d3\u540d\u5bf9\u7167', 'Name Matching')}</span>
+        <span>{t('姓名对照', 'Name Matching')}</span>
         {#if unmatchedCount > 0}
           <span class="subnav-count">{unmatchedCount}</span>
         {/if}
@@ -66,7 +66,7 @@
           activeSubview = 'settings';
         }}
       >
-        {t('\u8bbe\u7f6e\u4e0e\u4fe1\u606f', 'Settings & Info')}
+        {t('设置与信息', 'Settings & Info')}
       </button>
     </nav>
 
@@ -82,7 +82,7 @@
   </section>
 {:else}
   <div class="empty-state">
-    <p>{t('\u5f53\u524d\u8fd8\u6ca1\u6709\u6b63\u5728\u8fdb\u884c\u7684\u4f1a\u8bae\u8bb0\u5f55\u3002', 'There is no active meeting record yet.')}</p>
+    <p>{t('当前还没有正在进行的会议记录。', 'There is no active meeting record yet.')}</p>
   </div>
 {/if}
 
