@@ -3,11 +3,13 @@
   import { toast } from '../../stores/toast';
   import {
     downloadAllAppDataBackup,
-    hasBlockingLiveMeetingSession,
     populateExampleConfig,
     resetAllLocalAppData,
     uploadAndImportAllAppData,
   } from '../../lib/repository';
+  import { isMeetingLiveSessionBlocking } from '../../lib/meeting-sync-state';
+  import { get } from 'svelte/store';
+  import Tooltip from '../common/Tooltip.svelte';
   import ConfirmDialog from '../common/ConfirmDialog.svelte';
   import ClientSecondaryPage from './ClientSecondaryPage.svelte';
 
@@ -56,23 +58,21 @@
       return;
     }
 
-    void (async () => {
-      if (await hasBlockingLiveMeetingSession()) {
-        toast.error(
-          t(
-            'Meeting Client 当前仍有正在进行的会议，结束后才能恢复完整备份。',
-            'A live Meeting Client session is still active. End it before restoring a full backup.'
-          )
-        );
-        if (restoreInput) {
-          restoreInput.value = '';
-        }
-        return;
+    if (get(isMeetingLiveSessionBlocking)) {
+      toast.error(
+        t(
+          'Meeting Client 当前仍有正在进行的会议，结束后才能恢复完整备份。',
+          'A live Meeting Client session is still active. End it before restoring a full backup.'
+        )
+      );
+      if (restoreInput) {
+        restoreInput.value = '';
       }
+      return;
+    }
 
-      pendingRestoreFile = file;
-      isRestoreConfirmOpen = true;
-    })();
+    pendingRestoreFile = file;
+    isRestoreConfirmOpen = true;
   }
 
   function cancelRestore() {
@@ -155,6 +155,19 @@
       isBusy = false;
     }
   }
+
+  function openResetConfirmDialog() {
+    if (get(isMeetingLiveSessionBlocking)) {
+      toast.error(
+        t(
+          'Meeting Client 当前仍有正在进行的会议，结束后才能清空本地数据。',
+          'A live Meeting Client session is still active. End it before clearing local data.'
+        )
+      );
+      return;
+    }
+    isResetConfirmOpen = true;
+  }
 </script>
 
 <ClientSecondaryPage
@@ -205,14 +218,27 @@
           handleRestoreFileSelection((event.currentTarget as HTMLInputElement).files)}
       />
 
-      <button
-        type="button"
-        class="danger-button"
-        onclick={() => restoreInput?.click()}
-        disabled={isBusy}
-      >
-        {t('选择并恢复备份', 'Choose Backup to Restore')}
-      </button>
+      {#if $isMeetingLiveSessionBlocking}
+        <Tooltip content={t('Meeting Client 当前有正在进行的会议，无法恢复数据。请先结束会议。', 'A live meeting is in progress. End it before restoring data.')}>
+          <button
+            type="button"
+            class="danger-button"
+            onclick={() => restoreInput?.click()}
+            disabled={isBusy || $isMeetingLiveSessionBlocking}
+          >
+            {t('选择并恢复备份', 'Choose Backup to Restore')}
+          </button>
+        </Tooltip>
+      {:else}
+        <button
+          type="button"
+          class="danger-button"
+          onclick={() => restoreInput?.click()}
+          disabled={isBusy}
+        >
+          {t('选择并恢复备份', 'Choose Backup to Restore')}
+        </button>
+      {/if}
     </article>
 
     <article class="settings-card">
@@ -282,14 +308,27 @@
         </p>
       </div>
 
-      <button
-        type="button"
-        class="danger-button"
-        onclick={() => { isResetConfirmOpen = true; }}
-        disabled={isBusy}
-      >
-        {t('清空并重置', 'Clear and Reset')}
-      </button>
+      {#if $isMeetingLiveSessionBlocking}
+        <Tooltip content={t('Meeting Client 当前有正在进行的会议，无法清空数据。请先结束会议。', 'A live meeting is in progress. End it before clearing data.')}>
+          <button
+            type="button"
+            class="danger-button"
+            onclick={() => { openResetConfirmDialog(); }}
+            disabled={isBusy || $isMeetingLiveSessionBlocking}
+          >
+            {t('清空并重置', 'Clear and Reset')}
+          </button>
+        </Tooltip>
+      {:else}
+        <button
+          type="button"
+          class="danger-button"
+          onclick={() => { openResetConfirmDialog(); }}
+          disabled={isBusy}
+        >
+          {t('清空并重置', 'Clear and Reset')}
+        </button>
+      {/if}
     </article>
   </section>
 </ClientSecondaryPage>

@@ -9,6 +9,8 @@
   import { toast } from './stores/toast';
   import {
     effectiveConnection as effectiveConnectionStore,
+    meetingHasLiveSession as meetingHasLiveSessionStore,
+    isMainClient as isMainClientStore,
     isAppExpanded as isAppExpandedStore,
     isAppPoppedOut as isAppPoppedOutStore,
     syncStatus as syncStatusStore,
@@ -62,6 +64,8 @@
 
   // Sync local state to stores so child components can read them
   $effect(() => { effectiveConnectionStore.set(effectiveConnection); });
+  $effect(() => { meetingHasLiveSessionStore.set(meetingHasLiveSession); });
+  $effect(() => { isMainClientStore.set(isMainClient); });
   $effect(() => { isAppExpandedStore.set(isAppExpanded); });
   $effect(() => { isAppPoppedOutStore.set(isAppPoppedOut); });
   $effect(() => { syncStatusStore.set(syncStatus); });
@@ -114,6 +118,7 @@
   // Sync state tracking
   let isSyncing = $state(false);
   let lastSyncAt = $state<Date | undefined>(undefined);
+  let meetingHasLiveSession = $state(false); // Track if connected Meeting has active session
 
   // Meeting is connected if it's sending heartbeats, Main Client is connected if it's receiving them
   // Using $state and manual updates for better reactivity control
@@ -607,8 +612,12 @@
           break;
         case 'SESSION_UPSERT':
           if (isMainClient) {
+            const sessions = syncMessage.payload as any;
+            // Track if Meeting has active sessions
+            meetingHasLiveSession = sessions.some((s: any) => s.isActive);
+            
             const { acked, cleanupEligible } =
-              await applySessionUpsertsFromMeeting(syncMessage.payload as any);
+              await applySessionUpsertsFromMeeting(sessions);
             if (acked.length > 0) {
               await sendSessionAcks(
                 acked.map((ack) => ({
@@ -711,6 +720,8 @@
       isSyncing = false;
     }
   }
+
+
 </script>
 
 <main

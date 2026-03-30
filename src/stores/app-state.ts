@@ -3,6 +3,12 @@ import { writable } from 'svelte/store';
 /** Whether the peer webview (Meeting ↔ Main Client) is connected via heartbeat. */
 export const effectiveConnection = writable(false);
 
+/** Whether the connected Meeting Client has an active live session. */
+export const meetingHasLiveSession = writable(false);
+
+/** Whether this webview is Main Client (true) or Meeting Client (false). */
+export const isMainClient = writable(false);
+
 /** Whether the Zoom sidebar app is in the expanded state (≥346px). */
 export const isAppExpanded = writable(false);
 
