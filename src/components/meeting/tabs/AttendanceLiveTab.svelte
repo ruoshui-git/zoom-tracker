@@ -44,20 +44,22 @@
       >
         {t('状态', 'Status')}
       </button>
-      <button
-        type="button"
-        class="subnav-item"
-        class:is-active={activeSubview === 'matching'}
-        class:needs-attention={unmatchedCount > 0}
-        onclick={() => {
-          activeSubview = 'matching';
-        }}
-      >
-        <span>{t('姓名对照', 'Name Matching')}</span>
-        {#if unmatchedCount > 0}
-          <span class="subnav-count">{unmatchedCount}</span>
-        {/if}
-      </button>
+      {#if session.mode === 'roster'}
+        <button
+          type="button"
+          class="subnav-item"
+          class:is-active={activeSubview === 'matching'}
+          class:needs-attention={unmatchedCount > 0}
+          onclick={() => {
+            activeSubview = 'matching';
+          }}
+        >
+          <span>{t('姓名对照', 'Name Matching')}</span>
+          {#if unmatchedCount > 0}
+            <span class="subnav-count">{unmatchedCount}</span>
+          {/if}
+        </button>
+      {/if}
       <button
         type="button"
         class="subnav-item"
@@ -94,22 +96,6 @@
     gap: 8px;
     color: var(--haven-text);
   }
-
- 
-
-  .status-header-copy strong {
-    font-size: 14px;
-    font-weight: 600;
-    color: var(--haven-text);
-  }
-
-  .status-header-label {
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--haven-text-secondary);
-  }
-
-
 
   .subnav {
     display: flex;
@@ -177,41 +163,6 @@
 
   .subview-shell {
     min-width: 0;
-  }
-
-  .mode-toggle-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-height: 26px;
-    padding: 4px 10px;
-    border-radius: var(--haven-radius-sm);
-    border: 1px solid var(--haven-border);
-    background: var(--haven-bg);
-    color: var(--haven-text-secondary);
-    font-size: 12px;
-    font-weight: 500;
-    cursor: pointer;
-    transition: background var(--haven-transition), border-color var(--haven-transition), color var(--haven-transition);
-  }
-
-  .mode-toggle-btn:hover:not(:disabled) {
-    border-color: var(--haven-primary);
-    color: var(--haven-primary);
-    background: var(--haven-primary-wash);
-  }
-
-  .mode-toggle-btn:focus-visible,
-  .subnav-item:focus-visible {
-    outline: 2px solid var(--haven-primary);
-    outline-offset: 2px;
-  }
-
-  .mode-toggle-btn:disabled,
-  .subnav-item:disabled {
-    opacity: 0.45;
-    cursor: not-allowed;
-    pointer-events: none;
   }
 
   .empty-state {
