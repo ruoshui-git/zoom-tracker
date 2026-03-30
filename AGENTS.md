@@ -441,3 +441,107 @@ Creation forms (Roster, Alias, Profile) use a consistent validation pattern:
 - Field errors shown with red borders and messages below inputs
 - Form-level error summary in pink box above action buttons
 - All errors cleared on form reset
+
+---
+
+## Features Pending User-Facing Documentation
+
+### Limited Mode (Sync Without Host/CoHost Privilege)
+**Status:** ✅ Implementation complete (commit hash pending)  
+**Files Modified:** `src/components/meeting/Meeting.svelte`
+
+**What It Does:**
+- Non-host participants (Participant, Panelist, Guest roles) can now sync config with Main Client
+- Meeting panel header always visible for all roles
+- Sync button accessible when connected, even without host/cohost privilege
+- Live meeting capture tabs only appear for host/cohost (privilege-gated)
+- Non-host users see "Limited Mode" message with clear explanation + prominent Sync button
+- Page auto-refreshes when user gains privilege
+- Zoom SDK supports all these operations for all roles per v5.6.7+ SDK docs
+
+**UI Changes:**
+- Header bar: Moved outside privilege check → always visible for all roles
+- Connection status: Shows "已连接 (受限) / Connected (Limited)" for non-host with tooltip
+- Content area: 
+  - **For host/cohost:** Tabs → Summary strip → Full meeting dashboard (unchanged)
+  - **For non-host:** Limited mode message with title + explanation + prominent Sync button
+- Message text: Fixed literal `\n` characters → proper line breaks via separate paragraphs
+- Sync button styling: Now centered and more prominent in limited mode, larger action item
+
+**Privilege Boundaries (By Design):**
+| Feature | Host/CoHost | All Roles |
+|---------|-------------|-----------|
+| Sync config (both directions) | ✅ | ✅ |
+| Heartbeat detection | ✅ | ✅ |
+| Live session capture | ✅ | ❌ |
+| Participant tracking | ✅ | ❌ |
+| All live meeting tabs | ✅ | ❌ |
+
+**Technical Details:**
+- No infrastructure changes needed (Zoom SDK supports all roles)
+- Heartbeat fires in `onConnect()` for all roles
+- `triggerSync()` has no privilege dependency
+- Non-host initialization at line ~770: Sets `initDone = true` without starting session capture
+- CSS classes: `.limited-mode-message`, `.limited-mode-content`, `.limited-mode-title`, `.limited-mode-text`, `.limited-mode-actions`
+- No new database tables or sync protocols
+
+**User-Facing Documentation Tasks (TODO for next agent):**
+These should be written for end-users:
+
+1. **In-App Help / Tooltips**
+   - Update header connection status tooltip to explain limited mode
+   - Add help text in limited mode message with links to learn more
+   - Maybe: Add a "?" icon next to "Limited Mode" title that shows why sync is available but capture isn't
+
+2. **User Guide / Help Article**
+   - Title: "Can I participate if I'm not the host?"
+   - Explain: Yes, you can sync config but can't capture attendance
+   - Scenarios: 
+     - You're joining as a regular participant
+     - You're a panelist who needs to help with config updates
+     - You're testing the app without admin privilege
+   - What you CAN do: View header, sync config, see connection status, get notified when privilege upgrades
+   - What you CAN'T do: Start attendance capture, view live meeting tabs, manage session
+   - Multi-language: Provide both Chinese and English versions
+
+3. **FAQ Entry**
+   - Q: "Why do I only see a message and no meeting tabs?"
+   - A: "This attendance app requires host or co-host privileges to capture live attendance. You're currently in Limited Mode, but you can sync configuration with your settings panel. The page will auto-refresh when you gain the necessary privileges."
+
+4. **UX Tooltips to Improve**
+   - Connection status "(Limited)" tooltip should explain sync capability
+   - Sync button should be labeled clearly ("同步配置" / "Sync Config" might be better than generic "同步数据")
+   - Consider adding: Time-sensitive message "Waiting for privilege upgrade..." when in limited mode
+
+5. **Admin / Operator Guide Update**
+   - Document privilege models for different scenarios
+   - Explain how to set up participants with limited sync access
+   - Document the auto-refresh behavior so admins understand what to expect
+
+6. **Release Notes Entry**
+   - Feature highlight: "Participants can now sync config without host privilege"
+   - Mention: Auto-page-refresh when privilege gained, improved UI clarity
+
+**Testing Verification (Phase 4 - Pending):**
+Test scenarios to validate feature works end-to-end:
+1. Non-host joins meeting, sync button greyed out (no connection)
+2. Main Client opens, connection established, sync button activates
+3. Click sync button, config flows from Main to Meeting
+4. Main Client edits config, Meeting user syncs and sees changes
+5. User gains host privilege, page auto-refreshes to full UI
+6. All text displays correctly (no "\n" character artifacts)
+7. Sync button is visually prominent and easy to find in limited mode
+8. "Limited Mode" message is clear and helpful (not condescending)
+9. Connection status tooltip properly explains limited access
+10. No console errors or performance degradation
+
+**Rollback Notes:**
+- Revert single commit to `src/components/meeting/Meeting.svelte`
+- Restore original privilege check before header
+- Restore full `<InsufficientPrivilege />` component
+- Undo non-host initialization logic at line ~770
+
+**References:**
+- Zoom SDK Docs: https://docs.zoom.us/sdk/native-sdks/web-embedded/ (v5.6.7+ supports all roles)
+- Design System: `src/designDemo/docs/Opus-DESIGN_SYSTEM_GUIDE.md`
+- Component Colors: Use `--haven-primary`, `--haven-text-secondary`, `--haven-bg` per design tokens

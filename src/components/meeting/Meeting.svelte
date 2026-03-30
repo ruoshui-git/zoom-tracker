@@ -770,6 +770,7 @@
   });
 
   $effect(() => {
+    // For host/cohost: Start capturing meeting data
     if (
       ($userRole === 'host' || $userRole === 'coHost') &&
       !initDone &&
@@ -778,6 +779,18 @@
       !isStarting
     ) {
       void startTracking();
+    }
+    // For non-host: Just mark as initialized to show sync UI
+    else if (
+      $userRole !== 'host' &&
+      $userRole !== 'coHost' &&
+      $userRole !== '' &&
+      !initDone
+    ) {
+      console.log(
+        '[Meeting.svelte] Non-host user detected, enabling limited UI mode with sync available:'
+      );
+      initDone = true;
     }
   });
 
@@ -813,50 +826,82 @@
 </script>
 
 <div class="meeting-shell">
+  <!-- Ultra-compact header bar (always visible) (28px) -->
+  <div class="mh-bar">
+    <span class="mh-app-name">{t('考勤', 'Attend')}</span>
+    <div class="mh-bar-center">
+      <span
+        class="mh-connection-dot"
+        class:mh-connected={$effectiveConnection}
+      ></span>
+      <span class="mh-connection-text">
+        {#if $userRole !== 'host' && $userRole !== 'coHost'}
+          <Tooltip
+            content={t(
+              '权限受限：可同步配置，但无法进行考勤记录',
+              'Limited mode: Can sync config but cannot capture attendance'
+            )}
+          >
+            <span>
+              {$effectiveConnection
+                ? t('已连接 (受限)', 'Connected (Limited)')
+                : t('未连接 (受限)', 'Disconnected (Limited)')}
+            </span>
+          </Tooltip>
+        {:else}
+          {$effectiveConnection
+            ? t('已连接', 'Connected')
+            : t('未连接', 'Disconnected')}
+        {/if}
+      </span>
+    </div>
+    <div class="mh-bar-right">
+      {#if $effectiveConnection}
+        <SyncButton
+          syncStatus={$syncStatus}
+          isSyncing={$isSyncing}
+          onSync={async () => {
+            await $appActions.triggerSync?.();
+          }}
+        />
+      {/if}
+      <Tooltip
+        content={$isAppExpanded
+          ? t('折叠窗口', 'Collapse')
+          : t('展开窗口', 'Expand')}
+      >
+        <button
+          class="mh-icon-btn"
+          onclick={() => $appActions.toggleAppExpand?.()}
+          >{$isAppExpanded ? '⇲' : '⤢'}</button
+        >
+      </Tooltip>
+      <Tooltip content={t('切换语言', 'Language')}>
+        <button class="mh-icon-btn mh-lang-btn" onclick={toggleUiLanguage}
+          >{$uiLanguage === 'en' ? '中文' : 'EN'}</button
+        >
+      </Tooltip>
+    </div>
+  </div>
+
   {#if $userRole === 'host' || $userRole === 'coHost'}
     {#if initDone}
-      <!-- Ultra-compact header bar (28px) -->
-      <div class="mh-bar">
-        <span class="mh-app-name">{t('考勤', 'Attend')}</span>
-        <div class="mh-bar-center">
-          <span
-            class="mh-connection-dot"
-            class:mh-connected={$effectiveConnection}
-          ></span>
-          <span class="mh-connection-text">
-            {$effectiveConnection
-              ? t('已连接', 'Connected')
-              : t('未连接', 'Disconnected')}
-          </span>
-        </div>
-        <div class="mh-bar-right">
-          {#if $effectiveConnection}
-            <SyncButton
-              syncStatus={$syncStatus}
-              isSyncing={$isSyncing}
-              onSync={async () => {
-                await $appActions.triggerSync?.();
-              }}
-            />
-          {/if}
-          <Tooltip
-            content={$isAppExpanded
-              ? t('折叠窗口', 'Collapse')
-              : t('展开窗口', 'Expand')}
+      <!-- Underline tab navigation (32px) -->
+      <nav
+        class="mh-tabs"
+        aria-label={t('会议标签导航', 'Meeting tab navigation')}
+      >
+        {#each meetingTabs as tab}
+          <a
+            href={tab.href}
+            class="mh-tab"
+            use:link
+            use:active={{ className: 'mh-tab-active' }}
           >
-            <button
-              class="mh-icon-btn"
-              onclick={() => $appActions.toggleAppExpand?.()}
-              >{$isAppExpanded ? '⇲' : '⤢'}</button
-            >
-          </Tooltip>
-          <Tooltip content={t('切换语言', 'Language')}>
-            <button class="mh-icon-btn mh-lang-btn" onclick={toggleUiLanguage}
-              >{$uiLanguage === 'en' ? '中文' : 'EN'}</button
-            >
-          </Tooltip>
-        </div>
-      </div>
+            {t(tab.zh, tab.en)}
+          </a>
+        {/each}
+      </nav>
 
       <!-- Underline tab navigation (32px) -->
       <nav
@@ -953,7 +998,33 @@
   {:else if $userRole === ''}
     <Loading />
   {:else}
-    <InsufficientPrivilege />
+    <!-- Limited mode message for non-host users -->
+    <div class="limited-mode-message">
+      <div class="limited-mode-content">
+        <h3 class="limited-mode-title">{t('权限受限', 'Limited Mode')}</h3>
+        <p class="limited-mode-text">
+          {t(
+            '此考勤应用需要主持人或联合主持人权限才能进行现场记录。',
+            'This attendance app requires host or co-host privileges to capture live attendance.'
+          )}
+        </p>
+        <p class="limited-mode-text">
+          {t(
+            '但您现在可以与设置端同步配置信息。获得权限后，此页面将自动刷新。',
+            'However, you can sync config with the settings panel now. This page will auto-refresh when you gain privileges.'
+          )}
+        </p>
+        <div class="limited-mode-actions">
+          <SyncButton
+            syncStatus={$syncStatus}
+            isSyncing={$isSyncing}
+            onSync={async () => {
+              await $appActions.triggerSync?.();
+            }}
+          />
+        </div>
+      </div>
+    </div>
   {/if}
 </div>
 
@@ -1227,5 +1298,49 @@
     opacity: 0.45;
     cursor: not-allowed;
     pointer-events: none;
+  }
+
+  /* === Limited mode message === */
+  .limited-mode-message {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: 1;
+    padding: 20px 16px;
+  }
+
+  .limited-mode-content {
+    max-width: 320px;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .limited-mode-title {
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--haven-text);
+    margin: 0;
+    padding: 0;
+  }
+
+  .limited-mode-text {
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--haven-text-secondary);
+    margin: 0;
+    padding: 0;
+  }
+
+  .limited-mode-actions {
+    display: flex;
+    justify-content: center;
+    padding-top: 8px;
+  }
+
+  .limited-mode-message p {
+    margin: 0;
+    max-width: 300px;
   }
 </style>
