@@ -35,6 +35,12 @@
     isSyncing,
     appActions,
   } from '../../stores/app-state';
+  import { setContext } from 'svelte';
+  import {
+    meetingScale,
+    SCALE_ZOOM,
+    type MeetingScale,
+  } from '../../stores/meeting-scale';
   import InsufficientPrivilege from './InsufficientPrivilege.svelte';
   import Loading from './Loading.svelte';
   import MeetingTabsRouter from './MeetingTabsRouter.svelte';
@@ -111,6 +117,7 @@
   let showStopDialog = $state(false);
   let isStoppingSession = $state(false);
   let isStartingSession = $state(false);
+  let isScaleMenuOpen = $state(false);
 
   const activeSession = activeSessionQuery;
   const meetingProfiles = meetingProfilesQuery;
@@ -130,6 +137,50 @@
 
   function t(zh: string, en: string) {
     return pickText($uiLanguage, zh, en);
+  }
+
+  const meetingScaleOptions: Array<{
+    value: MeetingScale;
+    zh: string;
+    en: string;
+    shortLabel: string;
+  }> = [
+    { value: 'compact', zh: '紧凑', en: 'Compact', shortLabel: 'A--' },
+    { value: 'medium', zh: '中等', en: 'Medium', shortLabel: 'A-' },
+    { value: 'large', zh: '大号', en: 'Large', shortLabel: 'A' },
+    { value: 'xlarge', zh: '超大', en: 'Extra Large', shortLabel: 'A+' },
+    { value: 'xxlarge', zh: '特大', en: 'Maximum', shortLabel: 'A++' },
+  ];
+
+  let meetingScaleOverride = $state<MeetingScale | null>(null);
+  let effectiveMeetingScale = $derived(meetingScaleOverride ?? $meetingScale);
+
+  let activeMeetingScaleOption = $derived(
+    meetingScaleOptions.find((option) => option.value === effectiveMeetingScale) ??
+      meetingScaleOptions[0]
+  );
+
+  // Provide the current numeric zoom to child Tooltip/TableTooltip components.
+  // The getter is reactive: calling it inside $derived tracks the effective scale.
+  setContext('meetingTooltipScale', () => SCALE_ZOOM[effectiveMeetingScale]);
+
+  function selectMeetingScale(value: MeetingScale) {
+    meetingScaleOverride = value;
+    isScaleMenuOpen = false;
+  }
+
+  function handleScaleWindowClick(event: MouseEvent) {
+    const target = event.target;
+    if (target instanceof Element && target.closest('.mh-scale-control')) {
+      return;
+    }
+    isScaleMenuOpen = false;
+  }
+
+  function handleScaleWindowKeyDown(event: KeyboardEvent) {
+    if (event.key === 'Escape') {
+      isScaleMenuOpen = false;
+    }
   }
 
   function hasRosterLoaded() {
@@ -935,7 +986,16 @@
   }
 </script>
 
-<div class="meeting-shell">
+<svelte:window
+  onclick={handleScaleWindowClick}
+  onkeydown={handleScaleWindowKeyDown}
+/>
+
+<div
+  class="meeting-shell"
+  style={`--meeting-scale: ${SCALE_ZOOM[effectiveMeetingScale]};`}
+>
+
   <!-- Ultra-compact header bar (always visible) (28px) -->
   <div class="mh-bar">
     <span class="mh-app-name">{t('考勤', 'Attend')}</span>
@@ -1002,6 +1062,50 @@
           >{$uiLanguage === 'en' ? '中文' : 'EN'}</button
         >
       </Tooltip>
+      <div
+        class="mh-scale-control"
+        role="group"
+        aria-label={t('会议界面字号选择', 'Meeting UI size selector')}
+      >
+        <Tooltip
+          content={t(
+            `界面字号：${activeMeetingScaleOption.zh}`,
+            `UI size: ${activeMeetingScaleOption.en}`
+          )}
+        >
+          <button
+            class="mh-icon-btn mh-scale-btn"
+            aria-label={t('调整会议界面字号', 'Adjust meeting UI size')}
+            aria-haspopup="menu"
+            aria-expanded={isScaleMenuOpen}
+            onclick={() => {
+              isScaleMenuOpen = !isScaleMenuOpen;
+            }}
+          >
+            {activeMeetingScaleOption.shortLabel}
+          </button>
+        </Tooltip>
+
+        {#if isScaleMenuOpen}
+          <div class="mh-scale-menu" role="menu">
+            {#each meetingScaleOptions as option}
+              <button
+                type="button"
+                class="mh-scale-menu-item"
+                class:mh-scale-menu-item-active={effectiveMeetingScale === option.value}
+                role="menuitemradio"
+                aria-checked={effectiveMeetingScale === option.value}
+                onclick={() => {
+                  selectMeetingScale(option.value);
+                }}
+              >
+                <span class="mh-scale-menu-item-label">{t(option.zh, option.en)}</span>
+                <span class="mh-scale-menu-item-value">{Math.round(SCALE_ZOOM[option.value] * 100)}%</span>
+              </button>
+            {/each}
+          </div>
+        {/if}
+      </div>
     </div>
   </div>
 
@@ -1165,13 +1269,16 @@
 
 <style>
   .meeting-shell {
-    width: 100%;
+    --meeting-scale: 1;
+    width: calc(100% / var(--meeting-scale));
     box-sizing: border-box;
     min-width: 0;
     display: flex;
     flex-direction: column;
-    height: 100vh;
+    height: calc(100vh / var(--meeting-scale));
     overflow: hidden;
+    transform: scale(var(--meeting-scale));
+    transform-origin: top left;
   }
 
   /* === Header bar — 28px === */
@@ -1253,6 +1360,72 @@
     font-size: 10px;
     font-weight: 600;
     letter-spacing: -0.02em;
+  }
+
+  .mh-scale-btn {
+    /* Override fixed width from .mh-icon-btn so any label length fits. */
+    width: auto;
+    min-width: 26px;
+    padding: 0 4px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+
+  .mh-scale-control {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .mh-scale-menu {
+    position: absolute;
+    top: calc(100% + 4px);
+    right: 0;
+    min-width: 148px;
+    border: 1px solid var(--haven-border);
+    border-radius: var(--haven-radius);
+    background: var(--haven-bg);
+    box-shadow: var(--haven-shadow-md);
+    padding: 4px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    z-index: 25;
+  }
+
+  .mh-scale-menu-item {
+    border: none;
+    background: var(--haven-bg);
+    border-radius: var(--haven-radius-sm);
+    color: var(--haven-text-secondary);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
+    padding: 6px 8px;
+    cursor: pointer;
+    font-size: 12px;
+    text-align: left;
+    transition: background var(--haven-transition), color var(--haven-transition);
+  }
+
+  .mh-scale-menu-item:hover {
+    background: var(--haven-primary-tint);
+    color: var(--haven-primary);
+  }
+
+  .mh-scale-menu-item-active {
+    background: var(--haven-primary-wash);
+    color: var(--haven-primary);
+    font-weight: 600;
+  }
+
+  .mh-scale-menu-item-value {
+    font-size: 11px;
+    color: var(--haven-text-muted);
+    font-variant-numeric: tabular-nums;
   }
 
   .mh-stop-btn {

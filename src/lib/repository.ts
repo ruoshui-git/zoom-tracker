@@ -13,6 +13,12 @@ import {
   sanitizeMeetingProfileForFeatureGate,
   sanitizeMeetingProfilesForFeatureGate,
 } from './meeting-profile-feature-gate';
+import {
+  DEFAULT_MEETING_SCALE,
+  getMeetingScaleFromDexie,
+  META_MEETING_SCALE_KEY,
+  normalizeMeetingScale,
+} from './meeting-scale-store';
 export {
   sanitizeMeetingProfileForFeatureGate,
   sanitizeMeetingProfilesForFeatureGate,
@@ -29,6 +35,7 @@ import {
   type AliasMapping,
   type ConfigDirtyState,
   type ManualSnapshot,
+  type MeetingScale,
   type MeetingProfile,
   type ProcessedAliasMutation,
   type RaiseHandCapture,
@@ -348,6 +355,24 @@ export async function setExportLanguageInDexie(lang: 'zh-CN' | 'en'): Promise<vo
     key: META_EXPORT_LANGUAGE_KEY,
     value: lang,
     updatedAt: new Date().toISOString(),
+  });
+}
+
+export async function setMeetingScalePreference(scale: MeetingScale): Promise<void> {
+  const nextScale = normalizeMeetingScale(scale);
+  const currentScale = await getMeetingScaleFromDexie();
+
+  if (currentScale === nextScale) {
+    return;
+  }
+
+  await db.transaction('rw', db.appMeta, async () => {
+    await db.appMeta.put({
+      key: META_MEETING_SCALE_KEY,
+      value: nextScale,
+      updatedAt: new Date().toISOString(),
+    });
+    await bumpConfigVersion();
   });
 }
 
@@ -1413,6 +1438,23 @@ export async function queueAliasMutation(args: {
   return item;
 }
 
+export async function cancelPendingAliasMutationsForZoomName(
+  zoomName: string
+) {
+  const normalizedTarget = normalizeName(zoomName);
+  const pending = await db.aliasMutationOutbox
+    .where('status')
+    .equals('pending')
+    .toArray();
+
+  const toRemove = pending.filter(
+    (item) => normalizeName(item.zoomName) === normalizedTarget
+  );
+
+  await Promise.all(toRemove.map((item) => db.aliasMutationOutbox.delete(item.mutationId)));
+  return toRemove.length;
+}
+
 async function removeSessionManagedAliasesForZoomName(zoomName: string) {
   void zoomName;
   return 0;
@@ -2342,7 +2384,38 @@ export async function markSessionParticipantAsGuest(args: {
   return saveSession(session);
 }
 
+export async function dismissSessionParticipantNameChange(args: {
+  sessionId: number;
+  sessionParticipantId: string;
+  notes?: string;
+}) {
+  const session = await db.sessions.get(args.sessionId);
+  if (!session) {
+    throw new Error('Session not found.');
+  }
 
+  const participant = getSessionParticipantById(
+    session,
+    args.sessionParticipantId
+  );
+
+  session.reconciliationDecisions = upsertDecision(session.reconciliationDecisions, {
+    id: makeDecisionId(),
+    sessionParticipantId: args.sessionParticipantId,
+    zoomName: participant.currentScreenName,
+    zoomNameAtDecision: participant.currentScreenName,
+    action: 'name_change_dismissed',
+    notes: args.notes,
+    createdAt: new Date().toISOString(),
+  });
+
+  await setDirtyState({ aliases: true });
+  if (!session.isActive) {
+    await markSessionAsMainAuthoritative(session);
+  }
+  markSessionChangedForReexport(session);
+  return saveSession(session);
+}
 
 export async function splitSessionParticipant(args: {
   sessionId: number;
@@ -2412,6 +2485,7 @@ export async function clearSessionReconciliation(args: {
     (decision) => decision.sessionParticipantId !== args.sessionParticipantId
   );
 
+  await cancelPendingAliasMutationsForZoomName(participant.currentScreenName);
   await removeSessionManagedAliasesForZoomName(participant.currentScreenName);
 
   await setDirtyState({ aliases: true });
@@ -2970,20 +3044,22 @@ export async function importAllAppData(json: string): Promise<{
 }
 
 export async function getConfigSnapshot() {
-  const [configVersion, rosterPeople, aliasMappings, meetingProfiles] =
+  const [configVersion, rosterPeople, aliasMappings, meetingProfiles, meetingScale] =
     await Promise.all([
       getConfigVersion(),
       db.rosterPeople.orderBy('canonicalName').toArray(),
       db.aliasMappings.toArray(),
       db.meetingProfiles.toArray().then(sanitizeMeetingProfilesForFeatureGate),
+      getMeetingScaleFromDexie(),
     ]);
 
   console.log(
-    '[getConfigSnapshot] Snapshot created: version=%d, roster=%d people, aliases=%d, profiles=%d',
+    '[getConfigSnapshot] Snapshot created: version=%d, roster=%d people, aliases=%d, profiles=%d, meetingScale=%s',
     configVersion,
     rosterPeople.length,
     aliasMappings.length,
-    meetingProfiles.length
+    meetingProfiles.length,
+    meetingScale
   );
 
   return {
@@ -2991,6 +3067,7 @@ export async function getConfigSnapshot() {
     rosterPeople: JSON.parse(JSON.stringify(rosterPeople)),
     aliasMappings: JSON.parse(JSON.stringify(aliasMappings)),
     meetingProfiles: JSON.parse(JSON.stringify(meetingProfiles)),
+    meetingScale,
   };
 }
 
@@ -2999,6 +3076,7 @@ export async function applyConfigSnapshot(snapshot: {
   rosterPeople: RosterPerson[];
   aliasMappings: AliasMapping[];
   meetingProfiles: MeetingProfile[];
+  meetingScale: MeetingScale;
 }) {
   const currentVersion = await getConfigVersion();
   console.log(
@@ -3021,11 +3099,12 @@ export async function applyConfigSnapshot(snapshot: {
   }
 
   console.log(
-    '[applyConfigSnapshot] ACCEPTED: applying config with version=%d, roster=%d, aliases=%d, profiles=%d',
+    '[applyConfigSnapshot] ACCEPTED: applying config with version=%d, roster=%d, aliases=%d, profiles=%d, meetingScale=%s',
     snapshot.configVersion,
     snapshot.rosterPeople.length,
     snapshot.aliasMappings.length,
-    snapshot.meetingProfiles.length
+    snapshot.meetingProfiles.length,
+    snapshot.meetingScale
   );
 
   // Check for orphaned profile references before clearing
@@ -3070,6 +3149,11 @@ export async function applyConfigSnapshot(snapshot: {
           sanitizeMeetingProfilesForFeatureGate(snapshot.meetingProfiles)
         );
       }
+      await db.appMeta.put({
+        key: META_MEETING_SCALE_KEY,
+        value: normalizeMeetingScale(snapshot.meetingScale ?? DEFAULT_MEETING_SCALE),
+        updatedAt: new Date().toISOString(),
+      });
       await setConfigVersion(snapshot.configVersion);
       console.log('[applyConfigSnapshot] Transaction completed, version synchronized to %d', snapshot.configVersion);
     }

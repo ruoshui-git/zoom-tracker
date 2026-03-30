@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, tick } from 'svelte';
+  import { onMount, tick, getContext } from 'svelte';
 
   type TableTooltipProps = {
     targetTable: HTMLTableElement | null;
@@ -20,6 +20,21 @@
   const VIEWPORT_PADDING = 8;
   const CURSOR_OFFSET_X = 12;
   const CURSOR_OFFSET_Y = 14;
+
+  const getTooltipScale = getContext<(() => number) | undefined>('meetingTooltipScale');
+  let tooltipScale = $derived(getTooltipScale ? getTooltipScale() : 1);
+
+  function portalToBody(node: HTMLElement) {
+    if (typeof document === 'undefined') {
+      return {};
+    }
+    document.body.appendChild(node);
+    return {
+      destroy() {
+        node.remove();
+      },
+    };
+  }
 
   function clampTooltipPosition(x: number, y: number) {
     if (!tooltipElement) {
@@ -167,11 +182,13 @@
   });
 </script>
 
+
 {#if showTooltip}
   <div 
     bind:this={tooltipElement}
+    use:portalToBody
     class="table-tooltip"
-    style="left: {tooltipX}px; top: {tooltipY}px;"
+    style="left: {tooltipX}px; top: {tooltipY}px; --ts: {tooltipScale};"
   >
     {tooltipContent}
   </div>
@@ -181,11 +198,11 @@
   .table-tooltip {
     position: fixed;
     z-index: 9999;
-    padding: 6px 10px;
+    padding: calc(6px * var(--ts, 1)) calc(10px * var(--ts, 1));
     background: var(--haven-text);
     color: var(--haven-bg);
-    font-size: 13px;
-    border-radius: var(--haven-radius-sm);
+    font-size: calc(13px * var(--ts, 1));
+    border-radius: calc(6px * var(--ts, 1));
     pointer-events: none;
     white-space: pre-wrap;
     box-shadow: var(--haven-shadow-sm);

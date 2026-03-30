@@ -10,9 +10,12 @@
 </script>
 
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, getContext } from 'svelte';
   import { tick } from 'svelte';
   import { pickText, uiLanguage } from '../../lib/i18n';
+
+  const getTooltipScale = getContext<(() => number) | undefined>('meetingTooltipScale');
+  let tooltipScale = $derived(getTooltipScale ? getTooltipScale() : 1);
 
   let {
     content,
@@ -30,6 +33,20 @@
   const CURSOR_OFFSET_X = 12;
   const CURSOR_OFFSET_Y = 14;
   let anchorX = $state(0);
+
+  function portalToBody(node: HTMLElement) {
+    if (typeof document === 'undefined') {
+      return {};
+    }
+
+    document.body.appendChild(node);
+
+    return {
+      destroy() {
+        node.remove();
+      },
+    };
+  }
   let anchorY = $state(0);
 
   function t(zh: string, en: string) {
@@ -186,9 +203,10 @@
   {#if showTooltip}
     <div 
       bind:this={tooltipElement}
+      use:portalToBody
       class="tooltip-content" 
       class:cursor={position === 'cursor'}
-      style={`left: ${tooltipX}px; top: ${tooltipY}px;`}
+      style={`left: ${tooltipX}px; top: ${tooltipY}px; --ts: ${tooltipScale};`}
     >
       {content}
     </div>
@@ -204,11 +222,11 @@
   .tooltip-content {
     position: fixed;
     z-index: 9999;
-    padding: 6px 10px;
+    padding: calc(6px * var(--ts, 1)) calc(10px * var(--ts, 1));
     background: var(--haven-text);
     color: var(--haven-bg);
-    font-size: 13px;
-    border-radius: var(--haven-radius-sm);
+    font-size: calc(13px * var(--ts, 1));
+    border-radius: calc(6px * var(--ts, 1));
     pointer-events: none;
     white-space: normal;
     line-height: 1.4;

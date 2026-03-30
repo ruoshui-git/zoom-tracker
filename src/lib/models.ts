@@ -1,5 +1,12 @@
 export type SessionMode = 'generic' | 'roster';
 
+export type MeetingScale =
+  | 'compact'
+  | 'medium'
+  | 'large'
+  | 'xlarge'
+  | 'xxlarge';
+
 export type ParticipantLocation = 'meeting' | 'waiting-room';
 
 export type MeetingEventType =
@@ -121,7 +128,7 @@ export interface ReconciliationDecision {
   sessionParticipantId: string;
   zoomName: string;
   zoomNameAtDecision: string;
-  action: 'match' | 'guest' | 'split';
+  action: 'match' | 'guest' | 'split' | 'name_change_dismissed';
   personId?: number;
   canonicalName?: string;
   splitPersonIds?: number[];
@@ -305,6 +312,7 @@ export interface ConfigSnapshotMessage {
   rosterPeople: RosterPerson[];
   aliasMappings: AliasMapping[];
   meetingProfiles: MeetingProfile[];
+  meetingScale: MeetingScale;
 }
 
 export interface AliasMutationMessage {

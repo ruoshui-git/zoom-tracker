@@ -1,10 +1,12 @@
 <script lang="ts">
   import { pickText, uiLanguage, exportLanguage, setExportLanguage } from '../../lib/i18n';
   import { toast } from '../../stores/toast';
+  import { meetingScale, type MeetingScale } from '../../stores/meeting-scale';
   import {
     downloadAllAppDataBackup,
     populateExampleConfig,
     resetAllLocalAppData,
+    setMeetingScalePreference,
     uploadAndImportAllAppData,
   } from '../../lib/repository';
   import { isMeetingLiveSessionBlocking } from '../../lib/meeting-sync-state';
@@ -22,6 +24,63 @@
 
   function t(zh: string, en: string) {
     return pickText($uiLanguage, zh, en);
+  }
+
+  const meetingScaleOptions: Array<{
+    value: MeetingScale;
+    zh: string;
+    en: string;
+  }> = [
+    { value: 'compact', zh: '紧凑', en: 'Compact' },
+    { value: 'medium', zh: '中等', en: 'Medium' },
+    { value: 'large', zh: '大号', en: 'Large' },
+    { value: 'xlarge', zh: '超大', en: 'Extra Large' },
+    { value: 'xxlarge', zh: '特大', en: 'Maximum' },
+  ];
+
+  // pendingMeetingScaleIndex tracks the slider thumb position during drag (visual only, not yet saved)
+  let pendingMeetingScaleIndex = $state<number | null>(null);
+
+  let selectedMeetingScaleIndex = $derived(
+    pendingMeetingScaleIndex ??
+      Math.max(
+        0,
+        meetingScaleOptions.findIndex((option) => option.value === $meetingScale)
+      )
+  );
+
+  let selectedMeetingScaleOption = $derived(
+    meetingScaleOptions[selectedMeetingScaleIndex] ?? meetingScaleOptions[0]
+  );
+
+  async function handleMeetingScaleSliderInput(value: string) {
+    const parsedIndex = Number(value);
+    if (!Number.isInteger(parsedIndex)) {
+      return;
+    }
+
+    const option = meetingScaleOptions[parsedIndex];
+    if (!option || option.value === $meetingScale) {
+      return;
+    }
+
+    try {
+      await setMeetingScalePreference(option.value);
+      pendingMeetingScaleIndex = null;
+      toast.success(
+        t(
+          `会议界面字号已设为${option.zh}。`,
+          `Meeting UI size set to ${option.en}.`
+        )
+      );
+    } catch (error) {
+      console.error(error);
+      toast.error(
+        `${t('保存会议界面字号失败：', 'Failed to save Meeting UI size: ')}${
+          error instanceof Error ? error.message : String(error)
+        }`
+      );
+    }
   }
 
   function handleLanguageChange(newLanguage: 'zh-CN' | 'en') {
@@ -278,6 +337,54 @@
 
     <article class="settings-card">
       <div class="card-header">
+        <h3>{t('会议界面字号', 'Meeting UI Size')}</h3>
+        <p>
+          {t(
+            '设置 Meeting 界面的默认显示大小。会议中也可随时通过标题栏切换。',
+            'Set the default display size for the Meeting panel. You can also change it on the fly during a meeting.'
+          )}
+        </p>
+      </div>
+
+      <div class="scale-selector scale-slider-block">
+        <div class="scale-slider-label-row" aria-hidden="true">
+          <span class="scale-slider-end scale-slider-end-small">A-</span>
+          <span class="scale-slider-end scale-slider-end-large">A+</span>
+        </div>
+
+        <input
+          class="scale-slider"
+          type="range"
+          min="0"
+          max="4"
+          step="1"
+          value={selectedMeetingScaleIndex}
+          aria-label={t('会议界面字号', 'Meeting UI size')}
+          oninput={(event) => {
+            pendingMeetingScaleIndex = Number((event.currentTarget as HTMLInputElement).value);
+          }}
+          onchange={(event) => {
+            void handleMeetingScaleSliderInput((event.currentTarget as HTMLInputElement).value);
+          }}
+        />
+
+        <div class="scale-slider-ticks" aria-hidden="true">
+          {#each meetingScaleOptions as _, index}
+            <span
+              class="scale-slider-tick"
+              class:scale-slider-tick-active={index <= selectedMeetingScaleIndex}
+            ></span>
+          {/each}
+        </div>
+
+        <p class="scale-slider-selection">
+          {t('当前：', 'Current: ')}{t(selectedMeetingScaleOption.zh, selectedMeetingScaleOption.en)}
+        </p>
+      </div>
+    </article>
+
+    <article class="settings-card">
+      <div class="card-header">
         <h3>{t('示例数据', 'Example Data')}</h3>
         <p>
           {t(
@@ -424,6 +531,7 @@
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
     gap: 16px;
+    align-items: start;
   }
 
   .settings-card {
@@ -549,11 +657,16 @@
     outline-offset: 2px;
   }
 
-  .language-selector {
+  .language-selector,
+  .scale-selector {
     display: flex;
     gap: 24px;
     align-items: center;
     flex-wrap: wrap;
+  }
+
+  .scale-selector {
+    width: 100%;
   }
 
   .radio-label {
@@ -583,6 +696,66 @@
     margin: 0;
     cursor: pointer;
     accent-color: var(--haven-primary);
+  }
+
+  .scale-slider-block {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .scale-slider-label-row {
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    color: var(--haven-text-secondary);
+  }
+
+  .scale-slider-end {
+    font-weight: 600;
+    line-height: 1;
+  }
+
+  .scale-slider-end-small {
+    font-size: 14px;
+    letter-spacing: -0.01em;
+  }
+
+  .scale-slider-end-large {
+    font-size: 18px;
+    letter-spacing: -0.01em;
+  }
+
+  .scale-slider {
+    width: 100%;
+    margin: 0;
+    accent-color: var(--haven-primary);
+    cursor: pointer;
+  }
+
+  .scale-slider-ticks {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .scale-slider-tick {
+    height: 4px;
+    border-radius: var(--haven-radius-pill);
+    background: var(--haven-border);
+    transition: background var(--haven-transition);
+  }
+
+  .scale-slider-tick-active {
+    background: var(--haven-primary);
+  }
+
+  .scale-slider-selection {
+    margin: 0;
+    font-size: 13px;
+    color: var(--haven-text-secondary);
   }
 
   .hidden-input {
