@@ -658,6 +658,7 @@
       await pushOwnedSyncData();
 
       syncStatus = { state: 'sent' };
+      toast.success(t('已同步', 'Synced'));
       setTimeout(() => {
         syncStatus = { state: 'idle' };
       }, 3000);
@@ -675,6 +676,15 @@
         state: 'error',
         errorCode,
       };
+
+      // Show error toast notification
+      if (errorCode === 'post_message_failed') {
+        toast.error(
+          t('同步失败，请检查会议端连接', 'Sync failed. Check Meeting panel connection.')
+        );
+      } else {
+        toast.error(t('同步失败，请重试', 'Sync failed. Try again.'));
+      }
     } finally {
       isSyncing = false;
     }

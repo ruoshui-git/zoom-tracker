@@ -18,6 +18,7 @@
   } from '../../stores/app-state';
   import MainClientRouter from './MainClientRouter.svelte';
   import Tooltip from '../common/Tooltip.svelte';
+  import SyncButton from '../common/SyncButton.svelte';
 
   function t(zh: string, en: string) {
     return pickText($uiLanguage, zh, en);
@@ -31,21 +32,6 @@
 
     showExportTray({ expanded: true });
   }
-
-  let syncButtonTitle = $derived.by(() => {
-    if ($syncStatus.state === 'sending' || $isSyncing) {
-      return t('同步中…', 'Syncing…');
-    }
-    if ($syncStatus.state === 'sent') {
-      return t('同步完成', 'Sync Complete');
-    }
-    if ($syncStatus.state === 'error') {
-      return $syncStatus.errorCode === 'post_message_failed'
-        ? t('同步失败，请重试', 'Sync failed. Try again.')
-        : t('未连接，无法同步', 'Not connected. Unable to sync.');
-    }
-    return t('同步数据', 'Sync Data');
-  });
 
   let exportTrayButtonTitle = $derived.by(() => {
     if ($exportTrayItemCount === 0) {
@@ -130,17 +116,13 @@
       </Tooltip>
 
       {#if $effectiveConnection}
-        <Tooltip content={syncButtonTitle}>
-          <button
-            type="button"
-            class="toolbar-icon-button"
-            aria-label={syncButtonTitle}
-            onclick={() => $appActions.triggerSync?.()}
-            disabled={$isSyncing}
-          >
-            ⇅
-          </button>
-        </Tooltip>
+        <SyncButton
+          syncStatus={$syncStatus}
+          isSyncing={$isSyncing}
+          onSync={async () => {
+            await $appActions.triggerSync?.();
+          }}
+        />
       {/if}
 
       <Tooltip content={t('切换语言', 'Switch language')}>

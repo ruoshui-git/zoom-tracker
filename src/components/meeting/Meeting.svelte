@@ -40,6 +40,7 @@
   import MeetingTabsRouter from './MeetingTabsRouter.svelte';
   import RecordingControls from './RecordingControls.svelte';
   import Tooltip from '../common/Tooltip.svelte';
+  import SyncButton from '../common/SyncButton.svelte';
   import {
     checkAndHandleBlacklistAction,
     clearMeetingRuntime,
@@ -111,8 +112,7 @@
     const rows = $activeSession?.derivedRows ?? [];
     return {
       total: rows.length,
-      present: rows.filter((r) => ['present', 'late'].includes(r.currentStatus))
-        .length,
+      present: rows.filter((r) => r.currentStatus === 'present').length,
       missing: rows.filter((r) => r.currentStatus === 'missing').length,
       late: rows.filter((r) => r.currentStatus === 'late').length,
       leftEarly: rows.filter((r) => r.currentStatus === 'leftEarly').length,
@@ -831,17 +831,13 @@
         </div>
         <div class="mh-bar-right">
           {#if $effectiveConnection}
-            <Tooltip
-              content={$syncStatus.state === 'sending'
-                ? t('同步中…', 'Syncing…')
-                : t('同步数据', 'Sync Data')}
-            >
-              <button
-                class="mh-icon-btn"
-                onclick={() => $appActions.triggerSync?.()}
-                disabled={$isSyncing}>⇅</button
-              >
-            </Tooltip>
+            <SyncButton
+              syncStatus={$syncStatus}
+              isSyncing={$isSyncing}
+              onSync={async () => {
+                await $appActions.triggerSync?.();
+              }}
+            />
           {/if}
           <Tooltip
             content={$isAppExpanded

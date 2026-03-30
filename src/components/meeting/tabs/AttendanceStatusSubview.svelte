@@ -28,12 +28,12 @@
   const rosterPeople = rosterPeopleQuery;
 
   const statusColors: Record<string, string> = {
-    present: '',
-    late: 'color-mix(in srgb, var(--haven-warning-bg) 50%, white)',
-    returnedAfterLongAbsence: 'color-mix(in srgb, var(--haven-info-bg) 50%, white)',
-    leftEarly: 'color-mix(in srgb, var(--haven-danger-bg) 50%, white)',
-    waitingRoom: 'color-mix(in srgb, var(--haven-warning-bg) 50%, white)',
-    missing: '',
+    present: 'var(--haven-success)',
+    late: 'var(--haven-warning)',
+    returnedAfterLongAbsence: 'var(--haven-info)',
+    leftEarly: 'var(--haven-danger)',
+    waitingRoom: 'var(--haven-warning)',
+    missing: 'var(--haven-text-muted)',
   };
 
   const statusDotColors: Record<string, string> = {

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { DateTime } from 'luxon';
-  import { activeSessionQuery, meetingProfilesQuery, rosterPeopleQuery, updateSessionSettings } from '../../../lib/repository';
+  import { activeSessionQuery, meetingProfilesQuery, rosterPeopleQuery, updateSessionSettings, recomputeActiveSessionDerivedRows } from '../../../lib/repository';
   import { pickText, uiLanguage } from '../../../lib/i18n';
   import { toast } from '../../../stores/toast';
   import { getSessionModeLabel } from '../../../lib/session-labels';
@@ -55,6 +55,13 @@
       return '';
     }
     return meetingStartTime.plus({ minutes: stagedLateThresholdMinutes }).toFormat('HH:mm');
+  });
+
+  let committedLateThresholdTime = $derived.by(() => {
+    if (!meetingStartTime) {
+      return '';
+    }
+    return meetingStartTime.plus({ minutes: committedLateThresholdMinutes }).toFormat('HH:mm');
   });
 
   let currentProfile = $derived.by(() => {
@@ -116,6 +123,8 @@
       committedLateThresholdMinutes = stagedLateThresholdMinutes;
       committedReturnWindowMinutes = stagedReturnWindowMinutes;
       committedSelectedProfileId = stagedSelectedProfileId;
+      // Refresh derived rows to reflect new thresholds
+      await recomputeActiveSessionDerivedRows();
       toast.success(t('设置已应用', 'Settings applied'));
     } catch (error) {
       console.error(error);
@@ -162,7 +171,7 @@
       </div>
       <div class="info-block">
         <span class="info-label">{t('迟到判定', 'Late Threshold')}</span>
-        <strong>{committedLateThresholdMinutes} {t('分钟', 'min')}</strong>
+        <strong>{committedLateThresholdTime || '--:--'} ({committedLateThresholdMinutes} {t('分钟', 'min')})</strong>
       </div>
       <div class="info-block">
         <span class="info-label">{t('返回判定', 'Return Window')}</span>
