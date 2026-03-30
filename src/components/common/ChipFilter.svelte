@@ -11,6 +11,7 @@
 </script>
 
 <script lang="ts">
+  import type { Snippet } from 'svelte';
   import { pickText, uiLanguage } from '../../lib/i18n';
   import { DragDropProvider, DragOverlay } from '@dnd-kit/svelte';
   import { createSortable } from '@dnd-kit/svelte/sortable';
@@ -27,6 +28,7 @@
     hideEmptyChips?: boolean;
     compact?: boolean;
     sortable?: boolean;
+    sectionHandle?: Snippet;
     showActiveToggle?: boolean;
     showReorderActions?: boolean;
     onSelectAll?: () => void;
@@ -49,6 +51,7 @@
     hideEmptyChips = false,
     compact = false,
     sortable = true,
+    sectionHandle,
     showActiveToggle = true,
     showReorderActions = true,
     onSelectAll,
@@ -126,7 +129,11 @@
     tabindex="0"
   >
     {#if sortable}
-      <span class="header-drag-handle" aria-hidden="true">⋮⋮</span>
+      {#if sectionHandle}
+        {@render sectionHandle()}
+      {:else}
+        <span class="header-drag-handle" aria-hidden="true">⋮⋮</span>
+      {/if}
     {/if}
     <span class="expand-icon">{isExpanded ? '▼' : '▶'}</span>
     <span class="chip-title">{title}</span>
@@ -326,7 +333,7 @@
     border-radius: var(--haven-radius);
   }
 
-  .header-drag-handle {
+  :global(.header-drag-handle) {
     font-size: 11px;
     letter-spacing: -1px;
     color: var(--haven-text-muted);
@@ -337,11 +344,11 @@
     transition: color var(--haven-transition);
   }
 
-  .header-drag-handle:active {
+  :global(.header-drag-handle):active {
     cursor: grabbing;
   }
 
-  .chip-header:hover .header-drag-handle {
+  .chip-header:hover :global(.header-drag-handle) {
     color: var(--haven-primary);
   }
 

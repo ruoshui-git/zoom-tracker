@@ -14,6 +14,7 @@
   import { buildPinyin } from '../../../lib/name-utils';
   import { sortGroupsByProfilePatterns } from '../../../lib/profile-patterns';
   import ChipFilter from '../../common/ChipFilter.svelte';
+  import SortableFilterStack from './SortableFilterStack.svelte';
   import TableTooltip from '../../common/TableTooltip.svelte';
   import Tooltip from '../../common/Tooltip.svelte';
   import {
@@ -64,6 +65,7 @@
 
   const DEFAULT_EXPECTATION_SELECTION = ['expected', 'unexpected'];
   const DEFAULT_EXPECTATION_ORDER = ['expected', 'unexpected'];
+  const DEFAULT_FILTER_SECTION_ORDER = ['expectation', 'status', 'group'];
 
   let isBusy = $state(false);
   let liveStatusSearch = $state('');
@@ -79,6 +81,7 @@
   let expectationChipOrder = $state<string[]>([...DEFAULT_EXPECTATION_ORDER]);
   let statusChipOrder = $state<string[]>([...DEFAULT_STATUS_ORDER]);
   let groupChipOrder = $state<string[]>([]);
+  let filterSectionOrder = $state<string[]>([...DEFAULT_FILTER_SECTION_ORDER]);
   let pinyinSortAscending = $state(true);
   let showFilters = $state(true);
   let isFlashing = $state(false);
@@ -161,6 +164,26 @@
     return matchedRows.some((row) => !row.isExpected);
   });
 
+  let filterSections = $derived.by(() =>
+    filterSectionOrder.map((id) => ({
+      id,
+      label: id === 'expectation'
+        ? t('范围筛选', 'Roster Scope')
+        : id === 'group'
+          ? t('分组筛选', 'Groups')
+          : t('状态筛选', 'Status'),
+      visible: id === 'expectation'
+        ? isRosterMode && hasUnexpectedRosterParticipants
+        : id === 'group'
+          ? isRosterMode
+          : true,
+    }))
+  );
+
+  let filterSectionStackKey = $derived.by(
+    () => filterSections.filter((section) => section.visible).map((section) => section.id).join('|')
+  );
+
   let allGroups = $derived.by(() => {
     const groups = new Set<string>();
     for (const person of $rosterPeople ?? []) {
@@ -195,46 +218,50 @@
   let sortedRows = $derived.by(() => {
     const rows = [...matchedRows];
     return rows.sort((left, right) => {
-      if (isRosterMode && hasUnexpectedRosterParticipants && expectationFilterActive) {
-        const leftExpectationId = getExpectationId(left);
-        const rightExpectationId = getExpectationId(right);
-        const leftExpectationIndex = expectationChipOrder.indexOf(leftExpectationId);
-        const rightExpectationIndex = expectationChipOrder.indexOf(rightExpectationId);
-        const leftExpectationSelected = selectedExpectationScopes.includes(leftExpectationId);
-        const rightExpectationSelected = selectedExpectationScopes.includes(rightExpectationId);
+      for (const sectionId of filterSectionOrder) {
+        if (sectionId === 'expectation' && isRosterMode && hasUnexpectedRosterParticipants && expectationFilterActive) {
+          const leftExpectationId = getExpectationId(left);
+          const rightExpectationId = getExpectationId(right);
+          const leftExpectationIndex = expectationChipOrder.indexOf(leftExpectationId);
+          const rightExpectationIndex = expectationChipOrder.indexOf(rightExpectationId);
+          const leftExpectationSelected = selectedExpectationScopes.includes(leftExpectationId);
+          const rightExpectationSelected = selectedExpectationScopes.includes(rightExpectationId);
 
-        if (leftExpectationSelected && !rightExpectationSelected) return -1;
-        if (!leftExpectationSelected && rightExpectationSelected) return 1;
-        if (leftExpectationIndex !== rightExpectationIndex) {
-          return leftExpectationIndex - rightExpectationIndex;
+          if (leftExpectationSelected && !rightExpectationSelected) return -1;
+          if (!leftExpectationSelected && rightExpectationSelected) return 1;
+          if (leftExpectationIndex !== rightExpectationIndex) {
+            return leftExpectationIndex - rightExpectationIndex;
+          }
+          continue;
         }
-      }
 
-      if (statusFilterActive) {
-        const leftStatusIndex = statusChipOrder.indexOf(left.currentStatus);
-        const rightStatusIndex = statusChipOrder.indexOf(right.currentStatus);
-        const leftStatusSelected = selectedStatuses.includes(left.currentStatus);
-        const rightStatusSelected = selectedStatuses.includes(right.currentStatus);
+        if (sectionId === 'status' && statusFilterActive) {
+          const leftStatusIndex = statusChipOrder.indexOf(left.currentStatus);
+          const rightStatusIndex = statusChipOrder.indexOf(right.currentStatus);
+          const leftStatusSelected = selectedStatuses.includes(left.currentStatus);
+          const rightStatusSelected = selectedStatuses.includes(right.currentStatus);
 
-        if (leftStatusSelected && !rightStatusSelected) return -1;
-        if (!leftStatusSelected && rightStatusSelected) return 1;
-        if (leftStatusIndex !== rightStatusIndex) {
-          return leftStatusIndex - rightStatusIndex;
+          if (leftStatusSelected && !rightStatusSelected) return -1;
+          if (!leftStatusSelected && rightStatusSelected) return 1;
+          if (leftStatusIndex !== rightStatusIndex) {
+            return leftStatusIndex - rightStatusIndex;
+          }
+          continue;
         }
-      }
 
-      if (isRosterMode && groupFilterActive) {
-        const leftGroup = left.group || '';
-        const rightGroup = right.group || '';
-        const leftGroupIndex = groupChipOrder.indexOf(leftGroup);
-        const rightGroupIndex = groupChipOrder.indexOf(rightGroup);
-        const leftGroupSelected = selectedGroups.includes(leftGroup);
-        const rightGroupSelected = selectedGroups.includes(rightGroup);
+        if (sectionId === 'group' && isRosterMode && groupFilterActive) {
+          const leftGroup = left.group || '';
+          const rightGroup = right.group || '';
+          const leftGroupIndex = groupChipOrder.indexOf(leftGroup);
+          const rightGroupIndex = groupChipOrder.indexOf(rightGroup);
+          const leftGroupSelected = selectedGroups.includes(leftGroup);
+          const rightGroupSelected = selectedGroups.includes(rightGroup);
 
-        if (leftGroupSelected && !rightGroupSelected) return -1;
-        if (!leftGroupSelected && rightGroupSelected) return 1;
-        if (leftGroupIndex !== rightGroupIndex) {
-          return leftGroupIndex - rightGroupIndex;
+          if (leftGroupSelected && !rightGroupSelected) return -1;
+          if (!leftGroupSelected && rightGroupSelected) return 1;
+          if (leftGroupIndex !== rightGroupIndex) {
+            return leftGroupIndex - rightGroupIndex;
+          }
         }
       }
 
@@ -343,6 +370,7 @@
     expectationExpanded = true;
     selectedExpectationScopes = [...DEFAULT_EXPECTATION_SELECTION];
     expectationChipOrder = [...DEFAULT_EXPECTATION_ORDER];
+    filterSectionOrder = [...DEFAULT_FILTER_SECTION_ORDER];
   }
 
   function expandAllFilters() {
@@ -444,100 +472,156 @@
           </div>
 
           <div class="filter-groups-container">
-            {#if isRosterMode && hasUnexpectedRosterParticipants}
-              {#key expectationChipOrder}
-                <ChipFilter
-                  compact={true}
-                  title={t('范围筛选', 'Roster Scope')}
-                  chips={expectationChipOrder.map((id) => ({
-                    id,
-                    label: getExpectationLabel(id),
-                    count: matchedRows.filter((row) => getExpectationId(row) === id).length,
-                    type: 'expectation' as const,
-                  }))}
-                  selected={selectedExpectationScopes}
-                  isExpanded={expectationExpanded}
-                  showReset={true}
-                  isActive={expectationFilterActive}
-                  hideEmptyChips={true}
-                  onSelectedChange={(selected) => { selectedExpectationScopes = selected; }}
-                  onReorder={(newOrder) => { expectationChipOrder = newOrder; }}
-                  onSelectAll={() => { selectedExpectationScopes = [...DEFAULT_EXPECTATION_SELECTION]; }}
-                  onInvertOrder={() => { expectationChipOrder = [...expectationChipOrder].reverse(); }}
-                  onIsActiveChange={(active) => { expectationFilterActive = active; }}
-                  onToggleExpand={() => { expectationExpanded = !expectationExpanded; }}
-                  onReset={() => {
-                    expectationFilterActive = true;
-                    expectationExpanded = true;
-                    selectedExpectationScopes = [...DEFAULT_EXPECTATION_SELECTION];
-                    expectationChipOrder = [...DEFAULT_EXPECTATION_ORDER];
-                  }}
-                />
-              {/key}
-            {/if}
-
-            {#key statusChipOrder}
-              <ChipFilter
-                compact={true}
-                title={t('状态筛选', 'Status')}
-                chips={statusChipOrder.map((id) => ({
-                  id,
-                  label: getLiveStatusLabel(id, $uiLanguage),
-                  count: matchedRows.filter((row) => row.currentStatus === id).length,
-                  color: statusColors[id],
-                  type: 'status' as const,
-                }))}
-                selected={selectedStatuses}
-                isExpanded={statusExpanded}
-                showReset={true}
-                isActive={statusFilterActive}
-                hideEmptyChips={true}
-                onSelectedChange={(selected) => { selectedStatuses = selected; }}
-                onReorder={(newOrder) => { statusChipOrder = newOrder; }}
-                onSelectAll={() => { selectedStatuses = [...DEFAULT_STATUS_SELECTION]; }}
-                onInvertOrder={() => { statusChipOrder = [...statusChipOrder].reverse(); }}
-                onIsActiveChange={(active) => { statusFilterActive = active; }}
-                onToggleExpand={() => { statusExpanded = !statusExpanded; }}
-                onReset={() => {
-                  statusFilterActive = true;
-                  statusExpanded = true;
-                  selectedStatuses = [...DEFAULT_STATUS_SELECTION];
-                  statusChipOrder = [...DEFAULT_STATUS_ORDER];
+            {#key filterSectionStackKey}
+              <SortableFilterStack
+                sections={filterSections}
+                onSectionReorder={(newOrder) => {
+                  filterSectionOrder = newOrder;
                 }}
-              />
-            {/key}
+              >
+              {#snippet expectation({ handleAttach, isSortingSections })}
+                {#snippet expectationSectionHandle()}
+                  <span
+                    class="header-drag-handle"
+                    {@attach handleAttach}
+                    role="button"
+                    tabindex="0"
+                    aria-label={t('拖动范围筛选分组', 'Drag roster scope section')}
+                    onclick={(event) => event.stopPropagation()}
+                    onkeydown={(event) => event.stopPropagation()}
+                  >
+                    ⋮⋮
+                  </span>
+                {/snippet}
 
-            {#if isRosterMode}
-              {#key groupChipOrder}
-                <ChipFilter
-                  compact={true}
-                  title={t('分组筛选', 'Groups')}
-                  chips={groupChipOrder.map((id) => ({
-                    id,
-                    label: id || t('未分组', 'Ungrouped'),
-                    count: matchedRows.filter((row) => (row.group || '') === id).length,
-                    type: 'group' as const,
-                  }))}
-                  selected={selectedGroups}
-                  isExpanded={groupExpanded}
-                  showReset={true}
-                  isActive={groupFilterActive}
-                  hideEmptyChips={true}
-                  onSelectedChange={(selected) => { selectedGroups = selected; }}
-                  onReorder={(newOrder) => { groupChipOrder = newOrder; }}
-                  onSelectAll={() => { selectedGroups = [...allGroups]; }}
-                  onInvertOrder={() => { groupChipOrder = [...groupChipOrder].reverse(); }}
-                  onIsActiveChange={(active) => { groupFilterActive = active; }}
-                  onToggleExpand={() => { groupExpanded = !groupExpanded; }}
-                  onReset={() => {
-                    groupFilterActive = true;
-                    groupExpanded = true;
-                    selectedGroups = [...allGroups];
-                    groupChipOrder = [...allGroups];
-                  }}
-                />
-              {/key}
-            {/if}
+                {#key expectationChipOrder}
+                  <ChipFilter
+                    compact={true}
+                    title={t('范围筛选', 'Roster Scope')}
+                    sectionHandle={expectationSectionHandle}
+                    chips={expectationChipOrder.map((id) => ({
+                      id,
+                      label: getExpectationLabel(id),
+                      count: matchedRows.filter((row) => getExpectationId(row) === id).length,
+                      type: 'expectation' as const,
+                    }))}
+                    selected={selectedExpectationScopes}
+                    isExpanded={isSortingSections ? false : expectationExpanded}
+                    showReset={true}
+                    isActive={expectationFilterActive}
+                    hideEmptyChips={true}
+                    onSelectedChange={(selected) => { selectedExpectationScopes = selected; }}
+                    onReorder={(newOrder) => { expectationChipOrder = newOrder; }}
+                    onSelectAll={() => { selectedExpectationScopes = [...DEFAULT_EXPECTATION_SELECTION]; }}
+                    onInvertOrder={() => { expectationChipOrder = [...expectationChipOrder].reverse(); }}
+                    onIsActiveChange={(active) => { expectationFilterActive = active; }}
+                    onToggleExpand={() => { expectationExpanded = !expectationExpanded; }}
+                    onReset={() => {
+                      expectationFilterActive = true;
+                      expectationExpanded = true;
+                      selectedExpectationScopes = [...DEFAULT_EXPECTATION_SELECTION];
+                      expectationChipOrder = [...DEFAULT_EXPECTATION_ORDER];
+                    }}
+                  />
+                {/key}
+              {/snippet}
+
+              {#snippet status({ handleAttach, isSortingSections })}
+                {#snippet statusSectionHandle()}
+                  <span
+                    class="header-drag-handle"
+                    {@attach handleAttach}
+                    role="button"
+                    tabindex="0"
+                    aria-label={t('拖动状态筛选分组', 'Drag status section')}
+                    onclick={(event) => event.stopPropagation()}
+                    onkeydown={(event) => event.stopPropagation()}
+                  >
+                    ⋮⋮
+                  </span>
+                {/snippet}
+
+                {#key statusChipOrder}
+                  <ChipFilter
+                    compact={true}
+                    title={t('状态筛选', 'Status')}
+                    sectionHandle={statusSectionHandle}
+                    chips={statusChipOrder.map((id) => ({
+                      id,
+                      label: getLiveStatusLabel(id, $uiLanguage),
+                      count: matchedRows.filter((row) => row.currentStatus === id).length,
+                      color: statusColors[id],
+                      type: 'status' as const,
+                    }))}
+                    selected={selectedStatuses}
+                    isExpanded={isSortingSections ? false : statusExpanded}
+                    showReset={true}
+                    isActive={statusFilterActive}
+                    hideEmptyChips={true}
+                    onSelectedChange={(selected) => { selectedStatuses = selected; }}
+                    onReorder={(newOrder) => { statusChipOrder = newOrder; }}
+                    onSelectAll={() => { selectedStatuses = [...DEFAULT_STATUS_SELECTION]; }}
+                    onInvertOrder={() => { statusChipOrder = [...statusChipOrder].reverse(); }}
+                    onIsActiveChange={(active) => { statusFilterActive = active; }}
+                    onToggleExpand={() => { statusExpanded = !statusExpanded; }}
+                    onReset={() => {
+                      statusFilterActive = true;
+                      statusExpanded = true;
+                      selectedStatuses = [...DEFAULT_STATUS_SELECTION];
+                      statusChipOrder = [...DEFAULT_STATUS_ORDER];
+                    }}
+                  />
+                {/key}
+              {/snippet}
+
+              {#snippet group({ handleAttach, isSortingSections })}
+                {#snippet groupSectionHandle()}
+                  <span
+                    class="header-drag-handle"
+                    {@attach handleAttach}
+                    role="button"
+                    tabindex="0"
+                    aria-label={t('拖动分组筛选分组', 'Drag group section')}
+                    onclick={(event) => event.stopPropagation()}
+                    onkeydown={(event) => event.stopPropagation()}
+                  >
+                    ⋮⋮
+                  </span>
+                {/snippet}
+
+                {#key groupChipOrder}
+                  <ChipFilter
+                    compact={true}
+                    title={t('分组筛选', 'Groups')}
+                    sectionHandle={groupSectionHandle}
+                    chips={groupChipOrder.map((id) => ({
+                      id,
+                      label: id || t('未分组', 'Ungrouped'),
+                      count: matchedRows.filter((row) => (row.group || '') === id).length,
+                      type: 'group' as const,
+                    }))}
+                    selected={selectedGroups}
+                    isExpanded={isSortingSections ? false : groupExpanded}
+                    showReset={true}
+                    isActive={groupFilterActive}
+                    hideEmptyChips={true}
+                    onSelectedChange={(selected) => { selectedGroups = selected; }}
+                    onReorder={(newOrder) => { groupChipOrder = newOrder; }}
+                    onSelectAll={() => { selectedGroups = [...allGroups]; }}
+                    onInvertOrder={() => { groupChipOrder = [...groupChipOrder].reverse(); }}
+                    onIsActiveChange={(active) => { groupFilterActive = active; }}
+                    onToggleExpand={() => { groupExpanded = !groupExpanded; }}
+                    onReset={() => {
+                      groupFilterActive = true;
+                      groupExpanded = true;
+                      selectedGroups = [...allGroups];
+                      groupChipOrder = [...allGroups];
+                    }}
+                  />
+                {/key}
+              {/snippet}
+              </SortableFilterStack>
+            {/key}
           </div>
         </div>
       {/if}
@@ -818,22 +902,6 @@
 
   .filter-groups-container {
     background: var(--haven-bg);
-  }
-
-  .filter-groups-container :global(.chip-filter.compact) {
-    gap: 0;
-  }
-
-  .filter-groups-container :global(.chip-filter.compact .chip-header) {
-    border-left: none;
-    border-right: none;
-    border-top: none;
-    border-radius: 0;
-    border-bottom: 1px solid var(--haven-border);
-  }
-
-  .filter-groups-container :global(.chip-filter.compact:last-child .chip-header) {
-    border-bottom: none;
   }
 
   .table-wrap {
