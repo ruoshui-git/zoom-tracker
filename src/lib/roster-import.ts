@@ -401,7 +401,6 @@ export function previewRosterImport(args: {
       pinyin: pinyin || buildPinyin(canonicalName),
       group,
       active: activeValue ?? true,
-      provisional: false,
       createdAt: now,
       updatedAt: now,
     };

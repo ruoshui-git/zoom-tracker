@@ -54,6 +54,7 @@ function makeSession(overrides: Partial<SessionRecord> = {}): SessionRecord {
     sessionParticipants: [],
     rosterObservations: [],
     nameChangeEvents: [],
+    selectedIncludedSubgroups: [],
     latestRoster: [],
     manualSnapshots: [],
     reconciliationDecisions: [],

@@ -13,7 +13,6 @@ function makeRosterPerson(overrides: Partial<RosterPerson> = {}): RosterPerson {
     pinyin: 'zhangsan',
     group: '一组',
     active: true,
-    provisional: false,
     createdAt: '2026-03-23T00:00:00.000Z',
     updatedAt: '2026-03-23T00:00:00.000Z',
     ...overrides,

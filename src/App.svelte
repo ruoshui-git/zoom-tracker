@@ -118,6 +118,7 @@
   // Sync state tracking
   let isSyncing = $state(false);
   let lastSyncAt = $state<Date | undefined>(undefined);
+  let inboundSyncQueue: Promise<void> = Promise.resolve();
   let meetingHasLiveSession = $state(false); // Track if connected Meeting has active session
 
   // Meeting is connected if it's sending heartbeats, Main Client is connected if it's receiving them
@@ -346,7 +347,7 @@
       if (isMainClient) {
         handleHeartbeatMessage(message);
       }
-      void handleSyncMessage(message);
+      queueSyncMessage(message);
     };
 
     // Expand/Collapse event handler
@@ -557,12 +558,20 @@
     }
   }
 
+  function queueSyncMessage(message: string) {
+    inboundSyncQueue = inboundSyncQueue
+      .catch((error) => {
+        console.error('[App.svelte] inbound sync queue recovered after error:', error);
+      })
+      .then(() => handleSyncMessage(message));
+  }
+
   async function handleSyncMessage(message: string) {
-    console.log('[App.svelte] handleSyncMessage() called, isSyncing=%s, messageLength=%d', isSyncing, message.length);
-    if (isSyncing) {
-      console.warn('[App.svelte] handleSyncMessage() DROPPED: already syncing');
-      return;
-    }
+    console.log(
+      '[App.svelte] handleSyncMessage() called, outboundSyncActive=%s, messageLength=%d',
+      isSyncing,
+      message.length
+    );
 
     try {
       const syncMessage = parseSyncMessage(message);
@@ -573,7 +582,6 @@
       }
 
       console.log('[App.svelte] handleSyncMessage() parsed: type=%s, isMainClient=%s', syncMessage.type, isMainClient);
-      isSyncing = true;
       switch (syncMessage.type) {
         case 'SYNC_HELLO':
           console.log('[App.svelte] Received SYNC_HELLO:', syncMessage);
@@ -651,8 +659,6 @@
     } catch (error) {
       console.error('[App.svelte] Sync handling failed:', error);
       syncStatus = { state: 'error', errorCode: 'unknown_error' };
-    } finally {
-      isSyncing = false;
     }
   }
 

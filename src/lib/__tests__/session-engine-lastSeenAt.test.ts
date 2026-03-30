@@ -92,6 +92,7 @@ function makeTestSession(): SessionRecord {
     sessionParticipants: [],
     rosterObservations: [],
     nameChangeEvents: [],
+    selectedIncludedSubgroups: [],
     latestRoster: [],
     manualSnapshots: [],
     reconciliationDecisions: [],

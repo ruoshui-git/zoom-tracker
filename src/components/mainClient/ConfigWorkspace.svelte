@@ -283,7 +283,6 @@
         ? `${t('分组', 'Group')}: ${record.group}`
         : t('分组: 空', 'Group: blank'),
       record.active ? t('启用', 'Active') : t('停用', 'Inactive'),
-      record.provisional ? t('临时人员', 'Provisional') : '',
     ]
       .filter(Boolean)
       .join('\n');
