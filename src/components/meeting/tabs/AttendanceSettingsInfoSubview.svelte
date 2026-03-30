@@ -11,9 +11,17 @@
   const rosterPeople = rosterPeopleQuery;
 
   let isBusy = $state(false);
-  let lateThresholdMinutes = $state(0);
-  let returnWindowMinutes = $state(8);
-  let selectedProfileId = $state('');
+  
+  // Staged values (form editing)
+  let stagedLateThresholdMinutes = $state(0);
+  let stagedReturnWindowMinutes = $state(8);
+  let stagedSelectedProfileId = $state('');
+  
+  // Committed values (last saved to session)
+  let committedLateThresholdMinutes = $state(0);
+  let committedReturnWindowMinutes = $state(8);
+  let committedSelectedProfileId = $state('');
+  
   let initializedForSessionId = $state<number | null>(null);
 
   function t(zh: string, en: string) {
@@ -27,9 +35,14 @@
     if (!session || initializedForSessionId === session.id) {
       return;
     }
-    lateThresholdMinutes = session.lateThresholdMinutes;
-    returnWindowMinutes = session.returnWindowMinutes;
-    selectedProfileId = session.selectedProfileId ?? '';
+    stagedLateThresholdMinutes = session.lateThresholdMinutes;
+    stagedReturnWindowMinutes = session.returnWindowMinutes;
+    stagedSelectedProfileId = session.selectedProfileId ?? '';
+    
+    committedLateThresholdMinutes = session.lateThresholdMinutes;
+    committedReturnWindowMinutes = session.returnWindowMinutes;
+    committedSelectedProfileId = session.selectedProfileId ?? '';
+    
     initializedForSessionId = session.id ?? null;
   });
 
@@ -41,18 +54,34 @@
     if (!meetingStartTime) {
       return '';
     }
-    return meetingStartTime.plus({ minutes: lateThresholdMinutes }).toFormat('HH:mm');
+    return meetingStartTime.plus({ minutes: stagedLateThresholdMinutes }).toFormat('HH:mm');
+  });
+
+  let currentProfile = $derived.by(() => {
+    return profiles.find((p) => p.id === stagedSelectedProfileId);
+  });
+  
+  let committedProfile = $derived.by(() => {
+    return profiles.find((p) => p.id === committedSelectedProfileId);
+  });
+  
+  let hasChanges = $derived.by(() => {
+    return (
+      stagedLateThresholdMinutes !== committedLateThresholdMinutes ||
+      stagedReturnWindowMinutes !== committedReturnWindowMinutes ||
+      stagedSelectedProfileId !== committedSelectedProfileId
+    );
   });
 
   function handleProfileChange(event: Event) {
     const nextId = (event.currentTarget as HTMLSelectElement).value;
-    selectedProfileId = nextId;
+    stagedSelectedProfileId = nextId;
     const profile = profiles.find((candidate) => candidate.id === nextId);
     if (!profile) {
       return;
     }
-    lateThresholdMinutes = profile.lateAfterMinutes;
-    returnWindowMinutes = profile.returnWindowMinutes;
+    stagedLateThresholdMinutes = profile.lateAfterMinutes;
+    stagedReturnWindowMinutes = profile.returnWindowMinutes;
   }
 
   function handleTimeChange(event: Event) {
@@ -63,7 +92,13 @@
     if (Number.isNaN(hours) || Number.isNaN(minutes)) {
       return;
     }
-    lateThresholdMinutes = (hours - meetingStartTime.hour) * 60 + (minutes - meetingStartTime.minute);
+    stagedLateThresholdMinutes = (hours - meetingStartTime.hour) * 60 + (minutes - meetingStartTime.minute);
+  }
+
+  function handleReset() {
+    stagedLateThresholdMinutes = committedLateThresholdMinutes;
+    stagedReturnWindowMinutes = committedReturnWindowMinutes;
+    stagedSelectedProfileId = committedSelectedProfileId;
   }
 
   async function handleApply() {
@@ -73,10 +108,14 @@
     isBusy = true;
     try {
       await updateSessionSettings(session.id, {
-        lateThresholdMinutes,
-        returnWindowMinutes,
-        selectedProfileId: selectedProfileId || undefined,
+        lateThresholdMinutes: stagedLateThresholdMinutes,
+        returnWindowMinutes: stagedReturnWindowMinutes,
+        selectedProfileId: stagedSelectedProfileId || undefined,
       });
+      // Update committed values after successful save
+      committedLateThresholdMinutes = stagedLateThresholdMinutes;
+      committedReturnWindowMinutes = stagedReturnWindowMinutes;
+      committedSelectedProfileId = stagedSelectedProfileId;
       toast.success(t('设置已应用', 'Settings applied'));
     } catch (error) {
       console.error(error);
@@ -116,6 +155,21 @@
       </div>
     </div>
 
+    <div class="info-card">
+      <div class="info-block">
+        <span class="info-label">{t('会议配置', 'Meeting Profile')}</span>
+        <strong>{committedProfile?.name ?? '--'}</strong>
+      </div>
+      <div class="info-block">
+        <span class="info-label">{t('迟到判定', 'Late Threshold')}</span>
+        <strong>{committedLateThresholdMinutes} {t('分钟', 'min')}</strong>
+      </div>
+      <div class="info-block">
+        <span class="info-label">{t('返回判定', 'Return Window')}</span>
+        <strong>{committedReturnWindowMinutes} {t('分钟', 'min')}</strong>
+      </div>
+    </div>
+
     <div class="form-card">
       <div class="form-header">
         <div>
@@ -124,33 +178,11 @@
         </div>
       </div>
 
-      <div class="form-row form-row-stack">
-        <span class="field-label">{t('考勤模式', 'Attendance Mode')}</span>
-        <div class="mode-group">
-          <button
-            type="button"
-            class="btn btn-secondary btn-sm"
-            class:is-active={session.mode === 'generic'}
-            onclick={() => handleModeChange('generic')}
-            disabled={isBusy}
-          >
-            {t('普通模式', 'Generic Mode')}
-          </button>
-          <button
-            type="button"
-            class="btn btn-secondary btn-sm"
-            class:is-active={session.mode === 'roster'}
-            onclick={() => handleModeChange('roster')}
-            disabled={isBusy || ($rosterPeople?.length ?? 0) === 0}
-          >
-            {t('花名册模式', 'Roster Mode')}
-          </button>
-        </div>
-      </div>
+
 
       <label class="form-row form-row-stack">
         <span class="field-label">{t('会议配置', 'Meeting Profile')}</span>
-        <select value={selectedProfileId} onchange={handleProfileChange} disabled={isBusy}>
+        <select value={stagedSelectedProfileId} onchange={handleProfileChange} disabled={isBusy}>
           {#each profiles as profile}
             <option value={profile.id}>{profile.name}</option>
           {/each}
@@ -162,21 +194,24 @@
         <span class="field-label">{t('迟到判定', 'Late Rule')}</span>
         <div class="inline-inputs">
           <input type="time" value={lateThresholdTime} onchange={handleTimeChange} disabled={isBusy} />
-          <input type="number" bind:value={lateThresholdMinutes} min="-60" max="120" disabled={isBusy} />
+          <input type="number" bind:value={stagedLateThresholdMinutes} min="-60" max="120" disabled={isBusy} />
         </div>
-        <span class="help-text">{t('在 {0} 之后到会，将记为迟到（从会议开始后 {1} 分钟算起）。', 'Arriving after {0} will count as late ({1} minutes after the meeting starts).').replace('{0}', lateThresholdTime || '--:--').replace('{1}', String(lateThresholdMinutes))}</span>
+        <span class="help-text">{t('在 {0} 之后到会，将记为迟到（从会议开始后 {1} 分钟算起）。', 'Arriving after {0} will count as late ({1} minutes after the meeting starts).').replace('{0}', lateThresholdTime || '--:--').replace('{1}', String(stagedLateThresholdMinutes))}</span>
       </label>
 
       <label class="form-row form-row-stack">
         <span class="field-label">{t('返回判定', 'Return Rule')}</span>
         <div class="inline-inputs single-input">
-          <input type="number" bind:value={returnWindowMinutes} min="1" max="60" disabled={isBusy} />
+          <input type="number" bind:value={stagedReturnWindowMinutes} min="1" max="60" disabled={isBusy} />
         </div>
-        <span class="help-text">{t('离开会议 {0} 分钟或更久后再回来，会显示为“返回”。', 'Leaving for {0} minutes or longer and then coming back will show a “Returned” status.').replace('{0}', String(returnWindowMinutes))}</span>
+        <span class="help-text">{t('离开会议 {0} 分钟或更久后再回来，会显示为"返回"。', 'Leaving for {0} minutes or longer and then coming back will show a "Returned" status.').replace('{0}', String(stagedReturnWindowMinutes))}</span>
       </label>
 
       <div class="form-actions">
-        <button type="button" class="btn btn-primary" onclick={handleApply} disabled={isBusy}>
+        <button type="button" class="btn btn-secondary" onclick={handleReset} disabled={isBusy || !hasChanges}>
+          {t('清除', 'Reset')}
+        </button>
+        <button type="button" class="btn btn-primary" onclick={handleApply} disabled={isBusy || !hasChanges}>
           {t('应用设置', 'Apply')}
         </button>
       </div>
@@ -212,7 +247,12 @@
     gap: 4px;
   }
 
-  .info-label,
+  .info-label {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--haven-text-muted);
+  }
+
   .field-label {
     font-size: 13px;
     font-weight: 600;
@@ -261,7 +301,6 @@
     border-bottom: 1px solid var(--haven-border);
   }
 
-  .mode-group,
   .inline-inputs {
     display: flex;
     gap: 8px;
@@ -325,12 +364,6 @@
 
   .btn-secondary:hover:not(:disabled) {
     background: var(--haven-primary-wash);
-    border-color: var(--haven-primary);
-    color: var(--haven-primary);
-  }
-
-  .btn.is-active {
-    background: var(--haven-primary-tint);
     border-color: var(--haven-primary);
     color: var(--haven-primary);
   }

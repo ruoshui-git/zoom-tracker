@@ -916,22 +916,28 @@
           </div>
           <div class="right">
             {#if $activeSession}
-              <Tooltip
-                content={$activeSession.mode === 'generic'
-                  ? t('考勤模式：切换为花名册模式', 'Switch to Roster Mode')
-                  : t('考勤模式：切换为普通模式', 'Switch to Generic Mode')}
-              >
+              <div class="mode-segment-group" title={t('考勤模式', 'Attendance Mode')}>
                 <button
                   type="button"
-                  class="meeting-btn-secondary"
-                  onclick={handleToggleMode}
-                  disabled={isBusy || ($rosterPeople?.length ?? 0) === 0}
+                  class="mode-segment-btn"
+                  class:mode-segment-active={$activeSession.mode === 'generic'}
+                  onclick={() => handleModeChange('generic')}
+                  disabled={isBusy}
+                  aria-label={t('普通模式', 'Generic Mode')}
                 >
-                  {$activeSession.mode === 'generic'
-                    ? t('普通模式', 'Generic')
-                    : t('花名册模式', 'Roster')}
+                  {t('普通模式', 'Generic')}
                 </button>
-              </Tooltip>
+                <button
+                  type="button"
+                  class="mode-segment-btn"
+                  class:mode-segment-active={$activeSession.mode === 'roster'}
+                  onclick={() => handleModeChange('roster')}
+                  disabled={isBusy || ($rosterPeople?.length ?? 0) === 0}
+                  aria-label={t('花名册模式', 'Roster Mode')}
+                >
+                  {t('花名册模式', 'Roster')}
+                </button>
+              </div>
             {/if}
           </div>
         </div>
@@ -1172,37 +1178,56 @@
     text-align: center;
   }
 
-  .meeting-btn-primary,
-  .meeting-btn-secondary,
-  .meeting-btn-danger-outline,
-  .meeting-btn-ghost,
-  .meeting-btn-icon {
-    font-size: 14px;
-    padding: 7px 14px;
+  /* === Segmented button group (mode selector) === */
+  .mode-segment-group {
+    display: flex;
+    gap: 0;
+    border: 1.5px solid var(--haven-border);
     border-radius: var(--haven-radius);
+    overflow: hidden;
+    background: var(--haven-bg);
+  }
+
+  .mode-segment-btn {
+    flex: 1;
+    padding: 6px 12px;
+    border: none;
+    background: var(--haven-bg);
+    color: var(--haven-text-secondary);
+    font-size: 13px;
+    font-weight: 500;
     cursor: pointer;
     transition: all var(--haven-transition);
-    border: 1.5px solid transparent;
+    border-right: 1.5px solid var(--haven-border);
+    min-height: 28px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    white-space: nowrap;
   }
-  .meeting-btn-primary {
+
+  .mode-segment-btn:last-child {
+    border-right: none;
+  }
+
+  .mode-segment-btn:hover:not(:disabled) {
+    background: var(--haven-primary-wash);
+    color: var(--haven-primary);
+  }
+
+  .mode-segment-btn.mode-segment-active {
     background: var(--haven-primary);
-    color: white;
+    color: var(--haven-bg);
+    font-weight: 600;
   }
-  .meeting-btn-primary:hover:not(:disabled) {
+
+  .mode-segment-btn.mode-segment-active:hover:not(:disabled) {
     background: var(--haven-primary-hover);
   }
-  .meeting-btn-primary:disabled {
+
+  .mode-segment-btn:disabled {
     opacity: 0.45;
     cursor: not-allowed;
     pointer-events: none;
-  }
-
-  .meeting-btn-secondary {
-    background: var(--haven-bg);
-    color: var(--haven-text-secondary);
-    border-color: var(--haven-border);
-  }
-  .meeting-btn-secondary:hover {
-    background: var(--haven-surface);
   }
 </style>

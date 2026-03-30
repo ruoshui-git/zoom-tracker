@@ -33,7 +33,7 @@ const participantLocationLabels: Record<ParticipantLocation, { zh: string; en: s
 
 const sessionModeLabels: Record<SessionMode, { zh: string; en: string }> = {
   generic: { zh: '通用模式', en: 'Generic' },
-  roster: { zh: '名单模式', en: 'Roster' },
+  roster: { zh: '花名册模式', en: 'Roster' },
 };
 
 function resolveLanguage(language?: UiLanguage | Readable<UiLanguage>) {
