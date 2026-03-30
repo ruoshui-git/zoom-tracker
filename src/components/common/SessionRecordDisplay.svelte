@@ -10,13 +10,9 @@
   import { pickText, uiLanguage } from '../../lib/i18n';
   import {
     aliasMappingsQuery,
-    clearSessionReconciliation,
     deleteSessionById,
     exportSessionArtifacts,
-    markSessionParticipantAsGuest,
-    matchSessionParticipant,
     rosterPeopleQuery,
-    splitSessionParticipant,
   } from '../../lib/repository';
   import {
     getLiveStatusLabel,
@@ -26,7 +22,7 @@
   } from '../../lib/session-labels';
   import { eventTypeLabels } from '../../lib/event-type-labels';
   import { toast } from '../../stores/toast';
-  import SessionReconciliationPanel from './SessionReconciliationPanel.svelte';
+  import SessionReconciliationSummary from './SessionReconciliationSummary.svelte';
   import ConfirmDialog from './ConfirmDialog.svelte';
   import Tooltip from './Tooltip.svelte';
 
@@ -283,53 +279,6 @@
     return Number(session.id);
   }
 
-  async function runArchiveAction(action: () => Promise<unknown>) {
-    isBusy = true;
-    try {
-      await action();
-    } finally {
-      isBusy = false;
-    }
-  }
-
-  async function applyManualMatch(sessionParticipantId: string, personId: number) {
-    await runArchiveAction(() =>
-      matchSessionParticipant({
-        sessionId: requireSessionId(),
-        sessionParticipantId,
-        personId,
-      })
-    );
-  }
-
-  async function markAsGuest(sessionParticipantId: string) {
-    await runArchiveAction(() =>
-      markSessionParticipantAsGuest({
-        sessionId: requireSessionId(),
-        sessionParticipantId,
-      })
-    );
-  }
-
-  async function clearDecision(sessionParticipantId: string) {
-    await runArchiveAction(() =>
-      clearSessionReconciliation({
-        sessionId: requireSessionId(),
-        sessionParticipantId,
-      })
-    );
-  }
-
-  async function splitDecision(sessionParticipantId: string, personIds: number[]) {
-    await runArchiveAction(() =>
-      splitSessionParticipant({
-        sessionId: requireSessionId(),
-        sessionParticipantId,
-        personIds,
-      })
-    );
-  }
-
   function getShortParticipantSuffix(participantUUID?: string) {
     if (!participantUUID) {
       return '';
@@ -507,15 +456,9 @@
         </div>
       {:else if activeTab === 'reconciliation'}
         <div class="tab-panel">
-          <SessionReconciliationPanel
+          <SessionReconciliationSummary
             {session}
             rosterPeople={$rosterPeople ?? []}
-            aliasMappings={$aliasMappings ?? []}
-            {isBusy}
-            onMatch={applyManualMatch}
-            onMarkGuest={markAsGuest}
-            onClearDecision={clearDecision}
-            onSplit={splitDecision}
           />
         </div>
       {:else if activeTab === 'events'}

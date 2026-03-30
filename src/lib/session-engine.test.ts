@@ -13,6 +13,7 @@ import {
   buildRosterObservation,
   deriveAttendanceRows,
   guessMeetingProfile,
+  matchZoomNameToRoster,
 } from './session-engine';
 import { sortGroupsByProfilePatterns } from './profile-patterns';
 
@@ -456,6 +457,24 @@ describe('session-engine participant identity', () => {
     expect(exactMeetingId.profileId).toBe('meeting-id-exact');
     expect(wildcardLikeMeetingId.profileId).toBe('fallback');
     expect(topicMatch.profileId).toBe('topic-match');
+  });
+
+  it('keeps correct roster matching behavior from alias and canonical', () => {
+    const rosterPeople = [makeRosterPerson(1, '张三'), makeRosterPerson(2, '李四')];
+    const aliasMappings = [
+      { id: 1, zoomName: 'zs', personId: 1, notes: 'alias' },
+      { id: 2, zoomName: 'Lisa', personId: 2, notes: 'alias' },
+    ];
+
+    const exact = matchZoomNameToRoster('张三', rosterPeople, aliasMappings);
+    const alias = matchZoomNameToRoster('zs', rosterPeople, aliasMappings);
+    const unfamiliar = matchZoomNameToRoster('unknown', rosterPeople, aliasMappings);
+
+    expect(exact.matchStatus).toBe('matched');
+    expect(exact.person?.personId).toBe(1);
+    expect(alias.matchStatus).toBe('matched');
+    expect(alias.person?.personId).toBe(1);
+    expect(unfamiliar.matchStatus).toBe('unmatched');
   });
 
   it('orders groups by the first matching wildcard sort rule', () => {

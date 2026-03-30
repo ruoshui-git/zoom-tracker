@@ -1,0 +1,824 @@
+<script lang="ts">
+  import { DateTime } from 'luxon';
+  import type {
+    AliasMapping,
+    AttendanceRow,
+    ReconciliationDecision,
+    RosterPerson,
+    SessionParticipant,
+    SessionRecord,
+  } from '../../lib/models';
+  import { pickText, uiLanguage } from '../../lib/i18n';
+  import { toast } from '../../stores/toast';
+  import {
+    matchSessionParticipantToRoster,
+    matchZoomNameToRoster,
+  } from '../../lib/session-engine';
+  import SearchableRosterSelect from './SearchableRosterSelect.svelte';
+
+  interface PendingReconciliationItem {
+    sessionParticipantId: string;
+    zoomName: string;
+    rows: AttendanceRow[];
+    match: { matchStatus: string; people?: RosterPerson[] };
+  }
+
+  interface NameChangeItem {
+    sessionParticipantId: string;
+    participant?: SessionParticipant;
+    event: {
+      previousScreenName: string;
+      nextScreenName: string;
+    };
+    matchStatus: string;
+  }
+
+  type SessionReconciliationPanelProps = {
+    session: SessionRecord;
+    rosterPeople: RosterPerson[];
+    aliasMappings: AliasMapping[];
+    isBusy?: boolean;
+    onMatch: (sessionParticipantId: string, personId: number) => Promise<void>;
+    onMarkGuest: (sessionParticipantId: string) => Promise<void>;
+    onClearDecision: (sessionParticipantId: string) => Promise<void>;
+    onSplit: (sessionParticipantId: string, personIds: number[]) => Promise<void>;
+    onNameChangeDismiss: (sessionParticipantId: string) => Promise<void>;
+  };
+
+  let {
+    session,
+    rosterPeople,
+    aliasMappings,
+    isBusy = false,
+    onMatch,
+    onMarkGuest,
+    onClearDecision,
+    onSplit,
+    onNameChangeDismiss,
+  }: SessionReconciliationPanelProps = $props();
+
+  let actionMessage = $state('');
+  let pendingParticipantId = $state<string | null>(null);
+  let expandedCards = $state<Set<string>>(new Set());
+  let pendingMatchSelection = $state<Record<string, number | undefined>>({});
+  let pendingSplitRows = $state<
+    Record<
+      string,
+      Array<{ rowId: string; personId?: number; auto: boolean }>
+    >
+  >({});
+
+  let sectionOpen = $state({
+    pending: true,
+    nameChanges: true,
+    resolved: false,
+  });
+
+  function t(zh: string, en: string) {
+    return pickText($uiLanguage, zh, en);
+  }
+
+  const pendingItems = $derived.by(() => {
+    const decisions = session.reconciliationDecisions || [];
+    const rejectedParties = new Set(
+      decisions
+        .filter((d) => d.action !== 'name_change_dismissed')
+        .map((d) => d.sessionParticipantId)
+    );
+
+    const byParticipant = new Map<string, PendingReconciliationItem>();
+
+    for (const row of session.derivedRows || []) {
+      if (row.matchStatus !== 'unmatched') {
+        continue;
+      }
+      if (!row.sessionParticipantId) {
+        continue;
+      }
+      if (rejectedParties.has(row.sessionParticipantId)) {
+        continue;
+      }
+
+      const existing = byParticipant.get(row.sessionParticipantId);
+      if (existing) {
+        existing.rows.push(row);
+        continue;
+      }
+
+      byParticipant.set(row.sessionParticipantId, {
+        sessionParticipantId: row.sessionParticipantId,
+        zoomName: row.zoomName,
+        rows: [row],
+        match: matchZoomNameToRoster(row.zoomName, rosterPeople, aliasMappings),
+      });
+    }
+
+    return [...byParticipant.values()].sort((a, b) =>
+      a.zoomName.localeCompare(b.zoomName, 'zh-CN')
+    );
+  });
+
+  const nameChangeItems = $derived.by(() => {
+    const reviewed = new Set(
+      session.reconciliationDecisions
+        .filter((d) => d.action === 'name_change_dismissed')
+        .map((d) => d.sessionParticipantId)
+    );
+
+    const grouped = new Map<string, NameChangeItem>();
+    for (const event of session.nameChangeEvents || []) {
+      if (reviewed.has(event.sessionParticipantId)) {
+        continue;
+      }
+
+      const participant = session.sessionParticipants.find(
+        (p) => p.sessionParticipantId === event.sessionParticipantId
+      );
+      if (!participant) {
+        continue;
+      }
+
+      const match = matchSessionParticipantToRoster(
+        participant,
+        rosterPeople,
+        aliasMappings,
+        session.reconciliationDecisions
+      );
+      if (match.matchStatus === 'matched' || match.matchStatus === 'split') {
+        grouped.set(event.sessionParticipantId, {
+          sessionParticipantId: event.sessionParticipantId,
+          participant,
+          event: {
+            previousScreenName: event.previousScreenName,
+            nextScreenName: event.nextScreenName,
+          },
+          matchStatus: match.matchStatus,
+        });
+      }
+    }
+
+    return [...grouped.values()].sort((a, b) =>
+      a.event.nextScreenName.localeCompare(b.event.nextScreenName, 'zh-CN')
+    );
+  });
+
+  const resolvedDecisions = $derived.by(() =>
+    [...(session.reconciliationDecisions || [])]
+      .slice()
+      .sort((left, right) => right.createdAt.localeCompare(left.createdAt))
+  );
+
+  function getDecisionActionLabel(decision: ReconciliationDecision) {
+    switch (decision.action) {
+      case 'match':
+        return t('已关联', 'Matched');
+      case 'guest':
+        return t('来宾', 'Guest');
+      case 'split':
+        return t('已拆分', 'Split');
+      case 'name_change_dismissed':
+        return t('名称变更已忽略', 'Name Change Dismissed');
+      default:
+        return decision.action;
+    }
+  }
+
+  function isCardExpanded(participantId: string) {
+    return expandedCards.has(participantId);
+  }
+
+  function toggleCard(participantId: string) {
+    const next = new Set(expandedCards);
+    if (next.has(participantId)) {
+      next.delete(participantId);
+    } else {
+      next.add(participantId);
+      if (!pendingSplitRows[participantId]) {
+        const item = pendingItems.find((entry) => entry.sessionParticipantId === participantId);
+        if (item?.match.people?.length) {
+          pendingSplitRows = {
+            ...pendingSplitRows,
+            [participantId]: item.match.people.map((person) => ({
+              rowId: `row-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+              personId: person.personId,
+              auto: true,
+            })),
+          };
+        } else {
+          pendingSplitRows = {
+            ...pendingSplitRows,
+            [participantId]: [],
+          };
+        }
+      }
+    }
+    expandedCards = next;
+  }
+
+  function setManualMatch(personId: number | undefined, participantId: string) {
+    pendingMatchSelection = {
+      ...pendingMatchSelection,
+      [participantId]: personId,
+    };
+  }
+
+  function getManualMatch(participantId: string) {
+    return pendingMatchSelection[participantId];
+  }
+
+  function getSplitRows(participantId: string) {
+    return pendingSplitRows[participantId] ?? [];
+  }
+
+  function addSplitRow(participantId: string) {
+    const current = getSplitRows(participantId);
+    pendingSplitRows = {
+      ...pendingSplitRows,
+      [participantId]: [
+        ...current,
+        {
+          rowId: `row-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+          auto: false,
+        },
+      ],
+    };
+  }
+
+  function setSplitRowPerson(participantId: string, rowId: string, personId: number) {
+    const current = getSplitRows(participantId).map((row) =>
+      row.rowId === rowId ? { ...row, personId } : row
+    );
+    pendingSplitRows = { ...pendingSplitRows, [participantId]: current };
+  }
+
+  function removeSplitRow(participantId: string, rowId: string) {
+    const current = getSplitRows(participantId).filter((row) => row.rowId !== rowId);
+    pendingSplitRows = { ...pendingSplitRows, [participantId]: current };
+  }
+
+  function clearInputs(participantId: string) {
+    pendingMatchSelection = { ...pendingMatchSelection, [participantId]: undefined };
+    pendingSplitRows = { ...pendingSplitRows, [participantId]: [] };
+  }
+
+  async function withPendingParticipant(
+    participantId: string,
+    action: () => Promise<void>,
+    successMessage: string
+  ) {
+    pendingParticipantId = participantId;
+    actionMessage = '';
+
+    try {
+      await action();
+      actionMessage = successMessage;
+      clearInputs(participantId);
+    } catch (error) {
+      console.error(error);
+      const errorMsg = `${t('处理失败：', 'Action failed: ')}${
+        error instanceof Error ? error.message : String(error)
+      }`;
+      actionMessage = errorMsg;
+      toast.error(errorMsg);
+    } finally {
+      pendingParticipantId = null;
+    }
+  }
+</script>
+
+{#if actionMessage}
+  <p class="status-message">{actionMessage}</p>
+{/if}
+{#if !session.isActive}
+  <p class="status-message">
+    {t(
+      '档案修正后会重新标记为“待导出”，方便重新生成最终文件。',
+      'Archive edits will mark the session as pending export again so final files can be regenerated.'
+    )}
+  </p>
+{/if}
+
+<section class="subpanel">
+  <div
+    class="subpanel-header"
+    role="button"
+    tabindex="0"
+    onclick={() => (sectionOpen.pending = !sectionOpen.pending)}
+    onkeydown={(e: KeyboardEvent) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        sectionOpen.pending = !sectionOpen.pending;
+      }
+    }}
+  >
+    <h3>{t('待处理', 'Pending')}</h3>
+    <span class="count">{pendingItems.length} {t('项', 'items')}</span>
+    <span>{sectionOpen.pending ? '▾' : '▸'}</span>
+  </div>
+
+  {#if sectionOpen.pending}
+    {#if pendingItems.length > 0}
+      <div class="reconciliation-list">
+        {#each pendingItems as item}
+          <article
+            class="reconciliation-card"
+            style="border-left: 3px solid {item.match.people?.length ? 'var(--haven-warning)' : 'var(--haven-danger)'}"
+          >
+            <div class="card-meta">
+              <span class="status-dot" style="background:{item.match.people?.length ? 'var(--haven-warning)' : 'var(--haven-danger)'}"></span>
+              <div>
+                <strong>{item.zoomName}</strong>
+                {#if item.match.people?.length}
+                  <small>{t('候选:', 'Candidates:')} {item.match.people.map(p => p.canonicalName).join(' / ')}</small>
+                {:else}
+                  <small>{t('未匹配', 'Unmatched')}</small>
+                {/if}
+              </div>
+            </div>
+
+            <div class="quick-actions">
+              {#if item.match.people?.length && item.match.people.length <= 2}
+                {#each item.match.people as person}
+                  <button
+                    type="button"
+                    disabled={isBusy || pendingParticipantId === item.sessionParticipantId}
+                    onclick={() =>
+                      withPendingParticipant(
+                        item.sessionParticipantId,
+                        () => onMatch(item.sessionParticipantId, person.personId),
+                        t(
+                          `已将 ${item.zoomName} 关联到 ${person.canonicalName}。`,
+                          `Linked ${item.zoomName} to ${person.canonicalName}.`
+                        )
+                      )
+                    }
+                  >
+                    {t('关联', 'Match')} {person.canonicalName}
+                  </button>
+                {/each}
+                <button
+                  type="button"
+                  disabled={isBusy || pendingParticipantId === item.sessionParticipantId}
+                  onclick={() => toggleCard(item.sessionParticipantId)}
+                >
+                  {t('更多 ▾', 'More ▾')}
+                </button>
+              {:else if item.match.people?.length && item.match.people.length > 2}
+                <button
+                  type="button"
+                  class="secondary"
+                  disabled={isBusy || pendingParticipantId === item.sessionParticipantId}
+                  onclick={() => {
+                    if (!isCardExpanded(item.sessionParticipantId)) {
+                      toggleCard(item.sessionParticipantId);
+                    }
+                  }}
+                >
+                  {t('拆分共用', 'Split Shared')} ({item.match.people.length})
+                </button>
+                <button
+                  type="button"
+                  disabled={isBusy || pendingParticipantId === item.sessionParticipantId}
+                  onclick={() => toggleCard(item.sessionParticipantId)}
+                >
+                  {t('更多 ▾', 'More ▾')}
+                </button>
+              {:else}
+                <button
+                  type="button"
+                  disabled={isBusy || pendingParticipantId === item.sessionParticipantId}
+                  onclick={() =>
+                    withPendingParticipant(
+                      item.sessionParticipantId,
+                      () => onMarkGuest(item.sessionParticipantId),
+                      t(
+                        `已将 ${item.zoomName} 标记为来宾。`,
+                        `Marked ${item.zoomName} as guest.`
+                      )
+                    )
+                  }
+                >
+                  {t('标记来宾', 'Mark Guest')}
+                </button>
+                <button
+                  type="button"
+                  disabled={isBusy || pendingParticipantId === item.sessionParticipantId}
+                  onclick={() => toggleCard(item.sessionParticipantId)}
+                >
+                  {t('更多 ▾', 'More ▾')}
+                </button>
+              {/if}
+            </div>
+
+            {#if isCardExpanded(item.sessionParticipantId)}
+              <div class="detail-panel">
+                <div class="subsection">
+                  <div class="field-label"><strong>{t('手动关联', 'Manual Match')}</strong></div>
+                  <SearchableRosterSelect
+                    {rosterPeople}
+                    value={getManualMatch(item.sessionParticipantId)}
+                    placeholder={t('搜索姓名或拼音...', 'Search name or pinyin...')}
+                    disabled={isBusy || pendingParticipantId === item.sessionParticipantId}
+                    onSelect={(personId: number) => setManualMatch(personId, item.sessionParticipantId)}
+                  />
+                  <button
+                    type="button"
+                    disabled={
+                      isBusy ||
+                      pendingParticipantId === item.sessionParticipantId ||
+                      !getManualMatch(item.sessionParticipantId)
+                    }
+                    onclick={() =>
+                      withPendingParticipant(
+                        item.sessionParticipantId,
+                        () => onMatch(item.sessionParticipantId, getManualMatch(item.sessionParticipantId)!),
+                        t(
+                          `已将 ${item.zoomName} 保存为人工匹配。`,
+                          `Saved manual match for ${item.zoomName}.`
+                        )
+                      )
+                    }
+                  >
+                    {t('确认关联', 'Confirm Match')}
+                  </button>
+                </div>
+
+                <div class="subsection">
+                  <div class="field-label"><strong>{t('共用账号拆分', 'Shared Account Split')}</strong></div>
+                  {#each getSplitRows(item.sessionParticipantId) as row}
+                    <div class="split-row">
+                      <span>{row.auto ? t('自动匹配', 'Auto') : ''}</span>
+                      <SearchableRosterSelect
+                        {rosterPeople}
+                        value={row.personId}
+                        placeholder={t('选择人员', 'Select person')}
+                        disabled={isBusy || pendingParticipantId === item.sessionParticipantId}
+                        onSelect={(personId: number) =>
+                          setSplitRowPerson(item.sessionParticipantId, row.rowId, personId)
+                        }
+                      />
+                      <button
+                        type="button"
+                        class="remove"
+                        disabled={isBusy || pendingParticipantId === item.sessionParticipantId}
+                        onclick={() => removeSplitRow(item.sessionParticipantId, row.rowId)}
+                      >
+                        ✕
+                      </button>
+                    </div>
+                  {/each}
+                  <button
+                    type="button"
+                    class="ghost"
+                    disabled={isBusy || pendingParticipantId === item.sessionParticipantId}
+                    onclick={() => addSplitRow(item.sessionParticipantId)}
+                  >
+                    {t('+ 添加人员', '+ Add Person')}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={
+                      isBusy ||
+                      pendingParticipantId === item.sessionParticipantId ||
+                      new Set(getSplitRows(item.sessionParticipantId).map((row) => row.personId)).size < 2
+                    }
+                    onclick={() => {
+                      const selected = Array.from(
+                        new Set(
+                          getSplitRows(item.sessionParticipantId)
+                            .map((row) => row.personId)
+                            .filter((v): v is number => Boolean(v))
+                        )
+                      );
+                      withPendingParticipant(
+                        item.sessionParticipantId,
+                        () => onSplit(item.sessionParticipantId, selected),
+                        t(
+                          `已将 ${item.zoomName} 保存为拆分。`,
+                          `Saved split for ${item.zoomName}.`
+                        )
+                      );
+                    }}
+                  >
+                    {t('确认拆分', 'Confirm Split')} ({new Set(getSplitRows(item.sessionParticipantId).map((row) => row.personId)).size})
+                  </button>
+                </div>
+
+                <div class="subsection">
+                  <button
+                    type="button"
+                    class="danger"
+                    disabled={isBusy || pendingParticipantId === item.sessionParticipantId}
+                    onclick={() =>
+                      withPendingParticipant(
+                        item.sessionParticipantId,
+                        () => onMarkGuest(item.sessionParticipantId),
+                        t(
+                          `已将 ${item.zoomName} 标记为来宾。`,
+                          `Marked ${item.zoomName} as guest.`
+                        )
+                      )
+                    }
+                  >
+                    {t('标记来宾', 'Mark Guest')}
+                  </button>
+                </div>
+              </div>
+            {/if}
+          </article>
+        {/each}
+      </div>
+    {:else}
+      <p>{t('当前没有待处理的名字对照项。', 'There are no pending reconciliation items right now.')}</p>
+    {/if}
+  {/if}
+</section>
+
+<section class="subpanel">
+  <div
+    class="subpanel-header"
+    role="button"
+    tabindex="0"
+    onclick={() => (sectionOpen.nameChanges = !sectionOpen.nameChanges)}
+    onkeydown={(e: KeyboardEvent) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        sectionOpen.nameChanges = !sectionOpen.nameChanges;
+      }
+    }}
+  >
+    <h3>{t('名称变更', 'Name Changes')}</h3>
+    <span class="count">{nameChangeItems.length} {t('项', 'items')}</span>
+    <span>{sectionOpen.nameChanges ? '▾' : '▸'}</span>
+  </div>
+
+  {#if sectionOpen.nameChanges}
+    {#if nameChangeItems.length > 0}
+      <div class="reconciliation-list">
+        {#each nameChangeItems as item}
+          <article class="reconciliation-card" style="border-left: 3px solid var(--haven-warning)">
+            <div class="card-meta">
+              <span class="status-dot" style="background:var(--haven-warning)"></span>
+              <div>
+                <strong>{item.event.previousScreenName} → {item.event.nextScreenName}</strong>
+                <small>
+                  {t('当前匹配:', 'Current match:')} {item.matchStatus}
+                </small>
+              </div>
+            </div>
+            <div class="quick-actions">
+              <button
+                type="button"
+                disabled={isBusy || pendingParticipantId === item.sessionParticipantId}
+                onclick={() =>
+                  withPendingParticipant(
+                    item.sessionParticipantId,
+                    () => onNameChangeDismiss(item.sessionParticipantId),
+                    t(
+                      `已忽略 ${item.event.nextScreenName} 的名称变更。`,
+                      `Name change ignored for ${item.event.nextScreenName}.`
+                    )
+                  )
+                }
+              >
+                {t('保持匹配', 'Keep Match')}
+              </button>
+              <button
+                type="button"
+                disabled={isBusy || pendingParticipantId === item.sessionParticipantId}
+                onclick={() =>
+                  withPendingParticipant(
+                    item.sessionParticipantId,
+                    () => onClearDecision(item.sessionParticipantId),
+                    t(
+                      `已撤销 ${item.event.nextScreenName} 的匹配。`,
+                      `Revert match for ${item.event.nextScreenName}.`
+                    )
+                  )
+                }
+              >
+                {t('撤销匹配', 'Revert Match')}
+              </button>
+            </div>
+          </article>
+        {/each}
+      </div>
+    {:else}
+      <p>{t('当前没有需要处理的名称变更。', 'There are no name changes to review.')}</p>
+    {/if}
+  {/if}
+</section>
+
+<section class="subpanel">
+  <div
+    class="subpanel-header"
+    role="button"
+    tabindex="0"
+    onclick={() => (sectionOpen.resolved = !sectionOpen.resolved)}
+    onkeydown={(e: KeyboardEvent) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        sectionOpen.resolved = !sectionOpen.resolved;
+      }
+    }}
+  >
+    <h3>{t('已处理', 'Resolved')}</h3>
+    <span class="count">{resolvedDecisions.length} {t('项', 'items')}</span>
+    <span>{sectionOpen.resolved ? '▾' : '▸'}</span>
+  </div>
+
+  {#if sectionOpen.resolved}
+    {#if resolvedDecisions.length > 0}
+      <div class="reconciliation-list">
+        {#each resolvedDecisions as decision}
+          <article class="reconciliation-card" style="border-left: 3px solid var(--haven-surface)">
+            <div class="card-meta">
+              <strong>{decision.zoomName}</strong>
+              <small>{getDecisionActionLabel(decision)} {decision.canonicalName ? `· ${decision.canonicalName}` : ''}</small>
+              <span>{DateTime.fromISO(decision.createdAt).toFormat('yyyy-LL-dd HH:mm:ss')}</span>
+            </div>
+            <div class="quick-actions">
+              <button
+                type="button"
+                disabled={isBusy || pendingParticipantId === decision.sessionParticipantId}
+                onclick={() =>
+                  withPendingParticipant(
+                    decision.sessionParticipantId,
+                    () => onClearDecision(decision.sessionParticipantId),
+                    t(
+                      `已清除 ${decision.zoomName} 的判定。`,
+                      `Cleared decision for ${decision.zoomName}.`
+                    )
+                  )
+                }
+              >
+                {t('撤销', 'Revert')}
+              </button>
+            </div>
+          </article>
+        {/each}
+      </div>
+    {:else}
+      <p>{t('当前还没有已处理的记录。', 'There are no resolved records yet.')}</p>
+    {/if}
+  {/if}
+</section>
+
+<style>
+  .subpanel {
+    margin-top: 10px;
+    border: 1px solid var(--haven-border);
+    border-radius: var(--haven-radius);
+    background: var(--haven-bg);
+    color: var(--haven-text);
+    padding: 10px;
+  }
+
+  .subpanel-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+    margin-bottom: 8px;
+  }
+
+  .subpanel-header h3 {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 600;
+  }
+
+  .count {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--haven-text-secondary);
+    background: var(--haven-surface);
+    border-radius: 9999px;
+    padding: 2px 8px;
+  }
+
+  .reconciliation-list {
+    display: grid;
+    gap: 8px;
+  }
+
+  .reconciliation-card {
+    border: 1px solid var(--haven-border);
+    border-radius: 14px;
+    padding: 10px;
+    background: var(--haven-surface);
+  }
+
+  .card-meta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+
+  .status-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .card-meta strong {
+    font-size: 14px;
+    font-weight: 600;
+  }
+
+  .card-meta small {
+    font-size: 12px;
+    color: var(--haven-text-secondary);
+    display: block;
+    margin-top: 2px;
+  }
+
+  .quick-actions,
+  .detail-panel {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .detail-panel {
+    margin-top: 8px;
+    gap: 8px;
+    border-top: 1px dashed var(--haven-border);
+    padding-top: 8px;
+  }
+
+  .subsection {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    width: 100%;
+  }
+
+  .field-label {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--haven-text-secondary);
+  }
+
+  .split-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .split-row .remove {
+    border: 1.5px solid var(--haven-border);
+    background: var(--haven-bg);
+    color: var(--haven-text);
+    border-radius: 10px;
+    width: 28px;
+    height: 28px;
+    cursor: pointer;
+  }
+
+  button {
+    font-size: 14px;
+    padding: 7px 14px;
+    border-radius: 10px;
+    border: 1.5px solid var(--haven-border);
+    background: var(--haven-bg);
+    color: var(--haven-text);
+    cursor: pointer;
+    transition: background var(--haven-transition), border-color var(--haven-transition), color var(--haven-transition);
+  }
+
+  button:hover:not(:disabled) {
+    background: var(--haven-primary-wash);
+    border-color: var(--haven-primary);
+    color: var(--haven-primary);
+  }
+
+  button:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  button.secondary {
+    font-weight: 600;
+  }
+
+  button.ghost {
+    background: transparent;
+    border-color: var(--haven-border);
+  }
+
+  button.danger {
+    border-color: var(--haven-danger);
+    color: var(--haven-danger);
+  }
+
+  .status-message {
+    color: var(--haven-primary);
+    margin-top: 8px;
+    font-size: 13px;
+    line-height: 1.5;
+  }
+</style>

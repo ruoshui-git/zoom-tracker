@@ -2,9 +2,10 @@
   import { activeSessionQuery, aliasMappingsQuery, rosterPeopleQuery } from '../../../lib/repository';
   import { pickText, uiLanguage } from '../../../lib/i18n';
   import { toast } from '../../../stores/toast';
-  import SessionReconciliationPanel from '../../common/SessionReconciliationPanel.svelte';
+  import SessionReconciliationPanel from '../SessionReconciliationPanel.svelte';
   import {
     clearSessionReconciliationAction,
+    dismissSessionParticipantNameChangeAction,
     markSessionParticipantAsGuestAction,
     matchSessionParticipantAction,
     splitSessionParticipantAction,
@@ -46,23 +47,21 @@
 </script>
 
 {#if session}
-  {#if unmatchedCount > 0}
-    <SessionReconciliationPanel
-      {session}
-      rosterPeople={$rosterPeople ?? []}
-      aliasMappings={$aliasMappings ?? []}
-      {isBusy}
-      onMatch={(sessionParticipantId, personId) => runBusy(() => matchSessionParticipantAction(sessionParticipantId, personId))}
-      onMarkGuest={(sessionParticipantId) => runBusy(() => markSessionParticipantAsGuestAction(sessionParticipantId))}
-      onClearDecision={(sessionParticipantId) => runBusy(() => clearSessionReconciliationAction(sessionParticipantId))}
-      onSplit={(sessionParticipantId, personIds) => runBusy(() => splitSessionParticipantAction(sessionParticipantId, personIds))}
-    />
-  {:else}
-    <div class="empty-state">
-      <strong>{t('当前没有需要处理的姓名对照。', 'No name matching needs attention right now.')}</strong>
-      <p>{t('当有未匹配成员进入会议时，这里会显示待处理项目。', 'When unmatched participants appear, the items that need review will show here.')}</p>
-    </div>
-  {/if}
+  <SessionReconciliationPanel
+    {session}
+    rosterPeople={$rosterPeople ?? []}
+    aliasMappings={$aliasMappings ?? []}
+    {isBusy}
+    onMatch={(sessionParticipantId: string, personId: number) => runBusy(() => matchSessionParticipantAction(sessionParticipantId, personId))}
+    onMarkGuest={(sessionParticipantId: string) => runBusy(() => markSessionParticipantAsGuestAction(sessionParticipantId))}
+    onClearDecision={(sessionParticipantId: string) => runBusy(() => clearSessionReconciliationAction(sessionParticipantId))}
+    onNameChangeDismiss={(sessionParticipantId: string) => runBusy(() => dismissSessionParticipantNameChangeAction(sessionParticipantId))}
+    onSplit={(sessionParticipantId: string, personIds: number[]) => runBusy(() => splitSessionParticipantAction(sessionParticipantId, personIds))}
+  />
+{:else}
+  <div class="empty-state">
+    <strong>{t('当前没有正在进行的会议会话。', 'No active meeting session available.')}</strong>
+  </div>
 {/if}
 
 <style>
@@ -83,10 +82,4 @@
     color: var(--haven-text);
   }
 
-  .empty-state p {
-    margin: 0;
-    font-size: 13px;
-    color: var(--haven-text-muted);
-    line-height: 1.5;
-  }
 </style>
