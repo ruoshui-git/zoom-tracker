@@ -2342,65 +2342,7 @@ export async function markSessionParticipantAsGuest(args: {
   return saveSession(session);
 }
 
-export async function createProvisionalPersonAndMatch(args: {
-  sessionId: number;
-  sessionParticipantId: string;
-  canonicalName: string;
-  group?: string;
-  notes?: string;
-}) {
-  const session = await db.sessions.get(args.sessionId);
-  if (!session) {
-    throw new Error('Session not found.');
-  }
 
-  const canonicalName = args.canonicalName.trim();
-  if (!canonicalName) {
-    throw new Error('Canonical name is required.');
-  }
-
-  const now = new Date().toISOString();
-  const personId = await getNextRosterPersonId();
-  const provisionalPerson: RosterPerson = {
-    personId,
-    canonicalName,
-    pinyin: buildPinyin(canonicalName),
-    group: args.group?.trim() ?? '',
-    active: true,
-    provisional: true,
-    createdAt: now,
-    updatedAt: now,
-  };
-
-  await db.rosterPeople.put(provisionalPerson);
-  await setNextRosterPersonId(personId + 1);
-  const participant = getSessionParticipantById(
-    session,
-    args.sessionParticipantId
-  );
-  session.reconciliationDecisions = upsertDecision(session.reconciliationDecisions, {
-    id: makeDecisionId(),
-    sessionParticipantId: args.sessionParticipantId,
-    zoomName: participant.currentScreenName,
-    zoomNameAtDecision: participant.currentScreenName,
-    action: 'provisional',
-    personId: provisionalPerson.personId,
-    canonicalName: provisionalPerson.canonicalName,
-    notes: args.notes,
-    createdAt: now,
-  });
-  await queueAliasMutation({
-    zoomName: participant.currentScreenName,
-    personId: provisionalPerson.personId,
-    notes: args.notes,
-  });
-  await setDirtyState({ roster: true, aliases: true });
-  if (!session.isActive) {
-    await markSessionAsMainAuthoritative(session);
-  }
-  markSessionChangedForReexport(session);
-  return saveSession(session);
-}
 
 export async function splitSessionParticipant(args: {
   sessionId: number;

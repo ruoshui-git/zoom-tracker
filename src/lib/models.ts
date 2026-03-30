@@ -121,7 +121,7 @@ export interface ReconciliationDecision {
   sessionParticipantId: string;
   zoomName: string;
   zoomNameAtDecision: string;
-  action: 'match' | 'guest' | 'provisional' | 'split';
+  action: 'match' | 'guest' | 'split';
   personId?: number;
   canonicalName?: string;
   splitPersonIds?: number[];
@@ -181,7 +181,6 @@ export interface RosterPerson {
   pinyin: string;
   group: string;
   active: boolean;
-  provisional?: boolean;
   createdAt: string;
   updatedAt: string;
 }

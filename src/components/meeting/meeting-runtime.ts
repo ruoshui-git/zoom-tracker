@@ -18,7 +18,6 @@ import {
   captureManualSnapshot,
   captureRaiseHandList,
   clearSessionReconciliation,
-  createProvisionalPersonAndMatch,
   finalizeSession,
   markSessionParticipantAsGuest,
   matchSessionParticipant,
@@ -238,18 +237,6 @@ export async function markSessionParticipantAsGuestAction(
   await markSessionParticipantAsGuest({
     sessionId,
     sessionParticipantId,
-  });
-}
-
-export async function createProvisionalPersonAndMatchAction(
-  sessionParticipantId: string,
-  canonicalName: string
-) {
-  const sessionId = requireSessionId();
-  await createProvisionalPersonAndMatch({
-    sessionId,
-    sessionParticipantId,
-    canonicalName,
   });
 }
 

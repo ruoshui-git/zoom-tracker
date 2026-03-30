@@ -124,7 +124,7 @@ export function matchSessionParticipantToRoster(
   }
 
   if (
-    (decision?.action === 'match' || decision?.action === 'provisional') &&
+    decision?.action === 'match' &&
     decision.personId
   ) {
     const person = rosterPeople.find((row) => row.personId === decision.personId);

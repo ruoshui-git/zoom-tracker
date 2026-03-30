@@ -30,10 +30,6 @@
     isBusy?: boolean;
     onMatch: (sessionParticipantId: string, personId: number) => Promise<void>;
     onMarkGuest: (sessionParticipantId: string) => Promise<void>;
-    onCreateProvisional: (
-      sessionParticipantId: string,
-      canonicalName: string
-    ) => Promise<void>;
     onClearDecision: (sessionParticipantId: string) => Promise<void>;
     onSplit: (sessionParticipantId: string, personIds: number[]) => Promise<void>;
   };
@@ -45,7 +41,6 @@
     isBusy = false,
     onMatch,
     onMarkGuest,
-    onCreateProvisional,
     onClearDecision,
     onSplit,
   }: SessionReconciliationPanelProps = $props();
@@ -54,7 +49,6 @@
   let pendingParticipantId = $state<string | null>(null);
   let selectedPersonIds = $state<Record<string, number | undefined>>({});
   let selectedSplitPersonIds = $state<Record<string, number[]>>({});
-  let provisionalNames = $state<Record<string, string>>({});
 
   function t(zh: string, en: string) {
     return pickText($uiLanguage, zh, en);
@@ -100,8 +94,6 @@
         return t('已人工匹配', 'Matched Manually');
       case 'guest':
         return t('已标记来宾', 'Marked As Guest');
-      case 'provisional':
-        return t('已新增临时人员', 'Created Provisional Person');
       case 'split':
         return t('已拆分', 'Split Decision Saved');
       default:
@@ -154,10 +146,7 @@
   }
 
   function setProvisionalName(participantKey: string, value: string) {
-    provisionalNames = {
-      ...provisionalNames,
-      [participantKey]: value,
-    };
+    // Removed: provisional person creation is no longer supported
   }
 
   function clearLocalInputs(participantKey: string) {
@@ -169,10 +158,6 @@
       ...selectedSplitPersonIds,
       [participantKey]: [],
     };
-    provisionalNames = {
-      ...provisionalNames,
-      [participantKey]: '',
-    };
   }
 
   function seedInputsFromDecision(decision: ReconciliationDecision) {
@@ -181,9 +166,6 @@
     }
     if (decision.splitPersonIds?.length) {
       setSplitPersonIds(decision.sessionParticipantId, decision.splitPersonIds);
-    }
-    if (decision.canonicalName) {
-      setProvisionalName(decision.sessionParticipantId, decision.canonicalName);
     }
   }
 
@@ -280,9 +262,6 @@
                     {#if person.group}
                       · {person.group}
                     {/if}
-                    {#if person.provisional}
-                      · {t('临时', 'Provisional')}
-                    {/if}
                   </option>
                 {/each}
               </select>
@@ -372,40 +351,6 @@
           {/if}
 
           <div class="manual-match-row">
-            <input
-              type="text"
-              placeholder={t('新增临时姓名', 'New Provisional Name')}
-              value={provisionalNames[item.sessionParticipantId] ?? ''}
-              disabled={isBusy || pendingParticipantId === item.sessionParticipantId}
-              oninput={(event) =>
-                setProvisionalName(
-                  item.sessionParticipantId,
-                  (event.currentTarget as HTMLInputElement).value
-                )}
-            />
-            <button
-              type="button"
-              disabled={
-                isBusy ||
-                pendingParticipantId === item.sessionParticipantId ||
-                !(provisionalNames[item.sessionParticipantId] ?? '').trim()
-              }
-              onclick={() =>
-                withPendingParticipant(
-                  item.sessionParticipantId,
-                  () =>
-                    onCreateProvisional(
-                      item.sessionParticipantId,
-                      (provisionalNames[item.sessionParticipantId] ?? '').trim()
-                    ),
-                  t(
-                    `已为 ${item.zoomName} 新增临时人员并完成关联。`,
-                    `Created and linked a provisional person for ${item.zoomName}.`
-                  )
-                )}
-            >
-              {t('新增临时人员', 'Create Provisional')}
-            </button>
             <button
               type="button"
               disabled={isBusy || pendingParticipantId === item.sessionParticipantId}
@@ -471,9 +416,6 @@
                     {person.canonicalName}
                     {#if person.group}
                       · {person.group}
-                    {/if}
-                    {#if person.provisional}
-                      · {t('临时', 'Provisional')}
                     {/if}
                   </option>
                 {/each}
@@ -564,44 +506,6 @@
           {/if}
 
           <div class="manual-match-row">
-            <input
-              type="text"
-              placeholder={t('临时姓名', 'Provisional Name')}
-              value={provisionalNames[decision.sessionParticipantId] ?? decision.canonicalName ?? ''}
-              disabled={isBusy || pendingParticipantId === decision.sessionParticipantId}
-              oninput={(event) =>
-                setProvisionalName(
-                  decision.sessionParticipantId,
-                  (event.currentTarget as HTMLInputElement).value
-                )}
-            />
-            <button
-              type="button"
-              disabled={
-                isBusy ||
-                pendingParticipantId === decision.sessionParticipantId ||
-                !(provisionalNames[decision.sessionParticipantId] ?? decision.canonicalName ?? '').trim()
-              }
-              onclick={() =>
-                withPendingParticipant(
-                  decision.sessionParticipantId,
-                  () =>
-                    onCreateProvisional(
-                      decision.sessionParticipantId,
-                      (
-                        provisionalNames[decision.sessionParticipantId] ??
-                        decision.canonicalName ??
-                        ''
-                      ).trim()
-                    ),
-                  t(
-                    `已将 ${decision.zoomName} 更新为临时人员方案。`,
-                    `Updated ${decision.zoomName} to a provisional-person decision.`
-                  )
-                )}
-            >
-              {t('改为临时人员', 'Change To Provisional')}
-            </button>
             <button
               type="button"
               disabled={isBusy || pendingParticipantId === decision.sessionParticipantId}
@@ -732,7 +636,6 @@
   }
 
   .manual-match-row select,
-  .manual-match-row input,
   button {
     color: var(--haven-text);
     background: var(--haven-bg);
@@ -743,8 +646,7 @@
     min-height: 30px;
   }
 
-  .manual-match-row select:focus,
-  .manual-match-row input:focus {
+  .manual-match-row select:focus {
     border-color: var(--haven-primary);
     box-shadow: 0 0 0 3px rgba(30, 58, 95, 0.12);
     outline: none;
@@ -768,8 +670,7 @@
     pointer-events: none;
   }
 
-  .manual-match-row select,
-  .manual-match-row input {
+  .manual-match-row select {
     min-width: min(100%, 280px);
   }
 

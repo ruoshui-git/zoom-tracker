@@ -11,7 +11,6 @@
   import {
     aliasMappingsQuery,
     clearSessionReconciliation,
-    createProvisionalPersonAndMatch,
     deleteSessionById,
     exportSessionArtifacts,
     markSessionParticipantAsGuest,
@@ -312,19 +311,6 @@
     );
   }
 
-  async function createProvisionalPerson(
-    sessionParticipantId: string,
-    canonicalName: string
-  ) {
-    await runArchiveAction(() =>
-      createProvisionalPersonAndMatch({
-        sessionId: requireSessionId(),
-        sessionParticipantId,
-        canonicalName,
-      })
-    );
-  }
-
   async function clearDecision(sessionParticipantId: string) {
     await runArchiveAction(() =>
       clearSessionReconciliation({
@@ -528,7 +514,6 @@
             {isBusy}
             onMatch={applyManualMatch}
             onMarkGuest={markAsGuest}
-            onCreateProvisional={createProvisionalPerson}
             onClearDecision={clearDecision}
             onSplit={splitDecision}
           />

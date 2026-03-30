@@ -5,7 +5,6 @@
   import SessionReconciliationPanel from '../../common/SessionReconciliationPanel.svelte';
   import {
     clearSessionReconciliationAction,
-    createProvisionalPersonAndMatchAction,
     markSessionParticipantAsGuestAction,
     matchSessionParticipantAction,
     splitSessionParticipantAction,
@@ -55,7 +54,6 @@
       {isBusy}
       onMatch={(sessionParticipantId, personId) => runBusy(() => matchSessionParticipantAction(sessionParticipantId, personId))}
       onMarkGuest={(sessionParticipantId) => runBusy(() => markSessionParticipantAsGuestAction(sessionParticipantId))}
-      onCreateProvisional={(sessionParticipantId, canonicalName) => runBusy(() => createProvisionalPersonAndMatchAction(sessionParticipantId, canonicalName))}
       onClearDecision={(sessionParticipantId) => runBusy(() => clearSessionReconciliationAction(sessionParticipantId))}
       onSplit={(sessionParticipantId, personIds) => runBusy(() => splitSessionParticipantAction(sessionParticipantId, personIds))}
     />
