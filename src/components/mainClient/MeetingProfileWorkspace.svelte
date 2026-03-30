@@ -284,7 +284,7 @@
       selectedProfileIds = selectedProfileIds.filter(
         (id) => id !== pendingDeleteProfile?.id
       );
-      statusMessage = t('已删除会议配置。', 'Meeting profile deleted.');
+      toast.success(t('会议配置已删除。', 'Meeting profile deleted successfully.'));
       if (editingProfile?.id === pendingDeleteProfile.id) {
         resetEditor();
       }
@@ -293,6 +293,7 @@
       errorMessage = `${t('删除失败：', 'Delete failed: ')}${
         error instanceof Error ? error.message : String(error)
       }`;
+      toast.error(errorMessage);
     } finally {
       isBusy = false;
       cancelSingleDelete();
@@ -320,13 +321,13 @@
       const idsToDelete = selectedProfileIds.filter(id => id !== 'default-all');
       
       if (idsToDelete.length === 0) {
-        statusMessage = t('无法删除默认配置。', 'Cannot delete default profile.');
+        toast.warning(t('无法删除默认配置。', 'Cannot delete default profile.'));
       } else {
         const deletedCount = await deleteMeetingProfiles(idsToDelete);
-        statusMessage = t(
+        toast.success(t(
           `已删除 ${deletedCount} 个会议配置。`,
           `Deleted ${deletedCount} meeting profile(s).`
-        );
+        ));
       }
       
       if (
@@ -341,6 +342,7 @@
       errorMessage = `${t('批量删除失败：', 'Bulk delete failed: ')}${
         error instanceof Error ? error.message : String(error)
       }`;
+      toast.error(errorMessage);
     } finally {
       isBusy = false;
       cancelBulkDelete();
