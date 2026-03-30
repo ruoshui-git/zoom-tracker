@@ -158,24 +158,36 @@
   }
 </script>
 
+<!-- Panel Header with Capture Button -->
+<div class="raise-hand-header">
+
+    <div class="panel-header">
+      <p>
+        {t(
+          '查看当前举手、历史记录和捕捉列表。因 Zoom Apps SDK 限制，无法记录本软件打开前的举手情况。',
+          'Monitor active hands, history, and captured lists. Due to Zoom Apps SDK limits, hands raised before the app opened cannot be recorded.'
+        )}
+      </p>
+    </div>
+  <!-- <h2 class="panel-title">{t('举手管理', 'Raise Hand Management')}</h2> -->
+  <button
+    type="button"
+    class="capture-btn-large"
+    onclick={() => {
+      void onCapture?.();
+    }}
+    disabled={isBusy || activeHands.length === 0}
+    aria-label={t('捕捉举手人员列表', 'Capture Raise Hand List')}
+  >
+    {t('捕捉举手人员列表', 'Capture Raise Hand List')}
+  </button>
+</div>
+
 <!-- Section A: Current Hand Raises -->
 <details class="subpanel" bind:open={isCurrentOpen}>
   <summary class="generic-summary">
-    <div>
-      <h3>{t('当前举手', 'Current Hand Raises')}</h3>
-      <span>{activeHands.length} {t('人', 'people')}</span>
-    </div>
-    <button
-      type="button"
-      class="capture-button"
-      onclick={(e) => {
-        e.stopPropagation();
-        void onCapture?.();
-      }}
-      disabled={isBusy || activeHands.length === 0}
-    >
-      {t('捕捉举手人员列表', 'Capture Raise Hand List')}
-    </button>
+    <h3>{t('当前举手', 'Current Hand Raises')}</h3>
+    <span class="summary-badge">{activeHands.length} {t('人', 'people')}</span>
   </summary>
 
   {#if activeHands.length > 0}
@@ -207,13 +219,8 @@
 <!-- Section B: Raise/Lower History -->
 <details class="subpanel" bind:open={isHistoryOpen}>
   <summary class="generic-summary">
-    <div>
-      <h3>{t('举手历史', 'Raise/Lower History')}</h3>
-      <span
-        >{filteredHistory.length} / {raiseHandEntries.length}
-        {t('条记录', 'records')}</span
-      >
-    </div>
+    <h3>{t('举手历史', 'Raise/Lower History')}</h3>
+    <span class="summary-badge">{filteredHistory.length} / {raiseHandEntries.length} {t('条记录', 'records')}</span>
   </summary>
 
   <div class="filters">
@@ -274,12 +281,10 @@
 </details>
 
 <!-- Section C: Captured Snapshots -->
-<details class="subpanel" bind:open={isCapturesOpen}>
+<details class="subpanel subpanel-outlined" bind:open={isCapturesOpen}>
   <summary class="generic-summary">
-    <div>
-      <h3>{t('捕捉举手列表', 'Captured Raise Hand Lists')}</h3>
-      <span>{sortedCaptures.length} {t('次', 'captures')}</span>
-    </div>
+    <h3>{t('捕捉举手列表', 'Captured Raise Hand Lists')}</h3>
+    <span class="summary-badge">{sortedCaptures.length} {t('次', 'captures')}</span>
   </summary>
 
   {#if sortedCaptures.length > 0}
@@ -318,13 +323,61 @@
     background: var(--haven-bg);
   }
 
-  .panel-header {
+  .raise-hand-header {
     display: flex;
-    justify-content: space-between;
     align-items: center;
-    margin-bottom: 1rem;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 14px;
   }
-  
+
+  .panel-header {
+    text-align: left;
+  }
+
+  .panel-header p {
+    margin: 0;
+    font-size: 13px;
+    color: var(--haven-text-muted);
+    line-height: 1.5;
+  }
+
+  .panel-title {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--haven-text);
+  }
+
+  .capture-btn-large {
+    padding: 6px 12px;
+    border: none;
+    border-radius: var(--haven-radius);
+    background: var(--haven-primary);
+    color: var(--haven-bg);
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all var(--haven-transition);
+    white-space: nowrap;
+    flex-shrink: 0;
+
+    /* min-height: 30px;
+    padding: 7px 14px;
+    font-size: 14px;
+    font-weight: 500; */
+
+  }
+
+  .capture-btn-large:hover:not(:disabled) {
+    background: var(--haven-primary-hover);
+  }
+
+  .capture-btn-large:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
   .subpanel {
     margin-top: 0.75rem;
     border: none;
@@ -332,6 +385,13 @@
     border-radius: 0;
     background: transparent;
     overflow: visible;
+  }
+
+  .subpanel-outlined {
+    margin-top: 0.75rem;
+    border: 1px solid var(--haven-border);
+    border-radius: var(--haven-radius);
+    padding: 10px;
   }
 
   .subpanel summary {
@@ -345,13 +405,16 @@
 
   .generic-summary {
     display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
-    gap: 0.75rem;
+    align-items: center;
+    gap: 8px;
     flex-wrap: wrap;
     padding: 6px 0;
     background: transparent;
     transition: background var(--haven-transition);
+  }
+
+  .subpanel-outlined .generic-summary {
+    padding: 0;
   }
 
   .generic-summary h3 {
@@ -361,7 +424,7 @@
     color: var(--haven-text);
   }
 
-  .generic-summary span {
+  .summary-badge {
     font-size: 12px;
     color: var(--haven-primary);
     background: var(--haven-primary-tint);
@@ -374,6 +437,7 @@
     color: var(--haven-text-muted);
     font-size: 1.2rem;
     transition: transform var(--haven-transition);
+    margin-left: auto;
   }
 
   .subpanel[open] > summary::after {
@@ -490,28 +554,6 @@
   .clear-filters:hover {
     background: var(--haven-primary-wash);
     border-color: var(--haven-primary);
-  }
-
-  .capture-button {
-    padding: 4px 10px;
-    border: 1px solid var(--haven-primary);
-    border-radius: var(--haven-radius-sm);
-    background: var(--haven-primary);
-    color: var(--haven-bg);
-    font-size: 12px;
-    font-weight: 500;
-    cursor: pointer;
-    transition: all var(--haven-transition);
-  }
-
-  .capture-button:hover:not(:disabled) {
-    background: var(--haven-primary-hover);
-    border-color: var(--haven-primary-hover);
-  }
-
-  .capture-button:disabled {
-    opacity: 0.45;
-    cursor: not-allowed;
   }
 
   .capture-list {

@@ -32,15 +32,6 @@
 
 {#if session}
   <section class="panel-shell">
-    <div class="panel-header">
-      <p>
-        {t(
-          '查看当前举手、历史记录和捕捉列表。因 Zoom Apps SDK 限制，无法记录本软件打开前的举手情况。',
-          'Monitor active hands, history, and captured lists. Due to Zoom Apps SDK limits, hands raised before the app opened cannot be recorded.'
-        )}
-      </p>
-    </div>
-
     <RaiseHandPanel
       raiseHandEntries={session.raiseHandEntries ?? []}
       raiseHandCaptures={session.raiseHandCaptures ?? []}
@@ -70,16 +61,6 @@
     color: var(--haven-text);
   }
 
-  .panel-header {
-    text-align: left;
-  }
-
-  .panel-header p {
-    margin: 0;
-    font-size: 13px;
-    color: var(--haven-text-muted);
-    line-height: 1.5;
-  }
 
   .empty-state {
     margin-top: 1rem;

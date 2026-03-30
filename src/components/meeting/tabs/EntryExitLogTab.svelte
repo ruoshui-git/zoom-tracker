@@ -145,12 +145,12 @@
   <section class="log-section">
     <div class="section-heading-row">
       <div>
-        <h3>{t('进出记录', 'Entry/Exit Logs')}</h3>
+        <div class="heading-with-badge">
+          <h3>{t('进出记录', 'Entry/Exit Logs')}</h3>
+          <span class="section-badge">{session.movementEvents.length} {t('条记录', 'records')}</span>
+        </div>
         <p>{t('查看参与者进入、离开和等候室事件。', 'Review join, leave, and waiting room events.')}</p>
       </div>
-      <span class="record-count">
-        {session.movementEvents.length} {t('条记录', 'records')}
-      </span>
     </div>
 
     <div class="filter-card event-log-filter-card" class:expanded={showEventLogFilters}>
@@ -258,10 +258,12 @@
   <section class="log-section split-section">
     <div class="section-heading-row">
       <div>
-        <h3>{t('改名记录', 'Name Change Logs')}</h3>
+        <div class="heading-with-badge">
+          <h3>{t('改名记录', 'Name Change Logs')}</h3>
+          <span class="section-badge">{session.nameChangeEvents.length} {t('条记录', 'records')}</span>
+        </div>
         <p>{t('单独记录同一参与者在会议中的 Zoom 名称变化。', 'Track Zoom name changes separately from movement events.')}</p>
       </div>
-      <span class="record-count">{session.nameChangeEvents.length} {t('条记录', 'records')}</span>
     </div>
 
     <div class="filter-card rename-filter-card" class:expanded={showRenameLogFilters}>
@@ -366,6 +368,18 @@
     font-size: 15px;
     font-weight: 600;
     color: var(--haven-text);
+    margin-bottom: 2px;
+  }
+
+  .heading-with-badge {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 4px;
+  }
+
+  .heading-with-badge h3 {
+    margin: 0;
   }
 
   .section-heading-row p {
@@ -375,16 +389,14 @@
     color: var(--haven-text-muted);
   }
 
-  .record-count {
-    display: inline-flex;
-    align-items: center;
-    min-height: 24px;
-    padding: 2px 8px;
-    border-radius: var(--haven-radius-pill);
-    background: var(--haven-surface);
-    color: var(--haven-text-secondary);
+  .section-badge {
+    display: inline-block;
     font-size: 12px;
-    font-weight: 600;
+    color: var(--haven-primary);
+    background: var(--haven-primary-tint);
+    border-radius: var(--haven-radius-pill);
+    padding: 2px 8px;
+    margin-top: 2px;
   }
 
   .filter-card {

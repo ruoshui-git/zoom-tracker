@@ -147,6 +147,12 @@
       </div>
     </div>
 
+    <div class="capture-result-bar">
+      <span class="capture-count-text">
+        {t('已捕捉', 'Captured')} <strong>{sortedSnapshots.length}</strong> {t('次', 'times')}
+      </span>
+    </div>
+
     {#if sortedSnapshots.length > 0}
       <div class="snapshot-list">
         {#each sortedSnapshots as snapshot}
@@ -255,6 +261,25 @@
     margin: 0;
     font-size: 13px;
     color: var(--haven-text-muted);
+  }
+
+  .capture-result-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 6px 0 0;
+  }
+
+  .capture-count-text {
+    font-size: 14px;
+    color: var(--haven-text-muted);
+    font-weight: 500;
+  }
+
+  .capture-count-text strong {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--haven-primary);
   }
 
   .snapshot-list {
@@ -405,7 +430,6 @@
 
   .panel-action-btn:hover:not(:disabled) {
     background: var(--haven-primary-wash);
-    border-color: var(--haven-primary);
     color: var(--haven-primary);
   }
 
