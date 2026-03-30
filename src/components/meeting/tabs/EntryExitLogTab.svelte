@@ -12,6 +12,8 @@
   let eventLogSearch = $state('');
   let renameLogSearch = $state('');
   let expandedFilters = $state(true);
+  let showEventLogFilters = $state(true);
+  let showRenameLogFilters = $state(true);
 
   function t(zh: string, en: string) {
     return pickText($uiLanguage, zh, en);
@@ -151,37 +153,63 @@
       </span>
     </div>
 
-    <div class="filter-card">
-      <div class="filter-section-bar">
-        <span>{t('筛选与搜索', 'Filters & Search')}</span>
-        <button type="button" class="filter-section-btn" onclick={clearEventLogFilters}>
-          {t('清除筛选', 'Clear Filters')}
-        </button>
+    <div class="filter-card event-log-filter-card" class:expanded={showEventLogFilters}>
+      <div
+        class="filter-section-bar"
+        onclick={() => { showEventLogFilters = !showEventLogFilters; }}
+        role="button"
+        aria-expanded={showEventLogFilters}
+        tabindex="0"
+        onkeydown={(event: KeyboardEvent) => {
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            showEventLogFilters = !showEventLogFilters;
+          }
+        }}
+      >
+        <span class="filter-toggle-btn">
+          <span class="filter-toggle-icon">{showEventLogFilters ? '▼' : '▶'}</span>
+          <span>{t('筛选与搜索', 'Filters & Search')}</span>
+        </span>
+        <!-- svelte-ignore a11y_click_events_have_key_events -->
+        <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+        <div class="filter-section-actions" role="group" onclick={(event) => event.stopPropagation()}>
+          <button
+            type="button"
+            class="filter-section-btn"
+            onclick={clearEventLogFilters}
+            aria-label={t('清除筛选', 'Clear Filters')}
+            title={t('清除筛选', 'Clear Filters')}
+          >
+            ↺
+          </button>
+        </div>
       </div>
-      <div class="filter-panel-body">
-        <ChipFilter
-          chips={eventTypeChips}
-          selected={selectedEventTypes}
-          title={t('事件类型', 'Event Type')}
-          compact={true}
-          sortable={false}
-          showActiveToggle={false}
-          showReorderActions={false}
-          isExpanded={expandedFilters}
-          onSelectedChange={(value) => (selectedEventTypes = value)}
-          onReorder={() => {}}
-          onToggleExpand={() => (expandedFilters = !expandedFilters)}
-        />
-
-        <div class="search-row">
+      {#if showEventLogFilters}
+        <div class="filter-panel-body">
+          <div class="search-row event-log-search-row">
             <input
               type="text"
               class="search-input"
               placeholder={t('搜索姓名或拼音...', 'Search by name or pinyin...')}
               bind:value={eventLogSearch}
             />
+          </div>
+          <ChipFilter
+            chips={eventTypeChips}
+            selected={selectedEventTypes}
+            title={t('事件类型', 'Event Type')}
+            compact={true}
+            sortable={false}
+            showActiveToggle={false}
+            showReorderActions={false}
+            isExpanded={expandedFilters}
+            onSelectedChange={(value) => (selectedEventTypes = value)}
+            onReorder={() => {}}
+            onToggleExpand={() => (expandedFilters = !expandedFilters)}
+          />
         </div>
-      </div>
+      {/if}
     </div>
 
     {#if filteredEvents.length > 0}
@@ -236,20 +264,37 @@
       <span class="record-count">{session.nameChangeEvents.length} {t('条记录', 'records')}</span>
     </div>
 
-    <div class="filter-card rename-filter-card">
-      <div class="filter-section-bar">
-        <span>{t('筛选与搜索', 'Filters & Search')}</span>
+    <div class="filter-card rename-filter-card" class:expanded={showRenameLogFilters}>
+      <div
+        class="filter-section-bar"
+        onclick={() => { showRenameLogFilters = !showRenameLogFilters; }}
+        role="button"
+        aria-expanded={showRenameLogFilters}
+        tabindex="0"
+        onkeydown={(event: KeyboardEvent) => {
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            showRenameLogFilters = !showRenameLogFilters;
+          }
+        }}
+      >
+        <span class="filter-toggle-btn">
+          <span class="filter-toggle-icon">{showRenameLogFilters ? '▼' : '▶'}</span>
+          <span>{t('筛选与搜索', 'Filters & Search')}</span>
+        </span>
       </div>
-      <div class="filter-panel-body">
-        <div class="search-row single-search-row">
-            <input
-              type="text"
-              class="search-input"
-              placeholder={t('搜索旧名、新名或拼音...', 'Search old/new name or pinyin...')}
-              bind:value={renameLogSearch}
-            />
+      {#if showRenameLogFilters}
+        <div class="filter-panel-body">
+          <div class="search-row single-search-row event-log-search-row">
+              <input
+                type="text"
+                class="search-input"
+                placeholder={t('搜索旧名、新名或拼音...', 'Search old/new name or pinyin...')}
+                bind:value={renameLogSearch}
+              />
+          </div>
         </div>
-      </div>
+      {/if}
     </div>
 
     {#if filteredRenames.length > 0}
@@ -309,6 +354,7 @@
     justify-content: space-between;
     gap: 10px;
     flex-wrap: wrap;
+    text-align: left;
   }
 
   .section-heading-row h3,
@@ -362,23 +408,55 @@
     gap: 8px;
     min-height: 30px;
     padding: 5px 8px;
-    border-bottom: 1px solid var(--haven-border);
     background: var(--haven-surface);
+    cursor: pointer;
+    transition: background var(--haven-transition), border-color var(--haven-transition);
   }
 
-  .filter-section-bar span {
+  .filter-card.expanded .filter-section-bar {
+    border-bottom: 1px solid var(--haven-border);
+  }
+
+  .filter-section-bar:hover {
+    background: var(--haven-primary-tint);
+  }
+
+  .filter-toggle-btn {
+    display: flex;
+    align-items: center;
+    gap: 6px;
     font-size: 13px;
     font-weight: 600;
     color: var(--haven-text);
+    pointer-events: none;
+  }
+
+  .filter-toggle-icon {
+    width: 10px;
+    text-align: center;
+    font-size: 9px;
+    color: var(--haven-text-muted);
+  }
+
+  .filter-section-bar > span:not(.filter-toggle-btn) {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--haven-text);
+  }
+
+  .filter-section-actions {
+    display: flex;
+    gap: 2px;
   }
 
   .filter-section-btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    min-height: 24px;
-    padding: 0 8px;
-    border: 1px solid var(--haven-border);
+    min-width: 24px;
+    height: 24px;
+    padding: 0 6px;
+    border: 1.5px solid var(--haven-border);
     border-radius: var(--haven-radius-sm);
     background: var(--haven-bg);
     color: var(--haven-text-secondary);
@@ -393,9 +471,33 @@
     color: var(--haven-primary);
   }
 
+  .filter-section-btn:focus-visible,
+  .filter-section-bar:focus-visible {
+    outline: 2px solid var(--haven-primary);
+    outline-offset: 2px;
+  }
+
   .filter-panel-body {
     background: var(--haven-bg);
     padding: 0;
+  }
+
+  .event-log-filter-card :global(.chip-header) {
+    border-top: none;
+    border-left: none;
+    border-right: none;
+    border-bottom: 1px solid var(--haven-border);
+    border-radius: 0;
+    background: var(--haven-bg);
+    padding: 5px 8px;
+  }
+
+  .event-log-filter-card :global(.chip-header:hover) {
+    background: var(--haven-primary-tint);
+  }
+
+  .event-log-filter-card :global(.chip-list) {
+    padding: 6px 8px 8px;
   }
 
   .search-row {
@@ -406,6 +508,11 @@
     flex-wrap: wrap;
     padding: 6px 8px;
     border-top: 1px solid var(--haven-border);
+  }
+
+  .event-log-search-row {
+    border-top: none;
+    border-bottom: 1px solid var(--haven-border);
   }
 
   .single-search-row {
