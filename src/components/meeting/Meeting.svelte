@@ -39,6 +39,8 @@
   import Loading from './Loading.svelte';
   import MeetingTabsRouter from './MeetingTabsRouter.svelte';
   import RecordingControls from './RecordingControls.svelte';
+  import StopSessionDialog from './StopSessionDialog.svelte';
+  import SessionStoppedState from './SessionStoppedState.svelte';
   import Tooltip from '../common/Tooltip.svelte';
   import SyncButton from '../common/SyncButton.svelte';
   import {
@@ -48,6 +50,8 @@
     getCurrentMeetingUserUUID,
     mapMeetingParticipant,
     registerMeetingRuntime,
+    stopSessionAction,
+    startSessionAction,
   } from './meeting-runtime';
   import { runMeetingStartupSingleFlight } from './meeting-startup';
 
@@ -102,6 +106,11 @@
   let isRecording = $state(false);
   let recordingStartTime = $state<Date | null>(null);
   let recordedEventsCount = $state(0);
+
+  // Stop session dialog state
+  let showStopDialog = $state(false);
+  let isStoppingSession = $state(false);
+  let isStartingSession = $state(false);
 
   const activeSession = activeSessionQuery;
   const meetingProfiles = meetingProfilesQuery;
@@ -823,6 +832,107 @@
     }
     await handleModeChange('generic');
   }
+
+  async function handleStopSessionClick() {
+    showStopDialog = true;
+  }
+
+  async function handleStopSessionConfirmed() {
+    isStoppingSession = true;
+    try {
+      await stopSessionAction();
+      
+      // Auto-sync after stopping
+      try {
+        await sendSyncHello('meeting');
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        const sessionsToSync = await getPendingMeetingSessionsForSync();
+        if (sessionsToSync.length > 0) {
+          await sendSessionUpserts(sessionsToSync, 'meeting');
+        }
+        toast.success(
+          t(
+            '考勤记录已停止并已同步。',
+            'Attendance session stopped and synced to settings panel.'
+          )
+        );
+      } catch (syncError) {
+        console.error('[Meeting.svelte] Sync error after stop:', syncError);
+        toast.warning(
+          t(
+            '考勤记录已停止，但同步失败。稍后可手动同步。',
+            'Attendance session stopped but sync failed. You can manually sync later.'
+          )
+        );
+      }
+
+      showStopDialog = false;
+      currentSessionId = null;
+    } catch (error) {
+      console.error('[Meeting.svelte] Failed to stop session:', error);
+      toast.error(
+        t(
+          '停止考勤记录失败。',
+          'Failed to stop attendance session.'
+        )
+      );
+    } finally {
+      isStoppingSession = false;
+    }
+  }
+
+  async function handleStartSessionClick() {
+    isStartingSession = true;
+    try {
+      const newSession = await startSessionAction();
+      currentSessionId = Number(newSession.id);
+      hasStartedSession = true;
+      
+      // Register the runtime for the new session
+      registerMeetingRuntime({
+        getCurrentSessionId: () => currentSessionId,
+        getActiveSession: () => $activeSession,
+        getMeetingProfiles: () => $meetingProfiles ?? [],
+        getCurrentParticipants: getCurrentMeetingParticipants,
+        getCurrentUserUUID: getCurrentMeetingUserUUID,
+        hasRosterLoaded,
+        flushPendingEvents: async () => {
+          if (pendingEvents.length > 0) {
+            await appendSessionEvents({
+              sessionId: currentSessionId!,
+              events: pendingEvents,
+              latestRoster: $activeSession?.latestRoster ?? [],
+            });
+            pendingEvents = [];
+          }
+        },
+        onSessionEnded: () => {
+          /* handled in onMeeting(ended) */
+        },
+      });
+
+      toast.success(
+        t(
+          '新的会议记录已开始。',
+          'New recording started.'
+        )
+      );
+    } catch (error) {
+      console.error('[Meeting.svelte] Failed to start session:', error);
+      toast.error(
+        t(
+          '启动会议记录失败。',
+          'Failed to start recording.'
+        )
+      );
+    } finally {
+      isStartingSession = false;
+    }
+  }
+
+  async function handleStopDialogCancel() {
+    showStopDialog = false;
+  }
 </script>
 
 <div class="meeting-shell">
@@ -856,6 +966,17 @@
       </span>
     </div>
     <div class="mh-bar-right">
+      {#if $activeSession?.isActive}
+        <Tooltip content={t('停止考勤记录', 'Stop Attendance Session')}>
+          <button
+            class="mh-stop-btn"
+            onclick={handleStopSessionClick}
+            disabled={isStoppingSession}
+          >
+            ⏹
+          </button>
+        </Tooltip>
+      {/if}
       {#if $effectiveConnection}
         <SyncButton
           syncStatus={$syncStatus}
@@ -886,42 +1007,26 @@
 
   {#if $userRole === 'host' || $userRole === 'coHost'}
     {#if initDone}
-      <!-- Underline tab navigation (32px) -->
-      <nav
-        class="mh-tabs"
-        aria-label={t('会议标签导航', 'Meeting tab navigation')}
-      >
-        {#each meetingTabs as tab}
-          <a
-            href={tab.href}
-            class="mh-tab"
-            use:link
-            use:active={{ className: 'mh-tab-active' }}
-          >
-            {t(tab.zh, tab.en)}
-          </a>
-        {/each}
-      </nav>
+      <!-- Underline tab navigation (32px) — only show when session is active -->
+      {#if $activeSession?.isActive}
+        <nav
+          class="mh-tabs"
+          aria-label={t('会议标签导航', 'Meeting tab navigation')}
+        >
+          {#each meetingTabs as tab}
+            <a
+              href={tab.href}
+              class="mh-tab"
+              use:link
+              use:active={{ className: 'mh-tab-active' }}
+            >
+              {t(tab.zh, tab.en)}
+            </a>
+          {/each}
+        </nav>
 
-      <!-- Underline tab navigation (32px) -->
-      <nav
-        class="mh-tabs"
-        aria-label={t('会议标签导航', 'Meeting tab navigation')}
-      >
-        {#each meetingTabs as tab}
-          <a
-            href={tab.href}
-            class="mh-tab"
-            use:link
-            use:active={{ className: 'mh-tab-active' }}
-          >
-            {t(tab.zh, tab.en)}
-          </a>
-        {/each}
-      </nav>
-
-      <!-- Summary strip (22px) -->
-      {#if headerSummary.total > 0}
+        <!-- Summary strip (22px) -->
+        {#if headerSummary.total > 0}
         <div class="mh-summary-strip">
           <div class="left">
             <span class="mh-stat"
@@ -985,10 +1090,18 @@
           </div>
         </div>
       {/if}
+      {/if}
 
       <!-- Tab content area — takes remaining viewport -->
       <div class="meeting-content-area">
-        <MeetingTabsRouter />
+        {#if $activeSession?.isActive}
+          <MeetingTabsRouter />
+        {:else}
+          <SessionStoppedState
+            isLoading={isStartingSession}
+            onStartSession={handleStartSessionClick}
+          />
+        {/if}
       </div>
     {:else}
       <p class="mh-loading">
@@ -1027,6 +1140,15 @@
     </div>
   {/if}
 </div>
+
+<!-- Stop Session Dialog -->
+<StopSessionDialog
+  isOpen={showStopDialog}
+  isLoading={isStoppingSession}
+  session={$activeSession}
+  onConfirm={handleStopSessionConfirmed}
+  onCancel={handleStopDialogCancel}
+/>
 
 <!-- Recording Controls - only show in development or when explicitly enabled -->
 <!-- {#if import.meta.env.DEV || import.meta.env.VITE_ENABLE_RECORDING === 'true'}
@@ -1131,6 +1253,37 @@
     font-size: 10px;
     font-weight: 600;
     letter-spacing: -0.02em;
+  }
+
+  .mh-stop-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    border: none;
+    background: var(--haven-danger);
+    color: white;
+    font-size: 13px;
+    cursor: pointer;
+    border-radius: 5px;
+    padding: 0;
+    transition: all var(--haven-transition);
+  }
+
+  .mh-stop-btn:hover:not(:disabled) {
+    background: #a31818;
+  }
+
+  .mh-stop-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+    pointer-events: none;
+  }
+
+  .mh-stop-btn:focus-visible {
+    outline: 2px solid var(--haven-primary);
+    outline-offset: 2px;
   }
 
   /* === Tab navigation — 32px, underline style === */

@@ -8,6 +8,7 @@ import { toast } from '../../stores/toast';
 import { pickText, uiLanguage } from '../../lib/i18n';
 import type {
   MeetingProfile,
+  SessionEvent,
   SessionMode,
   SessionRecord,
   ZoomParticipantRecord,
@@ -18,12 +19,14 @@ import {
   captureRaiseHandList,
   clearSessionReconciliation,
   createProvisionalPersonAndMatch,
+  finalizeSession,
   markSessionParticipantAsGuest,
   matchSessionParticipant,
   replaceLatestRoster,
   setSessionMode,
   setSessionProfile,
   splitSessionParticipant,
+  startNewSession,
 } from '../../lib/repository';
 import { DateTime } from 'luxon';
 
@@ -484,4 +487,126 @@ export function getCurrentProfileForSession(
   }
 
   return profiles.find((profile) => profile.id === session.selectedProfileId);
+}
+
+/**
+ * Stop the current active session.
+ * Finalizes it locally and returns the finalized session for syncing.
+ */
+export async function stopSessionAction() {
+  const runtime = requireRuntime();
+  const sessionId = requireSessionId();
+  const session = runtime.getActiveSession();
+
+  if (!session) {
+    throw new Error(t('当前还没有正在进行的会议记录。', 'No active meeting session found.'));
+  }
+
+  if (!session.isActive) {
+    throw new Error(t('会议记录已停止。', 'Session is not active.'));
+  }
+
+  // Flush any pending events before finalizing
+  await runtime.flushPendingEvents();
+
+  // Finalize the session
+  const finalized = await finalizeSession(sessionId);
+
+  console.log('[meeting-runtime] Session stopped:', {
+    sessionId,
+    originSessionKey: finalized.originSessionKey,
+    endedAt: finalized.endedAt,
+    needsExport: finalized.needsExport,
+  });
+
+  return finalized;
+}
+
+/**
+ * Start a new session.
+ * This is used when the user manually starts recording after stopping.
+ */
+export async function startSessionAction() {
+  const runtime = requireRuntime();
+
+  // Get fresh meeting metadata
+  const [meetingContextResult, meetingUuidResult] = await Promise.allSettled([
+    zoomSdk.getMeetingContext(),
+    zoomSdk.getMeetingUUID(),
+  ]);
+
+  const meetingContext = (
+    meetingContextResult.status === 'fulfilled' ? meetingContextResult.value : {}
+  ) as {
+    meetingID?: string;
+    meetingId?: string;
+    meetingNumber?: string;
+    meetingTopic?: string;
+    meetingName?: string;
+    topic?: string;
+  };
+
+  const meetingUUID =
+    meetingUuidResult.status === 'fulfilled'
+      ? String(meetingUuidResult.value?.meetingUUID ?? '')
+      : '';
+
+  const metadata = {
+    meetingUUID: meetingUUID || undefined,
+    meetingId:
+      String(
+        meetingContext.meetingID ??
+          meetingContext.meetingId ??
+          meetingContext.meetingNumber ??
+          ''
+      ) || undefined,
+    meetingTopic:
+      String(
+        meetingContext.meetingTopic ??
+          meetingContext.meetingName ??
+          meetingContext.topic ??
+          ''
+      ) || undefined,
+  };
+
+  // Get current participants
+  const participants = await runtime.getCurrentParticipants();
+
+  // Start new session
+  const session = await startNewSession(metadata);
+
+  console.log('[meeting-runtime] New session started:', {
+    sessionId: session.id,
+    originSessionKey: session.originSessionKey,
+  });
+
+  // Auto-select roster mode if roster is loaded
+  if (runtime.hasRosterLoaded()) {
+    await setSessionMode(Number(session.id), 'roster');
+  }
+
+  // Seed initial participant events
+  const timestamp = new Date().toISOString();
+  const initialEvents = participants.map((participant) => ({
+    id: `initial-${participant.participantUUID}-${timestamp}-${Math.random().toString(36).slice(2, 8)}`,
+    timestamp,
+    type:
+      participant.location === 'meeting'
+        ? ('joinedBefore' as const)
+        : ('waitingRoomJoinedBefore' as const),
+    participant,
+  }));
+
+  if (initialEvents.length > 0) {
+    const { appendSessionEvents } = await import('../../lib/repository');
+    await appendSessionEvents({
+      sessionId: Number(session.id),
+      events: initialEvents,
+      latestRoster: participants,
+    });
+  } else {
+    await replaceLatestRoster(Number(session.id), participants);
+  }
+
+  return session;
 }
