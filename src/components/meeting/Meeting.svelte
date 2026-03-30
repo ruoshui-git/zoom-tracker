@@ -916,28 +916,30 @@
           </div>
           <div class="right">
             {#if $activeSession}
-              <div class="mode-segment-group" title={t('考勤模式', 'Attendance Mode')}>
-                <button
-                  type="button"
-                  class="mode-segment-btn"
-                  class:mode-segment-active={$activeSession.mode === 'generic'}
-                  onclick={() => handleModeChange('generic')}
-                  disabled={isBusy}
-                  aria-label={t('普通模式', 'Generic Mode')}
-                >
-                  {t('普通模式', 'Generic')}
-                </button>
-                <button
-                  type="button"
-                  class="mode-segment-btn"
-                  class:mode-segment-active={$activeSession.mode === 'roster'}
-                  onclick={() => handleModeChange('roster')}
-                  disabled={isBusy || ($rosterPeople?.length ?? 0) === 0}
-                  aria-label={t('花名册模式', 'Roster Mode')}
-                >
-                  {t('花名册模式', 'Roster')}
-                </button>
-              </div>
+              <Tooltip content={t('考勤模式', 'Attendance Mode')}>
+                <div class="mode-segment-group">
+                  <button
+                    type="button"
+                    class="mode-segment-btn"
+                    class:mode-segment-active={$activeSession.mode === 'generic'}
+                    onclick={() => handleModeChange('generic')}
+                    disabled={isBusy}
+                    aria-label={t('普通模式', 'Generic Mode')}
+                  >
+                    {t('普通模式', 'Generic')}
+                  </button>
+                  <button
+                    type="button"
+                    class="mode-segment-btn"
+                    class:mode-segment-active={$activeSession.mode === 'roster'}
+                    onclick={() => handleModeChange('roster')}
+                    disabled={isBusy || ($rosterPeople?.length ?? 0) === 0}
+                    aria-label={t('花名册模式', 'Roster Mode')}
+                  >
+                    {t('花名册模式', 'Roster')}
+                  </button>
+                </div>
+              </Tooltip>
             {/if}
           </div>
         </div>
