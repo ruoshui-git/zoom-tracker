@@ -39,6 +39,7 @@
     getPendingAliasMutationMessages,
     getPendingMeetingSessionsForSync,
     pruneCleanupEligibleSessions,
+    recomputeActiveSessionDerivedRows,
   } from './lib/repository';
   import Meeting from './components/meeting/Meeting.svelte';
   import Install from './components/Install.svelte';
@@ -552,7 +553,9 @@
   }
 
   async function handleSyncMessage(message: string) {
+    console.log('[App.svelte] handleSyncMessage() called, isSyncing=%s, messageLength=%d', isSyncing, message.length);
     if (isSyncing) {
+      console.warn('[App.svelte] handleSyncMessage() DROPPED: already syncing');
       return;
     }
 
@@ -560,9 +563,11 @@
       const syncMessage = parseSyncMessage(message);
 
       if (!syncMessage) {
+        console.warn('[App.svelte] handleSyncMessage() DROPPED: parseSyncMessage returned null');
         return;
       }
 
+      console.log('[App.svelte] handleSyncMessage() parsed: type=%s, isMainClient=%s', syncMessage.type, isMainClient);
       isSyncing = true;
       switch (syncMessage.type) {
         case 'SYNC_HELLO':
@@ -571,7 +576,17 @@
           break;
         case 'CONFIG_SNAPSHOT':
           if (!isMainClient) {
-            await applyConfigSnapshot(syncMessage.payload as any);
+            console.log('[App.svelte] Applying CONFIG_SNAPSHOT from Main');
+            const applied = await applyConfigSnapshot(syncMessage.payload as any);
+            console.log('[App.svelte] CONFIG_SNAPSHOT applied:', applied);
+            
+            // Refresh attendance table if config was updated and there's an active session
+            if (applied) {
+              console.log('[App.svelte] Recomputing attendance rows after config sync');
+              await recomputeActiveSessionDerivedRows();
+            }
+          } else {
+            console.log('[App.svelte] CONFIG_SNAPSHOT ignored: isMainClient=true');
           }
           break;
         case 'ALIAS_MUTATIONS_SUBMIT':
@@ -633,15 +648,19 @@
   }
 
   async function triggerSync() {
+    console.log('[App.svelte] triggerSync() called, isSyncing=%s, isMainClient=%s', isSyncing, isMainClient);
     if (isSyncing) {
+      console.log('[App.svelte] triggerSync() SKIPPED: already syncing');
       return;
     }
 
     if (lastSyncAt && Date.now() - lastSyncAt.getTime() < SYNC_DEBOUNCE_MS) {
+      console.log('[App.svelte] triggerSync() SKIPPED: debounce active');
       return;
     }
 
     if (!isZoom || !effectiveConnection) {
+      console.log('[App.svelte] triggerSync() SKIPPED: not connected (isZoom=%s, effectiveConnection=%s)', isZoom, effectiveConnection);
       syncStatus = {
         state: 'error',
         errorCode: 'not_connected',
@@ -652,10 +671,13 @@
     isSyncing = true;
     lastSyncAt = new Date();
     syncStatus = { state: 'sending' };
+    console.log('[App.svelte] triggerSync() STARTED: sending SYNC_HELLO');
 
     try {
       await sendSyncHello(isMainClient ? 'client' : 'meeting');
+      console.log('[App.svelte] triggerSync() sent SYNC_HELLO');
       await pushOwnedSyncData();
+      console.log('[App.svelte] triggerSync() pushed owned sync data');
 
       syncStatus = { state: 'sent' };
       toast.success(t('已同步', 'Synced'));

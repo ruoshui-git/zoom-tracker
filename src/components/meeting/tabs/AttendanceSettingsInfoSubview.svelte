@@ -1,6 +1,6 @@
 <script lang="ts">
   import { DateTime } from 'luxon';
-  import { activeSessionQuery, meetingProfilesQuery, rosterPeopleQuery, updateSessionSettings, recomputeActiveSessionDerivedRows } from '../../../lib/repository';
+  import { activeSessionQuery, meetingProfilesQuery, rosterPeopleQuery, updateSessionSettings, recomputeActiveSessionDerivedRows, getDefaultProfile } from '../../../lib/repository';
   import { pickText, uiLanguage } from '../../../lib/i18n';
   import { toast } from '../../../stores/toast';
   import { getSessionModeLabel } from '../../../lib/session-labels';
@@ -70,6 +70,11 @@
   
   let committedProfile = $derived.by(() => {
     return profiles.find((p) => p.id === committedSelectedProfileId);
+  });
+  
+  // Detect if committed profile was deleted (orphaned)
+  let committedProfileOrphaned = $derived.by(() => {
+    return committedSelectedProfileId && !committedProfile ? true : false;
   });
   
   let hasChanges = $derived.by(() => {
@@ -145,6 +150,25 @@
       isBusy = false;
     }
   }
+
+  async function handleRestoreDefaultProfile() {
+    if (!session?.id) {
+      return;
+    }
+    isBusy = true;
+    try {
+      const defaultProfile = await getDefaultProfile();
+      stagedSelectedProfileId = defaultProfile.id;
+      stagedLateThresholdMinutes = defaultProfile.lateAfterMinutes;
+      stagedReturnWindowMinutes = defaultProfile.returnWindowMinutes;
+      toast.info(t('已切换到默认配置', 'Switched to default profile'));
+    } catch (error) {
+      console.error(error);
+      toast.error(`${t('恢复默认配置失败：', 'Failed to restore default profile: ')}${error instanceof Error ? error.message : String(error)}`);
+    } finally {
+      isBusy = false;
+    }
+  }
 </script>
 
 {#if session}
@@ -167,7 +191,18 @@
     <div class="info-card">
       <div class="info-block">
         <span class="info-label">{t('会议配置', 'Meeting Profile')}</span>
-        <strong>{committedProfile?.name ?? '--'}</strong>
+        {#if committedProfileOrphaned}
+          <strong style="color: var(--haven-danger);">{t('已删除', 'Deleted')} {t('（使用已保存的设置）', '(using saved settings)')}</strong>
+          <button type="button" class="btn btn-sm btn-secondary" onclick={handleRestoreDefaultProfile} disabled={isBusy}>
+            {t('恢复默认配置', 'Restore Default')}
+          </button>
+        {:else}
+          <strong>{committedProfile?.name ?? '--'}</strong>
+        {/if}
+      </div>
+      <div class="info-block">
+        <span class="info-label">{t('包含分组', 'Included Groups')}</span>
+        <strong>{session?.selectedIncludedSubgroups?.length ?? 0 > 0 ? session.selectedIncludedSubgroups.join(', ') : t('全部', 'All')}</strong>
       </div>
       <div class="info-block">
         <span class="info-label">{t('迟到判定', 'Late Threshold')}</span>
@@ -381,5 +416,12 @@
     opacity: 0.45;
     cursor: not-allowed;
     pointer-events: none;
+  }
+
+  .btn-sm {
+    min-height: 24px;
+    padding: 4px 10px;
+    font-size: 12px;
+    margin-top: 4px;
   }
 </style>

@@ -810,13 +810,22 @@ export function deriveAttendanceRows(
   aliasMappings: AliasMapping[],
   profiles: MeetingProfile[]
 ): AttendanceRow[] {
-  const profile =
+  let profile =
     getProfileById(profiles, session.selectedProfileId) ??
     profiles.find((candidate) => candidate.isDefault) ??
     profiles[0];
 
   if (!profile) {
     return [];
+  }
+
+  // If the original profile is missing (deleted), use cached group rules to reconstruct it
+  if (!getProfileById(profiles, session.selectedProfileId) && session.selectedIncludedSubgroups?.length) {
+    profile = {
+      ...profile,
+      includedSubgroups: session.selectedIncludedSubgroups,
+      groupSortOrder: session.selectedGroupSortOrder,
+    };
   }
 
   const referenceTime =

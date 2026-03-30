@@ -366,6 +366,7 @@ async function setConfigVersion(value: number): Promise<void> {
 
 export async function bumpConfigVersion(): Promise<number> {
   const nextVersion = (await getConfigVersion()) + 1;
+  console.log('[repository] bumpConfigVersion: %d -> %d', nextVersion - 1, nextVersion);
   await setConfigVersion(nextVersion);
   return nextVersion;
 }
@@ -1630,6 +1631,19 @@ export async function ensureActiveSession(args: {
     args.meetingTopic,
     profiles
   );
+  
+  // Get the profile object to access includedSubgroups and groupSortOrder
+  let guessedProfileObj = profiles.find((p) => p.id === guessedProfile.profileId);
+  if (!guessedProfileObj) {
+    try {
+      guessedProfileObj = await getDefaultProfile();
+    } catch (error) {
+      console.error('[ensureActiveSession] Default profile missing, recovering...', error);
+      await ensureDefaultProfile();
+      guessedProfileObj = await getDefaultProfile();
+    }
+  }
+  
   const now = new Date().toISOString();
 
   const session: SessionRecord = {
@@ -1645,8 +1659,10 @@ export async function ensureActiveSession(args: {
     meetingId: args.meetingId,
     meetingTopic: args.meetingTopic,
     privilegeAcquiredAt: now,
-    guessedProfileId: guessedProfile.profileId,
-    selectedProfileId: guessedProfile.profileId,
+    guessedProfileId: guessedProfileObj.id,
+    selectedProfileId: guessedProfileObj.id,
+    selectedIncludedSubgroups: guessedProfileObj.includedSubgroups,
+    selectedGroupSortOrder: guessedProfileObj.groupSortOrder,
     movementEvents: [],
     sessionParticipants: [],
     rosterObservations: [],
@@ -1758,6 +1774,8 @@ export async function startNewSession(args: {
       privilegeAcquiredAt: now,
       guessedProfileId: guessedProfileObj.id,
       selectedProfileId: guessedProfileObj.id,
+      selectedIncludedSubgroups: guessedProfileObj.includedSubgroups,
+      selectedGroupSortOrder: guessedProfileObj.groupSortOrder,
       movementEvents: [],
       sessionParticipants: [],
       rosterObservations: [],
@@ -2175,6 +2193,8 @@ export async function setSessionProfile(sessionId: number, profileId?: string) {
     if (profile) {
       session.lateThresholdMinutes = profile.lateAfterMinutes;
       session.returnWindowMinutes = profile.returnWindowMinutes;
+      session.selectedIncludedSubgroups = profile.includedSubgroups;
+      session.selectedGroupSortOrder = profile.groupSortOrder;
     }
   }
 
@@ -2197,9 +2217,22 @@ export async function updateSessionSettings(
     throw new Error('Session not found');
   }
 
+  // If profile is changing, fetch it and update group rules
   if (updates.selectedProfileId !== undefined) {
+    const oldProfileId = session.selectedProfileId;
     session.selectedProfileId = updates.selectedProfileId || undefined;
+    
+    if (updates.selectedProfileId && updates.selectedProfileId !== oldProfileId) {
+      const profile = await db.meetingProfiles.get(updates.selectedProfileId);
+      if (profile) {
+        session.lateThresholdMinutes = profile.lateAfterMinutes;
+        session.returnWindowMinutes = profile.returnWindowMinutes;
+        session.selectedIncludedSubgroups = profile.includedSubgroups;
+        session.selectedGroupSortOrder = profile.groupSortOrder;
+      }
+    }
   }
+  
   if (updates.lateThresholdMinutes !== undefined) {
     session.lateThresholdMinutes = updates.lateThresholdMinutes;
   }
@@ -2730,6 +2763,8 @@ export async function importSessionBundles(files: File[]) {
           needsExport: false,
           raiseHandEntries: session.raiseHandEntries || [],
           raiseHandCaptures: session.raiseHandCaptures || [],
+          selectedIncludedSubgroups: session.selectedIncludedSubgroups || [],
+          selectedGroupSortOrder: session.selectedGroupSortOrder,
           lateThresholdMinutes: session.lateThresholdMinutes ?? DEFAULT_LATE_AFTER_MINUTES,
           returnWindowMinutes: session.returnWindowMinutes ?? DEFAULT_RETURN_WINDOW_MINUTES,
         };
@@ -2947,6 +2982,8 @@ export async function importAllAppData(json: string): Promise<{
       backup.sessions.map((session) => ({
         ...session,
         recordSource: session.recordSource ?? 'main_restore',
+        selectedIncludedSubgroups: session.selectedIncludedSubgroups ?? [],
+        selectedGroupSortOrder: session.selectedGroupSortOrder,
       }))
     );
     counts.sessions = backup.sessions.length;
@@ -2999,6 +3036,14 @@ export async function getConfigSnapshot() {
       db.meetingProfiles.toArray().then(sanitizeMeetingProfilesForFeatureGate),
     ]);
 
+  console.log(
+    '[getConfigSnapshot] Snapshot created: version=%d, roster=%d people, aliases=%d, profiles=%d',
+    configVersion,
+    rosterPeople.length,
+    aliasMappings.length,
+    meetingProfiles.length
+  );
+
   return {
     configVersion,
     rosterPeople: JSON.parse(JSON.stringify(rosterPeople)),
@@ -3014,8 +3059,52 @@ export async function applyConfigSnapshot(snapshot: {
   meetingProfiles: MeetingProfile[];
 }) {
   const currentVersion = await getConfigVersion();
-  if (snapshot.configVersion <= currentVersion) {
-    return false;
+  console.log(
+    '[applyConfigSnapshot] Comparing versions: incoming=%d, current=%d',
+    snapshot.configVersion,
+    currentVersion
+  );
+  
+  // IMPORTANT: Since Meeting and Main have isolated IndexedDB instances, their version numbers
+  // can diverge. Main Client is authoritative for config, so we accept the snapshot regardless
+  // of version comparison. If the version is lower, it indicates Main's local counter is lower,
+  // and we sync to that value (not a backwards-in-time update, just a synchronization point).
+  if (snapshot.configVersion < currentVersion) {
+    console.warn(
+      '[applyConfigSnapshot] Version mismatch: incoming=%d is lower than current=%d. ' +
+      'Accepting snapshot anyway (Main is authoritative). Version will be synchronized.',
+      snapshot.configVersion,
+      currentVersion
+    );
+  }
+
+  console.log(
+    '[applyConfigSnapshot] ACCEPTED: applying config with version=%d, roster=%d, aliases=%d, profiles=%d',
+    snapshot.configVersion,
+    snapshot.rosterPeople.length,
+    snapshot.aliasMappings.length,
+    snapshot.meetingProfiles.length
+  );
+
+  // Check for orphaned profile references before clearing
+  const existingProfiles = await db.meetingProfiles.toArray();
+  const existingProfileIds = new Set(existingProfiles.map(p => p.id));
+  const incomingProfileIds = new Set(snapshot.meetingProfiles.map(p => p.id));
+  const deletedProfileIds = Array.from(existingProfileIds).filter(id => !incomingProfileIds.has(id));
+  
+  if (deletedProfileIds.length > 0) {
+    // Filter in JavaScript since 'isActive' is not an indexed field in Dexie
+    const allSessions = await db.sessions.toArray();
+    const activeSessions = allSessions.filter(s => s.isActive);
+    const orphanedSessions = activeSessions.filter(s => deletedProfileIds.includes(s.selectedProfileId ?? ''));
+    if (orphanedSessions.length > 0) {
+      console.warn(
+        '[applyConfigSnapshot] %d profile(s) deleted: %s. %d active session(s) will be affected. Settings preserved, profile will show as deleted.',
+        deletedProfileIds.length,
+        deletedProfileIds.join(', '),
+        orphanedSessions.length
+      );
+    }
   }
 
   await db.transaction(
@@ -3040,9 +3129,11 @@ export async function applyConfigSnapshot(snapshot: {
         );
       }
       await setConfigVersion(snapshot.configVersion);
+      console.log('[applyConfigSnapshot] Transaction completed, version synchronized to %d', snapshot.configVersion);
     }
   );
 
+  console.log('[applyConfigSnapshot] Config snapshot applied successfully');
   return true;
 }
 

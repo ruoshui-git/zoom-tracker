@@ -229,6 +229,8 @@ export interface SessionRecord {
   privilegeAcquiredAt: string;
   guessedProfileId?: string;
   selectedProfileId?: string;
+  selectedIncludedSubgroups: string[];  // Captured from profile when selected
+  selectedGroupSortOrder?: string[];    // Captured from profile when selected
   movementEvents: MovementEvent[];
   sessionParticipants: SessionParticipant[];
   rosterObservations: RosterObservation[];
