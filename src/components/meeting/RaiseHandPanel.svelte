@@ -389,9 +389,11 @@
 
   .subpanel-outlined {
     margin-top: 0.75rem;
-    border: 1px solid var(--haven-border);
-    border-radius: var(--haven-radius);
-    padding: 10px;
+    border: none;
+    border-top: 1px solid var(--haven-border);
+    border-radius: 0;
+    padding: 0;
+    background: transparent;
   }
 
   .subpanel summary {
@@ -414,7 +416,7 @@
   }
 
   .subpanel-outlined .generic-summary {
-    padding: 0;
+    padding: 6px 0;
   }
 
   .generic-summary h3 {
@@ -459,6 +461,19 @@
     font-size: 14px;
     background: var(--haven-bg);
     color: var(--haven-text);
+  }
+
+  /* Adjust column widths: reduce Time, expand Name */
+  thead tr th:nth-child(1) {
+    width: 20%;
+  }
+
+  thead tr th:nth-child(2) {
+    width: 60%;
+  }
+
+  thead tr th:nth-child(3) {
+    width: 20%;
   }
 
   th,
@@ -565,16 +580,19 @@
 
   .capture-item {
     margin-left: 0;
-    border: none;
-    border-top: 1px solid var(--haven-border);
-    border-radius: 0;
-    background: transparent;
+    border: 1px solid var(--haven-border);
+    border-radius: var(--haven-radius);
+    margin-top: 8px;
+    padding: 8px;
+    background: var(--haven-bg);
   }
 
   .capture-item summary {
     cursor: pointer;
     list-style: none;
-    padding: 0.35rem 0;
+    padding: 0;
+    margin: -8px -8px 0;
+    padding: 8px;
   }
 
   .capture-item summary::-webkit-details-marker {

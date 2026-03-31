@@ -461,6 +461,7 @@
   .empty-state {
     padding: 1rem;
     color: var(--haven-text-muted);
+    font-size: 14px;
   }
 
   .empty-state {

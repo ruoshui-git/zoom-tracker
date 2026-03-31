@@ -183,6 +183,17 @@
     }
   }
 
+  function getActionBadgeClass(action: string) {
+    switch (action) {
+      case 'split':
+        return 'badge-info';
+      case 'guest':
+        return 'badge-neutral';
+      default:
+        return 'badge-neutral';
+    }
+  }
+
   function isCardExpanded(participantId: string) {
     return expandedCards.has(participantId);
   }
@@ -358,6 +369,7 @@
                 {/each}
                 <button
                   type="button"
+                  class="secondary"
                   disabled={isBusy || pendingParticipantId === item.sessionParticipantId}
                   onclick={() => toggleCard(item.sessionParticipantId)}
                 >
@@ -378,6 +390,7 @@
                 </button>
                 <button
                   type="button"
+                  class="secondary"
                   disabled={isBusy || pendingParticipantId === item.sessionParticipantId}
                   onclick={() => toggleCard(item.sessionParticipantId)}
                 >
@@ -503,26 +516,6 @@
                     {t('确认拆分', 'Confirm Split')} ({new Set(getSplitRows(item.sessionParticipantId).map((row) => row.personId)).size})
                   </button>
                 </div>
-
-                <div class="subsection">
-                  <button
-                    type="button"
-                    class="danger"
-                    disabled={isBusy || pendingParticipantId === item.sessionParticipantId}
-                    onclick={() =>
-                      withPendingParticipant(
-                        item.sessionParticipantId,
-                        () => onMarkGuest(item.sessionParticipantId),
-                        t(
-                          `已将 ${item.zoomName} 标记为来宾。`,
-                          `Marked ${item.zoomName} as guest.`
-                        )
-                      )
-                    }
-                  >
-                    {t('标记来宾', 'Mark Guest')}
-                  </button>
-                </div>
               </div>
             {/if}
           </article>
@@ -569,6 +562,7 @@
             <div class="quick-actions">
               <button
                 type="button"
+                class="secondary"
                 disabled={isBusy || pendingParticipantId === item.sessionParticipantId}
                 onclick={() =>
                   withPendingParticipant(
@@ -585,6 +579,7 @@
               </button>
               <button
                 type="button"
+                class="secondary"
                 disabled={isBusy || pendingParticipantId === item.sessionParticipantId}
                 onclick={() =>
                   withPendingParticipant(
@@ -634,12 +629,18 @@
           <article class="reconciliation-card" style="border-left: 3px solid var(--haven-surface)">
             <div class="card-meta">
               <strong>{decision.zoomName}</strong>
-              <small>{getDecisionActionLabel(decision)} {decision.canonicalName ? `· ${decision.canonicalName}` : ''}</small>
-              <span>{DateTime.fromISO(decision.createdAt).toFormat('yyyy-LL-dd HH:mm:ss')}</span>
+              <div class="action-row">
+                <span class="action-badge {getActionBadgeClass(decision.action)}">{getDecisionActionLabel(decision)}</span>
+                {#if decision.canonicalName}
+                  <small>· {decision.canonicalName}</small>
+                {/if}
+              </div>
+              <span class="timestamp">{DateTime.fromISO(decision.createdAt).toFormat('yyyy-LL-dd HH:mm:ss')}</span>
             </div>
             <div class="quick-actions">
               <button
                 type="button"
+                class="secondary"
                 disabled={isBusy || pendingParticipantId === decision.sessionParticipantId}
                 onclick={() =>
                   withPendingParticipant(
@@ -667,20 +668,32 @@
 <style>
   .subpanel {
     margin-top: 10px;
-    border: 1px solid var(--haven-border);
-    border-radius: var(--haven-radius);
-    background: var(--haven-bg);
+    border: none;
+    border-top: 1px solid var(--haven-border);
+    border-radius: 0;
+    background: transparent;
     color: var(--haven-text);
-    padding: 10px;
+    padding: 0;
   }
 
   .subpanel-header {
     display: flex;
-    justify-content: space-between;
+    justify-content: flex-start;
     align-items: center;
     gap: 8px;
     cursor: pointer;
-    margin-bottom: 8px;
+    margin-bottom: 0;
+    padding: 8px 0;
+    background: transparent;
+    transition: background var(--haven-transition);
+  }
+
+  .subpanel-header > span:last-child {
+    margin-left: auto;
+  }
+
+  .subpanel-header:hover {
+    background: var(--haven-primary-wash);
   }
 
   .subpanel-header h3 {
@@ -691,9 +704,9 @@
 
   .count {
     font-size: 12px;
-    font-weight: 600;
-    color: var(--haven-text-secondary);
-    background: var(--haven-surface);
+    font-weight: 500;
+    color: var(--haven-primary);
+    background: var(--haven-primary-tint);
     border-radius: 9999px;
     padding: 2px 8px;
   }
@@ -701,6 +714,7 @@
   .reconciliation-list {
     display: grid;
     gap: 8px;
+    padding: 10px;
   }
 
   .reconciliation-card {
@@ -734,6 +748,45 @@
     color: var(--haven-text-secondary);
     display: block;
     margin-top: 2px;
+  }
+
+  .card-meta span {
+    font-size: 13px;
+    color: var(--haven-text-muted);
+  }
+
+  .action-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .timestamp {
+    font-size: 12px;
+    color: var(--haven-text-muted);
+  }
+
+  /* Action Badges - Status Badge Style */
+  .action-badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 9999px;
+    font-size: 13px;
+    font-weight: 600;
+    border: 1px solid;
+    white-space: nowrap;
+  }
+
+  .action-badge.badge-info {
+    color: var(--haven-info);
+    background: var(--haven-info-bg);
+    border-color: var(--haven-info-border);
+  }
+
+  .action-badge.badge-neutral {
+    color: var(--haven-text-secondary);
+    background: var(--haven-surface);
+    border-color: var(--haven-border);
   }
 
   .quick-actions,
@@ -770,13 +823,23 @@
   }
 
   .split-row .remove {
+    width: 35px;
+    height: 32px;
+    padding: 0;
+    border-radius: 50%;
+    background: var(--haven-surface);
     border: 1.5px solid var(--haven-border);
-    background: var(--haven-bg);
-    color: var(--haven-text);
-    border-radius: 10px;
-    width: 28px;
-    height: 28px;
+    color: var(--haven-text-secondary);
+    font-size: 15px;
     cursor: pointer;
+    transition: background var(--haven-transition), border-color var(--haven-transition);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .split-row .remove:hover:not(:disabled) {
+    background: var(--haven-border);
   }
 
   button {
@@ -801,24 +864,58 @@
     cursor: not-allowed;
   }
 
+  /* Primary action buttons */
+  button:not(.secondary):not(.ghost):not(.danger):not(.remove) {
+    background: var(--haven-primary);
+    color: white;
+    border-color: var(--haven-primary);
+  }
+
+  button:not(.secondary):not(.ghost):not(.danger):not(.remove):hover:not(:disabled) {
+    background: var(--haven-primary-hover);
+    border-color: var(--haven-primary-hover);
+    color: white;
+  }
+
   button.secondary {
+    background: var(--haven-bg);
+    color: var(--haven-text-secondary);
+    border-color: var(--haven-border);
     font-weight: 600;
   }
 
-  button.ghost {
-    background: transparent;
-    border-color: var(--haven-border);
+  button.secondary:hover:not(:disabled) {
+    background: var(--haven-surface);
+    border-color: #c8cad4;
+    color: var(--haven-text-secondary);
   }
 
-  button.danger {
-    border-color: var(--haven-danger);
-    color: var(--haven-danger);
+  button.ghost {
+    background: var(--haven-bg);
+    color: var(--haven-text-secondary);
+    border-color: var(--haven-border);
+    font-weight: 600;
   }
+
+  button.ghost:hover:not(:disabled) {
+    background: var(--haven-surface);
+    border-color: #c8cad4;
+    color: var(--haven-text-secondary);
+  }
+
 
   .status-message {
     color: var(--haven-primary);
     margin-top: 8px;
     font-size: 13px;
     line-height: 1.5;
+  }
+
+  /* Empty state paragraphs */
+  .subpanel > p {
+    font-size: 14px;
+    color: var(--haven-text-muted);
+    margin: 8px 0;
+    padding: 10px;
   }
 </style>

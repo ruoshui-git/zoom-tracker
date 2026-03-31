@@ -217,8 +217,7 @@
     <div class="form-card">
       <div class="form-header">
         <div>
-          <h3>{t('设置与信息', 'Settings & Info')}</h3>
-          <p>{t('使用花名册模式时会对照花名册；使用通用模式时只跟踪会议中看到的人员。', 'Tracking with roster compares against your roster; tracking without roster only follows the people seen in the meeting.')}</p>
+          <h3>{t('自动考勤设置', 'Auto Attendance Settings')}</h3>
         </div>
       </div>
 
@@ -316,8 +315,7 @@
     text-align: left;
   }
 
-  .form-header h3,
-  .form-header p {
+  .form-header h3 {
     margin: 0;
   }
 
@@ -327,7 +325,6 @@
     color: var(--haven-text);
   }
 
-  .form-header p,
   .help-text {
     font-size: 13px;
     line-height: 1.5;
@@ -357,12 +354,12 @@
 
   select,
   input {
-    padding: 10px 14px;
+    padding: 8px 12px;
     border: 1.5px solid var(--haven-border);
     border-radius: var(--haven-radius);
     background: var(--haven-bg);
     color: var(--haven-text);
-    font-size: 16px;
+    font-size: 13px;
   }
 
   select:focus,

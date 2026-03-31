@@ -94,7 +94,7 @@
     group: '12ch',
     firstJoin: '10ch',
     lastSeen: '12ch',
-    minutes: '8ch',
+    minutes: '10ch',
   });
   let resizingColumn = $state<string | null>(null);
   let resizeStartX = 0;
@@ -155,6 +155,12 @@
       }
       return true;
     });
+  });
+
+  let unmatchedCount = $derived.by(() => {
+    return (session?.derivedRows ?? []).filter((row) => {
+      return ['unmatched', 'guest'].includes(row.matchStatus);
+    }).length;
   });
 
   let hasUnexpectedRosterParticipants = $derived.by(() => {
@@ -397,7 +403,7 @@
 
     <div class="result-bar" aria-live="polite">
       <span class="result-count">
-        {t('当前显示', 'Showing')} <strong>{filteredRows.length}</strong> / {matchedRows.length} {t('人', 'participants')}
+        {t('当前显示', 'Showing')} <strong>{filteredRows.length}</strong> / {matchedRows.length} {t('人', 'participants')}{unmatchedCount > 0 ? ` (${unmatchedCount} ${t('未匹配', 'unmatched')})` : ''}
       </span>
       <Tooltip content={t('刷新', 'Refresh')}>
         <button
