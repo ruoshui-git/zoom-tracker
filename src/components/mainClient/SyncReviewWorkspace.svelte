@@ -1,5 +1,7 @@
 <script lang="ts">
   import type { AliasMutationReviewItem, RosterPerson } from '../../lib/models';
+  import { DateTime } from 'luxon';
+  import { getRejectionMessage } from '../../lib/rejection-code-messages';
   import {
     aliasMutationReviewItemsQuery,
     approveAliasMutationReview,
@@ -47,6 +49,19 @@
       ($rosterPeople ?? []).find((person) => person.personId === personId)
         ?.canonicalName ?? String(personId)
     );
+  }
+
+  function formatTimestamp(isoString: string): string {
+    try {
+      const dt = DateTime.fromISO(isoString);
+      return dt.toFormat('yyyy-MM-dd HH:mm:ss');
+    } catch {
+      return isoString;
+    }
+  }
+
+  function getRejectionMessageTranslated(rejectionCode: string): string {
+    return getRejectionMessage(rejectionCode, $uiLanguage);
   }
 
   async function approveSelected() {
@@ -136,11 +151,12 @@
     {
       key: 'rejectionCode',
       title: t('原因', 'Reason'),
-      render: (item: AliasMutationReviewItem) => item.rejectionMessage,
+      render: (item: AliasMutationReviewItem) => getRejectionMessageTranslated(item.rejectionCode),
     },
     {
       key: 'submittedAt',
       title: t('提交时间', 'Submitted At'),
+      render: (item: AliasMutationReviewItem) => formatTimestamp(item.submittedAt),
     },
   ]}
 />
@@ -153,7 +169,7 @@
   {#if selectedItem}
     <div class="review-form">
       <p class="review-note">
-        {t('拒绝原因：', 'Rejection: ')}{selectedItem.rejectionMessage}
+        {t('拒绝原因：', 'Rejection: ')}{getRejectionMessageTranslated(selectedItem.rejectionCode)}
       </p>
 
       <label>
@@ -243,6 +259,7 @@
     border-radius: var(--haven-radius);
     font-weight: 600;
     transition: all var(--haven-transition);
+    cursor: pointer;
   }
 
   .primary-button {
@@ -251,9 +268,25 @@
     color: var(--haven-bg);
   }
 
+  .primary-button:hover:not(:disabled) {
+    background: #14692f;
+    border-color: #14692f;
+  }
+
   .danger-button {
     border: 1px solid var(--haven-danger);
     background: var(--haven-bg);
     color: var(--haven-danger);
+  }
+
+  .danger-button:hover:not(:disabled) {
+    background: var(--haven-danger-bg);
+    color: #8b1515;
+  }
+
+  .primary-button:disabled,
+  .danger-button:disabled {
+    cursor: not-allowed;
+    opacity: 0.45;
   }
 </style>

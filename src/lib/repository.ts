@@ -3805,7 +3805,6 @@ export async function applyAliasMutationSubmission(
     status: 'committed' | 'rejected';
     configVersionAfterCommit?: number;
     rejectionCode?: string;
-    rejectionMessage?: string;
   }> = [];
 
   for (const mutation of mutations) {
@@ -3840,7 +3839,6 @@ export async function applyAliasMutationSubmission(
         submittedAt: mutation.createdAt,
         status: 'pending_review',
         rejectionCode: validation.rejectionCode,
-        rejectionMessage: validation.rejectionMessage,
       };
       await db.aliasMutationReviewItems.put(reviewItem);
       await db.processedAliasMutations.put({
@@ -3851,7 +3849,6 @@ export async function applyAliasMutationSubmission(
         mutationId: mutation.mutationId,
         status: 'rejected',
         rejectionCode: validation.rejectionCode,
-        rejectionMessage: validation.rejectionMessage,
       });
       continue;
     }
@@ -3899,7 +3896,6 @@ export async function applyAliasMutationResults(
     mutationId: string;
     status: 'committed' | 'rejected';
     rejectionCode?: string;
-    rejectionMessage?: string;
   }>
 ) {
   await Promise.all(
@@ -3907,7 +3903,6 @@ export async function applyAliasMutationResults(
       db.aliasMutationOutbox.update(result.mutationId, {
         status: result.status,
         rejectionCode: result.rejectionCode,
-        rejectionMessage: result.rejectionMessage,
         resolvedAt: new Date().toISOString(),
       })
     )

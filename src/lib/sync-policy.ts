@@ -8,7 +8,6 @@ import type {
   SessionUpsertMessage,
 } from './models';
 import { normalizeName } from './name-utils';
-import { translate as t } from './i18n';
 
 export function shouldApplySessionUpsert(args: {
   policy?: SessionPolicy;
@@ -55,7 +54,7 @@ export function validateAliasMutation(args: {
   aliasMappings: AliasMapping[];
 }):
   | { ok: true }
-  | { ok: false; rejectionCode: string; rejectionMessage: string } {
+  | { ok: false; rejectionCode: string } {
   const op = args.mutation.op ?? 'upsert';
   const normalizedZoomName = normalizeName(args.mutation.zoomName);
 
@@ -67,7 +66,6 @@ export function validateAliasMutation(args: {
       return {
         ok: false,
         rejectionCode: 'person_missing',
-        rejectionMessage: '目标花名册人员不存在。',
       };
     }
 
@@ -78,10 +76,6 @@ export function validateAliasMutation(args: {
       return {
         ok: false,
         rejectionCode: 'canonical_name_conflict',
-        rejectionMessage: t(
-          'Zoom 名称与花名册姓名冲突。',
-          'Zoom name conflicts with canonical roster name.'
-        ),
       };
     }
 
@@ -92,7 +86,6 @@ export function validateAliasMutation(args: {
       return {
         ok: false,
         rejectionCode: 'alias_name_conflict',
-        rejectionMessage: 'Zoom 名称已关联到其他人员。',
       };
     }
 
@@ -116,10 +109,6 @@ export function validateAliasMutation(args: {
       return {
         ok: false,
         rejectionCode: 'alias_person_mismatch',
-        rejectionMessage: t(
-          '要删除的别名与目标人员不匹配。',
-          'Alias to delete does not match the target person.'
-        ),
       };
     }
 
@@ -129,9 +118,5 @@ export function validateAliasMutation(args: {
   return {
     ok: false,
     rejectionCode: 'invalid_op',
-    rejectionMessage: t(
-      '不支持的别名操作类型。',
-      'Unsupported alias operation type.'
-    ),
   };
 }

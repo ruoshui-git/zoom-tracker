@@ -352,7 +352,6 @@ export interface AliasMutationReviewItem {
   submittedAt: string;
   status: AliasMutationReviewStatus;
   rejectionCode: string;
-  rejectionMessage: string;
   reviewedAt?: string;
 }
 
