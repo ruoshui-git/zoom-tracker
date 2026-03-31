@@ -1,6 +1,9 @@
 <script lang="ts">
   import { DateTime } from 'luxon';
   import ConfirmDialog from '../common/ConfirmDialog.svelte';
+  import DataTerm from '../common/DataTerm.svelte';
+  import ImportPreviewSummary from '../common/ImportPreviewSummary.svelte';
+  import ImportWorkflowPanel from '../common/ImportWorkflowPanel.svelte';
   import SlideOverPanel from '../common/SlideOverPanel.svelte';
   import FormActions from '../common/FormActions.svelte';
   import DataTable from '../common/DataTable.svelte';
@@ -33,7 +36,7 @@
 
   let rawText = $state('');
   let filename = $state('');
-  let preview = $state<
+  let aliasImportPreview = $state<
     | (ConfigImportPreviewResult & {
         kind: 'aliases';
         changes: AliasImportPreviewChange[];
@@ -44,6 +47,7 @@
   let isBusy = $state(false);
   let errorMessage = $state('');
   let statusMessage = $state('');
+  let previewScrollToken = $state(0);
 
   let zoomNameFilter = $state('');
   let personIdFilter = $state('');
@@ -81,7 +85,7 @@
   }
 
   function invalidatePreview() {
-    preview = null;
+    aliasImportPreview = null;
     errorMessage = '';
     statusMessage = '';
   }
@@ -310,7 +314,7 @@
     try {
       filename = file.name;
       rawText = await readTextFile(file);
-      preview = null;
+      aliasImportPreview = null;
       toast.info(t(
         '文件已载入，请先预览再确认导入。',
         'File loaded. Preview the changes before confirming the import.'
@@ -327,7 +331,7 @@
 
   async function runPreview() {
     if (!rawText.trim()) {
-      preview = null;
+      aliasImportPreview = null;
       toast.error(t(
         '请先粘贴 zoom-name-matching.csv 内容或选择一个文件。',
         'Paste zoom-name-matching.csv content or choose a file first.'
@@ -346,14 +350,15 @@
       if (result.kind !== 'aliases') {
         throw new Error('Unexpected preview result type.');
       }
-      preview = result as typeof preview;
+      aliasImportPreview = result as typeof aliasImportPreview;
+      previewScrollToken += 1;
       toast.success(t(
         '预览已生成。请核对变更，再确认导入。',
         'Preview generated. Review the changes, then confirm the import.'
       ));
     } catch (error) {
       console.error(error);
-      preview = null;
+      aliasImportPreview = null;
       toast.error(`${t('预览失败：', 'Preview failed: ')}${
         error instanceof Error ? error.message : String(error)
       }`);
@@ -363,7 +368,7 @@
   }
 
   async function commitImport() {
-    if (!preview?.commitPlan) {
+    if (!aliasImportPreview?.commitPlan) {
       toast.error(t(
         '当前没有可确认提交的变更，请先运行预览。',
         'There are no reviewed changes to commit yet. Run preview first.'
@@ -378,11 +383,11 @@
       const result = await commitConfigImportText({
         kind: 'aliases',
         rawText,
-        commitPlan: preview.commitPlan,
+        commitPlan: aliasImportPreview.commitPlan,
       });
       toast.success(t('名称匹配导入成功。', 'Name matching imported successfully.'));
       isAliasImportOpen = false;
-      preview = null;
+      aliasImportPreview = null;
       rawText = '';
       filename = '';
     } catch (error) {
@@ -838,147 +843,78 @@
   </div>
 </SlideOverPanel>
 
-<SlideOverPanel
+<ImportWorkflowPanel
+  bind:filename
+  bind:rawText
   isOpen={isAliasImportOpen}
   title={t('zoom-name-matching.csv 导入', 'zoom-name-matching.csv Import')}
-  onClose={() => { isAliasImportOpen = false; }}
+  introText={t(
+    '支持文件上传和原始文本粘贴，但都必须先预览，再确认导入。',
+    'Supports file upload and raw-text paste, but both must go through preview before confirm.'
+  )}
+  fileLabel="选择 zoom-name-matching.csv"
+  fileLabelEn="Choose zoom-name-matching.csv"
+  fileAccept=".csv,text/csv"
+  filenamePlaceholder="可选，用于记录导入来源"
+  filenamePlaceholderEn="Optional, used to record import source"
+  rawTextLabel="CSV 原始文本"
+  rawTextLabelEn="Raw CSV Text"
+  rawTextPlaceholder="把 zoom-name-matching.csv 内容粘贴到这里，或从上方选择文件。"
+  rawTextPlaceholderEn="Paste zoom-name-matching.csv contents here, or choose a file above."
+  {isBusy}
+  {errorMessage}
+  {statusMessage}
+  {previewScrollToken}
+  previewDisabled={!rawText.trim()}
+  clearDisabled={!rawText && !filename && !aliasImportPreview}
+  showCommitButton={!!aliasImportPreview}
+  commitDisabled={!aliasImportPreview?.commitPlan}
+  onFileChange={handleFileChange}
+  onPreview={runPreview}
+  onClear={clearInput}
+  onCommit={commitImport}
+  onFilenameInput={invalidatePreview}
+  onRawTextInput={invalidatePreview}
+  onClose={() => {
+    clearInput();
+    isAliasImportOpen = false;
+  }}
 >
-  <div class="import-form">
-    <div class="form-header">
-      <h3>{t('导入说明', 'Import Instructions')}</h3>
-      <p class="form-note">
-        {t(
-          '支持文件上传和原始文本粘贴，但都必须先预览，再确认导入。',
-          'Supports file upload and raw-text paste, but both must go through preview before confirm.'
-        )}
-      </p>
-    </div>
-
+  {#snippet rules()}
     <ul class="rule-list">
       <li>
-        {t(
-          '支持表头：id、canonicalName/姓名、nickname/用户名、delete/删除、lastUsed/最后使用时间。',
-          'Supported headers: id, canonicalName/姓名, nickname/用户名, delete/删除, lastUsed/最后使用时间.'
-        )}
+        {t('支持表头：', 'Supported headers: ')}
+        <DataTerm>id</DataTerm>
+        <DataTerm>canonicalName/姓名</DataTerm>
+        <DataTerm>nickname/用户名</DataTerm>
+        <DataTerm>delete/删除</DataTerm>
+        <DataTerm>lastUsed/最后使用时间</DataTerm>
       </li>
       <li>
-        {t(
-          '新增或更新时，必须提供 nickname/用户名 和 id 或 canonicalName/姓名。',
-          'Adds and updates require nickname/用户名 plus either id or canonicalName/姓名.'
-        )}
+        {t('新增或更新时，必须提供 ', 'Adds and updates require ')}
+        <DataTerm>nickname/用户名</DataTerm>
+        {t('，并且带 ', ', plus either ')}
+        <DataTerm>id</DataTerm>
+        {t(' 或 ', ' or ')}
+        <DataTerm>canonicalName/姓名</DataTerm>
+        。
       </li>
       <li>
-        {t(
-          '删除行只需要 nickname/用户名。预览会显示新增、更新、删除和拒绝。',
-          'Delete rows only need nickname/用户名. The preview shows adds, updates, deletes, and rejects.'
-        )}
+        {t('删除行只需要 ', 'Delete rows only need ')}
+        <DataTerm>nickname/用户名</DataTerm>
+        {t('。预览会显示新增、更新、删除和拒绝。', '. The preview shows adds, updates, deletes, and rejects.')}
       </li>
     </ul>
+  {/snippet}
 
-    <div class="control-grid">
-      <label>
-        {t('选择 zoom-name-matching.csv', 'Choose zoom-name-matching.csv')}
-        <input
-          type="file"
-          accept=".csv,text/csv"
-          onchange={(event) =>
-            handleFileChange((event.currentTarget as HTMLInputElement).files)}
-        />
-      </label>
+  {#snippet summary()}
+    {#if aliasImportPreview}
+      <ImportPreviewSummary summary={aliasImportPreview.summary} warnings={aliasImportPreview.warnings} />
+    {/if}
+  {/snippet}
 
-      <label>
-        {t('文件名', 'Filename')}
-        <input
-          bind:value={filename}
-          type="text"
-          placeholder={t(
-            '可选，用于记录导入来源',
-            'Optional, used to record import source'
-          )}
-          oninput={invalidatePreview}
-        />
-      </label>
-    </div>
-
-    <label class="text-block">
-      {t('CSV 原始文本', 'Raw CSV Text')}
-      <textarea
-        bind:value={rawText}
-        rows="10"
-        placeholder={t(
-          '把 zoom-name-matching.csv 内容粘贴到这里，或从上方选择文件。',
-          'Paste zoom-name-matching.csv contents here, or choose a file above.'
-        )}
-        oninput={invalidatePreview}
-      ></textarea>
-    </label>
-
-    <div class="button-row">
-      <button
-        type="button"
-        class="primary-button"
-        onclick={runPreview}
-        disabled={isBusy || !rawText.trim()}
-      >
-        {t('预览变更', 'Preview Changes')}
-      </button>
-      <button
-        type="button"
-        class="secondary-button"
-        onclick={clearInput}
-        disabled={isBusy || (!rawText && !filename && !preview)}
-      >
-        {t('清空输入', 'Clear Input')}
-      </button>
-      {#if preview}
-        <button
-          type="button"
-          class="confirm-button"
-          onclick={commitImport}
-          disabled={isBusy || !preview.commitPlan}
-        >
-          {t('确认导入', 'Confirm Import')}
-        </button>
-      {/if}
-    </div>
-
-    {#if preview}
-      <div class="summary-grid compact">
-        <article class="summary-card">
-          <strong>{t('总行数', 'Total Rows')}</strong><span
-            >{preview.summary.totalRows}</span
-          >
-        </article>
-        <article class="summary-card good">
-          <strong>{t('新增', 'Adds')}</strong><span
-            >{preview.summary.addCount}</span
-          >
-        </article>
-        <article class="summary-card good">
-          <strong>{t('更新', 'Updates')}</strong><span
-            >{preview.summary.updateCount}</span
-          >
-        </article>
-        <article class="summary-card warn">
-          <strong>{t('删除', 'Deletes')}</strong><span
-            >{preview.summary.deleteCount}</span
-          >
-        </article>
-        <article class="summary-card alert">
-          <strong>{t('拒绝', 'Rejected')}</strong><span
-            >{preview.summary.rejectCount}</span
-          >
-        </article>
-      </div>
-
-      {#if preview.warnings.length > 0}
-        <ul class="warning-list">
-          {#each preview.warnings as warning}
-            <li>{warning}</li>
-          {/each}
-        </ul>
-      {/if}
-
+  {#snippet preview()}
+    {#if aliasImportPreview}
       <div class="table-wrap preview-table-wrap">
         <table>
           <thead>
@@ -992,40 +928,22 @@
             </tr>
           </thead>
           <tbody>
-            {#each preview.changes as change}
+            {#each aliasImportPreview.changes as change}
               <tr class={`preview-row ${getActionClass(change.action)}`}>
                 <td>{change.rowIndex}</td>
-                <td
-                  ><span class={`action-pill ${getActionClass(change.action)}`}
-                    >{getActionLabel(change.action)}</span
-                  ></td
-                >
+                <td><span class={`action-pill ${getActionClass(change.action)}`}>{getActionLabel(change.action)}</span></td>
                 <td>{change.zoomName ?? '—'}</td>
-                <td
-                  ><div class="record-text">
-                    {formatPreviewRecord(change.before ?? null)}
-                  </div></td
-                >
-                <td
-                  ><div class="record-text">
-                    {formatPreviewRecord(change.after ?? null)}
-                  </div></td
-                >
-                <td
-                  ><div class="record-text">
-                    {change.notes.length > 0
-                      ? change.notes.join('\n')
-                      : t('无', 'None')}
-                  </div></td
-                >
+                <td><div class="record-text">{formatPreviewRecord(change.before ?? null)}</div></td>
+                <td><div class="record-text data-record-text">{formatPreviewRecord(change.after ?? null)}</div></td>
+                <td><div class="record-text">{change.notes.length > 0 ? change.notes.join('\n') : t('无', 'None')}</div></td>
               </tr>
             {/each}
           </tbody>
         </table>
       </div>
     {/if}
-  </div>
-</SlideOverPanel>
+  {/snippet}
+</ImportWorkflowPanel>
 
 <ConfirmDialog
   isOpen={isSingleDeleteDialogOpen}
@@ -1164,10 +1082,8 @@
     color: var(--haven-warning);
   }
 
-  textarea,
   input,
-  select,
-  button {
+  select {
     color: var(--haven-text);
     background: var(--haven-bg);
     border: 1.5px solid var(--haven-border);
@@ -1175,35 +1091,16 @@
     font-size: var(--haven-font-body-sm);
   }
 
-  textarea {
-    resize: vertical;
-  }
-
-  textarea,
   input,
   select {
     padding: 10px 14px;
   }
 
-  textarea:focus,
   input:focus,
   select:focus {
     outline: none;
     border-color: var(--haven-primary);
     box-shadow: 0 0 0 3px rgba(30, 58, 95, 0.12);
-  }
-
-  button {
-    padding: 10px 20px;
-    font-weight: 600;
-    cursor: pointer;
-    transition: all var(--haven-transition);
-  }
-
-  button:disabled {
-    opacity: 0.45;
-    cursor: not-allowed;
-    pointer-events: none;
   }
 
   .button-row,
@@ -1264,9 +1161,12 @@
     box-shadow: var(--haven-shadow-sm);
   }
 
-  .preview-table-wrap,
   .data-table-wrap {
     max-height: 30rem;
+  }
+
+  .preview-table-wrap {
+    max-height: min(68vh, 64rem);
   }
 
   table {
@@ -1327,7 +1227,7 @@
   }
 
   .preview-row.action-reject {
-    background: var(--haven-surface);
+    background: var(--haven-danger-bg);
   }
 
   .action-pill {
@@ -1354,13 +1254,22 @@
   }
 
   .action-pill.action-reject {
-    background: var(--haven-surface);
-    color: var(--haven-text-muted);
+    background: var(--haven-danger-bg);
+    color: var(--haven-danger);
   }
 
   .record-text {
     white-space: pre-line;
     color: var(--haven-text-secondary);
+  }
+
+  .data-record-text {
+    font-family: 'SF Mono', 'Consolas', 'Monaco', monospace;
+    background: color-mix(in srgb, var(--haven-bg) 84%, var(--haven-surface) 16%);
+    border: 1px solid var(--haven-border);
+    border-radius: var(--haven-radius);
+    padding: 0.6rem 0.7rem;
+    color: var(--haven-text);
   }
 
   .action-cell {
@@ -1527,7 +1436,4 @@
     color: var(--haven-text-secondary);
   }
 
-  .import-form .preview-table-wrap {
-    max-height: 32rem;
-  }
 </style>

@@ -3,11 +3,14 @@
   import { db } from '../../database/db';
   import { pickText, uiLanguage } from '../../lib/i18n';
   import {
+    commitSessionImport,
     deleteSessionById,
     deleteSessionsByIds,
     exportAllSessionsJson,
     exportSelectedSessionsJson,
-    importSessionBundles,
+    type SessionImportPreviewRecord,
+    type SessionImportPreviewResult,
+    previewSessionBundles,
     sessionListQuery,
   } from '../../lib/repository';
   import { toast } from '../../stores/toast';
@@ -17,10 +20,11 @@
   } from '../../stores/client-navigation';
   import ConfirmDialog from '../common/ConfirmDialog.svelte';
   import DataTable from '../common/DataTable.svelte';
+  import ImportPreviewSummary from '../common/ImportPreviewSummary.svelte';
+  import ImportWorkflowPanel from '../common/ImportWorkflowPanel.svelte';
   import SessionRecordDisplay from '../common/SessionRecordDisplay.svelte';
   import SlideOverPanel from '../common/SlideOverPanel.svelte';
 
-  let archiveImportInput: HTMLInputElement | null = null;
   let selectedSessionId = $state<number | null>(null);
   let isPanelOpen = $state(false);
   let sessionSearchDate = $state('');
@@ -34,6 +38,14 @@
     sessionId?: string;
     meetingTopic?: string;
   } | null = $state(null);
+  let isArchiveImportOpen = $state(false);
+  let archiveImportRawText = $state('');
+  let selectedImportFiles = $state<File[]>([]);
+  let archiveImportPreview = $state<SessionImportPreviewResult | null>(null);
+  let archiveImportError = $state('');
+  let archiveImportStatus = $state('');
+  let isArchiveImportBusy = $state(false);
+  let previewScrollToken = $state(0);
 
   const sessionRecords = sessionListQuery;
 
@@ -105,24 +117,107 @@
     };
   });
 
-  async function handleArchiveImport(files: FileList | null) {
-    const selectedFiles = files ? Array.from(files) : [];
-    if (selectedFiles.length === 0) {
+  function invalidateArchiveImportPreview() {
+    archiveImportPreview = null;
+    archiveImportError = '';
+    archiveImportStatus = '';
+  }
+
+  function handleArchiveImportFileSelection(files: FileList | null) {
+    selectedImportFiles = files ? Array.from(files) : [];
+    archiveImportPreview = null;
+    archiveImportError = '';
+    archiveImportStatus =
+      selectedImportFiles.length > 0
+        ? t(
+            '文件已选择，请先预览导入结果。',
+            'Files selected. Preview the import results before confirming.'
+          )
+        : '';
+  }
+
+  function clearArchiveImportInput() {
+    archiveImportRawText = '';
+    selectedImportFiles = [];
+    archiveImportPreview = null;
+    archiveImportError = '';
+    archiveImportStatus = '';
+  }
+
+  async function runArchiveImportPreview() {
+    isArchiveImportBusy = true;
+    archiveImportError = '';
+    archiveImportStatus = '';
+
+    try {
+      archiveImportPreview = await previewSessionBundles({
+        files: selectedImportFiles,
+        rawText: archiveImportRawText,
+      });
+      previewScrollToken += 1;
+      archiveImportStatus = t(
+        '预览已生成。请核对将新增或按同一逻辑会议覆盖的记录，再确认导入。',
+        'Preview generated. Review the meeting records to add or replace for the same logical session, then confirm the import.'
+      );
+    } catch (error) {
+      console.error(error);
+      archiveImportPreview = null;
+      archiveImportError = `${t('预览失败：', 'Preview failed: ')}${
+        error instanceof Error ? error.message : String(error)
+      }`;
+    } finally {
+      isArchiveImportBusy = false;
+    }
+  }
+
+  async function commitArchiveImport() {
+    if (!archiveImportPreview?.commitPlan) {
+      archiveImportError = t(
+        '当前没有可确认提交的会议记录，请先运行预览。',
+        'There are no reviewed meeting records to commit yet. Run preview first.'
+      );
       return;
     }
 
+    isArchiveImportBusy = true;
+    archiveImportError = '';
+    archiveImportStatus = '';
+
     try {
-      const imported = await importSessionBundles(selectedFiles);
+      const imported = await commitSessionImport(archiveImportPreview.commitPlan);
       toast.success(t(
         `成功导入 ${imported} 份会议记录。`,
         `Imported ${imported} meeting record(s).`
       ));
+      clearArchiveImportInput();
+      isArchiveImportOpen = false;
     } catch (error) {
       console.error(error);
-      toast.error(`${t('导入失败：', 'Import failed: ')}${
+      archiveImportError = `${t('导入失败：', 'Import failed: ')}${
         error instanceof Error ? error.message : String(error)
-      }`);
+      }`;
+      toast.error(archiveImportError);
+    } finally {
+      isArchiveImportBusy = false;
     }
+  }
+
+  function formatSessionImportRecord(record: SessionImportPreviewRecord | null | undefined) {
+    if (!record) {
+      return t('无', 'None');
+    }
+
+    return [
+      record.meetingTopic || record.sessionId,
+      `${t('来源键', 'Origin Key')}: ${record.originSessionKey}`,
+      `${t('开始时间', 'Started At')}: ${formatDateTime(record.startedAt)}`,
+      `${t('结束时间', 'Ended At')}: ${formatDateTime(record.endedAt)}`,
+      `${t('模式', 'Mode')}: ${record.mode === 'roster' ? t('花名册模式', 'Roster Mode') : t('通用模式', 'Generic Mode')}`,
+      `${t('修订号', 'Revision')}: ${record.sessionRevision}`,
+      `${t('参与者', 'Participants')}: ${record.participantCount}`,
+      `${t('进出事件', 'Movement Events')}: ${record.movementEventCount}`,
+      `${t('手动快照', 'Manual Snapshots')}: ${record.snapshotCount}`,
+    ].join('\n');
   }
 
   async function handleDeleteSession(session: {
@@ -282,16 +377,6 @@
         }}
       />
     </label>
-
-    <input
-      bind:this={archiveImportInput}
-      class="hidden-input"
-      type="file"
-      accept=".json,application/json"
-      multiple
-      onchange={(event) =>
-        handleArchiveImport((event.currentTarget as HTMLInputElement).files)}
-    />
   </div>
 {/snippet}
 
@@ -317,7 +402,7 @@
     label: '导入',
     labelEn: 'Import',
     onClick: () => {
-      archiveImportInput?.click();
+      isArchiveImportOpen = true;
     },
   }}
   exportAction={{
@@ -434,6 +519,101 @@
   </p>
 {/if}
 
+<ImportWorkflowPanel
+  bind:rawText={archiveImportRawText}
+  isOpen={isArchiveImportOpen}
+  title={t('导入会议记录 JSON', 'Import Meeting Records JSON')}
+  introText={t(
+    '支持选择一个或多个会议记录 JSON，也支持直接粘贴 JSON 文本。若导入记录与现有记录拥有相同的来源键，确认后会覆盖同一逻辑会议的已存档版本。',
+    'Choose one or more meeting-record JSON files, or paste raw JSON text. If an imported record has the same origin key as an existing record, confirm will replace the saved copy for that logical session.'
+  )}
+  fileLabel="选择会议记录 JSON"
+  fileLabelEn="Choose Meeting Record JSON"
+  fileAccept=".json,application/json"
+  fileMultiple={true}
+  selectedFileNames={selectedImportFiles.map((file) => file.name)}
+  showFilenameField={false}
+  rawTextLabel="JSON 原始文本"
+  rawTextLabelEn="Raw JSON Text"
+  rawTextPlaceholder="可粘贴单场会议 JSON、带 session 包装的 JSON，或导出的会议记录数组。"
+  rawTextPlaceholderEn={`Paste a single session JSON, a wrapped { session } JSON, or an exported array of meeting records.`}
+  isBusy={isArchiveImportBusy}
+  errorMessage={archiveImportError}
+  statusMessage={archiveImportStatus}
+  {previewScrollToken}
+  previewDisabled={selectedImportFiles.length === 0 && !archiveImportRawText.trim()}
+  clearDisabled={selectedImportFiles.length === 0 && !archiveImportRawText && !archiveImportPreview}
+  showCommitButton={!!archiveImportPreview}
+  commitDisabled={!archiveImportPreview?.commitPlan}
+  onFileChange={handleArchiveImportFileSelection}
+  onPreview={runArchiveImportPreview}
+  onClear={clearArchiveImportInput}
+  onCommit={commitArchiveImport}
+  onRawTextInput={invalidateArchiveImportPreview}
+  onClose={() => {
+    clearArchiveImportInput();
+    isArchiveImportOpen = false;
+  }}
+>
+  {#snippet summary()}
+    {#if archiveImportPreview}
+      <ImportPreviewSummary
+        summary={archiveImportPreview.summary}
+        warnings={archiveImportPreview.warnings}
+      />
+    {/if}
+  {/snippet}
+
+  {#snippet preview()}
+    {#if archiveImportPreview}
+      <div class="table-wrap preview-table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">{t('行', 'Row')}</th>
+              <th scope="col">{t('来源', 'Source')}</th>
+              <th scope="col">{t('动作', 'Action')}</th>
+              <th scope="col">{t('会议', 'Meeting')}</th>
+              <th scope="col">{t('当前数据', 'Current')}</th>
+              <th scope="col">{t('导入后', 'After Import')}</th>
+              <th scope="col">{t('备注', 'Notes')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {#if archiveImportPreview.changes.length > 0}
+              {#each archiveImportPreview.changes as change}
+                <tr class={`preview-row action-${change.action}`}>
+                  <td>{change.rowIndex}</td>
+                  <td>{change.sourceLabel}</td>
+                  <td>
+                    <span class={`action-pill action-${change.action}`}>
+                      {change.action === 'add'
+                        ? t('新增', 'Add')
+                        : change.action === 'update'
+                          ? t('更新', 'Update')
+                          : t('拒绝', 'Reject')}
+                    </span>
+                  </td>
+                  <td>{change.sessionId ?? '—'}</td>
+                  <td><div class="record-text">{formatSessionImportRecord(change.before ?? null)}</div></td>
+                  <td><div class="record-text data-record-text">{formatSessionImportRecord(change.after ?? null)}</div></td>
+                  <td><div class="record-text">{change.notes.length > 0 ? change.notes.join('\n') : t('无', 'None')}</div></td>
+                </tr>
+              {/each}
+            {:else}
+              <tr>
+                <td colspan="7" class="empty-cell">
+                  {t('当前预览没有可显示的行。', 'There are no preview rows to display.')}
+                </td>
+              </tr>
+            {/if}
+          </tbody>
+        </table>
+      </div>
+    {/if}
+  {/snippet}
+</ImportWorkflowPanel>
+
 <SlideOverPanel
   isOpen={isPanelOpen}
   title={t('会议记录详情', 'Meeting Record Detail')}
@@ -508,8 +688,101 @@
     box-shadow: 0 0 0 3px rgba(30, 58, 95, 0.12);
   }
 
-  .hidden-input {
-    display: none;
+  .table-wrap {
+    overflow: auto;
+    border: 1px solid var(--haven-border);
+    border-radius: var(--haven-radius-lg);
+    box-shadow: var(--haven-shadow-sm);
+  }
+
+  .preview-table-wrap {
+    max-height: min(68vh, 64rem);
+  }
+
+  table {
+    width: 100%;
+    min-width: 980px;
+    border-collapse: collapse;
+    background: var(--haven-bg);
+  }
+
+  th,
+  td {
+    padding: 0.75rem;
+    border-bottom: 1px solid var(--haven-border);
+    text-align: left;
+    vertical-align: top;
+  }
+
+  th {
+    position: sticky;
+    top: 0;
+    background: var(--haven-surface);
+    color: var(--haven-text-secondary);
+    font-size: 0.875rem;
+    font-weight: 600;
+    letter-spacing: 0.3px;
+    text-transform: uppercase;
+    z-index: 1;
+  }
+
+  tbody tr:last-child td {
+    border-bottom: none;
+  }
+
+  .preview-row.action-add {
+    background: var(--haven-success-bg);
+  }
+
+  .preview-row.action-update {
+    background: var(--haven-info-bg);
+  }
+
+  .preview-row.action-reject {
+    background: var(--haven-danger-bg);
+  }
+
+  .action-pill {
+    display: inline-flex;
+    padding: 0.2rem 0.55rem;
+    border-radius: var(--haven-radius-pill);
+    font-size: var(--haven-font-caption);
+    font-weight: 600;
+  }
+
+  .action-pill.action-add {
+    background: var(--haven-success-bg);
+    color: var(--haven-success);
+  }
+
+  .action-pill.action-update {
+    background: var(--haven-info-bg);
+    color: var(--haven-info);
+  }
+
+  .action-pill.action-reject {
+    background: var(--haven-danger-bg);
+    color: var(--haven-danger);
+  }
+
+  .record-text {
+    white-space: pre-line;
+    color: var(--haven-text-secondary);
+    font-size: var(--haven-font-body-sm);
+    line-height: 1.55;
+  }
+
+  .data-record-text {
+    font-family: 'SF Mono', 'Consolas', 'Monaco', monospace;
+    background: color-mix(in srgb, var(--haven-bg) 84%, var(--haven-surface) 16%);
+    border: 1px solid var(--haven-border);
+    border-radius: var(--haven-radius);
+    padding: 0.6rem 0.7rem;
+    color: var(--haven-text);
+  }
+
+  .empty-cell {
+    color: var(--haven-text-muted);
   }
 
   .bulk-warning-message {

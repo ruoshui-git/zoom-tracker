@@ -3,27 +3,76 @@
   import { toast } from '../../stores/toast';
   import { meetingScale, type MeetingScale } from '../../stores/meeting-scale';
   import {
+    commitAppDataRestore,
+    type BackupRestorePreviewResult,
     downloadAllAppDataBackup,
     populateExampleConfig,
+    previewAppDataRestore,
     resetAllLocalAppData,
     setMeetingScalePreference,
-    uploadAndImportAllAppData,
   } from '../../lib/repository';
   import { isMeetingLiveSessionBlocking } from '../../lib/meeting-sync-state';
   import { get } from 'svelte/store';
+  import ImportWorkflowPanel from '../common/ImportWorkflowPanel.svelte';
   import Tooltip from '../common/Tooltip.svelte';
   import ConfirmDialog from '../common/ConfirmDialog.svelte';
   import ClientSecondaryPage from './ClientSecondaryPage.svelte';
 
-  let restoreInput: HTMLInputElement | null = null;
   let isBusy = $state(false);
-  let pendingRestoreFile = $state<File | null>(null);
-  let isRestoreConfirmOpen = $state(false);
+  let restoreRawText = $state('');
+  let restoreFile = $state<File | null>(null);
+  let restorePreview = $state<BackupRestorePreviewResult | null>(null);
+  let restoreErrorMessage = $state('');
+  let restoreStatusMessage = $state('');
+  let previewScrollToken = $state(0);
+  let isRestorePanelOpen = $state(false);
   let isExampleSeedOpen = $state(false);
   let isResetConfirmOpen = $state(false);
 
   function t(zh: string, en: string) {
     return pickText($uiLanguage, zh, en);
+  }
+
+  function getRestoreSectionLabel(key: BackupRestorePreviewResult['sections'][number]['key']) {
+    switch (key) {
+      case 'sessions':
+        return t('会议记录', 'Session Archive');
+      case 'sessionPolicies':
+        return t('归档策略', 'Archive Policy');
+      case 'rosterPeople':
+        return t('花名册', 'Roster');
+      case 'aliasMappings':
+        return t('名称匹配', 'Name Matching');
+      case 'meetingProfiles':
+        return t('会议配置', 'Meeting Profiles');
+      case 'aliasMutationReviewItems':
+        return t('同步复核项', 'Review Queue');
+      case 'processedAliasMutations':
+        return t('已处理别名请求', 'Processed Alias Requests');
+      case 'appMeta':
+        return t('应用设置', 'App Settings');
+    }
+  }
+
+  function getRestoreSectionDescription(key: BackupRestorePreviewResult['sections'][number]['key']) {
+    switch (key) {
+      case 'sessions':
+        return t('保存的会议归档，包括参与者、事件和手动快照。', 'Saved meeting archives, including participants, events, and manual snapshots.');
+      case 'sessionPolicies':
+        return t('控制哪些会议记录被接受、抑制或视为主档。', 'Rules that decide which meeting records are accepted, suppressed, or treated as the authoritative archive.');
+      case 'rosterPeople':
+        return t('花名册中的人员主数据。', 'The people list used by the roster.');
+      case 'aliasMappings':
+        return t('Zoom 昵称与花名册实名之间的匹配关系。', 'The matching rules between Zoom display names and roster names.');
+      case 'meetingProfiles':
+        return t('用于自动识别会议和控制显示范围的配置。', 'Profiles used to identify meetings and control attendance scope.');
+      case 'aliasMutationReviewItems':
+        return t('等待 Main Client 处理的别名复核项目。', 'Alias review items still waiting for Main Client review.');
+      case 'processedAliasMutations':
+        return t('已经处理过的别名请求记录，用来避免重复应用。', 'Records of handled alias requests so the same request is not applied twice.');
+      case 'appMeta':
+        return t('导出语言、下一个 roster ID 等本地应用设置。', 'Local app settings such as export language and the next roster ID.');
+    }
   }
 
   const meetingScaleOptions: Array<{
@@ -124,46 +173,85 @@
           'A live Meeting Client session is still active. End it before restoring a full backup.'
         )
       );
-      if (restoreInput) {
-        restoreInput.value = '';
-      }
       return;
     }
 
-    pendingRestoreFile = file;
-    isRestoreConfirmOpen = true;
+    restoreFile = file;
+    restorePreview = null;
+    restoreErrorMessage = '';
+    restoreStatusMessage = t(
+      '备份文件已选择，请先预览恢复结果。',
+      'Backup file selected. Preview the restore result before confirming.'
+    );
   }
 
-  function cancelRestore() {
-    pendingRestoreFile = null;
-    isRestoreConfirmOpen = false;
-    if (restoreInput) {
-      restoreInput.value = '';
+  function invalidateRestorePreview() {
+    restorePreview = null;
+    restoreErrorMessage = '';
+    restoreStatusMessage = '';
+  }
+
+  function clearRestoreInput() {
+    restoreRawText = '';
+    restoreFile = null;
+    restorePreview = null;
+    restoreErrorMessage = '';
+    restoreStatusMessage = '';
+  }
+
+  async function runRestorePreview() {
+    isBusy = true;
+    restoreErrorMessage = '';
+    restoreStatusMessage = '';
+
+    try {
+      restorePreview = await previewAppDataRestore({
+        rawText: restoreRawText,
+        file: restoreFile,
+      });
+      previewScrollToken += 1;
+      restoreStatusMessage = t(
+        '预览已生成。请确认备份内容与当前本地数据的替换范围，再恢复。',
+        'Preview generated. Confirm the replacement scope between backup data and current local data before restoring.'
+      );
+    } catch (error) {
+      console.error(error);
+      restorePreview = null;
+      restoreErrorMessage = `${t('预览失败：', 'Preview failed: ')}${
+        error instanceof Error ? error.message : String(error)
+      }`;
+    } finally {
+      isBusy = false;
     }
   }
 
   async function confirmRestore() {
-    if (!pendingRestoreFile) {
+    if (!restorePreview?.commitPlan) {
+      restoreErrorMessage = t(
+        '当前没有可恢复的备份内容，请先运行预览。',
+        'There is no reviewed backup content to restore yet. Run preview first.'
+      );
       return;
     }
 
     isBusy = true;
 
     try {
-      const counts = await uploadAndImportAllAppData(pendingRestoreFile);
+      const counts = await commitAppDataRestore(restorePreview.commitPlan);
       toast.success(t(
         `完整备份已恢复。会议记录 ${counts.sessions} 条，花名册 ${counts.rosterPeople} 条，名称匹配 ${counts.aliasMappings} 条，会议配置 ${counts.meetingProfiles} 条。`,
         `Backup restored. Sessions: ${counts.sessions}, roster: ${counts.rosterPeople}, matching: ${counts.aliasMappings}, profiles: ${counts.meetingProfiles}.`
       ));
+      clearRestoreInput();
+      isRestorePanelOpen = false;
     } catch (error) {
       console.error(error);
-      const errorMsg = `${t('恢复备份失败：', 'Backup restore failed: ')}${
+      restoreErrorMessage = `${t('恢复备份失败：', 'Backup restore failed: ')}${
         error instanceof Error ? error.message : String(error)
       }`;
-      toast.error(errorMsg);
+      toast.error(restoreErrorMessage);
     } finally {
       isBusy = false;
-      cancelRestore();
     }
   }
 
@@ -268,34 +356,25 @@
         </p>
       </div>
 
-      <input
-        bind:this={restoreInput}
-        class="hidden-input"
-        type="file"
-        accept=".json,application/json"
-        onchange={(event) =>
-          handleRestoreFileSelection((event.currentTarget as HTMLInputElement).files)}
-      />
-
       {#if $isMeetingLiveSessionBlocking}
         <Tooltip content={t('Meeting Client 当前有正在进行的会议，无法恢复数据。请先结束会议。', 'A live meeting is in progress. End it before restoring data.')}>
           <button
             type="button"
             class="danger-button"
-            onclick={() => restoreInput?.click()}
+            onclick={() => { isRestorePanelOpen = true; }}
             disabled={isBusy || $isMeetingLiveSessionBlocking}
           >
-            {t('选择并恢复备份', 'Choose Backup to Restore')}
+            {t('打开恢复面板', 'Open Restore Panel')}
           </button>
         </Tooltip>
       {:else}
         <button
           type="button"
           class="danger-button"
-          onclick={() => restoreInput?.click()}
+          onclick={() => { isRestorePanelOpen = true; }}
           disabled={isBusy}
         >
-          {t('选择并恢复备份', 'Choose Backup to Restore')}
+          {t('打开恢复面板', 'Open Restore Panel')}
         </button>
       {/if}
     </article>
@@ -440,19 +519,95 @@
   </section>
 </ClientSecondaryPage>
 
-<ConfirmDialog
-  isOpen={isRestoreConfirmOpen}
+<ImportWorkflowPanel
+  bind:rawText={restoreRawText}
+  isOpen={isRestorePanelOpen}
   title={t('恢复完整备份', 'Restore Full Backup')}
-  message={t(
-    `确定要恢复备份 "${pendingRestoreFile?.name ?? ''}" 吗？当前本地数据会被清空后再导入备份内容。`,
-    `Are you sure you want to restore backup "${pendingRestoreFile?.name ?? ''}"? Current local data will be cleared before the backup is imported.`
+  introText={t(
+    '恢复完整备份是一次全量替换操作。先预览备份版本、时间戳，以及各数据表“当前数量 -> 备份数量”的变化，再确认恢复。',
+    'Full backup restore is a full replacement. Preview the backup version, timestamp, and each dataset count "current -> incoming" before confirming.'
   )}
-  confirmText={t('确认恢复', 'Restore')}
-  cancelText={t('取消', 'Cancel')}
-  isDestructive={true}
-  onConfirm={confirmRestore}
-  onCancel={cancelRestore}
-/>
+  fileLabel="选择完整备份 JSON"
+  fileLabelEn="Choose Full Backup JSON"
+  fileAccept=".json,application/json"
+  selectedFileNames={restoreFile ? [restoreFile.name] : []}
+  showFilenameField={false}
+  rawTextLabel="备份 JSON 原始文本"
+  rawTextLabelEn="Raw Backup JSON Text"
+  rawTextPlaceholder="把完整备份 JSON 粘贴到这里，或从上方选择备份文件。"
+  rawTextPlaceholderEn="Paste the full backup JSON here, or choose a backup file above."
+  {isBusy}
+  errorMessage={restoreErrorMessage}
+  statusMessage={restoreStatusMessage}
+  {previewScrollToken}
+  previewLabel="预览恢复"
+  previewLabelEn="Preview Restore"
+  commitLabel="确认恢复"
+  commitLabelEn="Confirm Restore"
+  previewDisabled={!restoreFile && !restoreRawText.trim()}
+  clearDisabled={!restoreFile && !restoreRawText && !restorePreview}
+  showCommitButton={!!restorePreview}
+  commitDisabled={!restorePreview?.commitPlan}
+  onFileChange={handleRestoreFileSelection}
+  onPreview={runRestorePreview}
+  onClear={clearRestoreInput}
+  onCommit={confirmRestore}
+  onRawTextInput={invalidateRestorePreview}
+  onClose={() => {
+    clearRestoreInput();
+    isRestorePanelOpen = false;
+  }}
+>
+  {#snippet summary()}
+    {#if restorePreview}
+      <div class="restore-meta-grid">
+        <article class="restore-meta-card">
+          <strong>{t('备份版本', 'Backup Version')}</strong>
+          <span>{restorePreview.metadata.version}</span>
+        </article>
+        <article class="restore-meta-card">
+          <strong>{t('备份时间', 'Backed Up At')}</strong>
+          <span>{restorePreview.metadata.backedUpAt}</span>
+        </article>
+      </div>
+
+      {#if restorePreview.warnings.length > 0}
+        <ul class="restore-warning-list">
+          {#each restorePreview.warnings as warning}
+            <li>{warning}</li>
+          {/each}
+        </ul>
+      {/if}
+    {/if}
+  {/snippet}
+
+  {#snippet preview()}
+    {#if restorePreview}
+      <div class="restore-table-wrap">
+        <table class="restore-table">
+          <thead>
+            <tr>
+              <th scope="col">{t('数据区域', 'Data Area')}</th>
+              <th scope="col">{t('当前本地', 'Current Local')}</th>
+              <th scope="col">{t('备份内容', 'Backup Content')}</th>
+              <th scope="col">{t('内容说明', 'What This Contains')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {#each restorePreview.sections as section}
+              <tr>
+                <td class="restore-dataset-cell">{getRestoreSectionLabel(section.key)}</td>
+                <td>{section.currentCount}</td>
+                <td>{section.incomingCount}</td>
+                <td class="restore-description-cell">{getRestoreSectionDescription(section.key)}</td>
+              </tr>
+            {/each}
+          </tbody>
+        </table>
+      </div>
+    {/if}
+  {/snippet}
+</ImportWorkflowPanel>
 
 <ConfirmDialog
   isOpen={isResetConfirmOpen}
@@ -758,8 +913,92 @@
     color: var(--haven-text-secondary);
   }
 
-  .hidden-input {
-    display: none;
+  .restore-meta-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 12px;
+  }
+
+  .restore-meta-card {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 14px 16px;
+    border: 1px solid var(--haven-border);
+    border-radius: var(--haven-radius-lg);
+    background: var(--haven-surface);
+    box-shadow: var(--haven-shadow-sm);
+  }
+
+  .restore-meta-card strong {
+    font-size: 13px;
+    color: var(--haven-text-secondary);
+    letter-spacing: 0.02em;
+  }
+
+  .restore-meta-card span {
+    font-size: 16px;
+    color: var(--haven-text);
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+
+  .restore-warning-list {
+    margin: 0;
+    padding-left: 18px;
+    color: var(--haven-warning);
+    font-size: 15px;
+    line-height: 1.6;
+  }
+
+  .restore-table-wrap {
+    overflow: auto;
+    border: 1px solid var(--haven-border);
+    border-radius: var(--haven-radius-lg);
+    box-shadow: var(--haven-shadow-sm);
+    max-height: min(68vh, 64rem);
+  }
+
+  .restore-table {
+    width: 100%;
+    min-width: 760px;
+    border-collapse: collapse;
+    background: var(--haven-bg);
+  }
+
+  .restore-table th,
+  .restore-table td {
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--haven-border);
+    text-align: left;
+    vertical-align: top;
+    font-size: 15px;
+    line-height: 1.55;
+  }
+
+  .restore-table th {
+    position: sticky;
+    top: 0;
+    background: var(--haven-surface);
+    color: var(--haven-text-secondary);
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    z-index: 1;
+  }
+
+  .restore-table tbody tr:last-child td {
+    border-bottom: none;
+  }
+
+  .restore-dataset-cell {
+    font-weight: 600;
+    color: var(--haven-text);
+  }
+
+  .restore-description-cell {
+    color: var(--haven-text-secondary);
   }
 
   .seed-dialog-backdrop {

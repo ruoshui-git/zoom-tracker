@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { serializeCsv } from './csv';
 import type { RosterPerson, AliasMapping, MeetingProfile, SessionRecord } from './models';
-import { getRosterExportColumns, getAliasExportColumns } from './i18n';
+import { getRosterExportColumns, getAliasExportColumns, setExportLanguage } from './i18n';
 import { previewRosterImport } from './roster-import';
 import { previewAliasImport } from './alias-import';
 
@@ -85,6 +85,7 @@ function makeSessionRecord(overrides: Partial<SessionRecord> = {}): SessionRecor
 describe('Export/Import Roundtrip', () => {
   describe('Roster CSV', () => {
     it('exports roster with correct columns', () => {
+      setExportLanguage('en');
       const person = makeRosterPerson({
         personId: 1,
         canonicalName: '李四',
@@ -102,7 +103,76 @@ describe('Export/Import Roundtrip', () => {
       expect(csvContent).toContain('lisi');
     });
 
+    it('round-trips exported roster CSV in English mode', () => {
+      setExportLanguage('en');
+      const person = makeRosterPerson({
+        personId: 7,
+        canonicalName: '李四',
+        pinyin: 'lisi',
+        group: '二组',
+      });
+
+      const csvContent = serializeCsv(
+        [{ ...person, delete: '' }],
+        getRosterExportColumns() as any
+      );
+
+      const preview = previewRosterImport({
+        rawText: csvContent,
+        existingRoster: [],
+        aliasMappings: [],
+        nextRosterPersonId: 1,
+      });
+
+      expect(preview.summary.addCount).toBe(1);
+      expect(preview.summary.rejectCount).toBe(0);
+      expect(preview.commitPlan?.operations[0]).toMatchObject({
+        action: 'put',
+        record: {
+          personId: 7,
+          canonicalName: '李四',
+          pinyin: 'lisi',
+          group: '二组',
+        },
+      });
+    });
+
+    it('round-trips exported roster CSV in Chinese mode', () => {
+      setExportLanguage('zh-CN');
+      const person = makeRosterPerson({
+        personId: 8,
+        canonicalName: '王五',
+        pinyin: 'wangwu',
+        group: '三组',
+      });
+
+      const csvContent = serializeCsv(
+        [{ ...person, delete: '' }],
+        getRosterExportColumns() as any
+      );
+
+      const preview = previewRosterImport({
+        rawText: csvContent,
+        existingRoster: [],
+        aliasMappings: [],
+        nextRosterPersonId: 1,
+      });
+
+      expect(preview.summary.addCount).toBe(1);
+      expect(preview.summary.rejectCount).toBe(0);
+      expect(preview.commitPlan?.operations[0]).toMatchObject({
+        action: 'put',
+        record: {
+          personId: 8,
+          canonicalName: '王五',
+          pinyin: 'wangwu',
+          group: '三组',
+        },
+      });
+    });
+
     it('handles selected roster export', () => {
+      setExportLanguage('en');
       const people = [
         makeRosterPerson({ personId: 1, canonicalName: '张三' }),
         makeRosterPerson({ personId: 2, canonicalName: '李四' }),
@@ -123,6 +193,7 @@ describe('Export/Import Roundtrip', () => {
 
   describe('Alias CSV', () => {
     it('exports alias with correct columns', () => {
+      setExportLanguage('zh-CN');
       const alias = makeAliasMapping({
         id: 1,
         zoomName: '张三 Zoom',
@@ -140,9 +211,70 @@ describe('Export/Import Roundtrip', () => {
         getAliasExportColumns() as any
       );
 
-      // Default export uses bilingual headers
       expect(csvContent).toContain('固定编号');
       expect(csvContent).toContain('张三 Zoom');
+    });
+
+    it('round-trips exported alias CSV in English mode', () => {
+      setExportLanguage('en');
+      const csvContent = serializeCsv(
+        [{
+          personId: 1,
+          canonicalName: '张三',
+          zoomName: '张三 Zoom',
+          delete: '',
+          lastUsedAt: '2026-03-22T10:00:00.000Z',
+        }],
+        getAliasExportColumns() as any
+      );
+
+      const preview = previewAliasImport({
+        rawText: csvContent,
+        existingAliases: [],
+        existingRoster: [makeRosterPerson({ personId: 1, canonicalName: '张三' })],
+      });
+
+      expect(preview.summary.addCount).toBe(1);
+      expect(preview.summary.rejectCount).toBe(0);
+      expect(preview.commitPlan?.operations[0]).toMatchObject({
+        action: 'put',
+        record: {
+          personId: 1,
+          zoomName: '张三 Zoom',
+          lastUsedAt: '2026-03-22T10:00:00.000Z',
+        },
+      });
+    });
+
+    it('round-trips exported alias CSV in Chinese mode', () => {
+      setExportLanguage('zh-CN');
+      const csvContent = serializeCsv(
+        [{
+          personId: 1,
+          canonicalName: '张三',
+          zoomName: '张三 Zoom',
+          delete: '',
+          lastUsedAt: '2026-03-22T10:00:00.000Z',
+        }],
+        getAliasExportColumns() as any
+      );
+
+      const preview = previewAliasImport({
+        rawText: csvContent,
+        existingAliases: [],
+        existingRoster: [makeRosterPerson({ personId: 1, canonicalName: '张三' })],
+      });
+
+      expect(preview.summary.addCount).toBe(1);
+      expect(preview.summary.rejectCount).toBe(0);
+      expect(preview.commitPlan?.operations[0]).toMatchObject({
+        action: 'put',
+        record: {
+          personId: 1,
+          zoomName: '张三 Zoom',
+          lastUsedAt: '2026-03-22T10:00:00.000Z',
+        },
+      });
     });
   });
 

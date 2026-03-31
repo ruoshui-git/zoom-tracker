@@ -67,7 +67,7 @@
               <span class="summary-value">{durationMinutes} {t('分钟', 'min')}</span>
             </div>
             <div class="summary-row">
-              <span class="summary-label">{t('事件数', 'Events')}</span>
+              <span class="summary-label">{t('进出记录', 'Entry/Exit Events')}</span>
               <span class="summary-value">{eventCount}</span>
             </div>
             <div class="summary-row">

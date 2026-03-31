@@ -1,8 +1,11 @@
 <script lang="ts">
   import ConfirmDialog from '../common/ConfirmDialog.svelte';
   import SlideOverPanel from '../common/SlideOverPanel.svelte';
+  import DataTerm from '../common/DataTerm.svelte';
   import FormActions from '../common/FormActions.svelte';
   import DataTable from '../common/DataTable.svelte';
+  import ImportPreviewSummary from '../common/ImportPreviewSummary.svelte';
+  import ImportWorkflowPanel from '../common/ImportWorkflowPanel.svelte';
   import type { MeetingProfile } from '../../lib/models';
   import {
     pickText,
@@ -18,9 +21,11 @@
     saveMeetingProfileEntry,
     deleteMeetingProfile,
     deleteMeetingProfiles,
-    importMeetingProfilesText,
+    type ConfigImportPreviewResult,
     exportProfilesJson,
     exportSelectedProfilesJson,
+    commitConfigImportText,
+    previewConfigImportText,
     resetDefaultProfile,
   } from '../../lib/repository';
 
@@ -32,14 +37,13 @@
   let isBusy = $state(false);
   let errorMessage = $state('');
   let statusMessage = $state('');
-  let exportedFilenames = $state<string[]>([]);
+  let previewScrollToken = $state(0);
 
   let nameFilter = $state('');
   let activeFilter = $state('');
   let selectedProfileIds = $state<string[]>([]);
   let editingProfile = $state<MeetingProfile | null>(null);
   let isEditorOpen = $state(false);
-  let isImportOpen = $state(false);
   let pendingDeleteProfile = $state<MeetingProfile | null>(null);
   let isSingleDeleteDialogOpen = $state(false);
   let isBulkDeleteDialogOpen = $state(false);
@@ -54,6 +58,7 @@
 
   // Import panel state
   let isProfileImportOpen = $state(false);
+  let profileImportPreview = $state<ConfigImportPreviewResult | null>(null);
   let profileFormError = $state('');
   let profileFieldErrors = $state<Record<string, string>>({});
   let profileTriedToSave = $state(false);
@@ -362,9 +367,10 @@
     try {
       filename = file.name;
       rawText = await readTextFile(file);
+      profileImportPreview = null;
       statusMessage = t(
-        '文件已载入，请点击导入。',
-        'File loaded. Click import to apply the profiles.'
+        '文件已载入，请先预览，再确认导入。',
+        'File loaded. Preview the changes before confirming the import.'
       );
     } catch (error) {
       console.error(error);
@@ -376,7 +382,13 @@
     }
   }
 
-  async function importProfiles() {
+  function invalidateProfilePreview() {
+    profileImportPreview = null;
+    errorMessage = '';
+    statusMessage = '';
+  }
+
+  async function runProfilePreview() {
     if (!rawText.trim()) {
       errorMessage = t('请先选择文件或粘贴 JSON 内容。', 'Choose a file or paste JSON content first.');
       return;
@@ -387,11 +399,48 @@
     statusMessage = '';
 
     try {
-      const count = await importMeetingProfilesText(rawText);
+      profileImportPreview = await previewConfigImportText({
+        kind: 'profiles',
+        rawText,
+      });
+      previewScrollToken += 1;
+      statusMessage = t(
+        '预览已生成。请核对将新增或更新的会议配置，再确认导入。',
+        'Preview generated. Review the profiles to add or update, then confirm the import.'
+      );
+    } catch (error) {
+      console.error(error);
+      profileImportPreview = null;
+      errorMessage = `${t('预览失败：', 'Preview failed: ')}${
+        error instanceof Error ? error.message : String(error)
+      }`;
+    } finally {
+      isBusy = false;
+    }
+  }
+
+  async function commitProfileImport() {
+    if (!profileImportPreview?.commitPlan) {
+      errorMessage = t(
+        '当前没有可确认提交的变更，请先运行预览。',
+        'There are no reviewed changes to commit yet. Run preview first.'
+      );
+      return;
+    }
+
+    isBusy = true;
+    errorMessage = '';
+    statusMessage = '';
+
+    try {
+      await commitConfigImportText({
+        kind: 'profiles',
+        rawText,
+        commitPlan: profileImportPreview.commitPlan,
+      });
       toast.success(t('会议配置导入成功。', 'Meeting profiles imported successfully.'));
-      rawText = '';
-      filename = '';
-      isImportOpen = false;
+      clearImportInput();
+      isProfileImportOpen = false;
     } catch (error) {
       console.error(error);
       errorMessage = `${t('导入失败：', 'Import failed: ')}${
@@ -406,8 +455,46 @@
   function clearImportInput() {
     rawText = '';
     filename = '';
+    profileImportPreview = null;
     errorMessage = '';
     statusMessage = '';
+  }
+
+  function getProfileActionLabel(action: 'add' | 'update' | 'delete' | 'reject') {
+    switch (action) {
+      case 'add':
+        return t('新增', 'Add');
+      case 'update':
+        return t('更新', 'Update');
+      case 'delete':
+        return t('删除', 'Delete');
+      default:
+        return t('拒绝', 'Reject');
+    }
+  }
+
+  function getProfileActionClass(action: 'add' | 'update' | 'delete' | 'reject') {
+    return `action-${action}`;
+  }
+
+  function formatProfileRecord(profile: MeetingProfile | null | undefined) {
+    if (!profile) {
+      return t('无', 'None');
+    }
+
+    return [
+      `ID: ${profile.id}`,
+      `${t('名称', 'Name')}: ${profile.name}`,
+      profile.description ? `${t('描述', 'Description')}: ${profile.description}` : '',
+      `${t('包含分组', 'Subgroups')}: ${profile.includedSubgroups.join(', ') || '—'}`,
+      `${t('迟到阈值', 'Late Threshold')}: ${profile.lateAfterMinutes}`,
+      `${t('返回窗口', 'Return Window')}: ${profile.returnWindowMinutes}`,
+      `${t('会议 ID', 'Meeting IDs')}: ${profile.meetingIds.join(', ') || '—'}`,
+      `${t('主题关键词', 'Topic Keywords')}: ${profile.topicKeywords.join(', ') || '—'}`,
+      `${t('启用', 'Active')}: ${profile.active ? t('是', 'Yes') : t('否', 'No')}`,
+    ]
+      .filter(Boolean)
+      .join('\n');
   }
 
   function openBulkEditPanel() {
@@ -884,75 +971,120 @@
   </div>
 </SlideOverPanel>
 
-<SlideOverPanel
+<ImportWorkflowPanel
+  bind:filename
+  bind:rawText
   isOpen={isProfileImportOpen}
   title={t('导入会议配置', 'Import Meeting Profiles')}
-  onClose={() => { isProfileImportOpen = false; }}
+  introText={t(
+    '会议配置导入会按配置 ID 执行新增或更新。未出现在导入文件中的现有配置会保留不变。',
+    'Meeting profile import adds or updates by profile ID. Existing profiles that are not in the file stay unchanged.'
+  )}
+  fileLabel="选择 meeting-profiles.json"
+  fileLabelEn="Choose meeting-profiles.json"
+  fileAccept=".json,application/json"
+  filenamePlaceholder="可选，用于记录导入来源"
+  filenamePlaceholderEn="Optional, used to record import source"
+  rawTextLabel="JSON 原始文本"
+  rawTextLabelEn="Raw JSON Text"
+  rawTextPlaceholder="把 meeting-profiles.json 内容粘贴到这里，或从上方选择文件。"
+  rawTextPlaceholderEn="Paste meeting-profiles.json contents here, or choose a file above."
+  {isBusy}
+  {errorMessage}
+  {statusMessage}
+  {previewScrollToken}
+  previewDisabled={!rawText.trim()}
+  clearDisabled={!rawText && !filename && !profileImportPreview}
+  showCommitButton={!!profileImportPreview}
+  commitDisabled={!profileImportPreview?.commitPlan}
+  onFileChange={handleFileChange}
+  onPreview={runProfilePreview}
+  onClear={clearImportInput}
+  onCommit={commitProfileImport}
+  onFilenameInput={invalidateProfilePreview}
+  onRawTextInput={invalidateProfilePreview}
+  onClose={() => {
+    clearImportInput();
+    isProfileImportOpen = false;
+  }}
 >
-  <div class="import-form">
-    <div class="form-header">
-      <h3>{t('导入说明', 'Import Instructions')}</h3>
-      <p class="form-note">
-        {t(
-          '支持 JSON 格式导入会议配置。',
-          'Import meeting profiles in JSON format.'
-        )}
-      </p>
-    </div>
+  {#snippet rules()}
+    <ul class="rule-list">
+      <li>
+        {t('导入文件必须是一个 JSON 数组。每个对象至少包含 ', 'The import file must be a JSON array. Each object must include ')}
+        <DataTerm>id</DataTerm>
+        {t(' 和 ', ' and ')}
+        <DataTerm>name</DataTerm>
+        。
+      </li>
+      <li>
+        {t('导入会按 ', 'The import upserts by ')}
+        <DataTerm>id</DataTerm>
+        {t(' 新增或更新配置；未出现在文件中的现有配置会保留。', '. Existing profiles that are not present in the file remain unchanged.')}
+      </li>
+      <li>
+        <DataTerm>includedSubgroups</DataTerm>
+        {t('、', ', ')}
+        <DataTerm>meetingIds</DataTerm>
+        {t('、', ', ')}
+        <DataTerm>topicKeywords</DataTerm>
+        {t(' 等字段会按当前 MVP 功能门控规则清洗后再保存。', ' and related fields are sanitized using the current MVP feature-gate rules before save.')}
+      </li>
+    </ul>
+  {/snippet}
 
-    <div class="control-grid">
-      <label>
-        {t('选择 JSON 文件', 'Choose JSON File')}
-        <input
-          type="file"
-          accept=".json,application/json"
-          onchange={(event) =>
-            handleFileChange((event.currentTarget as HTMLInputElement).files)}
-        />
-      </label>
+  {#snippet summary()}
+    {#if profileImportPreview}
+      <ImportPreviewSummary
+        summary={profileImportPreview.summary}
+        warnings={profileImportPreview.warnings}
+      />
+    {/if}
+  {/snippet}
 
-      <label>
-        {t('文件名', 'Filename')}
-        <input
-          bind:value={filename}
-          type="text"
-          placeholder={t('可选', 'Optional')}
-        />
-      </label>
-    </div>
-
-    <label class="text-block">
-      {t('JSON 原始文本', 'Raw JSON Text')}
-      <textarea
-        bind:value={rawText}
-        rows="10"
-        placeholder={t(
-          '把 meeting-profiles.json 内容粘贴到这里，或从上方选择文件。',
-          'Paste meeting-profiles.json contents here, or choose a file above.'
-        )}
-      ></textarea>
-    </label>
-
-    <div class="button-row">
-      <button
-        type="button"
-        class="primary-button"
-        onclick={importProfiles}
-        disabled={isBusy || !rawText.trim()}
-      >
-        {t('导入配置', 'Import Profiles')}
-      </button>
-      <button
-        type="button"
-        class="secondary-button"
-        onclick={clearImportInput}
-        disabled={isBusy || (!rawText && !filename)}
-      >
-        {t('清空输入', 'Clear Input')}
-      </button>
-    </div>
-  </div>
-</SlideOverPanel>
+  {#snippet preview()}
+    {#if profileImportPreview}
+      <div class="table-wrap preview-table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">{t('行', 'Row')}</th>
+              <th scope="col">{t('动作', 'Action')}</th>
+              <th scope="col">{t('配置 ID', 'Profile ID')}</th>
+              <th scope="col">{t('当前数据', 'Current')}</th>
+              <th scope="col">{t('导入后', 'After Import')}</th>
+              <th scope="col">{t('备注', 'Notes')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {#if profileImportPreview.changes.length > 0}
+              {#each profileImportPreview.changes as change}
+                <tr class={`preview-row ${getProfileActionClass(change.action)}`}>
+                  <td>{change.rowIndex || '—'}</td>
+                  <td>
+                    <span class={`action-pill ${getProfileActionClass(change.action)}`}>
+                      {getProfileActionLabel(change.action)}
+                    </span>
+                  </td>
+                  <td>{'profileId' in change ? change.profileId ?? '—' : '—'}</td>
+                  <td><div class="record-text">{formatProfileRecord('before' in change ? change.before as MeetingProfile | null : null)}</div></td>
+                  <td><div class="record-text data-record-text">{formatProfileRecord('after' in change ? change.after as MeetingProfile | null : null)}</div></td>
+                  <td><div class="record-text">{change.notes.length > 0 ? change.notes.join('\n') : t('无', 'None')}</div></td>
+                </tr>
+              {/each}
+            {:else}
+              <tr>
+                <td colspan="6" class="empty-cell">
+                  {t('当前预览没有可显示的行。', 'There are no preview rows to display.')}
+                </td>
+              </tr>
+            {/if}
+          </tbody>
+        </table>
+      </div>
+    {/if}
+  {/snippet}
+</ImportWorkflowPanel>
 
 <ConfirmDialog
   isOpen={isSingleDeleteDialogOpen}
@@ -1173,6 +1305,119 @@
     display: flex;
     flex-direction: column;
     gap: 1.5rem;
+  }
+
+  .rule-list {
+    margin: 0;
+    padding-left: 1.15rem;
+    color: var(--haven-text-secondary);
+    line-height: 1.7;
+  }
+
+  .table-wrap {
+    overflow: auto;
+    border: 1px solid var(--haven-border);
+    border-radius: var(--haven-radius-lg);
+    box-shadow: var(--haven-shadow-sm);
+  }
+
+  .preview-table-wrap {
+    max-height: min(68vh, 64rem);
+  }
+
+  table {
+    width: 100%;
+    min-width: 780px;
+    border-collapse: collapse;
+    background: var(--haven-bg);
+  }
+
+  th,
+  td {
+    padding: 0.75rem;
+    border-bottom: 1px solid var(--haven-border);
+    text-align: left;
+    vertical-align: top;
+  }
+
+  th {
+    position: sticky;
+    top: 0;
+    background: var(--haven-surface);
+    color: var(--haven-text-secondary);
+    font-size: 0.875rem;
+    font-weight: 600;
+    letter-spacing: 0.3px;
+    text-transform: uppercase;
+    z-index: 1;
+  }
+
+  tbody tr:last-child td {
+    border-bottom: none;
+  }
+
+  .preview-row.action-add {
+    background: var(--haven-success-bg);
+  }
+
+  .preview-row.action-update {
+    background: var(--haven-info-bg);
+  }
+
+  .preview-row.action-delete {
+    background: var(--haven-danger-bg);
+  }
+
+  .preview-row.action-reject {
+    background: var(--haven-danger-bg);
+  }
+
+  .action-pill {
+    display: inline-flex;
+    padding: 0.2rem 0.55rem;
+    border-radius: var(--haven-radius-pill);
+    font-size: var(--haven-font-caption);
+    font-weight: 600;
+  }
+
+  .action-pill.action-add {
+    background: var(--haven-success-bg);
+    color: var(--haven-success);
+  }
+
+  .action-pill.action-update {
+    background: var(--haven-info-bg);
+    color: var(--haven-info);
+  }
+
+  .action-pill.action-delete {
+    background: var(--haven-danger-bg);
+    color: var(--haven-danger);
+  }
+
+  .action-pill.action-reject {
+    background: var(--haven-danger-bg);
+    color: var(--haven-danger);
+  }
+
+  .record-text {
+    white-space: pre-line;
+    color: var(--haven-text-secondary);
+    font-size: var(--haven-font-body-sm);
+    line-height: 1.55;
+  }
+
+  .data-record-text {
+    font-family: 'SF Mono', 'Consolas', 'Monaco', monospace;
+    background: color-mix(in srgb, var(--haven-bg) 84%, var(--haven-surface) 16%);
+    border: 1px solid var(--haven-border);
+    border-radius: var(--haven-radius);
+    padding: 0.6rem 0.7rem;
+    color: var(--haven-text);
+  }
+
+  .empty-cell {
+    color: var(--haven-text-muted);
   }
 
   .default-profile-warning {

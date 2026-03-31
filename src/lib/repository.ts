@@ -146,6 +146,12 @@ export interface AliasImportCommitPlan {
   importedCount: number;
 }
 
+export interface ProfilesImportCommitPlan {
+  kind: 'profiles';
+  profiles: MeetingProfile[];
+  importedCount: number;
+}
+
 export interface RosterImportPreviewChange {
   rowIndex: number;
   action: 'add' | 'update' | 'delete' | 'reject';
@@ -166,9 +172,19 @@ export interface AliasImportPreviewChange {
   notes: string[];
 }
 
+export interface ProfileImportPreviewChange {
+  rowIndex: number;
+  action: 'add' | 'update' | 'delete' | 'reject';
+  profileId?: string;
+  before?: MeetingProfile | null;
+  after?: MeetingProfile | null;
+  notes: string[];
+}
+
 export type ConfigImportChange =
   | RosterImportPreviewChange
-  | AliasImportPreviewChange;
+  | AliasImportPreviewChange
+  | ProfileImportPreviewChange;
 
 export interface ConfigImportPreviewResult {
   kind: 'roster' | 'aliases' | 'profiles';
@@ -183,7 +199,104 @@ export interface ConfigImportPreviewResult {
   };
   changes: ConfigImportChange[];
   warnings: string[];
-  commitPlan?: RosterImportCommitPlan | AliasImportCommitPlan;
+  commitPlan?: RosterImportCommitPlan | AliasImportCommitPlan | ProfilesImportCommitPlan;
+}
+
+export interface SessionImportPreviewRecord {
+  sessionId: string;
+  originSessionKey: string;
+  meetingTopic?: string;
+  startedAt: string;
+  endedAt?: string;
+  mode: SessionMode;
+  sessionRevision: number;
+  recordSource: SessionRecordSource;
+  participantCount: number;
+  movementEventCount: number;
+  snapshotCount: number;
+}
+
+export interface SessionImportPreviewChange {
+  rowIndex: number;
+  sourceLabel: string;
+  action: 'add' | 'update' | 'reject';
+  sessionId?: string;
+  originSessionKey?: string;
+  before?: SessionImportPreviewRecord | null;
+  after?: SessionImportPreviewRecord | null;
+  notes: string[];
+}
+
+export interface SessionImportCommitPlan {
+  kind: 'sessions';
+  sessions: SessionRecord[];
+  importedCount: number;
+}
+
+export interface SessionImportPreviewResult {
+  summary: {
+    totalRows: number;
+    addCount: number;
+    updateCount: number;
+    deleteCount: number;
+    rejectCount: number;
+    warningCount: number;
+    applicableCount: number;
+  };
+  warnings: string[];
+  changes: SessionImportPreviewChange[];
+  commitPlan?: SessionImportCommitPlan;
+}
+
+export interface BackupRestorePreviewSection {
+  key:
+    | 'sessions'
+    | 'sessionPolicies'
+    | 'rosterPeople'
+    | 'aliasMappings'
+    | 'meetingProfiles'
+    | 'aliasMutationReviewItems'
+    | 'processedAliasMutations'
+    | 'appMeta';
+  label: string;
+  currentCount: number;
+  incomingCount: number;
+  changeHint: string;
+}
+
+export interface BackupRestoreCommitPlan {
+  kind: 'full-backup';
+  backup: AppDataBackup;
+}
+
+export interface BackupRestorePreviewResult {
+  metadata: {
+    version: number;
+    backedUpAt: string;
+  };
+  currentTotals: {
+    sessions: number;
+    sessionPolicies: number;
+    rosterPeople: number;
+    aliasMappings: number;
+    meetingProfiles: number;
+    aliasMutationReviewItems: number;
+    processedAliasMutations: number;
+    appMeta: number;
+  };
+  incomingTotals: {
+    sessions: number;
+    sessionPolicies: number;
+    rosterPeople: number;
+    aliasMappings: number;
+    meetingProfiles: number;
+    aliasMutationReviewItems: number;
+    processedAliasMutations: number;
+    appMeta: number;
+  };
+  sections: BackupRestorePreviewSection[];
+  warnings: string[];
+  commitPlan?: BackupRestoreCommitPlan;
 }
 
 export interface AliasBatchMutationSummary {
@@ -508,46 +621,161 @@ async function getVisibleSessionsForArchive() {
   return sessions.filter((session) => !suppressed.has(session.originSessionKey));
 }
 
+function areMeetingProfilesEquivalent(left: MeetingProfile, right: MeetingProfile) {
+  return JSON.stringify(left) === JSON.stringify(right);
+}
+
+function normalizeCloneable<T>(value: T): T {
+  return JSON.parse(JSON.stringify(value)) as T;
+}
+
+function buildSessionImportPreviewRecord(
+  session: Pick<
+    SessionRecord,
+    | 'sessionId'
+    | 'originSessionKey'
+    | 'meetingTopic'
+    | 'startedAt'
+    | 'endedAt'
+    | 'mode'
+    | 'sessionRevision'
+    | 'recordSource'
+    | 'sessionParticipants'
+    | 'movementEvents'
+    | 'manualSnapshots'
+  >
+): SessionImportPreviewRecord {
+  return {
+    sessionId: session.sessionId,
+    originSessionKey: session.originSessionKey,
+    meetingTopic: session.meetingTopic,
+    startedAt: session.startedAt,
+    endedAt: session.endedAt,
+    mode: session.mode,
+    sessionRevision: session.sessionRevision,
+    recordSource: session.recordSource,
+    participantCount: session.sessionParticipants.length,
+    movementEventCount: session.movementEvents.length,
+    snapshotCount: session.manualSnapshots.length,
+  };
+}
+
+function parseMeetingProfilesImportText(args: {
+  rawText: string;
+  existingProfiles: MeetingProfile[];
+}): ConfigImportPreviewResult {
+  const warnings: string[] = [];
+  const parsed = JSON.parse(args.rawText) as unknown;
+
+  if (!Array.isArray(parsed)) {
+    throw new Error('会议配置预览需要 JSON 数组。');
+  }
+
+  const existingById = new Map(args.existingProfiles.map((profile) => [profile.id, profile]));
+  const changes: ProfileImportPreviewChange[] = [];
+  const validProfiles: MeetingProfile[] = [];
+  const seenIds = new Set<string>();
+
+  parsed.forEach((entry, index) => {
+    const rowIndex = index + 1;
+
+    if (!entry || typeof entry !== 'object') {
+      changes.push({
+        rowIndex,
+        action: 'reject',
+        notes: ['这一行不是有效的会议配置对象。'],
+      });
+      return;
+    }
+
+    const candidate = entry as Partial<MeetingProfile>;
+    const profileId = String(candidate.id ?? '').trim();
+    const profileName = String(candidate.name ?? '').trim();
+    if (!profileId || !profileName) {
+      changes.push({
+        rowIndex,
+        action: 'reject',
+        profileId: profileId || undefined,
+        notes: ['每个会议配置都必须包含非空的 id 和 name。'],
+      });
+      return;
+    }
+
+    if (seenIds.has(profileId)) {
+      changes.push({
+        rowIndex,
+        action: 'reject',
+        profileId,
+        notes: [`导入文件中重复出现了配置 ID "${profileId}"。`],
+      });
+      return;
+    }
+
+    seenIds.add(profileId);
+    const sanitized = sanitizeMeetingProfileForFeatureGate({
+      ...FACTORY_DEFAULT_PROFILE,
+      ...candidate,
+      id: profileId,
+      name: profileName,
+    });
+    validProfiles.push(sanitized);
+
+    const before = existingById.get(profileId) ?? null;
+    const notes = before
+      ? areMeetingProfilesEquivalent(before, sanitized)
+        ? ['导入内容与当前配置一致；确认后会保持这个配置不变。']
+        : ['这个配置会按同一 ID 更新当前保存的版本。']
+      : ['这个配置将添加到本地数据库中。'];
+
+    changes.push({
+      rowIndex,
+      action: before ? 'update' : 'add',
+      profileId,
+      before,
+      after: sanitized,
+      notes,
+    });
+  });
+
+  if (parsed.length === 0) {
+    warnings.push('当前 JSON 是空数组。预览不会删除现有会议配置，也不会写入任何新配置。');
+  }
+
+  const summary = {
+    totalRows: parsed.length,
+    addCount: changes.filter((change) => change.action === 'add').length,
+    updateCount: changes.filter((change) => change.action === 'update').length,
+    deleteCount: changes.filter((change) => change.action === 'delete').length,
+    rejectCount: changes.filter((change) => change.action === 'reject').length,
+    warningCount: warnings.length,
+    applicableCount: validProfiles.length,
+  };
+
+  return {
+    kind: 'profiles',
+    summary,
+    changes,
+    warnings,
+    commitPlan:
+      validProfiles.length > 0
+        ? {
+            kind: 'profiles',
+            profiles: validProfiles,
+            importedCount: validProfiles.length,
+          }
+        : undefined,
+  };
+}
+
 export async function previewConfigImportText(args: {
   kind: 'roster' | 'aliases' | 'profiles';
   rawText: string;
 }): Promise<ConfigImportPreviewResult> {
-  const warnings: string[] = [];
-
   if (args.kind === 'profiles') {
-    const parsed = JSON.parse(args.rawText) as unknown;
-    if (!Array.isArray(parsed)) {
-      throw new Error('会议配置预览需要 JSON 数组。');
-    }
-
-    const acceptedRows = parsed.filter((entry) => {
-      if (!entry || typeof entry !== 'object') {
-        return false;
-      }
-      const candidate = entry as Partial<MeetingProfile>;
-      return Boolean(String(candidate.id ?? '').trim() && String(candidate.name ?? '').trim());
-    }).length;
-
-    const rejectedRows = parsed.length - acceptedRows;
-    if (parsed.length === 0) {
-      appendWarning(warnings, '当前 JSON 为空数组，正式导入时会回退到默认会议配置。');
-    }
-
-    return {
-      kind: 'profiles',
-      summary: {
-        totalRows: parsed.length,
-        addCount: acceptedRows,
-        updateCount: 0,
-        deleteCount: 0,
-        rejectCount: rejectedRows,
-        warningCount: warnings.length,
-        applicableCount: acceptedRows,
-      },
-      changes: [],
-      warnings,
-      commitPlan: undefined,
-    };
+    return parseMeetingProfilesImportText({
+      rawText: args.rawText,
+      existingProfiles: await db.meetingProfiles.orderBy('name').toArray(),
+    });
   }
 
   if (args.kind === 'roster') {
@@ -633,6 +861,26 @@ async function commitAliasImportPlan(
   return normalizedCommitPlan.importedCount;
 }
 
+async function commitProfilesImportPlan(
+  commitPlan: ConfigImportPreviewResult['commitPlan']
+) {
+  if (!commitPlan || commitPlan.kind !== 'profiles') {
+    throw new Error('Meeting profile import is missing a reviewed commit plan.');
+  }
+
+  const normalizedCommitPlan = normalizeCloneable(commitPlan);
+
+  await db.transaction('rw', db.meetingProfiles, async () => {
+    if (normalizedCommitPlan.profiles.length > 0) {
+      await db.meetingProfiles.bulkPut(normalizedCommitPlan.profiles);
+    }
+  });
+
+  await setDirtyState({ profiles: false });
+  await bumpConfigVersion();
+  return normalizedCommitPlan.importedCount;
+}
+
 export async function importRosterText(rawText: string) {
   const preview = await previewConfigImportText({
     kind: 'roster',
@@ -661,21 +909,11 @@ export async function importAliasFile(file: File) {
 }
 
 export async function importMeetingProfilesText(rawText: string) {
-  const parsedProfiles = JSON.parse(rawText) as MeetingProfile[];
-  const profiles = parsedProfiles.length
-    ? sanitizeMeetingProfilesForFeatureGate(
-        parsedProfiles.map((profile) => ({
-          ...FACTORY_DEFAULT_PROFILE,
-          ...profile,
-        }))
-      )
-    : [FACTORY_DEFAULT_PROFILE];
-
-  await db.meetingProfiles.clear();
-  await db.meetingProfiles.bulkPut(profiles);
-  await setDirtyState({ profiles: false });
-  await bumpConfigVersion();
-  return profiles.length;
+  const preview = await previewConfigImportText({
+    kind: 'profiles',
+    rawText,
+  });
+  return commitProfilesImportPlan(preview.commitPlan);
 }
 
 export async function importMeetingProfilesFile(file: File) {
@@ -843,7 +1081,10 @@ export async function commitConfigImportText(args: {
     case 'profiles':
       return {
         kind: args.kind,
-        importedCount: await importMeetingProfilesText(String(args.rawText ?? '')),
+        importedCount:
+          args.commitPlan && args.commitPlan.kind === 'profiles'
+            ? await commitProfilesImportPlan(args.commitPlan)
+            : await importMeetingProfilesText(String(args.rawText ?? '')),
       };
     default:
       throw new Error('Unsupported config import kind.');
@@ -2675,146 +2916,251 @@ export async function exportAllSessionsJson() {
   return filename;
 }
 
-export async function importSessionBundles(files: File[]) {
-  let imported = 0;
-  const errors: string[] = [];
+function extractSessionsFromImportPayload(parsed: unknown): Partial<SessionRecord>[] {
+  if (Array.isArray(parsed)) {
+    return parsed as Partial<SessionRecord>[];
+  }
 
-  for (const file of files) {
+  if (parsed && typeof parsed === 'object' && 'session' in parsed) {
+    return [(parsed as { session: Partial<SessionRecord> }).session];
+  }
+
+  return [parsed as Partial<SessionRecord>];
+}
+
+function normalizeImportedSessionCandidate(session: Partial<SessionRecord>): SessionRecord {
+  if (!session?.sessionId) {
+    throw new Error('Missing sessionId field');
+  }
+  if (!session?.originSessionKey) {
+    throw new Error('Missing originSessionKey field');
+  }
+  if (!session?.startedAt) {
+    throw new Error('Missing startedAt field');
+  }
+  if (!session?.mode || !['generic', 'roster'].includes(session.mode)) {
+    throw new Error('Invalid or missing mode field');
+  }
+  if (!Array.isArray(session.movementEvents)) {
+    throw new Error('movementEvents must be an array');
+  }
+  if (!Array.isArray(session.sessionParticipants)) {
+    throw new Error('sessionParticipants must be an array');
+  }
+  if (!Array.isArray(session.rosterObservations)) {
+    throw new Error('rosterObservations must be an array');
+  }
+  if (!Array.isArray(session.nameChangeEvents)) {
+    throw new Error('nameChangeEvents must be an array');
+  }
+  if (!Array.isArray(session.manualSnapshots)) {
+    throw new Error('manualSnapshots must be an array');
+  }
+  if (!Array.isArray(session.reconciliationDecisions)) {
+    throw new Error('reconciliationDecisions must be an array');
+  }
+  if (!Array.isArray(session.derivedRows)) {
+    throw new Error('derivedRows must be an array');
+  }
+
+  return {
+    ...session,
+    sessionId: session.sessionId,
+    originSessionKey: session.originSessionKey,
+    sessionRevision:
+      typeof session.sessionRevision === 'number' ? session.sessionRevision : 0,
+    recordSource: 'main_import',
+    startedAt: session.startedAt,
+    mode: session.mode as SessionMode,
+    movementEvents: session.movementEvents,
+    sessionParticipants: session.sessionParticipants,
+    rosterObservations: session.rosterObservations,
+    nameChangeEvents: session.nameChangeEvents,
+    manualSnapshots: session.manualSnapshots,
+    reconciliationDecisions: session.reconciliationDecisions,
+    derivedRows: session.derivedRows,
+    privilegeAcquiredAt: session.privilegeAcquiredAt || session.startedAt,
+    latestRoster: session.latestRoster || [],
+    isActive: false,
+    needsExport: false,
+    raiseHandEntries: session.raiseHandEntries || [],
+    raiseHandCaptures: session.raiseHandCaptures || [],
+    selectedIncludedSubgroups: session.selectedIncludedSubgroups || [],
+    selectedGroupSortOrder: session.selectedGroupSortOrder,
+    lateThresholdMinutes: session.lateThresholdMinutes ?? DEFAULT_LATE_AFTER_MINUTES,
+    returnWindowMinutes: session.returnWindowMinutes ?? DEFAULT_RETURN_WINDOW_MINUTES,
+  };
+}
+
+export async function previewSessionBundles(args: {
+  files?: File[];
+  rawText?: string;
+  rawTextName?: string;
+}): Promise<SessionImportPreviewResult> {
+  const warnings: string[] = [];
+  const inputs: Array<{ name: string; text: string }> = [];
+
+  if (args.rawText?.trim()) {
+    inputs.push({
+      name: args.rawTextName?.trim() || 'pasted-session.json',
+      text: args.rawText,
+    });
+  }
+
+  for (const file of args.files ?? []) {
+    inputs.push({
+      name: file.name,
+      text: await readTextFile(file),
+    });
+  }
+
+  if (inputs.length === 0) {
+    throw new Error('请先选择至少一个 JSON 文件，或粘贴 JSON 内容。');
+  }
+
+  const existingSessions = await db.sessions.toArray();
+  const existingByOriginKey = new Map(
+    existingSessions.map((session) => [session.originSessionKey, session])
+  );
+  const seenOriginKeys = new Set<string>();
+  const changes: SessionImportPreviewChange[] = [];
+  const sessionsToCommit: SessionRecord[] = [];
+  let rowIndex = 0;
+
+  for (const input of inputs) {
+    let parsed: unknown;
+
     try {
-      const text = await readTextFile(file);
-      let parsed: any;
+      parsed = JSON.parse(input.text);
+    } catch (error) {
+      rowIndex += 1;
+      changes.push({
+        rowIndex,
+        sourceLabel: input.name,
+        action: 'reject',
+        notes: [`Invalid JSON: ${error instanceof Error ? error.message : String(error)}`],
+      });
+      continue;
+    }
+
+    const sessions = extractSessionsFromImportPayload(parsed);
+    for (const session of sessions) {
+      rowIndex += 1;
 
       try {
-        parsed = JSON.parse(text);
-      } catch (parseError) {
-        errors.push(`File "${file.name}": Invalid JSON - ${parseError instanceof Error ? parseError.message : String(parseError)}`);
-        continue;
-      }
-
-      // Handle different formats:
-      // 1. Array of sessions (from exportAllSessionsJson/exportSelectedSessionsJson)
-      // 2. Object with session wrapper { session: {...} }
-      // 3. Single session object {...}
-      let sessionsToImport: Partial<SessionRecord>[] = [];
-      
-      if (Array.isArray(parsed)) {
-        // Array format - import each session
-        sessionsToImport = parsed;
-      } else if ('session' in parsed) {
-        // Wrapped format
-        sessionsToImport = [parsed.session];
-      } else {
-        // Single session object
-        sessionsToImport = [parsed];
-      }
-
-      for (const session of sessionsToImport) {
-        // Required fields validation
-        if (!session?.sessionId) {
-          errors.push(`File "${file.name}": Missing sessionId field`);
-          continue;
-        }
-        if (!session?.originSessionKey) {
-          errors.push(`File "${file.name}": Missing originSessionKey field`);
-          continue;
-        }
-        if (!session?.startedAt) {
-          errors.push(`File "${file.name}": Missing startedAt field`);
-          continue;
-        }
-        if (!session?.mode || !['generic', 'roster'].includes(session.mode)) {
-          errors.push(`File "${file.name}": Invalid or missing mode field`);
+        const normalized = normalizeImportedSessionCandidate(session);
+        if (seenOriginKeys.has(normalized.originSessionKey)) {
+          changes.push({
+            rowIndex,
+            sourceLabel: input.name,
+            action: 'reject',
+            sessionId: normalized.sessionId,
+            originSessionKey: normalized.originSessionKey,
+            notes: [`Duplicate originSessionKey "${normalized.originSessionKey}" found in this import batch.`],
+          });
           continue;
         }
 
-        // Validate arrays exist
-        if (!Array.isArray(session.movementEvents)) {
-          errors.push(`File "${file.name}": movementEvents must be an array`);
-          continue;
-        }
-        if (!Array.isArray(session.sessionParticipants)) {
-          errors.push(`File "${file.name}": sessionParticipants must be an array`);
-          continue;
-        }
-        if (!Array.isArray(session.rosterObservations)) {
-          errors.push(`File "${file.name}": rosterObservations must be an array`);
-          continue;
-        }
-        if (!Array.isArray(session.nameChangeEvents)) {
-          errors.push(`File "${file.name}": nameChangeEvents must be an array`);
-          continue;
-        }
-        if (!Array.isArray(session.manualSnapshots)) {
-          errors.push(`File "${file.name}": manualSnapshots must be an array`);
-          continue;
-        }
-        if (!Array.isArray(session.reconciliationDecisions)) {
-          errors.push(`File "${file.name}": reconciliationDecisions must be an array`);
-          continue;
-        }
-        if (!Array.isArray(session.derivedRows)) {
-          errors.push(`File "${file.name}": derivedRows must be an array`);
-          continue;
-        }
+        seenOriginKeys.add(normalized.originSessionKey);
+        const existing = existingByOriginKey.get(normalized.originSessionKey) ?? null;
+        const action = existing ? 'update' : 'add';
+        const notes = existing
+          ? ['导入后会覆盖当前归档中的同一场会议记录。']
+          : ['这场会议记录会新增到归档中。'];
 
-        const normalizedSession: SessionRecord = {
-          ...session,
-          sessionId: session.sessionId!,
-          originSessionKey: session.originSessionKey!,
-          sessionRevision:
-            typeof session.sessionRevision === 'number' ? session.sessionRevision : 0,
-          recordSource: 'main_import',
-          startedAt: session.startedAt!,
-          mode: session.mode as SessionMode,
-          movementEvents: session.movementEvents!,
-          sessionParticipants: session.sessionParticipants!,
-          rosterObservations: session.rosterObservations!,
-          nameChangeEvents: session.nameChangeEvents!,
-          manualSnapshots: session.manualSnapshots!,
-          reconciliationDecisions: session.reconciliationDecisions!,
-          derivedRows: session.derivedRows!,
-          privilegeAcquiredAt: session.privilegeAcquiredAt || session.startedAt!,
-          latestRoster: session.latestRoster || [],
-          isActive: false,
-          needsExport: false,
-          raiseHandEntries: session.raiseHandEntries || [],
-          raiseHandCaptures: session.raiseHandCaptures || [],
-          selectedIncludedSubgroups: session.selectedIncludedSubgroups || [],
-          selectedGroupSortOrder: session.selectedGroupSortOrder,
-          lateThresholdMinutes: session.lateThresholdMinutes ?? DEFAULT_LATE_AFTER_MINUTES,
-          returnWindowMinutes: session.returnWindowMinutes ?? DEFAULT_RETURN_WINDOW_MINUTES,
-        };
-
-        const existing = await db.sessions
-          .where('originSessionKey')
-          .equals(normalizedSession.originSessionKey)
-          .first();
-
-        if (existing?.id !== undefined) {
-          normalizedSession.id = existing.id;
-        }
-
-        await db.sessions.put(normalizedSession);
-        await setSessionPolicy({
-          originSessionKey: normalizedSession.originSessionKey,
-          effectiveDisposition: 'imported_authoritative',
-          lastAcceptedRevision: normalizedSession.sessionRevision,
-          blockedReason: 'imported_in_main',
+        sessionsToCommit.push(normalized);
+        changes.push({
+          rowIndex,
+          sourceLabel: input.name,
+          action,
+          sessionId: normalized.sessionId,
+          originSessionKey: normalized.originSessionKey,
+          before: existing ? buildSessionImportPreviewRecord(existing) : null,
+          after: buildSessionImportPreviewRecord(normalized),
+          notes,
         });
-        imported += 1;
-        console.log(`[repository.ts] Imported session: ${session.sessionId}`);
+      } catch (error) {
+        changes.push({
+          rowIndex,
+          sourceLabel: input.name,
+          action: 'reject',
+          sessionId: session?.sessionId,
+          originSessionKey: session?.originSessionKey,
+          notes: [error instanceof Error ? error.message : String(error)],
+        });
       }
-    } catch (error) {
-      errors.push(`File "${file.name}": ${error instanceof Error ? error.message : String(error)}`);
     }
   }
 
-  if (errors.length > 0) {
-    console.error('[repository.ts] Import errors:', errors);
-    throw new Error(`Import failed for some files:\n${errors.join('\n')}`);
-  }
+  return {
+    summary: {
+      totalRows: changes.length,
+      addCount: changes.filter((change) => change.action === 'add').length,
+      updateCount: changes.filter((change) => change.action === 'update').length,
+      deleteCount: 0,
+      rejectCount: changes.filter((change) => change.action === 'reject').length,
+      warningCount: warnings.length,
+      applicableCount: sessionsToCommit.length,
+    },
+    warnings,
+    changes,
+    commitPlan:
+      sessionsToCommit.length > 0
+        ? {
+            kind: 'sessions',
+            sessions: sessionsToCommit,
+            importedCount: sessionsToCommit.length,
+          }
+        : undefined,
+  };
+}
+
+async function commitSessionImportPlan(commitPlan: SessionImportCommitPlan) {
+  const normalizedCommitPlan = normalizeCloneable(commitPlan);
+  let imported = 0;
+
+  await db.transaction('rw', db.sessions, db.sessionPolicies, async () => {
+    for (const session of normalizedCommitPlan.sessions) {
+      const existing = await db.sessions
+        .where('originSessionKey')
+        .equals(session.originSessionKey)
+        .first();
+
+      const normalizedSession = normalizeCloneable({
+        ...session,
+        id: existing?.id,
+      });
+
+      await db.sessions.put(normalizedSession);
+      await setSessionPolicy({
+        originSessionKey: normalizedSession.originSessionKey,
+        effectiveDisposition: 'imported_authoritative',
+        lastAcceptedRevision: normalizedSession.sessionRevision,
+        blockedReason: 'imported_in_main',
+      });
+      imported += 1;
+    }
+  });
 
   return imported;
+}
+
+export async function commitSessionImport(
+  commitPlan: SessionImportCommitPlan
+) {
+  if (commitPlan.kind !== 'sessions') {
+    throw new Error('Invalid session import commit plan.');
+  }
+
+  return commitSessionImportPlan(commitPlan);
+}
+
+export async function importSessionBundles(files: File[]) {
+  const preview = await previewSessionBundles({ files });
+  if (!preview.commitPlan) {
+    throw new Error('当前没有可导入的会议记录。');
+  }
+  return commitSessionImportPlan(preview.commitPlan);
 }
 
 // ============ Full App Data Backup/Restore ============
@@ -2830,6 +3176,52 @@ export interface AppDataBackup {
   aliasMutationReviewItems: AliasMutationReviewItem[];
   processedAliasMutations: ProcessedAliasMutation[];
   appMeta: Array<{ key: string; value: unknown; updatedAt: string }>;
+}
+
+function normalizeParsedBackup(rawBackup: unknown): AppDataBackup {
+  if (!rawBackup || typeof rawBackup !== 'object') {
+    throw new Error('Backup JSON must be an object.');
+  }
+
+  const backup = rawBackup as Partial<AppDataBackup>;
+  if (typeof backup.version !== 'number' || ![1, 2].includes(backup.version)) {
+    throw new Error(`Unsupported backup version: ${backup.version}. Expected version 1 or 2.`);
+  }
+  if (!backup.backedUpAt) {
+    throw new Error('Missing backedUpAt field');
+  }
+  if (!Array.isArray(backup.sessions)) {
+    throw new Error('Missing or invalid sessions array');
+  }
+  if (!Array.isArray(backup.sessionPolicies)) {
+    throw new Error('Missing or invalid sessionPolicies array');
+  }
+  if (!Array.isArray(backup.rosterPeople)) {
+    throw new Error('Missing or invalid rosterPeople array');
+  }
+  if (!Array.isArray(backup.aliasMappings)) {
+    throw new Error('Missing or invalid aliasMappings array');
+  }
+  if (!Array.isArray(backup.meetingProfiles)) {
+    throw new Error('Missing or invalid meetingProfiles array');
+  }
+
+  return {
+    version: backup.version,
+    backedUpAt: backup.backedUpAt,
+    sessions: backup.sessions,
+    sessionPolicies: backup.sessionPolicies,
+    rosterPeople: backup.rosterPeople,
+    aliasMappings: backup.aliasMappings,
+    meetingProfiles: backup.meetingProfiles,
+    aliasMutationReviewItems: Array.isArray(backup.aliasMutationReviewItems)
+      ? backup.aliasMutationReviewItems
+      : [],
+    processedAliasMutations: Array.isArray(backup.processedAliasMutations)
+      ? backup.processedAliasMutations
+      : [],
+    appMeta: Array.isArray(backup.appMeta) ? backup.appMeta : [],
+  };
 }
 
 export async function hasBlockingLiveMeetingSession(): Promise<boolean> {
@@ -2875,6 +3267,155 @@ export async function exportAllAppData(): Promise<string> {
   };
 
   return JSON.stringify(backup, null, 2);
+}
+
+export async function previewAppDataRestore(args: {
+  rawText?: string;
+  file?: File | null;
+}): Promise<BackupRestorePreviewResult> {
+  if (await hasBlockingLiveMeetingSession()) {
+    throw new Error('Meeting Client 仍有正在进行的会议，当前不能恢复完整备份。');
+  }
+
+  let rawText = args.rawText ?? '';
+  if (!rawText.trim() && args.file) {
+    rawText = await readTextFile(args.file);
+  }
+
+  if (!rawText.trim()) {
+    throw new Error('请先选择备份文件，或粘贴备份 JSON。');
+  }
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(rawText);
+  } catch (error) {
+    throw new Error(`Invalid JSON: ${error instanceof Error ? error.message : String(error)}`);
+  }
+
+  const backup = normalizeParsedBackup(parsed);
+  const [
+    currentSessions,
+    currentPolicies,
+    currentRoster,
+    currentAliases,
+    currentProfiles,
+    currentReviews,
+    currentProcessedMutations,
+    currentAppMeta,
+  ] = await Promise.all([
+    db.sessions.count(),
+    db.sessionPolicies.count(),
+    db.rosterPeople.count(),
+    db.aliasMappings.count(),
+    db.meetingProfiles.count(),
+    db.aliasMutationReviewItems.count(),
+    db.processedAliasMutations.count(),
+    db.appMeta.count(),
+  ]);
+
+  const currentTotals = {
+    sessions: currentSessions,
+    sessionPolicies: currentPolicies,
+    rosterPeople: currentRoster,
+    aliasMappings: currentAliases,
+    meetingProfiles: currentProfiles,
+    aliasMutationReviewItems: currentReviews,
+    processedAliasMutations: currentProcessedMutations,
+    appMeta: currentAppMeta,
+  };
+
+  const incomingTotals = {
+    sessions: backup.sessions.length,
+    sessionPolicies: backup.sessionPolicies.length,
+    rosterPeople: backup.rosterPeople.length,
+    aliasMappings: backup.aliasMappings.length,
+    meetingProfiles: backup.meetingProfiles.length,
+    aliasMutationReviewItems: backup.aliasMutationReviewItems.length,
+    processedAliasMutations: backup.processedAliasMutations.length,
+    appMeta: backup.appMeta.length,
+  };
+
+  const sections: BackupRestorePreviewSection[] = [
+    {
+      key: 'sessions',
+      label: '会议记录 / Session Archive',
+      currentCount: currentTotals.sessions,
+      incomingCount: incomingTotals.sessions,
+      changeHint: '恢复后会使用备份中的会议归档。',
+    },
+    {
+      key: 'sessionPolicies',
+      label: '归档策略 / Archive Policy',
+      currentCount: currentTotals.sessionPolicies,
+      incomingCount: incomingTotals.sessionPolicies,
+      changeHint: '恢复 Main 侧的删除、抑制和导入优先策略。',
+    },
+    {
+      key: 'rosterPeople',
+      label: '花名册 / Roster',
+      currentCount: currentTotals.rosterPeople,
+      incomingCount: incomingTotals.rosterPeople,
+      changeHint: '恢复备份中的花名册成员。 ',
+    },
+    {
+      key: 'aliasMappings',
+      label: '名称匹配 / Name Matching',
+      currentCount: currentTotals.aliasMappings,
+      incomingCount: incomingTotals.aliasMappings,
+      changeHint: '恢复 Zoom 昵称与实名之间的匹配关系。',
+    },
+    {
+      key: 'meetingProfiles',
+      label: '会议配置 / Meeting Profiles',
+      currentCount: currentTotals.meetingProfiles,
+      incomingCount: incomingTotals.meetingProfiles,
+      changeHint: '恢复用于自动识别和范围控制的会议配置。',
+    },
+    {
+      key: 'aliasMutationReviewItems',
+      label: '同步复核项 / Review Queue',
+      currentCount: currentTotals.aliasMutationReviewItems,
+      incomingCount: incomingTotals.aliasMutationReviewItems,
+      changeHint: '恢复等待 Main 侧处理的别名复核项。',
+    },
+    {
+      key: 'processedAliasMutations',
+      label: '已处理别名请求 / Processed Alias Requests',
+      currentCount: currentTotals.processedAliasMutations,
+      incomingCount: incomingTotals.processedAliasMutations,
+      changeHint: '恢复已处理记录，避免重复应用同一请求。',
+    },
+    {
+      key: 'appMeta',
+      label: '应用元数据 / App Metadata',
+      currentCount: currentTotals.appMeta,
+      incomingCount: incomingTotals.appMeta,
+      changeHint: '恢复导出语言、下一个 roster ID 等应用设置。',
+    },
+  ];
+
+  const warnings = [
+    '确认恢复后，系统会先验证备份内容，再在一次恢复操作中整体替换当前本地数据。',
+  ];
+  if (backup.version === 1) {
+    warnings.push('这是较早版本的完整备份。系统会尽量兼容缺少的扩展字段。');
+  }
+
+  return {
+    metadata: {
+      version: backup.version,
+      backedUpAt: backup.backedUpAt,
+    },
+    currentTotals,
+    incomingTotals,
+    sections,
+    warnings,
+    commitPlan: {
+      kind: 'full-backup',
+      backup,
+    },
+  };
 }
 
 export async function downloadAllAppDataBackup(): Promise<string> {
@@ -2927,7 +3468,7 @@ export async function resetAllLocalAppData(): Promise<{
   };
 }
 
-export async function importAllAppData(json: string): Promise<{
+async function restoreAppDataBackup(backup: AppDataBackup): Promise<{
   sessions: number;
   sessionPolicies: number;
   rosterPeople: number;
@@ -2941,106 +3482,107 @@ export async function importAllAppData(json: string): Promise<{
     throw new Error('Meeting Client 仍有正在进行的会议，当前不能恢复完整备份。');
   }
 
-  let backup: AppDataBackup;
-  
-  try {
-    backup = JSON.parse(json);
-  } catch (error) {
-    throw new Error(`Invalid JSON: ${error instanceof Error ? error.message : String(error)}`);
-  }
-  
-  // Validate structure
-  if (!backup.version || backup.version !== 1) {
-    throw new Error(`Unsupported backup version: ${backup.version}. Expected version 1.`);
-  }
-  if (!backup.backedUpAt) {
-    throw new Error('Missing backedUpAt field');
-  }
-  if (!Array.isArray(backup.sessions)) {
-    throw new Error('Missing or invalid sessions array');
-  }
-  if (!Array.isArray(backup.sessionPolicies)) {
-    throw new Error('Missing or invalid sessionPolicies array');
-  }
-  if (!Array.isArray(backup.rosterPeople)) {
-    throw new Error('Missing or invalid rosterPeople array');
-  }
-  if (!Array.isArray(backup.aliasMappings)) {
-    throw new Error('Missing or invalid aliasMappings array');
-  }
-  if (!Array.isArray(backup.meetingProfiles)) {
-    throw new Error('Missing or invalid meetingProfiles array');
-  }
-  if (!Array.isArray(backup.aliasMutationReviewItems)) {
-    throw new Error('Missing or invalid aliasMutationReviewItems array');
-  }
-  if (!Array.isArray(backup.processedAliasMutations)) {
-    throw new Error('Missing or invalid processedAliasMutations array');
-  }
-
-  // Clear existing data
-  await clearAllLocalAppDataTables();
-
-  // Import new data
-  const counts = {
-    sessions: 0,
-    sessionPolicies: 0,
-    rosterPeople: 0,
-    aliasMappings: 0,
-    meetingProfiles: 0,
-    aliasMutationReviewItems: 0,
-    processedAliasMutations: 0,
-    appMeta: 0,
+  const normalizedBackup = normalizeCloneable(backup);
+  const restorableBackup: AppDataBackup = {
+    ...normalizedBackup,
+    sessions: normalizedBackup.sessions.map((session) => ({
+      ...session,
+      recordSource: session.recordSource ?? 'main_restore',
+      selectedIncludedSubgroups: session.selectedIncludedSubgroups ?? [],
+      selectedGroupSortOrder: session.selectedGroupSortOrder,
+    })),
+    meetingProfiles: sanitizeMeetingProfilesForFeatureGate(normalizedBackup.meetingProfiles),
   };
 
-  if (backup.sessions.length > 0) {
-    await db.sessions.bulkAdd(
-      backup.sessions.map((session) => ({
-        ...session,
-        recordSource: session.recordSource ?? 'main_restore',
-        selectedIncludedSubgroups: session.selectedIncludedSubgroups ?? [],
-        selectedGroupSortOrder: session.selectedGroupSortOrder,
-      }))
-    );
-    counts.sessions = backup.sessions.length;
-  }
-  if (backup.sessionPolicies.length > 0) {
-    await db.sessionPolicies.bulkAdd(backup.sessionPolicies);
-    counts.sessionPolicies = backup.sessionPolicies.length;
-  }
-  if (backup.rosterPeople.length > 0) {
-    await db.rosterPeople.bulkAdd(backup.rosterPeople);
-    counts.rosterPeople = backup.rosterPeople.length;
-  }
-  if (backup.aliasMappings.length > 0) {
-    await db.aliasMappings.bulkAdd(backup.aliasMappings);
-    counts.aliasMappings = backup.aliasMappings.length;
-  }
-  if (backup.meetingProfiles.length > 0) {
-    await db.meetingProfiles.bulkAdd(
-      sanitizeMeetingProfilesForFeatureGate(backup.meetingProfiles)
-    );
-    counts.meetingProfiles = backup.meetingProfiles.length;
-  }
-  if (backup.aliasMutationReviewItems.length > 0) {
-    await db.aliasMutationReviewItems.bulkAdd(backup.aliasMutationReviewItems);
-    counts.aliasMutationReviewItems = backup.aliasMutationReviewItems.length;
-  }
-  if (backup.processedAliasMutations.length > 0) {
-    await db.processedAliasMutations.bulkAdd(backup.processedAliasMutations);
-    counts.processedAliasMutations = backup.processedAliasMutations.length;
-  }
-  if (backup.appMeta.length > 0) {
-    await db.appMeta.bulkAdd(backup.appMeta);
-    counts.appMeta = backup.appMeta.length;
-  }
+  const counts = {
+    sessions: restorableBackup.sessions.length,
+    sessionPolicies: restorableBackup.sessionPolicies.length,
+    rosterPeople: restorableBackup.rosterPeople.length,
+    aliasMappings: restorableBackup.aliasMappings.length,
+    meetingProfiles: restorableBackup.meetingProfiles.length,
+    aliasMutationReviewItems: restorableBackup.aliasMutationReviewItems.length,
+    processedAliasMutations: restorableBackup.processedAliasMutations.length,
+    appMeta: restorableBackup.appMeta.length,
+  };
 
-  // Mark config as dirty if roster/aliases/profiles were imported
+  await db.transaction(
+    'rw',
+    [
+      db.sessions,
+      db.sessionPolicies,
+      db.rosterPeople,
+      db.aliasMappings,
+      db.meetingProfiles,
+      db.aliasMutationOutbox,
+      db.aliasMutationReviewItems,
+      db.processedAliasMutations,
+      db.sessionSyncAcks,
+      db.appMeta,
+    ],
+    async () => {
+      await db.sessions.clear();
+      await db.sessionPolicies.clear();
+      await db.rosterPeople.clear();
+      await db.aliasMappings.clear();
+      await db.meetingProfiles.clear();
+      await db.aliasMutationOutbox.clear();
+      await db.aliasMutationReviewItems.clear();
+      await db.processedAliasMutations.clear();
+      await db.sessionSyncAcks.clear();
+      await db.appMeta.clear();
+
+      if (restorableBackup.sessions.length > 0) {
+        await db.sessions.bulkAdd(restorableBackup.sessions);
+      }
+      if (restorableBackup.sessionPolicies.length > 0) {
+        await db.sessionPolicies.bulkAdd(restorableBackup.sessionPolicies);
+      }
+      if (restorableBackup.rosterPeople.length > 0) {
+        await db.rosterPeople.bulkAdd(restorableBackup.rosterPeople);
+      }
+      if (restorableBackup.aliasMappings.length > 0) {
+        await db.aliasMappings.bulkAdd(restorableBackup.aliasMappings);
+      }
+      if (restorableBackup.meetingProfiles.length > 0) {
+        await db.meetingProfiles.bulkAdd(restorableBackup.meetingProfiles);
+      }
+      if (restorableBackup.aliasMutationReviewItems.length > 0) {
+        await db.aliasMutationReviewItems.bulkAdd(restorableBackup.aliasMutationReviewItems);
+      }
+      if (restorableBackup.processedAliasMutations.length > 0) {
+        await db.processedAliasMutations.bulkAdd(restorableBackup.processedAliasMutations);
+      }
+      if (restorableBackup.appMeta.length > 0) {
+        await db.appMeta.bulkAdd(restorableBackup.appMeta);
+      }
+    }
+  );
+
   if (counts.rosterPeople > 0 || counts.aliasMappings > 0 || counts.meetingProfiles > 0) {
     await setDirtyState({ roster: true, aliases: true, profiles: true });
   }
 
   return counts;
+}
+
+export async function importAllAppData(json: string): Promise<{
+  sessions: number;
+  sessionPolicies: number;
+  rosterPeople: number;
+  aliasMappings: number;
+  meetingProfiles: number;
+  aliasMutationReviewItems: number;
+  processedAliasMutations: number;
+  appMeta: number;
+}> {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(json);
+  } catch (error) {
+    throw new Error(`Invalid JSON: ${error instanceof Error ? error.message : String(error)}`);
+  }
+
+  return restoreAppDataBackup(normalizeParsedBackup(parsed));
 }
 
 export async function getConfigSnapshot() {
@@ -3450,6 +3992,25 @@ export async function uploadAndImportAllAppData(file: File): Promise<{
 }> {
   const text = await readTextFile(file);
   return importAllAppData(text);
+}
+
+export async function commitAppDataRestore(
+  commitPlan: BackupRestoreCommitPlan
+): Promise<{
+  sessions: number;
+  sessionPolicies: number;
+  rosterPeople: number;
+  aliasMappings: number;
+  meetingProfiles: number;
+  aliasMutationReviewItems: number;
+  processedAliasMutations: number;
+  appMeta: number;
+}> {
+  if (commitPlan.kind !== 'full-backup') {
+    throw new Error('Invalid backup restore commit plan.');
+  }
+
+  return restoreAppDataBackup(commitPlan.backup);
 }
 
 /**
