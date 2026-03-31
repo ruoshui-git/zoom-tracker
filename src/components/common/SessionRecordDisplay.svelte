@@ -11,25 +11,19 @@
   import {
     aliasMappingsQuery,
     deleteSessionById,
-    exportSessionArtifacts,
     rosterPeopleQuery,
   } from '../../lib/repository';
   import { resolveRaiseHandParticipantName } from '../../lib/raise-hand-utils';
   import {
-    getLiveStatusLabel,
-    getLiveStatusVariant,
     getMatchStatusLabel,
-    getMatchStatusVariant,
     getParticipantLocationLabel,
-    getRecordSourceLabel,
-    getSessionModeLabel,
   } from '../../lib/session-labels';
-  import StatusBadge from './StatusBadge.svelte';
+  import SessionAttendanceTable from '../mainClient/recordDetail/SessionAttendanceTable.svelte';
   import { eventTypeLabels } from '../../lib/event-type-labels';
   import { toast } from '../../stores/toast';
   import SessionReconciliationSummary from './SessionReconciliationSummary.svelte';
   import ConfirmDialog from './ConfirmDialog.svelte';
-  import Tooltip from './Tooltip.svelte';
+  import SessionDetailHeader from '../mainClient/recordDetail/SessionDetailHeader.svelte';
 
   interface SnapshotParticipantChange {
     before: SnapshotParticipant;
@@ -51,6 +45,7 @@
   let isBusy = $state(false);
   let activeTab = $state<SessionDetailTab>('overview');
   let activeSessionIdentity = $state<string | number | undefined>(undefined);
+  let overviewFilterPreset = $state<'here' | 'late' | 'leftEarly' | 'returned' | 'missing' | 'ignored' | 'total' | null>(null);
   
   // Delete confirmation dialog state
   let isDeleteDialogOpen = $state(false);
@@ -178,6 +173,7 @@
     if (activeSessionIdentity !== nextSessionIdentity) {
       activeSessionIdentity = nextSessionIdentity;
       activeTab = 'overview';
+      overviewFilterPreset = null;
     }
   });
 
@@ -189,57 +185,6 @@
     { id: 'manualSnapshots', zh: '手动名单', en: 'Manual Snapshots' },
   ];
 
-  async function handleExport() {
-    try {
-      await exportSessionArtifacts(Number(session.id));
-      toast.success(t(
-        '导出文件已上传，并尝试打开 Zoom 下载页。若没有弹出，可到页面上方的导出中心托盘重新打开。',
-        'Export files were uploaded and the Zoom download page was opened. If nothing popped up, reopen it from the export tray at the top.'
-      ));
-    } catch (error) {
-      console.error(error);
-      toast.error(`${t('导出失败：', 'Export failed: ')}${
-        error instanceof Error ? error.message : String(error)
-      }`);
-    }
-  }
-
-  async function handleExportJson() {
-    try {
-      await exportSessionArtifacts(Number(session.id), { includeJson: true, includeSummaryCsv: false, includeSnapshotCsv: false });
-      toast.success(t('JSON 文件已导出。', 'JSON file exported.'));
-    } catch (error) {
-      console.error(error);
-      toast.error(`${t('导出失败：', 'Export failed: ')}${
-        error instanceof Error ? error.message : String(error)
-      }`);
-    }
-  }
-
-  async function handleExportSummary() {
-    try {
-      await exportSessionArtifacts(Number(session.id), { includeJson: false, includeSummaryCsv: true, includeSnapshotCsv: false });
-      toast.success(t('汇总 CSV 文件已导出。', 'Summary CSV file exported.'));
-    } catch (error) {
-      console.error(error);
-      toast.error(`${t('导出失败：', 'Export failed: ')}${
-        error instanceof Error ? error.message : String(error)
-      }`);
-    }
-  }
-
-  async function handleExportSnapshots() {
-    try {
-      await exportSessionArtifacts(Number(session.id), { includeJson: false, includeSummaryCsv: false, includeSnapshotCsv: true });
-      toast.success(t('手动考勤 CSV 文件已导出。', 'Manual Attendance CSV file exported.'));
-    } catch (error) {
-      console.error(error);
-      toast.error(`${t('导出失败：', 'Export failed: ')}${
-        error instanceof Error ? error.message : String(error)
-      }`);
-    }
-  }
-  
   async function handleDelete() {
     isDeleteDialogOpen = true;
   }
@@ -332,40 +277,20 @@
       fallback: entry.screenName || 'Unknown',
     });
   }
+
 </script>
 
 <section class="session-detail">
-  <div class="header-row">
-    <div>
-      <p>{t('会议编号：', 'Meeting ID: ')}{session.sessionId}</p>
-    </div>
-    <div class="export-buttons">
-      <button type="button" class="btn btn-secondary" onclick={handleExportJson}>{t('导出 JSON', 'Export JSON')}</button>
-      <button type="button" class="btn btn-secondary" onclick={handleExportSummary}>{t('导出汇总 CSV', 'Export Summary CSV')}</button>
-      <button type="button" class="btn btn-secondary" onclick={handleExportSnapshots}>{t('导出手动记录名单 CSV', 'Export Manual Records CSV')}</button>
-      {#if canDelete}
-        <button
-          type="button"
-          class="btn btn-danger"
-          onclick={handleDelete}
-        >
-          {t('删除', 'Delete')}
-        </button>
-      {:else}
-        <Tooltip content={t('正在进行的会议不能被删除。', 'Meeting in progress, cannot be deleted.')}>
-          <button
-            type="button"
-            class="btn btn-secondary btn-disabled"
-            disabled
-          >
-            {t('删除', 'Delete')}
-          </button>
-        </Tooltip>
-      {/if}
-    </div>
-  </div>
+  <SessionDetailHeader
+    {session}
+    canDelete={canDelete}
+    onDelete={handleDelete}
+    onFilterPreset={(preset) => {
+      overviewFilterPreset = preset;
+    }}
+  />
 
-  <div class="tab-shell">
+<div class="tab-shell">
     <div class="tab-bar" role="tablist" aria-label={t('会议记录详情标签页', 'Meeting record detail tabs')}>
       {#each tabLabels as tab}
         <button
@@ -386,42 +311,7 @@
     <div class="tab-content">
       {#if activeTab === 'overview'}
         <div class="tab-panel">
-          <div class="summary-grid meta-grid">
-            <article class="info-card">
-              <p class="info-card-title">{t('模式', 'Mode')}</p>
-              <p class="info-card-value">{getSessionModeLabel(session.mode, $uiLanguage)}</p>
-            </article>
-            <article class="info-card">
-              <p class="info-card-title">{t('开始时间', 'Started At')}</p>
-              <p class="info-card-value">{startTime.toFormat('yyyy-LL-dd HH:mm:ss')}</p>
-            </article>
-            <article class="info-card">
-              <p class="info-card-title">{t('结束时间', 'Ended At')}</p>
-              <p class="info-card-value">{endTime?.toFormat('yyyy-LL-dd HH:mm:ss') ?? t('尚未结束', 'Not Ended')}</p>
-            </article>
-            <article class="info-card">
-              <p class="info-card-title">{t('待导出', 'To Export')}</p>
-              <p class="info-card-value">{session.needsExport ? t('是', 'Yes') : t('否', 'No')}</p>
-            </article>
-            <article class="info-card">
-              <p class="info-card-title">{t('会议号', 'Meeting ID')}</p>
-              <p class="info-card-value">{session.meetingId ?? t('未知', 'Unknown')}</p>
-            </article>
-            <article class="info-card">
-              <p class="info-card-title">{t('会议标题', 'Meeting Topic')}</p>
-              <p class="info-card-value">{session.meetingTopic ?? t('未知', 'Unknown')}</p>
-            </article>
-            <article class="info-card">
-              <p class="info-card-title">{t('来源', 'Source')}</p>
-              <p class="info-card-value">
-                <StatusBadge
-                  label={getRecordSourceLabel(session.recordSource, $uiLanguage).label}
-                  variant={getRecordSourceLabel(session.recordSource, $uiLanguage).variant}
-                  compact
-                />
-              </p>
-            </article>
-          </div>
+          
 
           <section class="info-section first-subpanel">
             <h3 class="section-header">{t('会议概况', 'Meeting Summary')} <span class="count-badge">{t('导出前核对', 'Pre-export review')}</span></h3>
@@ -443,51 +333,8 @@
           </section>
 
           <section class="info-section">
-            <h3 class="section-header">{t('出席情况', 'Attendance Status')} <span class="count-badge">{session.derivedRows.length} {t('人', 'people')}</span></h3>
-            <div class="table-wrap">
-              <table>
-                <thead>
-                  <tr>
-                    <th scope="col">{t('姓名', 'Name')}</th>
-                    <th scope="col">{t('Zoom 名称', 'Zoom Name')}</th>
-                    <th scope="col">{t('位置', 'Location')}</th>
-                    <th scope="col">{t('角色', 'Role')}</th>
-                    <th scope="col">{t('首次进入', 'First Join')}</th>
-                    <th scope="col">{t('状态', 'Status')}</th>
-                    <th scope="col">{t('姓名对照', 'Alias Match Status')}</th>
-                    <th scope="col">{t('组别', 'Group')}</th>
-                    <th scope="col">{t('到场时间', 'Minutes Present')}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {#each session.derivedRows as row}
-                    <tr>
-                      <td>{row.canonicalName ?? t('未匹配', 'Unmatched')}</td>
-                      <td>{formatZoomName(row)}</td>
-                      <td>{getParticipantLocationLabel(row.currentLocation, $uiLanguage)}</td>
-                      <td>{row.role ?? ''}</td>
-                      <td>{row.firstJoinAt ? DateTime.fromISO(row.firstJoinAt).toFormat('HH:mm:ss') : ''}</td>
-                      <td>
-                        <StatusBadge
-                          label={getLiveStatusLabel(row.currentStatus, $uiLanguage)}
-                          variant={getLiveStatusVariant(row.currentStatus)}
-                          compact
-                        />
-                      </td>
-                      <td>
-                        <StatusBadge
-                          label={getMatchStatusLabel(row.matchStatus, $uiLanguage)}
-                          variant={getMatchStatusVariant(row.matchStatus)}
-                          compact
-                        />
-                      </td>
-                      <td>{row.group ?? ''}</td>
-                      <td>{row.totalPresenceMinutes}</td>
-                    </tr>
-                  {/each}
-                </tbody>
-              </table>
-            </div>
+            <h3 class="section-header">{t('出席情况', 'Attendance Status')}</h3>
+            <SessionAttendanceTable session={session} filterPreset={overviewFilterPreset} />
           </section>
         </div>
       {:else if activeTab === 'reconciliation'}
@@ -848,20 +695,6 @@
     gap: 1rem;
   }
 
-  .header-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
-    gap: 1rem;
-  }
-
-  .header-row p {
-    margin: 0;
-    color: var(--haven-text-secondary);
-    font-size: var(--haven-font-body-sm);
-    font-weight: 500;
-  }
-
   .summary-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
@@ -938,34 +771,6 @@
     margin-top: 0;
   }
 
-  .meta-grid {
-    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-    margin-bottom: 0;
-  }
-
-  .info-card {
-    padding: 20px;
-    border: 1px solid var(--haven-border);
-    border-radius: var(--haven-radius-lg);
-    background: var(--haven-bg);
-    box-shadow: var(--haven-shadow-sm);
-  }
-
-  .info-card-title {
-    font-size: 14px;
-    font-weight: 600;
-    color: var(--haven-text-muted);
-    text-transform: uppercase;
-    letter-spacing: 0.3px;
-    margin: 0 0 8px;
-  }
-
-  .info-card-value {
-    font-size: var(--haven-font-body);
-    font-weight: 600;
-    color: var(--haven-text);
-    margin: 0;
-  }
 
   .table-wrap {
     overflow-x: auto;
@@ -1090,83 +895,6 @@
     font-style: italic;
   }
 
-  .export-buttons {
-    display: flex;
-    gap: 0.75rem;
-    flex-wrap: wrap;
-  }
-
-  .export-buttons .btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    color: var(--haven-text-secondary);
-    background: var(--haven-bg);
-    border: 1.5px solid transparent;
-    border-radius: var(--haven-radius);
-    font-size: var(--haven-font-body-sm);
-    font-weight: 500;
-    line-height: 1;
-    padding: 10px 20px;
-    cursor: pointer;
-    transition:
-      background var(--haven-transition),
-      border-color var(--haven-transition),
-      color var(--haven-transition),
-      box-shadow var(--haven-transition);
-    white-space: nowrap;
-  }
-
-  .export-buttons .btn:focus-visible {
-    outline: 2px solid var(--haven-primary);
-    outline-offset: 2px;
-  }
-
-  .export-buttons .btn-secondary {
-    background: var(--haven-bg);
-    color: var(--haven-text-secondary);
-    border-color: var(--haven-border);
-  }
-
-  .export-buttons .btn-secondary:hover {
-    background: var(--haven-surface);
-    border-color: #c8cad4;
-    cursor: pointer;
-  }
-
-  .export-buttons .btn-danger {
-    border-color: transparent;
-    background: var(--haven-danger);
-    color: var(--haven-bg);
-  }
-
-  .export-buttons .btn-danger:hover {
-    background: var(--haven-danger-hover);
-    border-color: var(--haven-danger-hover);
-    color: var(--haven-bg);
-    cursor: pointer;
-  }
-
-  .export-buttons .btn-disabled {
-    border-color: var(--haven-border);
-    background: var(--haven-surface);
-    color: var(--haven-text-muted);
-    cursor: not-allowed;
-    opacity: 0.45;
-  }
-
-  .export-buttons .btn-disabled:hover {
-    background: var(--haven-surface);
-    border-color: var(--haven-border);
-    color: var(--haven-text-muted);
-  }
-
-  .export-buttons .btn:disabled {
-    opacity: 0.45;
-    cursor: not-allowed;
-    pointer-events: none;
-  }
 
   @media (max-width: 900px) {
     .tab-content {
