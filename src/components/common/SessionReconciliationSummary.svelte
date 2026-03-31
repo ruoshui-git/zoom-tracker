@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { RosterPerson, SessionRecord, ReconciliationDecision } from '../../lib/models';
   import { pickText, uiLanguage } from '../../lib/i18n';
+  import StatusBadge from './StatusBadge.svelte';
 
   type Props = {
     session: SessionRecord;
@@ -26,22 +27,40 @@
     return '';
   }
 
+  function getActionDisplay(decision: ReconciliationDecision): { label: string; variant: 'success' | 'warning' | 'info' | 'neutral' | 'muted' } {
+    switch (decision.action) {
+      case 'match':
+        return { label: t('已关联', 'Matched'), variant: 'success' };
+      case 'guest':
+        return { label: t('来宾', 'Guest'), variant: 'neutral' };
+      case 'split':
+        return { label: t('已拆分', 'Split'), variant: 'info' };
+      case 'name_change_keep_match':
+        return { label: t('保持匹配', 'Keep Match'), variant: 'success' };
+      case 'name_change_revert_match':
+        return { label: t('恢复匹配', 'Revert Match'), variant: 'warning' };
+      default:
+        return { label: decision.action, variant: 'muted' };
+    }
+  }
+
   const decisionSummary = $derived.by(() => {
     const decisions = [...(session.reconciliationDecisions || [])].sort((a, b) =>
       b.createdAt.localeCompare(a.createdAt)
     );
 
     return decisions.map((decision) => {
+      const action = getActionDisplay(decision);
       let label: string;
       let target: string;
 
       switch (decision.action) {
         case 'match':
           target = getPersonNameFromDecision(decision) || t('未知人员', 'Unknown person');
-          label = `${decision.zoomName} → ${target} (${t('已关联', 'Matched')})`;
+          label = `${decision.zoomName} → ${target}`;
           break;
         case 'guest':
-          label = `${decision.zoomName} (${t('来宾', 'Guest')})`;
+          label = `${decision.zoomName}`;
           break;
         case 'split': {
           const splitNames =
@@ -52,19 +71,24 @@
                   .map((id) => rosterPeople.find((p) => p.personId === id)?.canonicalName ?? String(id))
                   .join(', ')
               : t('未知', 'Unknown');
-          label = `${decision.zoomName} → ${splitNames} (${t('已拆分', 'Split')})`;
+          label = `${decision.zoomName} → ${splitNames}`;
           break;
         }
         case 'name_change_keep_match':
-          label = `${decision.zoomName} → ${getPersonNameFromDecision(decision) || t('未知人员', 'Unknown person')} (${t('名称变更保持匹配', 'Name Change Keep Match')})`;
+          label = `${decision.zoomName} → ${getPersonNameFromDecision(decision) || t('未知人员', 'Unknown person')}`;
+          break;
+        case 'name_change_revert_match':
+          label = `${decision.zoomName} → ${getPersonNameFromDecision(decision) || t('未知人员', 'Unknown person')}`;
           break;
         default:
-          label = `${decision.zoomName} (${decision.action})`;
+          label = `${decision.zoomName}`;
       }
 
       return {
         id: decision.id,
         text: label,
+        actionLabel: action.label,
+        actionVariant: action.variant,
       };
     });
   });
@@ -92,24 +116,34 @@
   <h3>{t('名单匹配结果', 'Reconciliation Summary')}</h3>
 
   {#if decisionSummary.length === 0 && unresolvedItems.length === 0}
-    <p class="empty-state">{t('无匹配记录', 'No matching records')}</p>
+    <p class="empty-state">{t('此会议无手动匹配记录。', 'No manual reconciliation records for this meeting.')}</p>
   {:else}
     {#if decisionSummary.length > 0}
-      <p class="summary-count">{t('共', 'Total')} {decisionSummary.length} {t('项决定', 'decisions')}</p>
-      <ul>
+      <p class="summary-count">{t('共', 'Total')} {decisionSummary.length} {t('条匹配记录', 'match records')}</p>
+      <div class="decision-list">
         {#each decisionSummary as item}
-          <li class="decision-item">✓ <span>{item.text}</span></li>
+          <article class="decision-card">
+            <div class="decision-card-body">
+              <span class="decision-text">{item.text}</span>
+              <StatusBadge label={item.actionLabel} variant={item.actionVariant} compact />
+            </div>
+          </article>
         {/each}
-      </ul>
+      </div>
     {/if}
 
     {#if unresolvedItems.length > 0}
       <p class="summary-count">{t('未处理', 'Unresolved')} {unresolvedItems.length} {t('项', 'items')}</p>
-      <ul>
+      <div class="decision-list">
         {#each unresolvedItems as name}
-          <li class="unresolved-item">⚠ {name} ({t('未处理', 'Unresolved')})</li>
+          <article class="decision-card">
+            <div class="decision-card-body">
+              <span class="decision-text">{name}</span>
+              <StatusBadge label={t('未处理', 'Unresolved')} variant="warning" compact />
+            </div>
+          </article>
         {/each}
-      </ul>
+      </div>
     {/if}
   {/if}
 </section>
@@ -135,36 +169,37 @@
     color: var(--haven-text-secondary);
   }
 
-  ul {
+  .decision-list {
     margin: 0;
     padding: 0;
-    list-style: none;
+    display: grid;
+    gap: 8px;
   }
 
-  .decision-item,
-  .unresolved-item {
-    padding: 6px 0;
-    border-bottom: 1px solid var(--haven-border);
+  .decision-card {
+    border: 1px solid var(--haven-border);
+    border-radius: var(--haven-radius);
+    background: var(--haven-surface);
+    padding: 10px;
+  }
+
+  .decision-card-body {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .decision-text {
+    color: var(--haven-text);
     font-size: 14px;
-    line-height: 1.3;
-  }
-
-  .decision-item {
-    color: var(--haven-text);
-  }
-
-  .decision-item::before {
-    content: '✓ ';
-    color: var(--haven-success);
-  }
-
-  .unresolved-item {
-    color: var(--haven-text);
-  }
-
-  .unresolved-item::before {
-    content: '⚠ ';
-    color: var(--haven-warning);
+    line-height: 1.4;
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .empty-state {

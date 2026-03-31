@@ -162,7 +162,8 @@ export interface ReconciliationDecision {
     | 'match'
     | 'guest'
     | 'split'
-    | 'name_change_keep_match';
+    | 'name_change_keep_match'
+    | 'name_change_revert_match';
   personId?: number;
   canonicalName?: string;
   splitPersonIds?: number[];
