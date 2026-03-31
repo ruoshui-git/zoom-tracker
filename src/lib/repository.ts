@@ -9,6 +9,7 @@ import {
   findCanonicalNameConflict,
 } from './config-name-rules';
 import { downloadTextFile, readTextFile } from './file-transfer';
+import { translate } from './i18n';
 import {
   sanitizeMeetingProfileForFeatureGate,
   sanitizeMeetingProfilesForFeatureGate,
@@ -25,6 +26,7 @@ export {
 } from './meeting-profile-feature-gate';
 import {
   type AttendanceRow,
+  type AliasMutationOp,
   type AliasMutationMessage,
   type AliasMutationOutboxItem,
   type AliasMutationReviewItem,
@@ -54,7 +56,7 @@ import {
   type SessionSyncAck,
   type ZoomParticipantRecord,
 } from './models';
-import { buildPinyin, normalizeName } from './name-utils';
+import { buildPinyin, GROUP_UNGROUPED, normalizeName, normalizeGroup } from './name-utils';
 import { type ExampleConfigLanguage } from './example-config-data';
 import { prepareExampleConfigSeed } from './example-config-seed';
 import {
@@ -78,6 +80,7 @@ import {
   deriveAttendanceRows,
   getProfileById,
   guessMeetingProfile,
+  matchZoomNameToRoster,
   resolveSessionParticipantForRecord,
 } from './session-engine';
 import { ALIAS_EXPORT_COLUMNS, previewAliasImport } from './alias-import';
@@ -927,6 +930,7 @@ export async function exportRosterCsv() {
   const filename = `roster-${lang === 'en' ? 'en' : 'zh'}-${DateTime.now().toFormat('yyyyLLdd-HHmmss')}.csv`;
   const exportRows = rosterPeople.map((person) => ({
     ...person,
+    group: person.group === GROUP_UNGROUPED ? '' : person.group,
     delete: '',
   }));
   const columns = getRosterExportColumns();
@@ -951,6 +955,7 @@ export async function exportSelectedRosterCsv(selectedIds: number[]) {
   const filename = `roster-selected-${lang === 'en' ? 'en' : 'zh'}-${DateTime.now().toFormat('yyyyLLdd-HHmmss')}.csv`;
   const exportRows = selectedRoster.map((person) => ({
     ...person,
+    group: person.group === GROUP_UNGROUPED ? '' : person.group,
     delete: '',
   }));
   const columns = getRosterExportColumns();
@@ -1087,7 +1092,7 @@ export async function commitConfigImportText(args: {
             : await importMeetingProfilesText(String(args.rawText ?? '')),
       };
     default:
-      throw new Error('Unsupported config import kind.');
+      throw new Error(translate('不支持的配置导入类型。', 'Unsupported config import kind.'));
   }
 }
 
@@ -1128,7 +1133,7 @@ async function validateCanonicalNameForRoster(args: {
 }) {
   const canonicalName = args.canonicalName.trim();
   if (!canonicalName) {
-    throw new Error('Canonical name cannot be empty.');
+    throw new Error(translate('canonicalName 不能为空。', 'Canonical name cannot be empty.'));
   }
 
   const [rosterPeople, aliasMappings] = await Promise.all([
@@ -1142,7 +1147,7 @@ async function validateCanonicalNameForRoster(args: {
     ignorePersonId: args.ignorePersonId,
   });
   if (conflictingPerson) {
-    throw new Error('Canonical name must be unique.');
+    throw new Error(translate('canonicalName 必须唯一。', 'Canonical name must be unique.'));
   }
 
   const conflictingAlias = findAliasCollisionWithCanonicalName({
@@ -1150,7 +1155,12 @@ async function validateCanonicalNameForRoster(args: {
     aliases: aliasMappings,
   });
   if (conflictingAlias) {
-    throw new Error('Canonical name cannot match an existing Zoom Name Matching nickname.');
+    throw new Error(
+      translate(
+        'canonicalName 不能与已有 Zoom 名称匹配昵称相同。',
+        'Canonical name cannot match an existing Zoom Name Matching nickname.'
+      )
+    );
   }
 }
 
@@ -1160,7 +1170,7 @@ async function validateZoomNameForAlias(args: {
 }) {
   const zoomName = args.zoomName.trim();
   if (!zoomName) {
-    throw new Error('Zoom nickname cannot be empty.');
+    throw new Error(translate('Zoom 昵称不能为空。', 'Zoom nickname cannot be empty.'));
   }
 
   const [rosterPeople, aliasMappings] = await Promise.all([
@@ -1173,7 +1183,9 @@ async function validateZoomNameForAlias(args: {
     roster: rosterPeople,
   });
   if (conflictingPerson) {
-    throw new Error('Zoom nickname cannot match a canonical name.');
+    throw new Error(
+      translate('Zoom 昵称不能与花名册姓名相同。', 'Zoom nickname cannot match a canonical name.')
+    );
   }
 
   const duplicateAlias = findAliasDuplicate({
@@ -1182,7 +1194,12 @@ async function validateZoomNameForAlias(args: {
     ignoreAliasId: args.ignoreAliasId,
   });
   if (duplicateAlias) {
-    throw new Error('Zoom nickname is already used by another Zoom Name Matching row.');
+    throw new Error(
+      translate(
+        'Zoom 昵称已被另一条 Zoom 名称匹配记录使用。',
+        'Zoom nickname is already used by another Zoom Name Matching row.'
+      )
+    );
   }
 }
 
@@ -1199,7 +1216,7 @@ export async function saveRosterPersonEntry(args: {
     // Update existing
     const existing = await db.rosterPeople.get(args.personId);
     if (!existing) {
-      throw new Error('Roster person not found.');
+      throw new Error(translate('未找到花名册人员。', 'Roster person not found.'));
     }
 
     await validateCanonicalNameForRoster({
@@ -1213,7 +1230,7 @@ export async function saveRosterPersonEntry(args: {
       pinyin:
         args.pinyin?.trim() ||
         (canonicalName !== existing.canonicalName ? buildPinyin(canonicalName) : existing.pinyin),
-      group: args.group?.trim() ?? '',
+      group: normalizeGroup(args.group),
       active: args.active,
       updatedAt: new Date().toISOString(),
     });
@@ -1229,7 +1246,7 @@ export async function saveRosterPersonEntry(args: {
       personId,
       canonicalName,
       pinyin: args.pinyin?.trim() || buildPinyin(canonicalName),
-      group: args.group?.trim() ?? '',
+      group: normalizeGroup(args.group),
       active: args.active,
       createdAt: now,
       updatedAt: now,
@@ -1661,13 +1678,16 @@ function makeAliasMutationId() {
 }
 
 export async function queueAliasMutation(args: {
+  op?: 'upsert' | 'delete';
   zoomName: string;
-  personId: number;
+  personId?: number;
   notes?: string;
 }) {
   const now = new Date().toISOString();
+  const op: 'upsert' | 'delete' = args.op ?? 'upsert';
   const item: AliasMutationOutboxItem = {
     mutationId: makeAliasMutationId(),
+    op,
     zoomName: args.zoomName.trim(),
     personId: args.personId,
     notes: args.notes?.trim() ?? '',
@@ -1684,21 +1704,40 @@ export async function cancelPendingAliasMutationsForZoomName(
 ) {
   const normalizedTarget = normalizeName(zoomName);
   const pending = await db.aliasMutationOutbox
-    .where('status')
-    .equals('pending')
+    .filter((item) => item.status === 'pending' || item.status === 'submitted')
     .toArray();
 
   const toRemove = pending.filter(
-    (item) => normalizeName(item.zoomName) === normalizedTarget
+    (item) =>
+      item.op === 'upsert' &&
+      normalizeName(item.zoomName) === normalizedTarget
   );
 
   await Promise.all(toRemove.map((item) => db.aliasMutationOutbox.delete(item.mutationId)));
   return toRemove.length;
 }
 
-async function removeSessionManagedAliasesForZoomName(zoomName: string) {
-  void zoomName;
-  return 0;
+export async function removeSessionManagedAliasesForZoomName(zoomName: string) {
+  const normalizedTarget = normalizeName(zoomName);
+
+  // Cancel pending upsert mutations for this zoomName
+  const cancelled = await cancelPendingAliasMutationsForZoomName(zoomName);
+
+  // If there is an existing alias mapping in config, request deletion through outbox.
+  const matchingAlias = (await db.aliasMappings.toArray()).find(
+    (alias) => normalizeName(alias.zoomName) === normalizedTarget
+  );
+
+  if (matchingAlias) {
+    await queueAliasMutation({
+      op: 'delete',
+      zoomName: zoomName.trim(),
+      personId: matchingAlias.personId,
+      notes: `删除会话中撤销匹配的别名：${zoomName}`,
+    });
+  }
+
+  return cancelled;
 }
 
 export async function getSessionById(id: number) {
@@ -2556,7 +2595,7 @@ export async function matchSessionParticipant(args: {
 
   const person = await db.rosterPeople.get(args.personId);
   if (!person) {
-    throw new Error('Roster person not found.');
+    throw new Error(translate('未找到花名册人员。', 'Roster person not found.'));
   }
 
   const participant = getSessionParticipantById(
@@ -2651,6 +2690,56 @@ export async function dismissSessionParticipantNameChange(args: {
   });
 
   await setDirtyState({ aliases: true });
+  if (!session.isActive) {
+    await markSessionAsMainAuthoritative(session);
+  }
+  markSessionChangedForReexport(session);
+  return saveSession(session);
+}
+
+function getLastNameChangeEvent(
+  session: SessionRecord,
+  sessionParticipantId: string
+) {
+  return [...(session.nameChangeEvents || [])]
+    .filter((event) => event.sessionParticipantId === sessionParticipantId)
+    .sort((a, b) => b.timestamp.localeCompare(a.timestamp))[0];
+}
+
+export async function keepSessionParticipantNameChange(args: {
+  sessionId: number;
+  sessionParticipantId: string;
+  notes?: string;
+}) {
+  const session = await db.sessions.get(args.sessionId);
+  if (!session) {
+    throw new Error('Session not found.');
+  }
+
+  const participant = getSessionParticipantById(
+    session,
+    args.sessionParticipantId
+  );
+
+  const lastChange = getLastNameChangeEvent(session, args.sessionParticipantId);
+  const previousName = lastChange?.previousScreenName ?? participant.currentScreenName;
+
+  const rosterPeople = await db.rosterPeople.toArray();
+  const aliasMappings = await db.aliasMappings.toArray();
+  const matchResult = matchZoomNameToRoster(previousName, rosterPeople, aliasMappings);
+
+  session.reconciliationDecisions = upsertDecision(session.reconciliationDecisions, {
+    id: makeDecisionId(),
+    sessionParticipantId: args.sessionParticipantId,
+    zoomName: participant.currentScreenName,
+    zoomNameAtDecision: participant.currentScreenName,
+    action: 'name_change_keep_match',
+    personId: matchResult.person?.personId,
+    canonicalName: matchResult.person?.canonicalName,
+    notes: args.notes,
+    createdAt: new Date().toISOString(),
+  });
+
   if (!session.isActive) {
     await markSessionAsMainAuthoritative(session);
   }
@@ -3342,64 +3431,72 @@ export async function previewAppDataRestore(args: {
       label: '会议记录 / Session Archive',
       currentCount: currentTotals.sessions,
       incomingCount: incomingTotals.sessions,
-      changeHint: '恢复后会使用备份中的会议归档。',
+      changeHint: translate('恢复后会使用备份中的会议归档。', 'Will replace session archive from backup.'),
     },
     {
       key: 'sessionPolicies',
       label: '归档策略 / Archive Policy',
       currentCount: currentTotals.sessionPolicies,
       incomingCount: incomingTotals.sessionPolicies,
-      changeHint: '恢复 Main 侧的删除、抑制和导入优先策略。',
+      changeHint: translate('恢复 Main 侧的删除、抑制和导入优先策略。', 'Restores deletion/suppression/import policy from Main.'),
     },
     {
       key: 'rosterPeople',
       label: '花名册 / Roster',
       currentCount: currentTotals.rosterPeople,
       incomingCount: incomingTotals.rosterPeople,
-      changeHint: '恢复备份中的花名册成员。 ',
+      changeHint: translate('恢复备份中的花名册成员。 ', 'Restore roster members from backup.'),
     },
     {
       key: 'aliasMappings',
       label: '名称匹配 / Name Matching',
       currentCount: currentTotals.aliasMappings,
       incomingCount: incomingTotals.aliasMappings,
-      changeHint: '恢复 Zoom 昵称与实名之间的匹配关系。',
+      changeHint: translate('恢复 Zoom 昵称与实名之间的匹配关系。', 'Restores Zoom name matching relationships.'),
     },
     {
       key: 'meetingProfiles',
       label: '会议配置 / Meeting Profiles',
       currentCount: currentTotals.meetingProfiles,
       incomingCount: incomingTotals.meetingProfiles,
-      changeHint: '恢复用于自动识别和范围控制的会议配置。',
+      changeHint: translate('恢复用于自动识别和范围控制的会议配置。', 'Restores meeting profiles used for auto-match and scoping.'),
     },
     {
       key: 'aliasMutationReviewItems',
       label: '同步复核项 / Review Queue',
       currentCount: currentTotals.aliasMutationReviewItems,
       incomingCount: incomingTotals.aliasMutationReviewItems,
-      changeHint: '恢复等待 Main 侧处理的别名复核项。',
+      changeHint: translate('恢复等待 Main 侧处理的别名复核项。', 'Restores alias review items pending Main processing.'),
     },
     {
       key: 'processedAliasMutations',
       label: '已处理别名请求 / Processed Alias Requests',
       currentCount: currentTotals.processedAliasMutations,
       incomingCount: incomingTotals.processedAliasMutations,
-      changeHint: '恢复已处理记录，避免重复应用同一请求。',
+      changeHint: translate('恢复已处理记录，避免重复应用同一请求。', 'Restores processed requests, avoids duplicate replay.'),
     },
     {
       key: 'appMeta',
       label: '应用元数据 / App Metadata',
       currentCount: currentTotals.appMeta,
       incomingCount: incomingTotals.appMeta,
-      changeHint: '恢复导出语言、下一个 roster ID 等应用设置。',
+      changeHint: translate('恢复导出语言、下一个 roster ID 等应用设置。', 'Restores UI/app metadata settings.'),
     },
   ];
 
   const warnings = [
-    '确认恢复后，系统会先验证备份内容，再在一次恢复操作中整体替换当前本地数据。',
+    translate(
+      '确认恢复后，系统会先验证备份内容，再在一次恢复操作中整体替换当前本地数据。',
+      'Restore will validate the backup, then replace current local state in one operation.'
+    ),
   ];
   if (backup.version === 1) {
-    warnings.push('这是较早版本的完整备份。系统会尽量兼容缺少的扩展字段。');
+    warnings.push(
+      translate(
+        '这是较早版本的完整备份。系统会尽量兼容缺少的扩展字段。',
+        'This is an older full backup version. The system will attempt to tolerate missing fields.'
+      )
+    );
   }
 
   return {
@@ -3724,6 +3821,7 @@ export async function getPendingAliasMutationMessages(): Promise<
 
   return pending.map((item) => ({
     mutationId: item.mutationId,
+    op: item.op ?? 'upsert',
     zoomName: item.zoomName,
     personId: item.personId,
     notes: item.notes,
@@ -3767,6 +3865,7 @@ export async function applyAliasMutationSubmission(
       const reviewItem: AliasMutationReviewItem = {
         mutationId: mutation.mutationId,
         sourceClient: 'meeting',
+        op: mutation.op ?? 'upsert',
         zoomName: mutation.zoomName,
         personId: mutation.personId,
         notes: mutation.notes,
@@ -3790,17 +3889,29 @@ export async function applyAliasMutationSubmission(
       continue;
     }
 
-    const normalizedName = normalizeName(mutation.zoomName);
-    const existing = aliasMappings.find(
-      (entry) => normalizeName(entry.zoomName) === normalizedName
-    );
-    await saveAliasMappingEntry({
-      id: existing?.id,
-      zoomName: mutation.zoomName,
-      personId: mutation.personId,
-      notes: mutation.notes,
-      lastUsedAt: new Date().toISOString(),
-    });
+    const op = mutation.op ?? 'upsert';
+    if (op === 'upsert') {
+      const normalizedName = normalizeName(mutation.zoomName);
+      const existing = aliasMappings.find(
+        (entry) => normalizeName(entry.zoomName) === normalizedName
+      );
+      await saveAliasMappingEntry({
+        id: existing?.id,
+        zoomName: mutation.zoomName,
+        personId: mutation.personId!,
+        notes: mutation.notes,
+        lastUsedAt: new Date().toISOString(),
+      });
+    } else if (op === 'delete') {
+      const normalizedName = normalizeName(mutation.zoomName);
+      const existing = aliasMappings.filter(
+        (entry) => normalizeName(entry.zoomName) === normalizedName
+      );
+      if (existing.length > 0) {
+        await db.aliasMappings.bulkDelete(existing.map((entry) => entry.id).filter(Boolean) as number[]);
+      }
+    }
+
     const configVersionAfterCommit = await getConfigVersion();
     await db.processedAliasMutations.put({
       mutationId: mutation.mutationId,
@@ -3838,16 +3949,31 @@ export async function applyAliasMutationResults(
 
 export async function approveAliasMutationReview(args: {
   mutationId: string;
+  op: AliasMutationOp;
   zoomName: string;
-  personId: number;
+  personId?: number;
   notes?: string;
 }) {
-  await saveAliasMappingEntry({
-    zoomName: args.zoomName,
-    personId: args.personId,
-    notes: args.notes,
-    lastUsedAt: new Date().toISOString(),
-  });
+  if (args.op === 'upsert') {
+    if (!args.personId) {
+      throw new Error('缺少目标人员编号，无法批准别名新增。');
+    }
+    await saveAliasMappingEntry({
+      zoomName: args.zoomName,
+      personId: args.personId,
+      notes: args.notes,
+      lastUsedAt: new Date().toISOString(),
+    });
+  } else {
+    const normalizedName = normalizeName(args.zoomName);
+    const existing = (await db.aliasMappings.toArray()).filter(
+      (entry) => normalizeName(entry.zoomName) === normalizedName
+    );
+    if (existing.length > 0) {
+      await db.aliasMappings.bulkDelete(existing.map((entry) => entry.id).filter(Boolean) as number[]);
+    }
+  }
+
   await db.aliasMutationReviewItems.update(args.mutationId, {
     status: 'approved',
     reviewedAt: new Date().toISOString(),

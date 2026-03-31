@@ -112,7 +112,7 @@ describe('previewAliasImport', () => {
     });
 
     expect(preview.summary.rejectCount).toBe(1);
-    expect(preview.changes[0].notes[0]).toContain('do not match');
+    expect(preview.changes[0].notes[0]).toMatch(/do not match|不匹配/);
   });
 
   it('rejects nicknames that collide with canonical names', () => {
@@ -123,7 +123,7 @@ describe('previewAliasImport', () => {
     });
 
     expect(preview.summary.rejectCount).toBe(1);
-    expect(preview.changes[0].notes[0]).toContain('conflicts with canonical name');
+    expect(preview.changes[0].notes[0]).toMatch(/conflicts with canonical name|冲突/);
   });
 
   it('accepts lastUsed for round-trip safety', () => {

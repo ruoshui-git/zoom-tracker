@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { serializeCsv } from './csv';
 import type { AliasMapping, MeetingProfile, RosterPerson } from './models';
 import { sanitizeMeetingProfilesForFeatureGate } from './meeting-profile-feature-gate';
-import { buildPinyin } from './name-utils';
+import { buildPinyin, GROUP_UNGROUPED } from './name-utils';
 import { previewRosterImport, ROSTER_EXPORT_COLUMNS } from './roster-import';
 
 function makePerson(overrides: Partial<RosterPerson> = {}): RosterPerson {
@@ -194,6 +194,22 @@ describe('previewRosterImport', () => {
     });
   });
 
+  it('normalizes blank group to ungrouped sentinel', () => {
+    const preview = previewRosterImport({
+      rawText: 'canonicalName,group\n李四,\n',
+      existingRoster: [],
+      aliasMappings: [],
+      nextRosterPersonId: 1,
+    });
+
+    expect(preview.summary.addCount).toBe(1);
+    expect(preview.changes[0].after).toMatchObject({
+      personId: 1,
+      canonicalName: '李四',
+      group: GROUP_UNGROUPED,
+    });
+  });
+
   it('rejects duplicate canonical names in the resulting roster', () => {
     const preview = previewRosterImport({
       rawText: 'id,canonicalName\n2,张三',
@@ -203,7 +219,7 @@ describe('previewRosterImport', () => {
     });
 
     expect(preview.summary.rejectCount).toBe(1);
-    expect(preview.changes[0].notes[0]).toContain('must be unique');
+    expect(preview.changes[0].notes[0]).toMatch(/must be unique|必须唯一|重复/);
   });
 
   it('rejects canonical names that collide with existing aliases', () => {
@@ -215,7 +231,7 @@ describe('previewRosterImport', () => {
     });
 
     expect(preview.summary.rejectCount).toBe(1);
-    expect(preview.changes[0].notes[0]).toContain('conflicts with alias');
+    expect(preview.changes[0].notes[0]).toMatch(/conflicts with alias|与别名冲突/);
   });
 });
 
@@ -230,7 +246,7 @@ describe('serializeCsv', () => {
     );
 
     expect(csv.trim()).toBe(
-      'id,canonicalName/姓名，pinyin/拼音，group/分组，active/启用，delete/删除'
+      'id,canonicalName/姓名,pinyin/拼音,group/分组,active/启用,delete/删除'
     );
   });
 });

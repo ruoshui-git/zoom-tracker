@@ -10,7 +10,8 @@ import {
   validateRosterNames,
 } from './config-name-rules';
 import type { AliasMapping, RosterPerson } from './models';
-import { buildPinyin } from './name-utils';
+import { buildPinyin, GROUP_UNGROUPED, normalizeGroup } from './name-utils';
+import { translate } from './i18n';
 
 type RosterImportColumn =
   | 'id'
@@ -204,7 +205,7 @@ export function previewRosterImport(args: {
     const activeValue = parseOptionalBoolean(row.active);
     const canonicalName = String(row.canonicalName ?? '').trim();
     const pinyin = String(row.pinyin ?? '').trim();
-    const group = String(row.group ?? '').trim();
+    const group = row.group === undefined ? undefined : normalizeGroup(row.group);
 
     if (explicitId === null) {
       changes.push({
@@ -303,7 +304,7 @@ export function previewRosterImport(args: {
           (canonicalName && canonicalName !== existing.canonicalName
             ? buildPinyin(canonicalName)
             : existing.pinyin),
-        group: group || existing.group,
+        group: group !== undefined ? group : existing.group,
         active: activeValue ?? existing.active,
         updatedAt: now,
       };
@@ -313,6 +314,7 @@ export function previewRosterImport(args: {
         roster: [...resultingRoster.values()],
         ignorePersonId: existing.personId,
       });
+
       if (conflictingPerson) {
         changes.push({
           rowIndex,
@@ -320,7 +322,12 @@ export function previewRosterImport(args: {
           personId: existing.personId,
           before: existing,
           after: nextRecord,
-          notes: [`CanonicalName ${nextRecord.canonicalName} must be unique.`],
+          notes: [
+            translate(
+              'CanonicalName 必须唯一。',
+              `CanonicalName ${nextRecord.canonicalName} must be unique.`
+            ),
+          ],
         });
         continue;
       }
@@ -337,7 +344,10 @@ export function previewRosterImport(args: {
           before: existing,
           after: nextRecord,
           notes: [
-            `CanonicalName ${nextRecord.canonicalName} conflicts with alias ${conflictingAlias.zoomName}.`,
+            translate(
+              'CanonicalName 与别名冲突。',
+              `CanonicalName ${nextRecord.canonicalName} conflicts with alias ${conflictingAlias.zoomName}.`
+            ),
           ],
         });
         continue;
@@ -399,7 +409,7 @@ export function previewRosterImport(args: {
       personId,
       canonicalName,
       pinyin: pinyin || buildPinyin(canonicalName),
-      group,
+      group: group ?? GROUP_UNGROUPED,
       active: activeValue ?? true,
       createdAt: now,
       updatedAt: now,
@@ -416,7 +426,12 @@ export function previewRosterImport(args: {
         personId,
         before: null,
         after: nextRecord,
-        notes: [`CanonicalName ${nextRecord.canonicalName} must be unique.`],
+        notes: [
+          translate(
+            'CanonicalName 必须唯一。',
+            `CanonicalName ${nextRecord.canonicalName} must be unique.`
+          ),
+        ],
       });
       usedIds.delete(personId);
       continue;
@@ -434,7 +449,10 @@ export function previewRosterImport(args: {
         before: null,
         after: nextRecord,
         notes: [
-          `CanonicalName ${nextRecord.canonicalName} conflicts with alias ${conflictingAlias.zoomName}.`,
+          translate(
+            'CanonicalName 与别名冲突。',
+            `CanonicalName ${nextRecord.canonicalName} conflicts with alias ${conflictingAlias.zoomName}.`
+          ),
         ],
       });
       usedIds.delete(personId);
