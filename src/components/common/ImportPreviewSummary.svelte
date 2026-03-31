@@ -37,7 +37,7 @@
     <strong>{t('新增', 'Adds')}</strong>
     <span>{summary.addCount}</span>
   </article>
-  <article class="summary-card good">
+  <article class="summary-card info">
     <strong>{t('更新', 'Updates')}</strong>
     <span>{summary.updateCount}</span>
   </article>

@@ -933,7 +933,7 @@
                   <td>{change.rowIndex}</td>
                   <td><span class={`action-pill ${getActionClass(change.action)}`}>{getActionLabel(change.action)}</span></td>
                   <td>{change.personId ?? '—'}</td>
-                  <td><div class="record-text">{formatRecord(change.before ?? null)}</div></td>
+                  <td><div class="record-text data-record-text">{formatRecord(change.before ?? null)}</div></td>
                   <td><div class="record-text data-record-text">{formatRecord(change.after ?? null)}</div></td>
                   <td>
                     <div class="record-text">{formatNotes(change)}</div>
@@ -1231,7 +1231,7 @@
   }
 
   .preview-row.action-delete {
-    background: var(--haven-danger-bg);
+    background: var(--haven-warning-bg);
   }
 
   .preview-row.action-reject {
@@ -1257,8 +1257,8 @@
   }
 
   .action-pill.action-delete {
-    background: var(--haven-danger-bg);
-    color: var(--haven-danger);
+    background: var(--haven-warning-bg);
+    color: var(--haven-warning);
   }
 
   .action-pill.action-reject {

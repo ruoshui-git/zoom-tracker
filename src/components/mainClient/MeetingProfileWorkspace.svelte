@@ -1067,7 +1067,7 @@
                     </span>
                   </td>
                   <td>{'profileId' in change ? change.profileId ?? '—' : '—'}</td>
-                  <td><div class="record-text">{formatProfileRecord('before' in change ? change.before as MeetingProfile | null : null)}</div></td>
+                  <td><div class="record-text data-record-text">{formatProfileRecord('before' in change ? change.before as MeetingProfile | null : null)}</div></td>
                   <td><div class="record-text data-record-text">{formatProfileRecord('after' in change ? change.after as MeetingProfile | null : null)}</div></td>
                   <td><div class="record-text">{change.notes.length > 0 ? change.notes.join('\n') : t('无', 'None')}</div></td>
                 </tr>
@@ -1365,7 +1365,7 @@
   }
 
   .preview-row.action-delete {
-    background: var(--haven-danger-bg);
+    background: var(--haven-warning-bg);
   }
 
   .preview-row.action-reject {
@@ -1391,8 +1391,8 @@
   }
 
   .action-pill.action-delete {
-    background: var(--haven-danger-bg);
-    color: var(--haven-danger);
+    background: var(--haven-warning-bg);
+    color: var(--haven-warning);
   }
 
   .action-pill.action-reject {

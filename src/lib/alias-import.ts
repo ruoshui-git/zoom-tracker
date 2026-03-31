@@ -153,51 +153,6 @@ export function previewAliasImport(args: {
   );
   const seenNicknames = new Set<string>();
 
-  // First pass: validate that the final alias set will have unique names
-  // Build a map of all aliases after import
-  const finalAliasMap = new Map(args.existingAliases.map(a => [normalizeName(a.zoomName), a]));
-  for (const [index, rawRow] of parsedRows.entries()) {
-    const row = remapAliasImportRow(rawRow);
-    const deleteFlag = parseOptionalBoolean(row.delete);
-    const nickname = String(row.nickname ?? '').trim();
-    
-    if (deleteFlag === true && nickname) {
-      finalAliasMap.delete(normalizeName(nickname));
-    } else if (nickname) {
-      finalAliasMap.set(normalizeName(nickname), { zoomName: nickname } as AliasMapping);
-    }
-  }
-  
-  const validationErrors = validateAliasNames(
-    [...finalAliasMap.values()].map(a => ({ ...a, id: 0, personId: 0, notes: '' })),
-    args.existingRoster
-  );
-  if (validationErrors.length > 0) {
-    // Reject entire import if there are duplicate aliases or conflicts
-    for (const error of validationErrors) {
-      warnings.push(error.message);
-    }
-    return {
-      kind: 'aliases',
-      summary: {
-        totalRows: parsedRows.length,
-        addCount: 0,
-        updateCount: 0,
-        deleteCount: 0,
-        rejectCount: parsedRows.length,
-        warningCount: validationErrors.length,
-        applicableCount: 0,
-      },
-      changes: parsedRows.map((_, index) => ({
-        rowIndex: index + 1,
-        action: 'reject' as const,
-        notes: ['导入被拒绝：Zoom 名称匹配记录中存在重复或冲突。所有别名必须唯一且不与花名册姓名冲突。'],
-      })),
-      warnings,
-      commitPlan: undefined,
-    };
-  }
-
   for (const [index, rawRow] of parsedRows.entries()) {
     const rowIndex = index + 1;
     const row = remapAliasImportRow(rawRow);

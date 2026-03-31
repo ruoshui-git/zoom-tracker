@@ -595,7 +595,7 @@
                     </span>
                   </td>
                   <td>{change.sessionId ?? '—'}</td>
-                  <td><div class="record-text">{formatSessionImportRecord(change.before ?? null)}</div></td>
+                  <td><div class="record-text data-record-text">{formatSessionImportRecord(change.before ?? null)}</div></td>
                   <td><div class="record-text data-record-text">{formatSessionImportRecord(change.after ?? null)}</div></td>
                   <td><div class="record-text">{change.notes.length > 0 ? change.notes.join('\n') : t('无', 'None')}</div></td>
                 </tr>

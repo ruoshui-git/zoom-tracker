@@ -933,7 +933,7 @@
                 <td>{change.rowIndex}</td>
                 <td><span class={`action-pill ${getActionClass(change.action)}`}>{getActionLabel(change.action)}</span></td>
                 <td>{change.zoomName ?? '—'}</td>
-                <td><div class="record-text">{formatPreviewRecord(change.before ?? null)}</div></td>
+                <td><div class="record-text data-record-text">{formatPreviewRecord(change.before ?? null)}</div></td>
                 <td><div class="record-text data-record-text">{formatPreviewRecord(change.after ?? null)}</div></td>
                 <td><div class="record-text">{change.notes.length > 0 ? change.notes.join('\n') : t('无', 'None')}</div></td>
               </tr>
@@ -1223,7 +1223,7 @@
   }
 
   .preview-row.action-delete {
-    background: var(--haven-danger-bg);
+    background: var(--haven-warning-bg);
   }
 
   .preview-row.action-reject {
@@ -1249,8 +1249,8 @@
   }
 
   .action-pill.action-delete {
-    background: var(--haven-danger-bg);
-    color: var(--haven-danger);
+    background: var(--haven-warning-bg);
+    color: var(--haven-warning);
   }
 
   .action-pill.action-reject {
