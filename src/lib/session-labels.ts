@@ -2,18 +2,28 @@ import { DateTime } from 'luxon';
 import type {
   LiveStatus,
   MatchStatus,
+  MeetingEventType,
   ParticipantLocation,
   SessionMode,
+  SessionRecordSource,
 } from './models';
 import { get, type Readable } from 'svelte/store';
 import { pickText, uiLanguage, type UiLanguage } from './i18n';
 
+export type BadgeVariant =
+  | 'success'
+  | 'warning'
+  | 'danger'
+  | 'info'
+  | 'neutral'
+  | 'muted';
+
 const liveStatusLabels: Record<LiveStatus, { zh: string; en: string }> = {
-  present: { zh: '已加入', en: 'Present' },
-  missing: { zh: '未加入', en: 'Missing' },
+  present: { zh: '到场', en: 'Present' },
+  missing: { zh: '缺席', en: 'Missing' },
   late: { zh: '迟到', en: 'Late' },
   leftEarly: { zh: '早退', en: 'Left Early' },
-  returnedAfterLongAbsence: { zh: '久离后返回', en: 'Returned' },
+  returnedAfterLongAbsence: { zh: '返回', en: 'Returned' },
   guest: { zh: '来宾', en: 'Guest' },
   unmatched: { zh: '未匹配', en: 'Unmatched' },
 };
@@ -78,6 +88,104 @@ export function getSessionModeLabel(
 ) {
   const label = sessionModeLabels[value];
   return label ? pickText(resolveLanguage(language), label.zh, label.en) : value;
+}
+
+export function getLiveStatusVariant(status: LiveStatus): BadgeVariant {
+  switch (status) {
+    case 'present':
+      return 'success';
+    case 'late':
+      return 'warning';
+    case 'leftEarly':
+      return 'danger';
+    case 'returnedAfterLongAbsence':
+      return 'info';
+    case 'missing':
+      return 'muted';
+    case 'guest':
+      return 'neutral';
+    case 'unmatched':
+      return 'warning';
+    default:
+      return 'neutral';
+  }
+}
+
+export function getMatchStatusVariant(status: MatchStatus): BadgeVariant {
+  switch (status) {
+    case 'matched':
+      return 'success';
+    case 'unmatched':
+      return 'warning';
+    case 'guest':
+      return 'neutral';
+    case 'split':
+      return 'info';
+    case 'not-applicable':
+      return 'muted';
+    default:
+      return 'neutral';
+  }
+}
+
+export function getEventTypeVariant(type: MeetingEventType): BadgeVariant {
+  switch (type) {
+    case 'join':
+    case 'joinedBefore':
+      return 'success';
+    case 'leave':
+      return 'danger';
+    case 'waitingRoomJoinFromOutside':
+    case 'waitingRoomJoinFromMeeting':
+    case 'waitingRoomJoinedBefore':
+    case 'waitingRoomLeave':
+      return 'warning';
+    default:
+      return 'neutral';
+  }
+}
+
+export function getRecordSourceLabel(
+  source: SessionRecordSource,
+  language?: UiLanguage | Readable<UiLanguage>
+): { label: string; variant: BadgeVariant } {
+  switch (source) {
+    case 'meeting_live':
+      return {
+        label: pickText(resolveLanguage(language), '实时采集', 'Live Capture'),
+        variant: 'info',
+      };
+    case 'main_import':
+      return {
+        label: pickText(resolveLanguage(language), '导入', 'Imported'),
+        variant: 'neutral',
+      };
+    case 'main_restore':
+      return {
+        label: pickText(resolveLanguage(language), '恢复', 'Restored'),
+        variant: 'warning',
+      };
+    default:
+      return {
+        label: source,
+        variant: 'neutral',
+      };
+  }
+}
+
+export function getLocationVariant(location?: ParticipantLocation): BadgeVariant {
+  if (!location) {
+    return 'muted';
+  }
+
+  switch (location) {
+    case 'meeting':
+      return 'success';
+    case 'waiting-room':
+      return 'warning';
+    default:
+      return 'muted';
+  }
 }
 
 export function formatDateTimeForExport(value?: string) {

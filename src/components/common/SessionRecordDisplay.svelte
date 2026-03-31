@@ -17,10 +17,14 @@
   import { resolveRaiseHandParticipantName } from '../../lib/raise-hand-utils';
   import {
     getLiveStatusLabel,
+    getLiveStatusVariant,
     getMatchStatusLabel,
+    getMatchStatusVariant,
     getParticipantLocationLabel,
+    getRecordSourceLabel,
     getSessionModeLabel,
   } from '../../lib/session-labels';
+  import StatusBadge from './StatusBadge.svelte';
   import { eventTypeLabels } from '../../lib/event-type-labels';
   import { toast } from '../../stores/toast';
   import SessionReconciliationSummary from './SessionReconciliationSummary.svelte';
@@ -407,22 +411,32 @@
               <p class="info-card-title">{t('会议标题', 'Meeting Topic')}</p>
               <p class="info-card-value">{session.meetingTopic ?? t('未知', 'Unknown')}</p>
             </article>
+            <article class="info-card">
+              <p class="info-card-title">{t('来源', 'Source')}</p>
+              <p class="info-card-value">
+                <StatusBadge
+                  label={getRecordSourceLabel(session.recordSource, $uiLanguage).label}
+                  variant={getRecordSourceLabel(session.recordSource, $uiLanguage).variant}
+                  compact
+                />
+              </p>
+            </article>
           </div>
 
           <section class="info-section first-subpanel">
             <h3 class="section-header">{t('会议概况', 'Meeting Summary')} <span class="count-badge">{t('导出前核对', 'Pre-export review')}</span></h3>
             <div class="summary-grid compact">
-              <div class="summary-card"><strong>{t('名单人数(包含早退)', 'Total People (Including Early Departures)')}</strong><span>{summary.totalRows}</span></div>
-              <div class="summary-card"><strong>{t('当前在会', 'Currently Present')}</strong><span>{summary.present}</span></div>
+              <div class="summary-card"><strong>{t('总计', 'Total People (Including Early Departures)')}</strong><span>{summary.totalRows}</span></div>
+              <div class="summary-card"><strong>{t('到场', 'Currently Present')}</strong><span>{summary.present}</span></div>
               <div class="summary-card"><strong>{t('缺席', 'Missing')}</strong><span>{summary.missing}</span></div>
               <div class="summary-card"><strong>{t('迟到', 'Late')}</strong><span>{summary.late}</span></div>
               {#if summary.unresolved > 0}
-                <div class="summary-card"><strong>{t('待处理', 'To Process')}</strong><span>{summary.unresolved}</span></div>
+                <div class="summary-card"><strong>{t('未匹配', 'To Process')}</strong><span>{summary.unresolved}</span></div>
               {/if}
               <div class="summary-card"><strong>{t('来宾', 'Guests')}</strong><span>{summary.guests}</span></div>
-              <div class="summary-card"><strong>{t('手动名单记录', 'Manual Attendance Records')}</strong><span>{summary.snapshots}</span></div>
+              <div class="summary-card"><strong>{t('手动考勤', 'Manual Attendance Records')}</strong><span>{summary.snapshots}</span></div>
               {#if summary.decisions > 0}
-                <div class="summary-card"><strong>{t('人工判定', 'Manual Decisions')}</strong><span>{summary.decisions}</span></div>
+                <div class="summary-card"><strong>{t('名单匹配记录', 'Manual Decisions')}</strong><span>{summary.decisions}</span></div>
               {/if}
               <div class="summary-card"><strong>{t('进出记录', 'Entry/Exit Records')}</strong><span>{summary.events}</span></div>
             </div>
@@ -440,9 +454,9 @@
                     <th scope="col">{t('角色', 'Role')}</th>
                     <th scope="col">{t('首次进入', 'First Join')}</th>
                     <th scope="col">{t('状态', 'Status')}</th>
-                    <th scope="col">{t('用户名匹配状态', 'Alias Match Status')}</th>
+                    <th scope="col">{t('姓名对照', 'Alias Match Status')}</th>
                     <th scope="col">{t('组别', 'Group')}</th>
-                    <th scope="col">{t('在线分钟', 'Minutes Present')}</th>
+                    <th scope="col">{t('到场时间', 'Minutes Present')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -453,8 +467,20 @@
                       <td>{getParticipantLocationLabel(row.currentLocation, $uiLanguage)}</td>
                       <td>{row.role ?? ''}</td>
                       <td>{row.firstJoinAt ? DateTime.fromISO(row.firstJoinAt).toFormat('HH:mm:ss') : ''}</td>
-                      <td>{getLiveStatusLabel(row.currentStatus, $uiLanguage)}</td>
-                      <td>{getMatchStatusLabel(row.matchStatus, $uiLanguage)}</td>
+                      <td>
+                        <StatusBadge
+                          label={getLiveStatusLabel(row.currentStatus, $uiLanguage)}
+                          variant={getLiveStatusVariant(row.currentStatus)}
+                          compact
+                        />
+                      </td>
+                      <td>
+                        <StatusBadge
+                          label={getMatchStatusLabel(row.matchStatus, $uiLanguage)}
+                          variant={getMatchStatusVariant(row.matchStatus)}
+                          compact
+                        />
+                      </td>
                       <td>{row.group ?? ''}</td>
                       <td>{row.totalPresenceMinutes}</td>
                     </tr>
