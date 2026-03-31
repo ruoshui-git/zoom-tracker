@@ -7,6 +7,7 @@
   import AttendanceStatusSubview from './AttendanceStatusSubview.svelte';
   import AttendanceNameMatchingSubview from './AttendanceNameMatchingSubview.svelte';
   import AttendanceSettingsInfoSubview from './AttendanceSettingsInfoSubview.svelte';
+  import { getNameChangeReviewParticipantIds } from '../../../lib/session-engine';
 
   type AutoSubview = 'status' | 'matching' | 'settings';
 
@@ -29,9 +30,32 @@
   });
 
   let unmatchedCount = $derived.by(() => {
-    return (session?.derivedRows ?? []).filter((row) => {
-      return ['unmatched', 'guest'].includes(row.matchStatus);
-    }).length;
+    const currentSession = session;
+    if (!currentSession) {
+      return 0;
+    }
+
+    const pendingParticipantIds = new Set(
+      (currentSession.derivedRows ?? [])
+        .filter((row) => row.matchStatus === 'unmatched' && Boolean(row.sessionParticipantId))
+        .map((row) => row.sessionParticipantId as string)
+    );
+
+    const decisions = currentSession.reconciliationDecisions || [];
+    const blockedActions = new Set([
+      'match',
+      'guest',
+      'split',
+      'name_change_keep_match',
+    ]);
+    for (const decision of decisions) {
+      if (blockedActions.has(decision.action)) {
+        pendingParticipantIds.delete(decision.sessionParticipantId);
+      }
+    }
+
+    const nameChangeIds = getNameChangeReviewParticipantIds(currentSession);
+    return new Set([...pendingParticipantIds, ...nameChangeIds]).size;
   });
 
   function handleSubviewChange(subview: AutoSubview) {

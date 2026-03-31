@@ -32,8 +32,8 @@
   function openItem(item: AliasMutationReviewItem) {
     selectedItem = item;
     draftZoomName = item.zoomName;
-    draftPersonId = String(item.personId);
-    draftNotes = item.notes;
+    draftPersonId = String(item.personId ?? '');
+    draftNotes = item.notes ?? '';
     panelOpen = true;
   }
 
@@ -51,9 +51,16 @@
 
   async function approveSelected() {
     if (!selectedItem) return;
+    const op = selectedItem.op ?? 'upsert';
     const personId = Number(draftPersonId);
-    if (!draftZoomName.trim() || !Number.isSafeInteger(personId) || personId <= 0) {
+
+    if (op === 'upsert' && (!draftZoomName.trim() || !Number.isSafeInteger(personId) || personId <= 0)) {
       toast.error(t('请填写有效的 Zoom 名称和固定编号。', 'Enter a valid Zoom name and roster ID.'));
+      return;
+    }
+
+    if (op === 'delete' && !draftZoomName.trim()) {
+      toast.error(t('请填写有效的 Zoom 名称。', 'Enter a valid Zoom name.'));
       return;
     }
 
@@ -61,11 +68,12 @@
     try {
       await approveAliasMutationReview({
         mutationId: selectedItem.mutationId,
+        op,
         zoomName: draftZoomName.trim(),
-        personId,
+        personId: op === 'upsert' ? personId : selectedItem.personId,
         notes: draftNotes.trim(),
       });
-      toast.success(t('已批准并写入名称匹配。', 'Approved and saved to alias mappings.'));
+      toast.success(op === 'delete' ? t('已批准并删除别名。', 'Approved and deleted alias.') : t('已批准并写入名称匹配。', 'Approved and saved to alias mappings.'));
       closePanel();
     } catch (error) {
       toast.error(`${t('处理失败：', 'Resolution failed: ')}${error instanceof Error ? error.message : String(error)}`);
@@ -107,6 +115,13 @@
   onRowClick={(item) => openItem(item)}
   columns={[
     {
+      key: 'op',
+      title: t('操作', 'Op'),
+      bold: true,
+      render: (item: AliasMutationReviewItem) =>
+        item.op === 'delete' ? t('删除', 'Delete') : t('新增/更新', 'Upsert'),
+    },
+    {
       key: 'zoomName',
       title: t('Zoom 名称', 'Zoom Name'),
       bold: true,
@@ -116,7 +131,7 @@
       title: t('目标人员', 'Target Person'),
       bold: true,
       render: (item: AliasMutationReviewItem) =>
-        `${resolvePersonLabel(item.personId)} (#${item.personId})`,
+        `${resolvePersonLabel(item.personId ?? 0)} (#${item.personId ?? ''})`,
     },
     {
       key: 'rejectionCode',

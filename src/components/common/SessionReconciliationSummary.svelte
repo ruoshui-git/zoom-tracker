@@ -55,8 +55,8 @@
           label = `${decision.zoomName} → ${splitNames} (${t('已拆分', 'Split')})`;
           break;
         }
-        case 'name_change_dismissed':
-          label = `${decision.zoomName} (${t('名称变更已忽略', 'Name Change Dismissed')})`;
+        case 'name_change_keep_match':
+          label = `${decision.zoomName} → ${getPersonNameFromDecision(decision) || t('未知人员', 'Unknown person')} (${t('名称变更保持匹配', 'Name Change Keep Match')})`;
           break;
         default:
           label = `${decision.zoomName} (${decision.action})`;

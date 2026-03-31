@@ -2664,39 +2664,6 @@ export async function markSessionParticipantAsGuest(args: {
   return saveSession(session);
 }
 
-export async function dismissSessionParticipantNameChange(args: {
-  sessionId: number;
-  sessionParticipantId: string;
-  notes?: string;
-}) {
-  const session = await db.sessions.get(args.sessionId);
-  if (!session) {
-    throw new Error('Session not found.');
-  }
-
-  const participant = getSessionParticipantById(
-    session,
-    args.sessionParticipantId
-  );
-
-  session.reconciliationDecisions = upsertDecision(session.reconciliationDecisions, {
-    id: makeDecisionId(),
-    sessionParticipantId: args.sessionParticipantId,
-    zoomName: participant.currentScreenName,
-    zoomNameAtDecision: participant.currentScreenName,
-    action: 'name_change_dismissed',
-    notes: args.notes,
-    createdAt: new Date().toISOString(),
-  });
-
-  await setDirtyState({ aliases: true });
-  if (!session.isActive) {
-    await markSessionAsMainAuthoritative(session);
-  }
-  markSessionChangedForReexport(session);
-  return saveSession(session);
-}
-
 function getLastNameChangeEvent(
   session: SessionRecord,
   sessionParticipantId: string

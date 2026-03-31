@@ -17,7 +17,13 @@ import type {
   ZoomParticipantRecord,
 } from './models';
 import { type LiveStatus } from './models';
-import { buildPinyin, isLikelySharedName, normalizeName } from './name-utils';
+import {
+  buildPinyin,
+  isLikelySharedName,
+  normalizeName,
+  normalizeGroup,
+  parseSharedNameTokens,
+} from './name-utils';
 import { profileIncludesGroup } from './profile-patterns';
 
 export interface NameMatchResult {
@@ -81,6 +87,101 @@ function candidatePeople(
   );
 }
 
+export function getSharedNameSplitCandidates(
+  zoomName: string,
+  rosterPeople: RosterPerson[]
+): RosterPerson[] {
+  if (!isLikelySharedName(zoomName)) {
+    return [];
+  }
+
+  const tokens = parseSharedNameTokens(zoomName);
+  const matched: RosterPerson[] = [];
+  const seen = new Set<number>();
+
+  for (const token of tokens) {
+    const normalizedToken = normalizeName(token);
+    const person = rosterPeople.find(
+      (row) =>
+        normalizeName(row.canonicalName) === normalizedToken ||
+        normalizeName(row.pinyin) === normalizedToken
+    );
+
+    if (person && !seen.has(person.personId)) {
+      seen.add(person.personId);
+      matched.push(person);
+    }
+  }
+
+  return matched;
+}
+
+export function getNameChangeReviewParticipantIds(
+  session: SessionRecord
+): Set<string> {
+  const pendingNameChangeIds = new Set(
+    (session.nameChangeEvents || []).map((event) => event.sessionParticipantId)
+  );
+
+  const resolvedIds = new Set(
+    (session.reconciliationDecisions || [])
+      .filter((decision) =>
+        ['match', 'guest', 'split', 'name_change_keep_match'].includes(
+          decision.action
+        )
+      )
+      .map((decision) => decision.sessionParticipantId)
+  );
+
+  for (const id of resolvedIds) {
+    pendingNameChangeIds.delete(id);
+  }
+
+  return pendingNameChangeIds;
+}
+
+export function getDuplicateNameDisambiguator(sessionParticipantId: string): string {
+  if (!sessionParticipantId) {
+    return '';
+  }
+
+  const normalized = sessionParticipantId.replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
+  if (normalized.length >= 4) {
+    return normalized.slice(-4);
+  }
+
+  const hash = Array.from(sessionParticipantId)
+    .reduce((acc, ch) => acc + ch.charCodeAt(0), 0)
+    .toString(36)
+    .toUpperCase();
+  return hash.slice(-4).padStart(4, '0');
+}
+
+export function getSplitSuggestionsForZoomName(
+  zoomName: string,
+  session: SessionRecord,
+  rosterPeople: RosterPerson[]
+): RosterPerson[] {
+  const normalizedZoomName = normalizeName(zoomName);
+  const splitDecisions = (session.reconciliationDecisions || [])
+    .filter((d) => d.action === 'split' && d.splitPersonIds?.length)
+    .filter((d) => normalizeName(d.zoomNameAtDecision ?? d.zoomName) === normalizedZoomName)
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+
+  if (!splitDecisions.length) {
+    return [];
+  }
+
+  const candidate = splitDecisions[0];
+  const people = uniquePeopleById(
+    (candidate.splitPersonIds || [])
+      .map((id) => rosterPeople.find((row) => row.personId === id))
+      .filter((person): person is RosterPerson => Boolean(person))
+  );
+
+  return people.length >= 2 ? people : [];
+}
+
 export function matchZoomNameToRoster(
   zoomName: string,
   rosterPeople: RosterPerson[],
@@ -123,10 +224,14 @@ export function matchSessionParticipantToRoster(
     return { matchStatus: 'guest' };
   }
 
-  if (
-    decision?.action === 'match' &&
-    decision.personId
-  ) {
+  if (decision?.action === 'match' && decision.personId) {
+    const person = rosterPeople.find((row) => row.personId === decision.personId);
+    if (person) {
+      return { matchStatus: 'matched', person };
+    }
+  }
+
+  if (decision?.action === 'name_change_keep_match' && decision.personId) {
     const person = rosterPeople.find((row) => row.personId === decision.personId);
     if (person) {
       return { matchStatus: 'matched', person };
@@ -759,7 +864,7 @@ function buildRowsForParticipant(args: {
         personId: match.person.personId,
         canonicalName: match.person.canonicalName,
         pinyin: match.person.pinyin,
-        group: match.person.group,
+        group: normalizeGroup(match.person.group),
         matchStatus: 'matched',
         isExpected,
         hasBeenSeen,
@@ -878,7 +983,7 @@ export function deriveAttendanceRows(
         personId: person.personId,
         canonicalName: person.canonicalName,
         pinyin: person.pinyin,
-        group: person.group,
+        group: normalizeGroup(person.group),
         matchStatus: 'matched',
         isExpected: true,
         hasBeenSeen: false,

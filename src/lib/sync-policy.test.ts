@@ -150,6 +150,7 @@ describe('sync-policy', () => {
   it('validates alias mutation against current roster and aliases', () => {
     const mutation: AliasMutationMessage = {
       mutationId: 'm1',
+      op: 'upsert',
       zoomName: '新名字',
       personId: 1,
       notes: '',
@@ -180,5 +181,41 @@ describe('sync-policy', () => {
         aliasMappings: [makeAlias({ zoomName: '新名字', personId: 2 })],
       })
     ).toMatchObject({ ok: false, rejectionCode: 'alias_name_conflict' });
+  });
+
+  it('validates delete alias mutation', () => {
+    const deleteMutation: AliasMutationMessage = {
+      mutationId: 'm2',
+      op: 'delete',
+      zoomName: '新名字',
+      personId: 1,
+      notes: '',
+      baseConfigVersion: 1,
+      createdAt: '2026-03-26T00:00:00.000Z',
+    };
+
+    expect(
+      validateAliasMutation({
+        mutation: deleteMutation,
+        rosterPeople: [makeRosterPerson()],
+        aliasMappings: [makeAlias({ zoomName: '新名字', personId: 1 })],
+      })
+    ).toEqual({ ok: true });
+
+    expect(
+      validateAliasMutation({
+        mutation: { ...deleteMutation, personId: 2 },
+        rosterPeople: [makeRosterPerson()],
+        aliasMappings: [makeAlias({ zoomName: '新名字', personId: 1 })],
+      })
+    ).toMatchObject({ ok: false, rejectionCode: 'alias_person_mismatch' });
+
+    expect(
+      validateAliasMutation({
+        mutation: deleteMutation,
+        rosterPeople: [makeRosterPerson()],
+        aliasMappings: [],
+      })
+    ).toEqual({ ok: true });
   });
 });

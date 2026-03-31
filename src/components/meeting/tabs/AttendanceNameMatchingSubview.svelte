@@ -2,10 +2,10 @@
   import { activeSessionQuery, aliasMappingsQuery, rosterPeopleQuery } from '../../../lib/repository';
   import { pickText, uiLanguage } from '../../../lib/i18n';
   import { toast } from '../../../stores/toast';
-  import SessionReconciliationPanel from '../SessionReconciliationPanel.svelte';
+  import SessionReconciliationPanel from '../../meeting/SessionReconciliationPanel.svelte';
   import {
     clearSessionReconciliationAction,
-    dismissSessionParticipantNameChangeAction,
+    keepSessionParticipantNameChangeAction,
     markSessionParticipantAsGuestAction,
     matchSessionParticipantAction,
     splitSessionParticipantAction,
@@ -50,7 +50,7 @@
     onMatch={(sessionParticipantId: string, personId: number) => runBusy(() => matchSessionParticipantAction(sessionParticipantId, personId))}
     onMarkGuest={(sessionParticipantId: string) => runBusy(() => markSessionParticipantAsGuestAction(sessionParticipantId))}
     onClearDecision={(sessionParticipantId: string) => runBusy(() => clearSessionReconciliationAction(sessionParticipantId))}
-    onNameChangeDismiss={(sessionParticipantId: string) => runBusy(() => dismissSessionParticipantNameChangeAction(sessionParticipantId))}
+    onNameChangeKeepMatch={(sessionParticipantId: string) => runBusy(() => keepSessionParticipantNameChangeAction(sessionParticipantId))}
     onSplit={(sessionParticipantId: string, personIds: number[]) => runBusy(() => splitSessionParticipantAction(sessionParticipantId, personIds))}
   />
 {:else}

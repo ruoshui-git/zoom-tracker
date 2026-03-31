@@ -13,14 +13,26 @@
   import {
     matchSessionParticipantToRoster,
     matchZoomNameToRoster,
+    getSharedNameSplitCandidates,
+    getNameChangeReviewParticipantIds,
+    getDuplicateNameDisambiguator,
+    getSplitSuggestionsForZoomName,
   } from '../../lib/session-engine';
   import SearchableRosterSelect from './SearchableRosterSelect.svelte';
+
+  type CandidateMode =
+    | 'direct_match'
+    | 'shared_split_suggestion'
+    | 'historical_split_suggestion';
 
   interface PendingReconciliationItem {
     sessionParticipantId: string;
     zoomName: string;
     rows: AttendanceRow[];
     match: { matchStatus: string; people?: RosterPerson[] };
+    candidateMode: CandidateMode;
+    disambiguator?: string;
+    suggestedSplitPeople?: RosterPerson[];
   }
 
   interface NameChangeItem {
@@ -31,6 +43,7 @@
       nextScreenName: string;
     };
     matchStatus: string;
+    disambiguator?: string;
   }
 
   type SessionReconciliationPanelProps = {
@@ -42,7 +55,7 @@
     onMarkGuest: (sessionParticipantId: string) => Promise<void>;
     onClearDecision: (sessionParticipantId: string) => Promise<void>;
     onSplit: (sessionParticipantId: string, personIds: number[]) => Promise<void>;
-    onNameChangeDismiss: (sessionParticipantId: string) => Promise<void>;
+    onNameChangeKeepMatch: (sessionParticipantId: string) => Promise<void>;
   };
 
   let {
@@ -54,7 +67,7 @@
     onMarkGuest,
     onClearDecision,
     onSplit,
-    onNameChangeDismiss,
+    onNameChangeKeepMatch,
   }: SessionReconciliationPanelProps = $props();
 
   let actionMessage = $state('');
@@ -80,11 +93,29 @@
 
   const pendingItems = $derived.by(() => {
     const decisions = session.reconciliationDecisions || [];
+    const blockingActions = new Set([
+      'match',
+      'guest',
+      'split',
+      'name_change_keep_match',
+    ]);
     const rejectedParties = new Set(
       decisions
-        .filter((d) => d.action !== 'name_change_dismissed')
+        .filter((d) => blockingActions.has(d.action))
         .map((d) => d.sessionParticipantId)
     );
+
+    const pendingRenameParticipantIds = getNameChangeReviewParticipantIds(session);
+
+    const nameBuckets = new Map<string, string[]>();
+    for (const row of session.derivedRows || []) {
+      if (row.matchStatus !== 'unmatched' || !row.sessionParticipantId) {
+        continue;
+      }
+      const entries = nameBuckets.get(row.zoomName) || [];
+      entries.push(row.sessionParticipantId);
+      nameBuckets.set(row.zoomName, entries);
+    }
 
     const byParticipant = new Map<string, PendingReconciliationItem>();
 
@@ -98,6 +129,9 @@
       if (rejectedParties.has(row.sessionParticipantId)) {
         continue;
       }
+      if (pendingRenameParticipantIds.has(row.sessionParticipantId)) {
+        continue;
+      }
 
       const existing = byParticipant.get(row.sessionParticipantId);
       if (existing) {
@@ -105,11 +139,52 @@
         continue;
       }
 
+      const baseMatch = matchZoomNameToRoster(row.zoomName, rosterPeople, aliasMappings);
+      const sharedCandidates = getSharedNameSplitCandidates(row.zoomName, rosterPeople);
+      const historicalSplitCandidates = getSplitSuggestionsForZoomName(
+        row.zoomName,
+        session,
+        rosterPeople
+      );
+      const suggestedSplitPeople = [
+        ...sharedCandidates,
+        ...historicalSplitCandidates,
+      ].reduce<Record<number, RosterPerson>>((acc, person) => {
+        acc[person.personId] = person;
+        return acc;
+      }, {} as Record<number, RosterPerson>);
+
+      const hasSharedSplit = sharedCandidates.length >= 2;
+      const hasHistoricalSplit = historicalSplitCandidates.length >= 2;
+
+      const candidateMode:
+        | 'direct_match'
+        | 'shared_split_suggestion'
+        | 'historical_split_suggestion' = hasSharedSplit
+        ? 'shared_split_suggestion'
+        : hasHistoricalSplit
+        ? 'historical_split_suggestion'
+        : 'direct_match';
+
+      const match =
+        candidateMode !== 'direct_match'
+          ? { matchStatus: 'unmatched', people: hasSharedSplit ? sharedCandidates : historicalSplitCandidates }
+          : baseMatch;
+
+      const duplicates = nameBuckets.get(row.zoomName) || [];
+      const disambiguator =
+        duplicates.length > 1
+          ? getDuplicateNameDisambiguator(row.sessionParticipantId)
+          : undefined;
+
       byParticipant.set(row.sessionParticipantId, {
         sessionParticipantId: row.sessionParticipantId,
         zoomName: row.zoomName,
         rows: [row],
-        match: matchZoomNameToRoster(row.zoomName, rosterPeople, aliasMappings),
+        match,
+        candidateMode,
+        disambiguator,
+        suggestedSplitPeople: Object.values(suggestedSplitPeople),
       });
     }
 
@@ -119,15 +194,11 @@
   });
 
   const nameChangeItems = $derived.by(() => {
-    const reviewed = new Set(
-      session.reconciliationDecisions
-        .filter((d) => d.action === 'name_change_dismissed')
-        .map((d) => d.sessionParticipantId)
-    );
+    const pendingNameChangeIds = getNameChangeReviewParticipantIds(session);
 
     const grouped = new Map<string, NameChangeItem>();
     for (const event of session.nameChangeEvents || []) {
-      if (reviewed.has(event.sessionParticipantId)) {
+      if (!pendingNameChangeIds.has(event.sessionParticipantId)) {
         continue;
       }
 
@@ -144,17 +215,20 @@
         aliasMappings,
         session.reconciliationDecisions
       );
-      if (match.matchStatus === 'matched' || match.matchStatus === 'split') {
-        grouped.set(event.sessionParticipantId, {
-          sessionParticipantId: event.sessionParticipantId,
-          participant,
-          event: {
-            previousScreenName: event.previousScreenName,
-            nextScreenName: event.nextScreenName,
-          },
-          matchStatus: match.matchStatus,
-        });
-      }
+
+      grouped.set(event.sessionParticipantId, {
+        sessionParticipantId: event.sessionParticipantId,
+        participant,
+        event: {
+          previousScreenName: event.previousScreenName,
+          nextScreenName: event.nextScreenName,
+        },
+        matchStatus: match.matchStatus,
+        disambiguator:
+          match.matchStatus === 'unmatched'
+            ? getDuplicateNameDisambiguator(event.sessionParticipantId)
+            : undefined,
+      });
     }
 
     return [...grouped.values()].sort((a, b) =>
@@ -176,8 +250,8 @@
         return t('来宾', 'Guest');
       case 'split':
         return t('已拆分', 'Split');
-      case 'name_change_dismissed':
-        return t('名称变更已忽略', 'Name Change Dismissed');
+      case 'name_change_keep_match':
+        return t('名称变更保持匹配', 'Name Change Keep Match');
       default:
         return decision.action;
     }
@@ -215,11 +289,49 @@
               auto: true,
             })),
           };
-        } else {
+        } else if (item?.suggestedSplitPeople?.length) {
           pendingSplitRows = {
             ...pendingSplitRows,
-            [participantId]: [],
+            [participantId]: item.suggestedSplitPeople.map((person) => ({
+              rowId: `row-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+              personId: person.personId,
+              auto: true,
+            })),
           };
+        } else {
+          const nameChangeItem = nameChangeItems.find(
+            (entry) => entry.sessionParticipantId === participantId
+          );
+          if (nameChangeItem) {
+            const nextName = nameChangeItem.event.nextScreenName;
+            const sharedCandidates = getSharedNameSplitCandidates(nextName, rosterPeople);
+            const historicalSplitCandidates = getSplitSuggestionsForZoomName(
+              nextName,
+              session,
+              rosterPeople
+            );
+            const suggestedSplitPeople = [
+              ...sharedCandidates,
+              ...historicalSplitCandidates,
+            ].reduce<Record<number, RosterPerson>>((acc, person) => {
+              acc[person.personId] = person;
+              return acc;
+            }, {} as Record<number, RosterPerson>);
+
+            pendingSplitRows = {
+              ...pendingSplitRows,
+              [participantId]: Object.values(suggestedSplitPeople).map((person) => ({
+                rowId: `row-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+                personId: person.personId,
+                auto: true,
+              })),
+            };
+          } else {
+            pendingSplitRows = {
+              ...pendingSplitRows,
+              [participantId]: [],
+            };
+          }
         }
       }
     }
@@ -339,6 +451,9 @@
               <span class="status-dot" style="background:{item.match.people?.length ? 'var(--haven-warning)' : 'var(--haven-danger)'}"></span>
               <div>
                 <strong>{item.zoomName}</strong>
+                {#if item.disambiguator}
+                  <span class="disambiguator">#{item.disambiguator}</span>
+                {/if}
                 {#if item.match.people?.length}
                   <small>{t('候选:', 'Candidates:')} {item.match.people.map(p => p.canonicalName).join(' / ')}</small>
                 {:else}
@@ -348,7 +463,36 @@
             </div>
 
             <div class="quick-actions">
-              {#if item.match.people?.length && item.match.people.length <= 2}
+              {#if item.candidateMode === 'shared_split_suggestion' || item.candidateMode === 'historical_split_suggestion'}
+                <button
+                  type="button"
+                  disabled={isBusy || pendingParticipantId === item.sessionParticipantId}
+                  onclick={() =>
+                    withPendingParticipant(
+                      item.sessionParticipantId,
+                      () =>
+                        onSplit(
+                          item.sessionParticipantId,
+                          (item.match.people || []).map((person) => person.personId)
+                        ),
+                      t(
+                        `已将 ${item.zoomName} 标记为共用拆分。`,
+                        `Split shared account for ${item.zoomName}.`
+                      )
+                    )
+                  }
+                >
+                  {t('拆分共用', 'Split Shared')} ({item.match.people?.length ?? 0})
+                </button>
+                <button
+                  type="button"
+                  class="secondary"
+                  disabled={isBusy || pendingParticipantId === item.sessionParticipantId}
+                  onclick={() => toggleCard(item.sessionParticipantId)}
+                >
+                  {t('更多 ▾', 'More ▾')}
+                </button>
+              {:else if item.match.people?.length}
                 {#each item.match.people as person}
                   <button
                     type="button"
@@ -367,27 +511,6 @@
                     {t('关联', 'Match')} {person.canonicalName}
                   </button>
                 {/each}
-                <button
-                  type="button"
-                  class="secondary"
-                  disabled={isBusy || pendingParticipantId === item.sessionParticipantId}
-                  onclick={() => toggleCard(item.sessionParticipantId)}
-                >
-                  {t('更多 ▾', 'More ▾')}
-                </button>
-              {:else if item.match.people?.length && item.match.people.length > 2}
-                <button
-                  type="button"
-                  class="secondary"
-                  disabled={isBusy || pendingParticipantId === item.sessionParticipantId}
-                  onclick={() => {
-                    if (!isCardExpanded(item.sessionParticipantId)) {
-                      toggleCard(item.sessionParticipantId);
-                    }
-                  }}
-                >
-                  {t('拆分共用', 'Split Shared')} ({item.match.people.length})
-                </button>
                 <button
                   type="button"
                   class="secondary"
@@ -553,7 +676,12 @@
             <div class="card-meta">
               <span class="status-dot" style="background:var(--haven-warning)"></span>
               <div>
-                <strong>{item.event.previousScreenName} → {item.event.nextScreenName}</strong>
+                <strong>
+                  {item.event.previousScreenName} → {item.event.nextScreenName}
+                  {#if item.disambiguator}
+                    <span class="disambiguator">#{item.disambiguator}</span>
+                  {/if}
+                </strong>
                 <small>
                   {t('当前匹配:', 'Current match:')} {item.matchStatus}
                 </small>
@@ -567,10 +695,10 @@
                 onclick={() =>
                   withPendingParticipant(
                     item.sessionParticipantId,
-                    () => onNameChangeDismiss(item.sessionParticipantId),
+                    () => onNameChangeKeepMatch(item.sessionParticipantId),
                     t(
-                      `已忽略 ${item.event.nextScreenName} 的名称变更。`,
-                      `Name change ignored for ${item.event.nextScreenName}.`
+                      `已保持 ${item.event.nextScreenName} 的匹配。`,
+                      `Kept match for ${item.event.nextScreenName}.`
                     )
                   )
                 }
@@ -581,20 +709,107 @@
                 type="button"
                 class="secondary"
                 disabled={isBusy || pendingParticipantId === item.sessionParticipantId}
-                onclick={() =>
-                  withPendingParticipant(
-                    item.sessionParticipantId,
-                    () => onClearDecision(item.sessionParticipantId),
-                    t(
-                      `已撤销 ${item.event.nextScreenName} 的匹配。`,
-                      `Revert match for ${item.event.nextScreenName}.`
-                    )
-                  )
-                }
+                onclick={() => toggleCard(item.sessionParticipantId)}
               >
-                {t('撤销匹配', 'Revert Match')}
+                {isCardExpanded(item.sessionParticipantId) ? t('收起 ▴', 'Collapse ▴') : t('更多 ▾', 'More ▾')}
               </button>
             </div>
+
+            {#if isCardExpanded(item.sessionParticipantId)}
+              <div class="detail-panel">
+                <div class="subsection">
+                  <div class="field-label"><strong>{t('手动关联', 'Manual Match')}</strong></div>
+                  <SearchableRosterSelect
+                    {rosterPeople}
+                    value={getManualMatch(item.sessionParticipantId)}
+                    placeholder={t('搜索姓名或拼音...', 'Search name or pinyin...')}
+                    disabled={isBusy || pendingParticipantId === item.sessionParticipantId}
+                    onSelect={(personId: number) => setManualMatch(personId, item.sessionParticipantId)}
+                  />
+                  <button
+                    type="button"
+                    disabled={
+                      isBusy ||
+                      pendingParticipantId === item.sessionParticipantId ||
+                      !getManualMatch(item.sessionParticipantId)
+                    }
+                    onclick={() =>
+                      withPendingParticipant(
+                        item.sessionParticipantId,
+                        () => onMatch(item.sessionParticipantId, getManualMatch(item.sessionParticipantId)!),
+                        t(
+                          `已将 ${item.event.nextScreenName} 保存为人工匹配。`,
+                          `Saved manual match for ${item.event.nextScreenName}.`
+                        )
+                      )
+                    }
+                  >
+                    {t('确认关联', 'Confirm Match')}
+                  </button>
+                </div>
+
+                <div class="subsection">
+                  <div class="field-label"><strong>{t('共用账号拆分', 'Shared Account Split')}</strong></div>
+                  {#each getSplitRows(item.sessionParticipantId) as row}
+                    <div class="split-row">
+                      <span>{row.auto ? t('自动匹配', 'Auto') : ''}</span>
+                      <SearchableRosterSelect
+                        {rosterPeople}
+                        value={row.personId}
+                        placeholder={t('选择人员', 'Select person')}
+                        disabled={isBusy || pendingParticipantId === item.sessionParticipantId}
+                        onSelect={(personId: number) =>
+                          setSplitRowPerson(item.sessionParticipantId, row.rowId, personId)
+                        }
+                      />
+                      <button
+                        type="button"
+                        class="remove"
+                        disabled={isBusy || pendingParticipantId === item.sessionParticipantId}
+                        onclick={() => removeSplitRow(item.sessionParticipantId, row.rowId)}
+                      >
+                        ✕
+                      </button>
+                    </div>
+                  {/each}
+                  <button
+                    type="button"
+                    class="ghost"
+                    disabled={isBusy || pendingParticipantId === item.sessionParticipantId}
+                    onclick={() => addSplitRow(item.sessionParticipantId)}
+                  >
+                    {t('+ 添加人员', '+ Add Person')}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={
+                      isBusy ||
+                      pendingParticipantId === item.sessionParticipantId ||
+                      new Set(getSplitRows(item.sessionParticipantId).map((row) => row.personId)).size < 2
+                    }
+                    onclick={() => {
+                      const selected = Array.from(
+                        new Set(
+                          getSplitRows(item.sessionParticipantId)
+                            .map((row) => row.personId)
+                            .filter((v): v is number => Boolean(v))
+                        )
+                      );
+                      withPendingParticipant(
+                        item.sessionParticipantId,
+                        () => onSplit(item.sessionParticipantId, selected),
+                        t(
+                          `已将 ${item.event.nextScreenName} 保存为拆分。`,
+                          `Saved split for ${item.event.nextScreenName}.`
+                        )
+                      );
+                    }}
+                  >
+                    {t('确认拆分', 'Confirm Split')} ({new Set(getSplitRows(item.sessionParticipantId).map((row) => row.personId)).size})
+                  </button>
+                </div>
+              </div>
+            {/if}
           </article>
         {/each}
       </div>
@@ -748,6 +963,17 @@
     color: var(--haven-text-secondary);
     display: block;
     margin-top: 2px;
+  }
+
+  .disambiguator {
+    font-size: 10px;
+    color: var(--haven-text-muted);
+    border: 1px solid var(--haven-border);
+    border-radius: 8px;
+    padding: 0 4px;
+    margin-left: 6px;
+    line-height: 1.2;
+    background: var(--haven-surface-2);
   }
 
   .card-meta span {

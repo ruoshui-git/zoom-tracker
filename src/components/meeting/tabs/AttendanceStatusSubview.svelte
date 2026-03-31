@@ -12,7 +12,7 @@
     getLiveStatusLabel,
     getParticipantLocationLabel,
   } from '../../../lib/session-labels';
-  import { buildPinyin } from '../../../lib/name-utils';
+  import { buildPinyin, GROUP_UNGROUPED, normalizeGroup } from '../../../lib/name-utils';
   import { sortGroupsByProfilePatterns } from '../../../lib/profile-patterns';
   import ChipFilter from '../../common/ChipFilter.svelte';
   import SortableFilterStack from './SortableFilterStack.svelte';
@@ -181,9 +181,7 @@
   let allGroups = $derived.by(() => {
     const groups = new Set<string>();
     for (const person of $rosterPeople ?? []) {
-      if (person.group) {
-        groups.add(person.group);
-      }
+      groups.add(normalizeGroup(person.group));
     }
     return Array.from(groups).sort((a, b) => a.localeCompare(b, 'zh-CN'));
   });
@@ -232,8 +230,8 @@
         }
 
         if (sectionId === 'group' && isRosterMode && groupFilterActive) {
-          const leftGroup = left.group || '';
-          const rightGroup = right.group || '';
+          const leftGroup = left.group || GROUP_UNGROUPED;
+          const rightGroup = right.group || GROUP_UNGROUPED;
           const leftGroupIndex = groupChipOrder.indexOf(leftGroup);
           const rightGroupIndex = groupChipOrder.indexOf(rightGroup);
           const leftGroupSelected = selectedGroups.includes(leftGroup);
@@ -277,7 +275,8 @@
       }
 
       if (isRosterMode && groupFilterActive) {
-        if (selectedGroups.length === 0 || !selectedGroups.includes(row.group || '')) {
+        const rowGroup = row.group || GROUP_UNGROUPED;
+        if (selectedGroups.length === 0 || !selectedGroups.includes(rowGroup)) {
           return false;
         }
       }
@@ -583,8 +582,10 @@
                     sectionHandle={groupSectionHandle}
                     chips={groupChipOrder.map((id) => ({
                       id,
-                      label: id || t('未分组', 'Ungrouped'),
-                      count: matchedRows.filter((row) => (row.group || '') === id).length,
+                      label: id === GROUP_UNGROUPED
+                        ? t('未分组', 'Ungrouped')
+                        : id,
+                      count: matchedRows.filter((row) => (row.group || GROUP_UNGROUPED) === id).length,
                       type: 'group' as const,
                     }))}
                     selected={selectedGroups}
@@ -636,7 +637,7 @@
               <td><span class="cell-content" data-tooltip={(index + 1).toString()}>{index + 1}</span></td>
               <td>
                 {#if isRosterMode}
-                  {@const nameInfo = `${row.canonicalName ?? t('未匹配', 'Unmatched')}${row.canonicalName && row.canonicalName !== row.zoomName ? ` (${row.zoomName})` : ''}${row.sharedName ? ' · ' + t('疑似共用账号名', 'Possible Shared Account Name') : ''}`}
+                  {@const nameInfo = `${row.canonicalName ?? t('未匹配', 'Unmatched')}${row.canonicalName && row.canonicalName !== row.zoomName ? ` (${row.zoomName})` : ''}${row.sharedName ? ' · ' + t('疑似重名或共用账号名', 'Possible Duplicate or Shared Name') : ''}`}
                   {@const tooltipContent = !row.isExpected ? `${nameInfo}\n${t('⚠️ 范围外参会者：此成员已匹配到花名册，但其分组不在当前会议配置的包含范围内。', '⚠️ Unexpected participant: matched to the roster, but their group is outside the current meeting profile.')}` : nameInfo}
                   <span class="cell-content name-cell-content" data-tooltip={tooltipContent}>
                     {#if !row.isExpected}
@@ -647,7 +648,7 @@
                       ({row.zoomName})
                     {/if}
                     {#if row.sharedName}
-                      <div class="row-note">{t('疑似共用账号名', 'Possible Shared Account Name')}</div>
+                      <div class="row-note">{t('疑似重名或共用账号名', 'Possible Duplicate or Shared Name')}</div>
                     {/if}
                   </span>
                 {:else}
@@ -665,7 +666,8 @@
                 {/if}
               </td>
               {#if isRosterMode}
-                <td><span class="cell-content" data-tooltip={row.group ?? ''}>{row.group ?? ''}</span></td>
+                {@const groupLabel = row.group && row.group !== GROUP_UNGROUPED ? row.group : t('未分组', 'Ungrouped')}
+                <td><span class="cell-content" data-tooltip={groupLabel}>{groupLabel}</span></td>
               {/if}
               <td><span class="cell-content" data-tooltip={row.firstJoinAt ? DateTime.fromISO(row.firstJoinAt).toFormat('HH:mm:ss') : ''}>{row.firstJoinAt ? DateTime.fromISO(row.firstJoinAt).toFormat('HH:mm:ss') : ''}</span></td>
               <td><span class="cell-content" data-tooltip={row.lastSeenAt ? DateTime.fromISO(row.lastSeenAt).toFormat('HH:mm:ss') : ''}>{row.lastSeenAt ? DateTime.fromISO(row.lastSeenAt).toFormat('HH:mm:ss') : ''}</span></td>

@@ -17,7 +17,7 @@
     pickText,
     uiLanguage,
   } from '../../lib/i18n';
-  import { buildPinyin } from '../../lib/name-utils';
+  import { buildPinyin, GROUP_UNGROUPED } from '../../lib/name-utils';
   import { readTextFile } from '../../lib/file-transfer';
   import { toast } from '../../stores/toast';
   import {
@@ -89,6 +89,13 @@
     return pickText($uiLanguage, zh, en);
   }
 
+  function displayGroup(group: string | undefined): string {
+    if (!group || group === GROUP_UNGROUPED) {
+      return t('未分组', 'Ungrouped');
+    }
+    return group;
+  }
+
   function invalidatePreview() {
     rosterImportPreview = null;
     errorMessage = '';
@@ -134,7 +141,9 @@
             person.canonicalName.toLowerCase().includes(canonicalNameFilter)) &&
           (!pinyinFilter ||
             person.pinyin.toLowerCase().includes(pinyinFilter)) &&
-          (!groupFilter || person.group.toLowerCase().includes(groupFilter)) &&
+          (!groupFilter ||
+            person.group.toLowerCase().includes(groupFilter) ||
+            displayGroup(person.group).toLowerCase().includes(groupFilter)) &&
           (!activeFilter || activeTokens.includes(activeFilter))
         );
       });
@@ -634,6 +643,7 @@
         title: t('分组', 'Group'),
         filterable: true,
         filterPlaceholder: t('筛选分组', 'Filter group'),
+        render: (person: RosterPerson) => displayGroup(person.group),
       },
       {
         key: 'active',

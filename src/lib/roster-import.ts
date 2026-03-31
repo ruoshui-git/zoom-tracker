@@ -11,7 +11,6 @@ import {
 } from './config-name-rules';
 import type { AliasMapping, RosterPerson } from './models';
 import { buildPinyin, GROUP_UNGROUPED, normalizeGroup } from './name-utils';
-import { translate } from './i18n';
 
 type RosterImportColumn =
   | 'id'
@@ -322,12 +321,7 @@ export function previewRosterImport(args: {
           personId: existing.personId,
           before: existing,
           after: nextRecord,
-          notes: [
-            translate(
-              'CanonicalName 必须唯一。',
-              `CanonicalName ${nextRecord.canonicalName} must be unique.`
-            ),
-          ],
+          notes: [`CanonicalName ${nextRecord.canonicalName} must be unique.`],
         });
         continue;
       }
@@ -344,10 +338,7 @@ export function previewRosterImport(args: {
           before: existing,
           after: nextRecord,
           notes: [
-            translate(
-              'CanonicalName 与别名冲突。',
-              `CanonicalName ${nextRecord.canonicalName} conflicts with alias ${conflictingAlias.zoomName}.`
-            ),
+            `CanonicalName ${nextRecord.canonicalName} conflicts with alias ${conflictingAlias.zoomName}.`,
           ],
         });
         continue;
@@ -426,12 +417,7 @@ export function previewRosterImport(args: {
         personId,
         before: null,
         after: nextRecord,
-        notes: [
-          translate(
-            'CanonicalName 必须唯一。',
-            `CanonicalName ${nextRecord.canonicalName} must be unique.`
-          ),
-        ],
+        notes: [`CanonicalName ${nextRecord.canonicalName} must be unique.`],
       });
       usedIds.delete(personId);
       continue;
@@ -449,10 +435,7 @@ export function previewRosterImport(args: {
         before: null,
         after: nextRecord,
         notes: [
-          translate(
-            'CanonicalName 与别名冲突。',
-            `CanonicalName ${nextRecord.canonicalName} conflicts with alias ${conflictingAlias.zoomName}.`
-          ),
+          `CanonicalName ${nextRecord.canonicalName} conflicts with alias ${conflictingAlias.zoomName}.`,
         ],
       });
       usedIds.delete(personId);

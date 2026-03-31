@@ -158,7 +158,11 @@ export interface ReconciliationDecision {
   sessionParticipantId: string;
   zoomName: string;
   zoomNameAtDecision: string;
-  action: 'match' | 'guest' | 'split' | 'name_change_dismissed';
+  action:
+    | 'match'
+    | 'guest'
+    | 'split'
+    | 'name_change_keep_match';
   personId?: number;
   canonicalName?: string;
   splitPersonIds?: number[];
@@ -263,6 +267,8 @@ export type AliasMutationReviewStatus =
   | 'approved'
   | 'dismissed';
 
+export type AliasMutationOp = 'upsert' | 'delete';
+
 export interface SessionRecord {
   id?: number;
   sessionId: string;
@@ -321,9 +327,10 @@ export interface SessionSyncAck {
 
 export interface AliasMutationOutboxItem {
   mutationId: string;
+  op: AliasMutationOp;
   zoomName: string;
-  personId: number;
-  notes: string;
+  personId?: number;
+  notes?: string;
   baseConfigVersion: number;
   createdAt: string;
   status: AliasMutationStatus;
@@ -336,9 +343,10 @@ export interface AliasMutationOutboxItem {
 export interface AliasMutationReviewItem {
   mutationId: string;
   sourceClient: 'meeting';
+  op: AliasMutationOp;
   zoomName: string;
-  personId: number;
-  notes: string;
+  personId?: number;
+  notes?: string;
   baseConfigVersion: number;
   submittedAt: string;
   status: AliasMutationReviewStatus;
@@ -362,9 +370,10 @@ export interface ConfigSnapshotMessage {
 
 export interface AliasMutationMessage {
   mutationId: string;
+  op: AliasMutationOp;
   zoomName: string;
-  personId: number;
-  notes: string;
+  personId?: number;
+  notes?: string;
   baseConfigVersion: number;
   createdAt: string;
 }

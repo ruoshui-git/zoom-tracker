@@ -18,7 +18,7 @@ import {
   captureManualSnapshot,
   captureRaiseHandList,
   clearSessionReconciliation,
-  dismissSessionParticipantNameChange,
+  keepSessionParticipantNameChange,
   finalizeSession,
   markSessionParticipantAsGuest,
   matchSessionParticipant,
@@ -251,11 +251,11 @@ export async function clearSessionReconciliationAction(
   });
 }
 
-export async function dismissSessionParticipantNameChangeAction(
+export async function keepSessionParticipantNameChangeAction(
   sessionParticipantId: string
 ) {
   const sessionId = requireSessionId();
-  await dismissSessionParticipantNameChange({
+  await keepSessionParticipantNameChange({
     sessionId,
     sessionParticipantId,
   });

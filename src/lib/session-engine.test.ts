@@ -14,7 +14,13 @@ import {
   deriveAttendanceRows,
   guessMeetingProfile,
   matchZoomNameToRoster,
+  matchSessionParticipantToRoster,
+  getNameChangeReviewParticipantIds,
+  getSharedNameSplitCandidates,
+  getDuplicateNameDisambiguator,
+  getSplitSuggestionsForZoomName,
 } from './session-engine';
+import { GROUP_UNGROUPED } from './name-utils';
 import { sortGroupsByProfilePatterns } from './profile-patterns';
 
 function makeProfile(overrides: Partial<MeetingProfile> = {}): MeetingProfile {
@@ -155,6 +161,29 @@ describe('session-engine participant identity', () => {
     expect(rows[0].zoomNames).toEqual(['张三', '张三改名后']);
     expect(rows[0].absenceCount).toBe(0);
     expect(rows[0].currentStatus).toBe('present');
+  });
+
+  it('normalizes empty roster groups to ungrouped sentinel in derived rows', () => {
+    const roster = [makeRosterPerson(1, '张三', '')];
+    const session = makeSessionRecord({
+      mode: 'roster',
+      sessionParticipants: [],
+      rosterObservations: [],
+      latestRoster: [],
+      movementEvents: [],
+    });
+
+    const rows = deriveAttendanceRows(
+      session,
+      roster,
+      [],
+      [makeProfile({ includedSubgroups: ['*'], groupSortOrder: ['*'] })]
+    );
+
+    expect(rows).toHaveLength(1);
+    expect(rows[0].group).toBe(GROUP_UNGROUPED);
+    expect(rows[0].canonicalName).toBe('张三');
+    expect(rows[0].currentStatus).toBe('missing');
   });
 
   it('does not repeat a prior rename on later roster observations', () => {
@@ -489,5 +518,129 @@ describe('session-engine participant identity', () => {
       'Students-MiddleSchool',
       'Guests',
     ]);
+  });
+
+  it('parses shared-name tokens and suggests roster candidates', () => {
+    const rosterPeople = [
+      makeRosterPerson(1, '张三'),
+      makeRosterPerson(2, '李四'),
+      makeRosterPerson(3, 'Grace Morgan'),
+      makeRosterPerson(4, 'Ethan Miller'),
+    ];
+
+    const sharedTokens = getSharedNameSplitCandidates('张三、李四', rosterPeople);
+    expect(sharedTokens.map((p) => p.personId)).toEqual([1, 2]);
+
+    const chineseSpaceTokens = getSharedNameSplitCandidates('张三 李四', rosterPeople);
+    expect(chineseSpaceTokens.map((p) => p.personId)).toEqual([1, 2]);
+
+    const backfill = getSharedNameSplitCandidates('Grace Morgan and Ethan Miller', rosterPeople);
+    expect(backfill.map((p) => p.personId)).toEqual([3, 4]);
+
+    const englishNoSplit = getSharedNameSplitCandidates('Grace Morgan', rosterPeople);
+    expect(englishNoSplit).toEqual([]);
+  });
+
+  it('identifies pending name changes from events and manual resolutions', () => {
+    const session = makeSessionRecord({
+      nameChangeEvents: [
+        { sessionParticipantId: 'p1', previousScreenName: '张三', nextScreenName: '张三改名', participantUUID: 'uuid-1', role: 'participant', timestamp: '2026-01-01T00:00:00.000Z', location: 'meeting', source: 'roster_observation', id: 'e1' },
+        { sessionParticipantId: 'p2', previousScreenName: '李四', nextScreenName: '李四改名', participantUUID: 'uuid-2', role: 'participant', timestamp: '2026-01-01T00:01:00.000Z', location: 'meeting', source: 'roster_observation', id: 'e2' },
+      ],
+      reconciliationDecisions: [
+        { id: 'd1', sessionParticipantId: 'p2', zoomName: '李四改名', zoomNameAtDecision: '李四改名', action: 'guest', createdAt: '2026-01-01T00:02:00.000Z' },
+      ],
+    });
+
+    const pending = getNameChangeReviewParticipantIds(session);
+    expect(Array.from(pending)).toEqual(['p1']);
+  });
+
+  it('treats keep and manual decisions as resolved in name change review', () => {
+    const session = makeSessionRecord({
+      nameChangeEvents: [
+        { sessionParticipantId: 'p1', previousScreenName: '张三', nextScreenName: '张三改名', participantUUID: 'uuid-1', role: 'participant', timestamp: '2026-01-01T00:00:00.000Z', location: 'meeting', source: 'roster_observation', id: 'e1' },
+        { sessionParticipantId: 'p2', previousScreenName: '李四', nextScreenName: '李四改名', participantUUID: 'uuid-2', role: 'participant', timestamp: '2026-01-01T00:01:00.000Z', location: 'meeting', source: 'roster_observation', id: 'e2' },
+      ],
+      reconciliationDecisions: [
+        { id: 'd1', sessionParticipantId: 'p1', zoomName: '张三改名', zoomNameAtDecision: '张三改名', action: 'name_change_keep_match', personId: 1, canonicalName: '张三', createdAt: '2026-01-01T00:02:00.000Z' },
+        { id: 'd2', sessionParticipantId: 'p2', zoomName: '李四改名', zoomNameAtDecision: '李四改名', action: 'split', splitPersonIds: [1, 2], createdAt: '2026-01-01T00:02:00.000Z' },
+      ],
+    });
+
+    const pending = getNameChangeReviewParticipantIds(session);
+    expect(Array.from(pending)).toEqual([]);
+  });
+
+  it('respects name_change_keep_match in participant matching', () => {
+    const participant: SessionParticipant = {
+      sessionParticipantId: 'p1',
+      currentParticipantUUID: 'uuid-1',
+      participantUUIDs: ['uuid-1'],
+      currentScreenName: '张三改名',
+      screenNames: ['张三', '张三改名'],
+      role: 'participant',
+      firstSeenAt: '2026-01-01T00:00:00.000Z',
+      lastSeenAt: '2026-01-01T00:05:00.000Z',
+      identityResolution: 'uuid_direct',
+      hasAmbiguousName: false,
+    };
+    const rosterPeople = [makeRosterPerson(1, '张三'), makeRosterPerson(2, '李四')];
+
+    const keepMatch = matchSessionParticipantToRoster(
+      participant,
+      rosterPeople,
+      [],
+      [
+        {
+          id: 'd1',
+          sessionParticipantId: 'p1',
+          zoomName: '张三改名',
+          zoomNameAtDecision: '张三改名',
+          action: 'name_change_keep_match',
+          personId: 1,
+          canonicalName: '张三',
+          createdAt: '2026-01-01T00:02:00.000Z',
+        },
+      ]
+    );
+    expect(keepMatch.matchStatus).toBe('matched');
+    expect(keepMatch.person?.personId).toBe(1);
+  });
+
+  it('generates stable disambiguator from sessionParticipantId', () => {
+    expect(getDuplicateNameDisambiguator('participant-1234-abcd')).toBe('ABCD');
+    const fallback = getDuplicateNameDisambiguator('participant-1');
+    expect(fallback).toHaveLength(4);
+    expect(fallback).toMatch(/^[A-Z0-9]{4}$/);
+    expect(getDuplicateNameDisambiguator('')).toBe('');
+  });
+
+  it('reuses prior split decision candidates for shared names', () => {
+    const rosterPeople = [
+      makeRosterPerson(1, '张三'),
+      makeRosterPerson(2, '李四'),
+      makeRosterPerson(3, '王五'),
+    ];
+
+    const session = makeSessionRecord({
+      reconciliationDecisions: [
+        {
+          id: 'd1',
+          sessionParticipantId: 'p1',
+          zoomName: '张三、李四',
+          zoomNameAtDecision: '张三、李四',
+          action: 'split',
+          splitPersonIds: [1, 2],
+          createdAt: '2026-01-01T00:00:00.000Z',
+        },
+      ],
+    });
+
+    const suggestions = getSplitSuggestionsForZoomName('张三、李四', session, rosterPeople);
+    expect(suggestions.map((p) => p.personId)).toEqual([1, 2]);
+
+    const none = getSplitSuggestionsForZoomName('王五', session, rosterPeople);
+    expect(none).toEqual([]);
   });
 });
