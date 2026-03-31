@@ -1,4 +1,5 @@
 ﻿<script lang="ts">
+  import {  router, replace } from 'svelte-spa-router';
   import { activeSessionQuery, rosterPeopleQuery } from '../../../lib/repository';
   import { pickText, uiLanguage } from '../../../lib/i18n';
   import { getSessionModeLabel } from '../../../lib/session-labels';
@@ -12,23 +13,36 @@
   const activeSession = activeSessionQuery;
   const rosterPeople = rosterPeopleQuery;
 
-  let activeSubview = $state<AutoSubview>('status');
-
   function t(zh: string, en: string) {
     return pickText($uiLanguage, zh, en);
   }
 
   let session = $derived($activeSession);
-  let unmatchedCount = $derived.by(() => {
-    const ids = new Set<string>();
-    for (const row of session?.derivedRows ?? []) {
-      if (row.matchStatus !== 'unmatched') {
-        continue;
-      }
-      ids.add(row.sessionParticipantId || row.participantUUID || row.zoomName);
-    }
-    return ids.size;
+  
+  // Derive active subview from current location
+  let activeSubview = $derived.by(() => {
+    const path = router.location.split('/').pop() || '';
+    
+    if (path === 'matching') return 'matching';
+    if (path === 'settings') return 'settings';
+    return 'status';
   });
+
+  let unmatchedCount = $derived.by(() => {
+    return (session?.derivedRows ?? []).filter((row) => {
+      return ['unmatched', 'guest'].includes(row.matchStatus);
+    }).length;
+  });
+
+  function handleSubviewChange(subview: AutoSubview) {
+    if (subview === 'status') {
+      replace('/tracker/status');
+    } else if (subview === 'matching') {
+      replace('/tracker/status/matching');
+    } else {
+      replace('/tracker/status/settings');
+    }
+  }
 </script>
 
 {#if session}
@@ -38,9 +52,7 @@
         type="button"
         class="subnav-item"
         class:is-active={activeSubview === 'status'}
-        onclick={() => {
-          activeSubview = 'status';
-        }}
+        onclick={() => handleSubviewChange('status')}
       >
         {t('状态', 'Status')}
       </button>
@@ -50,9 +62,7 @@
           class="subnav-item"
           class:is-active={activeSubview === 'matching'}
           class:needs-attention={unmatchedCount > 0}
-          onclick={() => {
-            activeSubview = 'matching';
-          }}
+          onclick={() => handleSubviewChange('matching')}
         >
           <span>{t('姓名对照', 'Name Matching')}</span>
           {#if unmatchedCount > 0}
@@ -64,9 +74,7 @@
         type="button"
         class="subnav-item"
         class:is-active={activeSubview === 'settings'}
-        onclick={() => {
-          activeSubview = 'settings';
-        }}
+        onclick={() => handleSubviewChange('settings')}
       >
         {t('设置与信息', 'Settings & Info')}
       </button>

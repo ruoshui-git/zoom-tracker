@@ -76,6 +76,10 @@
     appActions.set({
       triggerSync,
       toggleAppExpand,
+      switchTab: (tabPath: string) => {
+        console.log('[App.svelte] switchTab called with:', tabPath);
+        replace(tabPath);
+      },
     });
     return () => { appActions.set({}); };
   });

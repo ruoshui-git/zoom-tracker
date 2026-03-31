@@ -1,7 +1,6 @@
 <script lang="ts">
   import { zoomSdkWrapper as zoomSdk } from '../../lib/zoom-sdk-wrapper';
-  import { link } from 'svelte-spa-router';
-  import active from 'svelte-spa-router/active';
+  import { link, router } from 'svelte-spa-router';
   import type {
     RaiseHandEntry,
     SessionEvent,
@@ -127,20 +126,94 @@
   const meetingProfiles = meetingProfilesQuery;
   const rosterPeople = rosterPeopleQuery;
 
-  // Summary data derived from active session for the compact header strip
+  // Summary data derived from active session for the compact header strip.
+  //
+  // Status semantics (documented in models.ts LiveStatus):
+  //   present    – currently in meeting, arrived on time, never left (or left briefly)
+  //   late       – currently in meeting but arrived after the late threshold
+  //   missing    – roster-expected person who has never joined (roster mode only)
+  //   leftEarly  – was in meeting at some point but is NOT currently present
+  //   returnedAfterLongAbsence – was marked leftEarly, then came back
+  //   unmatched/guest – in meeting but not matched to any roster person
+  //
+  // Summary bar numbers (roster mode):
+  //   到场/Here       = all currently in meeting AND matched (includes late + returned)
+  //   迟到/Late       = subset of "Here" who arrived late
+  //   缺席/Missing    = roster-expected, never seen
+  //   早退/Left       = matched person no longer in meeting
+  //   返回/Returned   = matched person who left and came back (subset of "Here")
+  //   不计入/Ignored  = unmatched/guest currently present
+  //   总计/Total      = all matched people who have been seen OR are roster-expected
+  //                     (i.e. everyone except unmatched/guest)
   let headerSummary = $derived.by(() => {
     const rows = $activeSession?.derivedRows ?? [];
+    const isRosterMode = $activeSession?.mode === 'roster';
+    
+    // Helper: row is matched (not unmatched/guest)
+    const isMatched = (r: any) => r.matchStatus === 'matched' || r.matchStatus === 'split';
+    const isUnmatched = (r: any) => r.matchStatus === 'unmatched' || r.matchStatus === 'guest';
+    
+    // "Here" = currently in meeting & matched (includes late and returned)
+    const here = isRosterMode
+      ? rows.filter((r) => r.isCurrentlyPresent && isMatched(r)).length
+      : rows.filter((r) => r.isCurrentlyPresent).length;
+    
+    // Late = currently in meeting & matched & arrived late
+    const late = isRosterMode
+      ? rows.filter((r) => r.isCurrentlyPresent && isMatched(r) && r.wasLate).length
+      : rows.filter((r) => r.isCurrentlyPresent && r.wasLate).length;
+    
+    // Returned = currently in meeting & matched & returnedAfterLongAbsence
+    const returned = isRosterMode
+      ? rows.filter((r) => r.isCurrentlyPresent && isMatched(r) && r.currentStatus === 'returnedAfterLongAbsence').length
+      : rows.filter((r) => r.isCurrentlyPresent && r.currentStatus === 'returnedAfterLongAbsence').length;
+    
+    // Missing = roster-expected, never joined (roster mode only)
+    const missing = isRosterMode
+      ? rows.filter((r) => r.currentStatus === 'missing' && isMatched(r)).length
+      : 0;
+    
+    // Left Early = matched person who was here but is no longer present
+    const leftEarly = isRosterMode
+      ? rows.filter((r) => r.currentStatus === 'leftEarly' && isMatched(r)).length
+      : rows.filter((r) => r.currentStatus === 'leftEarly').length;
+    
+    // Ignored = unmatched/guest currently present
+    const ignored = isRosterMode
+      ? rows.filter((r) => r.isCurrentlyPresent && isUnmatched(r)).length
+      : 0;
+    
+    // Total = all matched people (seen or roster-expected), excluding unmatched/guest
+    const total = isRosterMode
+      ? rows.filter((r) => isMatched(r)).length
+      : rows.length;
+    
     return {
-      total: rows.length,
-      present: rows.filter((r) => r.currentStatus === 'present').length,
-      missing: rows.filter((r) => r.currentStatus === 'missing').length,
-      late: rows.filter((r) => r.currentStatus === 'late').length,
-      leftEarly: rows.filter((r) => r.currentStatus === 'leftEarly').length,
+      here,
+      late,
+      returned,
+      missing,
+      leftEarly,
+      ignored,
+      total,
     };
   });
 
   function t(zh: string, en: string) {
     return pickText($uiLanguage, zh, en);
+  }
+
+  function handleStatClick(status: string) {
+    console.log('[Meeting.svelte] handleStatClick:', status);
+    $appActions.setFilterPreset?.(status);
+    $appActions.switchTab?.('/tracker/status');
+  }
+
+  function handleUnmatchedClick() {
+    // Navigate to name matching subview without applying a filter preset
+    // This lets the user see all unmatched participants in context
+    console.log('[Meeting.svelte] handleUnmatchedClick');
+    $appActions.switchTab?.('/tracker/status/matching');
   }
 
   const meetingScaleOptions: Array<{
@@ -1008,16 +1081,16 @@
 
       toast.success(
         t(
-          '新的会议记录已开始。',
-          'New recording started.'
+          '新的考勤记录已开始。',
+          'New attendance session started.'
         )
       );
     } catch (error) {
       console.error('[Meeting.svelte] Failed to start session:', error);
       toast.error(
         t(
-          '启动会议记录失败。',
-          'Failed to start recording.'
+          '启动考勤记录失败。',
+          'Failed to start attendance session.'
         )
       );
     } finally {
@@ -1162,51 +1235,112 @@
           aria-label={t('会议标签导航', 'Meeting tab navigation')}
         >
           {#each meetingTabs as tab}
+            {@const isStatusTab = tab.href === '/tracker/status'}
+            {@const isActive = isStatusTab 
+              ? router.location.startsWith('/tracker/status')
+              : router.location === tab.href}
             <a
               href={tab.href}
               class="mh-tab"
+              class:mh-tab-active={isActive}
               use:link
-              use:active={{ className: 'mh-tab-active' }}
             >
               {t(tab.zh, tab.en)}
             </a>
           {/each}
         </nav>
-
         <!-- Summary strip (22px) -->
         {#if headerSummary.total > 0}
         <div class="mh-summary-strip">
           <div class="left">
-            <span class="mh-stat"
-              ><span class="mh-stat-num mh-stat-present"
-                >{headerSummary.present}</span
-              ><span class="mh-stat-label">{t('在场', 'Here')}</span></span
-            >
-            <span class="mh-stat-divider">·</span>
-            {#if $activeSession.mode === 'roster'}
-              <span class="mh-stat"
-                ><span class="mh-stat-num mh-stat-missing"
-                  >{headerSummary.missing}</span
-                ><span class="mh-stat-label">{t('缺席', 'Miss')}</span></span
-              >
+            {#if headerSummary.here > 0}
+              <Tooltip content={t('所有当前在会场的人（含迟到、返回）', 'Everyone currently in the meeting (includes late & returned)')}>
+                <button
+                  type="button"
+                  class="mh-stat mh-stat-btn"
+                  onclick={() => handleStatClick('here')}
+                >
+                  <span class="mh-stat-num mh-stat-present">{headerSummary.here}</span>
+                  <span class="mh-stat-label">{t('到场', 'Here')}</span>
+                </button>
+              </Tooltip>
               <span class="mh-stat-divider">·</span>
             {/if}
-            <span class="mh-stat"
-              ><span class="mh-stat-num mh-stat-late">{headerSummary.late}</span
-              ><span class="mh-stat-label">{t('迟到', 'Late')}</span></span
-            >
-            <span class="mh-stat-divider">·</span>
-            <span class="mh-stat"
-              ><span class="mh-stat-num mh-stat-danger"
-                >{headerSummary.leftEarly}</span
-              ><span class="mh-stat-label">{t('早退', 'Left')}</span></span
-            >
-            <span class="mh-stat-divider">·</span>
-            <span class="mh-stat"
-              ><span class="mh-stat-num mh-stat-total"
-                >{headerSummary.total}</span
-              ><span class="mh-stat-label">{t('总计', 'Total')}</span></span
-            >
+            {#if headerSummary.ignored > 0}
+              <Tooltip content={t('查看未匹配成员（不计入考勤）', 'View unmatched members (not counted in attendance)')}>
+                <button
+                  type="button"
+                  class="mh-stat mh-stat-btn"
+                  onclick={handleUnmatchedClick}
+                >
+                  <span class="mh-stat-num mh-stat-total">{headerSummary.ignored}</span>
+                  <span class="mh-stat-label">{t('不计入', 'Ignored')}</span>
+                </button>
+              </Tooltip>
+              <span class="mh-stat-divider">·</span>
+            {/if}
+            {#if $activeSession.mode === 'roster' && headerSummary.missing > 0}
+              <Tooltip content={t('花名册中应到但从未加入的人', 'Roster-expected members who have never joined')}>
+                <button
+                  type="button"
+                  class="mh-stat mh-stat-btn"
+                  onclick={() => handleStatClick('missing')}
+                >
+                  <span class="mh-stat-num mh-stat-missing">{headerSummary.missing}</span>
+                  <span class="mh-stat-label">{t('缺席', 'Miss')}</span>
+                </button>
+              </Tooltip>
+              <span class="mh-stat-divider">·</span>
+            {/if}
+            {#if headerSummary.late > 0}
+              <Tooltip content={t('当前在会场但迟到的人（到场的子集）', 'Currently in meeting but arrived late (subset of Here)')}>
+                <button
+                  type="button"
+                  class="mh-stat mh-stat-btn"
+                  onclick={() => handleStatClick('late')}
+                >
+                  <span class="mh-stat-num mh-stat-late">{headerSummary.late}</span>
+                  <span class="mh-stat-label">{t('迟到', 'Late')}</span>
+                </button>
+              </Tooltip>
+              <span class="mh-stat-divider">·</span>
+            {/if}
+            {#if headerSummary.returned > 0}
+              <Tooltip content={t('曾早退后又返回会场的人（到场的子集）', 'People who left early and came back (subset of Here)')}>
+                <button
+                  type="button"
+                  class="mh-stat mh-stat-btn"
+                  onclick={() => handleStatClick('returned')}
+                >
+                  <span class="mh-stat-num mh-stat-info">{headerSummary.returned}</span>
+                  <span class="mh-stat-label">{t('返回', 'Returned')}</span>
+                </button>
+              </Tooltip>
+              <span class="mh-stat-divider">·</span>
+            {/if}
+            {#if headerSummary.leftEarly > 0}
+              <Tooltip content={t('曾加入但当前已不在会场的人', 'People who joined but are no longer in the meeting')}>
+                <button
+                  type="button"
+                  class="mh-stat mh-stat-btn"
+                  onclick={() => handleStatClick('leftEarly')}
+                >
+                  <span class="mh-stat-num mh-stat-danger">{headerSummary.leftEarly}</span>
+                  <span class="mh-stat-label">{t('早退', 'Left')}</span>
+                </button>
+              </Tooltip>
+              <span class="mh-stat-divider">·</span>
+            {/if}
+            <Tooltip content={t('所有匹配花名册的人（含早退，不含未匹配）', 'All roster-matched people (includes left early, excludes unmatched)')}>
+              <button
+                type="button"
+                class="mh-stat mh-stat-btn"
+                onclick={() => handleStatClick('total')}
+              >
+                <span class="mh-stat-num mh-stat-total">{headerSummary.total}</span>
+                <span class="mh-stat-label">{t('总计', 'Total')}</span>
+              </button>
+            </Tooltip>
           </div>
           <div class="right">
             {#if $activeSession}
@@ -1599,8 +1733,26 @@
   .mh-stat-danger {
     color: var(--haven-danger);
   }
+  .mh-stat-info {
+    color: var(--haven-info);
+  }
   .mh-stat-total {
     color: var(--haven-text);
+  }
+
+  .mh-stat-btn {
+    border: none;
+    background: none;
+    padding: 0;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: baseline;
+    gap: 2px;
+    transition: opacity var(--haven-transition);
+  }
+
+  .mh-stat-btn:hover {
+    opacity: 0.7;
   }
 
   /* === Content area — fills remaining viewport === */

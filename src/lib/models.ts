@@ -25,6 +25,36 @@ export type MatchStatus =
   | 'guest'
   | 'split';
 
+/**
+ * LiveStatus is a single enum that flattens three orthogonal dimensions:
+ *
+ *   Dimension        | Values
+ *   -----------------+-------------------------------------------
+ *   Presence         | inMeeting, notInMeeting, neverSeen
+ *   Timeliness       | onTime, late
+ *   Departure history| stayedOrStaying, leftEarly, returned
+ *
+ * Enum values and their meaning:
+ *   present                  – currently in meeting, arrived on time, has not left (or left briefly within return window)
+ *   late                     – currently in meeting but arrived after the late threshold
+ *   missing                  – roster-expected person who has never joined (roster mode only)
+ *   leftEarly                – was in meeting at some point but is NOT currently present
+ *   returnedAfterLongAbsence – was marked leftEarly, then came back to the meeting
+ *   guest                    – in meeting, explicitly marked as guest (not counted in attendance)
+ *   unmatched                – in meeting, not matched to any roster person (roster mode only)
+ *
+ * AttendanceRow also exposes `isCurrentlyPresent` and `wasLate` as separate booleans
+ * so the summary bar can derive accurate cross-cutting counts without ambiguity.
+ *
+ * Summary bar semantics (Meeting.svelte headerSummary):
+ *   到场/Here    = isCurrentlyPresent && matched   (includes late + returned)
+ *   迟到/Late    = isCurrentlyPresent && matched && wasLate
+ *   缺席/Missing = currentStatus === 'missing' && matched   (roster mode only)
+ *   早退/Left    = currentStatus === 'leftEarly' && matched
+ *   返回/Returned= isCurrentlyPresent && matched && currentStatus === 'returnedAfterLongAbsence'
+ *   不计入/Ignored = isCurrentlyPresent && (unmatched || guest)   (roster mode only)
+ *   总计/Total   = all matched rows (seen + roster-expected missing, excludes unmatched/guest)
+ */
 export type LiveStatus =
   | 'present'
   | 'missing'
@@ -137,6 +167,21 @@ export interface ReconciliationDecision {
   createdAt: string;
 }
 
+/**
+ * A derived attendance row for one participant (or roster person) in a session.
+ *
+ * Key fields for summary/filter logic:
+ *   currentStatus       – the single LiveStatus enum (see LiveStatus docs)
+ *   isCurrentlyPresent  – true if participant is in the meeting right now
+ *   wasLate             – true if first join was after the late threshold
+ *   matchStatus         – roster match result: 'matched' | 'unmatched' | 'guest' | 'split'
+ *   isExpected          – true if the matched roster person belongs to the active profile's groups
+ *
+ * The summary bar in Meeting.svelte uses isCurrentlyPresent + wasLate + matchStatus
+ * to derive accurate counts that don't double-count across categories.
+ * The status chip filter has been removed; filtering by status is done via
+ * hidden presets triggered by summary bar clicks.
+ */
 export interface AttendanceRow {
   entityId: string;
   sessionParticipantId?: string;

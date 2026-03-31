@@ -7,6 +7,7 @@
 
   const routes = {
     '/status': AttendanceLiveTab,
+    '/status/*': AttendanceLiveTab,
     '/manual-attendance': ManualAttendanceTab,
     '/entry-exit-log': EntryExitLogTab,
     '/raise-hand': RaiseHandTab,

@@ -7,6 +7,7 @@
   } from '../../../lib/repository';
   import { pickText, uiLanguage } from '../../../lib/i18n';
   import { toast } from '../../../stores/toast';
+  import { appActions } from '../../../stores/app-state';
   import {
     getLiveStatusLabel,
     getParticipantLocationLabel,
@@ -55,31 +56,22 @@
     'returnedAfterLongAbsence',
   ];
 
-  const DEFAULT_STATUS_ORDER = [
-    'present',
-    'late',
-    'returnedAfterLongAbsence',
-    'leftEarly',
-    'missing',
-  ];
-
   const DEFAULT_EXPECTATION_SELECTION = ['expected', 'unexpected'];
   const DEFAULT_EXPECTATION_ORDER = ['expected', 'unexpected'];
-  const DEFAULT_FILTER_SECTION_ORDER = ['expectation', 'status', 'group'];
+  const DEFAULT_FILTER_SECTION_ORDER = ['expectation', 'group'];
 
   let isBusy = $state(false);
   let liveStatusSearch = $state('');
   let expectationFilterActive = $state(true);
   let expectationExpanded = $state(true);
-  let statusFilterActive = $state(true);
+  // Status filter is hidden (no chip UI) — controlled by summary bar presets
+  let statusFilterActive = $state(false);
+  let selectedStatuses = $state<string[]>([...DEFAULT_STATUS_SELECTION]);
   let groupFilterActive = $state(true);
   let selectedExpectationScopes = $state<string[]>([...DEFAULT_EXPECTATION_SELECTION]);
-  let statusExpanded = $state(true);
   let groupExpanded = $state(true);
-  let selectedStatuses = $state<string[]>([...DEFAULT_STATUS_SELECTION]);
   let selectedGroups = $state<string[]>([]);
   let expectationChipOrder = $state<string[]>([...DEFAULT_EXPECTATION_ORDER]);
-  let statusChipOrder = $state<string[]>([...DEFAULT_STATUS_ORDER]);
   let groupChipOrder = $state<string[]>([]);
   let filterSectionOrder = $state<string[]>([...DEFAULT_FILTER_SECTION_ORDER]);
   let pinyinSortAscending = $state(true);
@@ -175,14 +167,10 @@
       id,
       label: id === 'expectation'
         ? t('范围筛选', 'Roster Scope')
-        : id === 'group'
-          ? t('分组筛选', 'Groups')
-          : t('状态筛选', 'Status'),
+        : t('分组筛选', 'Groups'),
       visible: id === 'expectation'
         ? isRosterMode && hasUnexpectedRosterParticipants
-        : id === 'group'
-          ? isRosterMode
-          : true,
+        : isRosterMode,
     }))
   );
 
@@ -223,6 +211,8 @@
 
   let sortedRows = $derived.by(() => {
     const rows = [...matchedRows];
+    // Default status sort order for visual grouping (not chip-based)
+    const statusOrder = ['present', 'late', 'returnedAfterLongAbsence', 'leftEarly', 'missing'];
     return rows.sort((left, right) => {
       for (const sectionId of filterSectionOrder) {
         if (sectionId === 'expectation' && isRosterMode && hasUnexpectedRosterParticipants && expectationFilterActive) {
@@ -241,20 +231,6 @@
           continue;
         }
 
-        if (sectionId === 'status' && statusFilterActive) {
-          const leftStatusIndex = statusChipOrder.indexOf(left.currentStatus);
-          const rightStatusIndex = statusChipOrder.indexOf(right.currentStatus);
-          const leftStatusSelected = selectedStatuses.includes(left.currentStatus);
-          const rightStatusSelected = selectedStatuses.includes(right.currentStatus);
-
-          if (leftStatusSelected && !rightStatusSelected) return -1;
-          if (!leftStatusSelected && rightStatusSelected) return 1;
-          if (leftStatusIndex !== rightStatusIndex) {
-            return leftStatusIndex - rightStatusIndex;
-          }
-          continue;
-        }
-
         if (sectionId === 'group' && isRosterMode && groupFilterActive) {
           const leftGroup = left.group || '';
           const rightGroup = right.group || '';
@@ -269,6 +245,13 @@
             return leftGroupIndex - rightGroupIndex;
           }
         }
+      }
+
+      // Always group by status (present first, then late, returned, leftEarly, missing)
+      const leftStatusIndex = statusOrder.indexOf(left.currentStatus);
+      const rightStatusIndex = statusOrder.indexOf(right.currentStatus);
+      if (leftStatusIndex !== rightStatusIndex) {
+        return (leftStatusIndex === -1 ? 999 : leftStatusIndex) - (rightStatusIndex === -1 ? 999 : rightStatusIndex);
       }
 
       const leftPinyin = left.pinyin || buildPinyin(left.canonicalName || left.zoomName);
@@ -314,6 +297,54 @@
         canonicalPinyin.includes(normalizedSearch)
       );
     });
+  });
+
+  $effect.pre(() => {
+    appActions.update((actions) => ({
+      ...actions,
+      setFilterPreset: (status: string) => {
+        // Reset other chip filters to initial state (select all, keep ordering)
+        selectedExpectationScopes = [...DEFAULT_EXPECTATION_SELECTION];
+        selectedGroups = [...groupChipOrder];
+        expectationFilterActive = false;
+        groupFilterActive = false;
+        
+        // Set hidden status filter based on summary bar preset.
+        // Preset names match the summary bar stat keys from Meeting.svelte.
+        if (status === 'here') {
+          // All currently in meeting (present + late + returnedAfterLongAbsence)
+          selectedStatuses = ['present', 'late', 'returnedAfterLongAbsence'];
+          statusFilterActive = true;
+        } else if (status === 'late') {
+          selectedStatuses = ['late'];
+          statusFilterActive = true;
+        } else if (status === 'returned') {
+          selectedStatuses = ['returnedAfterLongAbsence'];
+          statusFilterActive = true;
+        } else if (status === 'missing') {
+          selectedStatuses = ['missing'];
+          statusFilterActive = true;
+        } else if (status === 'leftEarly') {
+          selectedStatuses = ['leftEarly'];
+          statusFilterActive = true;
+        } else if (status === 'total') {
+          // Show all statuses (no filter)
+          selectedStatuses = [...DEFAULT_STATUS_SELECTION];
+          statusFilterActive = false;
+        } else {
+          // Unknown preset — show all
+          selectedStatuses = [...DEFAULT_STATUS_SELECTION];
+          statusFilterActive = false;
+        }
+      },
+    }));
+
+    return () => {
+      appActions.update((actions) => ({
+        ...actions,
+        setFilterPreset: undefined,
+      }));
+    };
   });
 
   function startColumnResize(column: string, event: MouseEvent) {
@@ -364,10 +395,10 @@
 
   function resetAllFilters() {
     liveStatusSearch = '';
-    statusFilterActive = true;
-    statusExpanded = true;
+    // Reset hidden status filter (show all)
+    statusFilterActive = false;
     selectedStatuses = [...DEFAULT_STATUS_SELECTION];
-    statusChipOrder = [...DEFAULT_STATUS_ORDER];
+    // Reset visible chip filters
     groupFilterActive = true;
     groupExpanded = true;
     selectedGroups = [...allGroups];
@@ -380,13 +411,11 @@
   }
 
   function expandAllFilters() {
-    statusExpanded = true;
     groupExpanded = true;
     expectationExpanded = true;
   }
 
   function collapseAllFilters() {
-    statusExpanded = false;
     groupExpanded = false;
     expectationExpanded = false;
   }
@@ -527,54 +556,6 @@
                       expectationExpanded = true;
                       selectedExpectationScopes = [...DEFAULT_EXPECTATION_SELECTION];
                       expectationChipOrder = [...DEFAULT_EXPECTATION_ORDER];
-                    }}
-                  />
-                {/key}
-              {/snippet}
-
-              {#snippet status({ handleAttach, isSortingSections })}
-                {#snippet statusSectionHandle()}
-                  <span
-                    class="header-drag-handle"
-                    {@attach handleAttach}
-                    role="button"
-                    tabindex="0"
-                    aria-label={t('拖动状态筛选分组', 'Drag status section')}
-                    onclick={(event) => event.stopPropagation()}
-                    onkeydown={(event) => event.stopPropagation()}
-                  >
-                    ⋮⋮
-                  </span>
-                {/snippet}
-
-                {#key statusChipOrder}
-                  <ChipFilter
-                    compact={true}
-                    title={t('状态筛选', 'Status')}
-                    sectionHandle={statusSectionHandle}
-                    chips={statusChipOrder.map((id) => ({
-                      id,
-                      label: getLiveStatusLabel(id, $uiLanguage),
-                      count: matchedRows.filter((row) => row.currentStatus === id).length,
-                      color: statusColors[id],
-                      type: 'status' as const,
-                    }))}
-                    selected={selectedStatuses}
-                    isExpanded={isSortingSections ? false : statusExpanded}
-                    showReset={true}
-                    isActive={statusFilterActive}
-                    hideEmptyChips={true}
-                    onSelectedChange={(selected) => { selectedStatuses = selected; }}
-                    onReorder={(newOrder) => { statusChipOrder = newOrder; }}
-                    onSelectAll={() => { selectedStatuses = [...DEFAULT_STATUS_SELECTION]; }}
-                    onInvertOrder={() => { statusChipOrder = [...statusChipOrder].reverse(); }}
-                    onIsActiveChange={(active) => { statusFilterActive = active; }}
-                    onToggleExpand={() => { statusExpanded = !statusExpanded; }}
-                    onReset={() => {
-                      statusFilterActive = true;
-                      statusExpanded = true;
-                      selectedStatuses = [...DEFAULT_STATUS_SELECTION];
-                      statusChipOrder = [...DEFAULT_STATUS_ORDER];
                     }}
                   />
                 {/key}

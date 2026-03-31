@@ -325,22 +325,52 @@ The product should be organized around four surfaces:
 - Session re-import accepts JSON only
 
 ## Live Status Rules
+
+`LiveStatus` is a single enum that flattens three orthogonal dimensions:
+
+| Dimension | Values |
+|-----------|--------|
+| **Presence** | inMeeting, notInMeeting, neverSeen |
+| **Timeliness** | onTime, late |
+| **Departure history** | stayedOrStaying, leftEarly, returned |
+
+### Status Values
+| Status | In Meeting? | Meaning |
+|--------|-------------|---------|
+| `present` | ✅ | Arrived on time, currently in meeting |
+| `late` | ✅ | Currently in meeting but arrived after late threshold |
+| `missing` | ❌ | Roster-expected, never joined (roster mode only) |
+| `leftEarly` | ❌ | Was here at some point, no longer present |
+| `returnedAfterLongAbsence` | ✅ | Left the meeting and came back |
+| `guest` | ✅ | Explicitly marked as guest (not counted) |
+| `unmatched` | ✅ | Not matched to any roster person |
+
+### Summary Bar Semantics (Meeting.svelte)
+The summary bar uses `isCurrentlyPresent`, `wasLate`, and `matchStatus` from `AttendanceRow` to derive cross-cutting counts:
+
+| Stat | Chinese | Meaning | Filter preset |
+|------|---------|---------|--------------|
+| **Here** | 到场 | All matched people currently in meeting (includes late + returned) | `present`, `late`, `returnedAfterLongAbsence` |
+| **Late** | 迟到 | Subset of Here who arrived late | `late` |
+| **Returned** | 返回 | Subset of Here who left and came back | `returnedAfterLongAbsence` |
+| **Missing** | 缺席 | Roster-expected, never seen (roster only) | `missing` |
+| **Left** | 早退 | Matched person no longer in meeting | `leftEarly` |
+| **Ignored** | 不计入 | Unmatched/guest currently present (roster only) | navigates to Name Matching subview |
+| **Total** | 总计 | All matched rows (seen + missing), excludes unmatched/guest | clears status filter |
+
+**Important**: The status chip filter has been removed from the live table. Status filtering is now done via hidden presets triggered by summary bar clicks. Only group and expectation (roster scope) chip filters remain visible.
+
 ### Generic Mode
 - Only for names seen in the current meeting
 - No missing list
 - Leaving should surface as `leftEarly` immediately
-- Returning within 8 minutes restores `present`
-- Returning after 8 minutes becomes `returnedAfterLongAbsence`
+- Returning within return window restores `present`
+- Returning after return window becomes `returnedAfterLongAbsence`
 
 ### Roster Mode
 - Same live absence/return behavior as generic mode
-- Plus roster-based statuses:
-  - `missing`
-  - `late`
-  - `leftEarly`
-  - `returnedAfterLongAbsence`
-  - `unmatched`
-  - `guest`
+- Plus roster-based statuses: `missing`, `unmatched`, `guest`
+- Unmatched/guest people are excluded from all summary counts except "Ignored"
 
 ## Reconciliation Rules
 - Canonical name should always be visible in the reconciliation workflow

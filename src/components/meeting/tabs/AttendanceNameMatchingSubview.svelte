@@ -23,14 +23,9 @@
 
   let session = $derived($activeSession);
   let unmatchedCount = $derived.by(() => {
-    const ids = new Set<string>();
-    for (const row of session?.derivedRows ?? []) {
-      if (row.matchStatus !== 'unmatched') {
-        continue;
-      }
-      ids.add(row.sessionParticipantId || row.participantUUID || row.zoomName);
-    }
-    return ids.size;
+    return (session?.derivedRows ?? []).filter((row) => {
+      return ['unmatched', 'guest'].includes(row.matchStatus);
+    }).length;
   });
 
   async function runBusy(action: () => Promise<void>) {

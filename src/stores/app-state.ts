@@ -30,4 +30,6 @@ export const isSyncing = writable(false);
 export const appActions = writable<{
   triggerSync?: () => Promise<void>;
   toggleAppExpand?: () => Promise<void>;
+  setFilterPreset?: (status: string) => void;
+  switchTab?: (tabPath: string) => void;
 }>({});
