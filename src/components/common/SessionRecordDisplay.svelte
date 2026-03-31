@@ -14,6 +14,7 @@
     exportSessionArtifacts,
     rosterPeopleQuery,
   } from '../../lib/repository';
+  import { resolveRaiseHandParticipantName } from '../../lib/raise-hand-utils';
   import {
     getLiveStatusLabel,
     getMatchStatusLabel,
@@ -318,6 +319,15 @@
   function formatSnapshotTime(value: string) {
     return DateTime.fromISO(value).toFormat('yyyy-LL-dd HH:mm:ss');
   }
+
+  function getRaiseHandEntryName(entry: SessionRecord['raiseHandEntries'][number]) {
+    return resolveRaiseHandParticipantName({
+      participantUUID: entry.participantUUID,
+      raiseHandEntries: session.raiseHandEntries ?? [],
+      participants: session.latestRoster ?? [],
+      fallback: entry.screenName || 'Unknown',
+    });
+  }
 </script>
 
 <section class="session-detail">
@@ -549,7 +559,7 @@
                     {#each [...session.raiseHandEntries].sort((left, right) => right.receivedAt - left.receivedAt) as entry}
                       <tr>
                         <td class="event-time">{DateTime.fromISO(entry.timestamp).toFormat('HH:mm:ss')}</td>
-                        <td>{entry.screenName}</td>
+                        <td>{getRaiseHandEntryName(entry)}</td>
                         <td>{entry.action === 'raise' ? t('举手', 'Raise') : t('放下', 'Lower')}</td>
                       </tr>
                     {/each}

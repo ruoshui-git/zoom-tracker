@@ -7,6 +7,7 @@
   } from '../../lib/models';
   import { pickText, uiLanguage } from '../../lib/i18n';
   import { buildPinyin } from '../../lib/name-utils';
+  import { resolveRaiseHandParticipantName } from '../../lib/raise-hand-utils';
 
   type RaiseHandPanelProps = {
     raiseHandEntries: RaiseHandEntry[];
@@ -126,27 +127,12 @@
   });
 
   // Lookup participant name from current roster for lower hand events
-  function lookupParticipantName(uuid: string, timestamp: string): string {
-    // First try to find in current participants
-    const currentParticipant = participants.find(
-      (p) => p.participantUUID === uuid
-    );
-    if (currentParticipant) {
-      return currentParticipant.screenName;
-    }
-
-    // Try to find from historical entries (raise events have names)
-    const raiseEntry = raiseHandEntries.find(
-      (e) =>
-        e.participantUUID === uuid &&
-        e.action === 'raise' &&
-        e.screenName !== 'Unknown'
-    );
-    if (raiseEntry) {
-      return raiseEntry.screenName;
-    }
-
-    return 'Unknown';
+  function lookupParticipantName(uuid: string): string {
+    return resolveRaiseHandParticipantName({
+      participantUUID: uuid,
+      raiseHandEntries,
+      participants,
+    });
   }
 
   function formatTime(timestamp: string) {
@@ -253,10 +239,7 @@
               <td>{formatTime(entry.timestamp)}</td>
               <td
                 >{entry.action === 'lower'
-                  ? lookupParticipantName(
-                      entry.participantUUID,
-                      entry.timestamp
-                    )
+                  ? lookupParticipantName(entry.participantUUID)
                   : entry.screenName}</td
               >
               <td>

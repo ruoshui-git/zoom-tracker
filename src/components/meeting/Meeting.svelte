@@ -9,6 +9,10 @@
   } from '../../lib/models';
   import { pickText, uiLanguage, toggleUiLanguage } from '../../lib/i18n';
   import {
+    hasActiveRaisedHand,
+    resolveRaiseHandParticipantName,
+  } from '../../lib/raise-hand-utils';
+  import {
     activeSessionQuery,
     appendRaiseHandEntry,
     appendSessionEvents,
@@ -631,21 +635,52 @@
     zoomSdk.onFeedbackReaction((event) => {
       void (async () => {
         try {
-          if (event.feedback !== 'raiseHand' || !currentSessionId) {
+          if (!currentSessionId) {
             return;
           }
 
-          const participant = ($activeSession?.latestRoster ?? []).find(
-            (item) => item.participantUUID === event.participantUUID
+          const currentEntries = $activeSession?.raiseHandEntries ?? [];
+          const hasActiveHand = hasActiveRaisedHand(
+            currentEntries,
+            event.participantUUID
           );
+          const screenName = resolveRaiseHandParticipantName({
+            participantUUID: event.participantUUID,
+            raiseHandEntries: currentEntries,
+            participants: $activeSession?.latestRoster ?? [],
+          });
+
+          if (event.feedback === 'raiseHand') {
+            if (hasActiveHand) {
+              return;
+            }
+
+            raiseHandSequence += 1;
+            const entry: RaiseHandEntry = {
+              id: crypto.randomUUID(),
+              participantUUID: event.participantUUID,
+              screenName,
+              timestamp: new Date(event.timestamp * 1000).toISOString(),
+              action: 'raise',
+              sequence: raiseHandSequence,
+              receivedAt: Date.now(),
+            };
+
+            await appendRaiseHandEntry(currentSessionId, entry);
+            return;
+          }
+
+          if (!hasActiveHand) {
+            return;
+          }
 
           raiseHandSequence += 1;
           const entry: RaiseHandEntry = {
             id: crypto.randomUUID(),
             participantUUID: event.participantUUID,
-            screenName: participant?.screenName ?? 'Unknown',
+            screenName,
             timestamp: new Date(event.timestamp * 1000).toISOString(),
-            action: 'raise',
+            action: 'lower',
             sequence: raiseHandSequence,
             receivedAt: Date.now(),
           };
@@ -667,11 +702,20 @@
             return;
           }
 
+          const currentEntries = $activeSession?.raiseHandEntries ?? [];
+          if (!hasActiveRaisedHand(currentEntries, event.participantUUID)) {
+            return;
+          }
+
           raiseHandSequence += 1;
           const entry: RaiseHandEntry = {
             id: crypto.randomUUID(),
             participantUUID: event.participantUUID,
-            screenName: 'Unknown',
+            screenName: resolveRaiseHandParticipantName({
+              participantUUID: event.participantUUID,
+              raiseHandEntries: currentEntries,
+              participants: $activeSession?.latestRoster ?? [],
+            }),
             timestamp: new Date(event.timestamp * 1000).toISOString(),
             action: 'lower',
             sequence: raiseHandSequence,
