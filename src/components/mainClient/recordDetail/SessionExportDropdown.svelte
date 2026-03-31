@@ -155,6 +155,13 @@
     align-items: center;
     justify-content: center;
     gap: 6px;
+    padding: 10px 18px;
+    border: 1.5px solid var(--haven-border);
+    border-radius: var(--haven-radius);
+    background: var(--haven-bg);
+    color: var(--haven-text);
+    font-size: var(--haven-font-body-sm);
+    font-weight: 600;
     cursor: pointer;
   }
 
@@ -203,10 +210,11 @@
     border: none;
     background: transparent;
     text-align: left;
-    padding: 10px 16px;
+    padding: 12px 16px;
     color: var(--haven-text);
     cursor: pointer;
     font: inherit;
+    font-size: var(--haven-font-body-sm);
   }
 
   .menu-item:hover,

@@ -189,7 +189,6 @@
           <StatusBadge
             label={t(label.zh, label.en)}
             variant={getEventBadgeVariant(eventType as MeetingEventType)}
-            compact
             dot
           />
           <span class="event-summary-count">{eventTypeCounts[eventType as MeetingEventType] ?? 0}</span>
@@ -247,7 +246,7 @@
           chips={eventTypeChips}
           selected={selectedEventTypes}
           title={t('事件类型', 'Event Type')}
-          compact={true}
+          compact={false}
           sortable={false}
           showActiveToggle={false}
           showReorderActions={false}
@@ -280,7 +279,6 @@
                   <StatusBadge
                     label={getEventTypeLabel(event.type)}
                     variant={getEventBadgeVariant(event.type)}
-                    compact
                     dot
                   />
                 </td>
@@ -288,7 +286,6 @@
                   <StatusBadge
                     label={getLocationLabel(event.participant.location)}
                     variant={event.participant.location === 'meeting' ? 'success' : 'warning'}
-                    compact
                   />
                 </td>
               </tr>
@@ -402,16 +399,16 @@
 
   .section-detail {
     border: 1px solid var(--haven-border);
-    border-radius: var(--haven-radius);
+    border-radius: var(--haven-radius-lg);
     background: var(--haven-surface);
-    padding: 8px;
+    padding: 16px;
   }
 
   .section-detail-summary {
     cursor: pointer;
     list-style: none;
     margin: 0;
-    padding: 4px 2px 8px;
+    padding: 8px 4px 12px;
   }
 
   .section-detail-summary::-webkit-details-marker {
@@ -419,7 +416,7 @@
   }
 
   .section-title-text {
-    font-size: 15px;
+    font-size: 18px;
     font-weight: 600;
     color: var(--haven-text);
   }
@@ -457,9 +454,9 @@
   }
 
   .section-heading-row p {
-    margin-top: 4px;
-    font-size: 13px;
-    line-height: 1.5;
+    margin: 4px 0 0;
+    font-size: var(--haven-font-body-sm);
+    line-height: 1.6;
     color: var(--haven-text-muted);
   }
 
@@ -470,13 +467,20 @@
   }
 
   .sort-btn {
-    font-size: 12px;
-    border: 1px solid var(--haven-border);
-    border-radius: var(--haven-radius-small);
-    background: var(--haven-surface);
-    color: var(--haven-text);
-    padding: 4px 8px;
+    font-size: var(--haven-font-body-sm);
+    border: 1.5px solid var(--haven-border);
+    border-radius: var(--haven-radius);
+    background: var(--haven-bg);
+    color: var(--haven-text-secondary);
+    padding: 10px 20px;
+    font-weight: 500;
     cursor: pointer;
+    transition: background var(--haven-transition), border-color var(--haven-transition);
+  }
+
+  .sort-btn:hover {
+    border-color: var(--haven-primary);
+    color: var(--haven-primary);
   }
 
   .event-summary-grid {
@@ -488,12 +492,12 @@
   .event-summary-card {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-    padding: 2px 6px;
+    gap: 8px;
+    padding: 8px 14px;
     border-radius: var(--haven-radius-pill);
-    background: var(--haven-surface);
+    background: var(--haven-bg);
     border: 1px solid var(--haven-border);
-    font-size: 12px;
+    font-size: var(--haven-font-body-sm);
     color: var(--haven-text);
   }
 
@@ -507,7 +511,7 @@
     gap: 0;
     border: 1px solid var(--haven-border);
     border-radius: var(--haven-radius);
-    background: var(--haven-surface);
+    background: var(--haven-bg);
     overflow: hidden;
   }
 
@@ -520,8 +524,8 @@
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    min-height: 30px;
-    padding: 5px 8px;
+    min-height: 40px;
+    padding: 10px 14px;
     background: var(--haven-surface);
     cursor: pointer;
     transition: background var(--haven-transition), border-color var(--haven-transition);
@@ -534,8 +538,17 @@
   .filter-toggle-btn {
     display: flex;
     align-items: center;
-    gap: 6px;
-    font-size: 13px;
+    gap: 8px;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--haven-text);
+  }
+
+  .filter-toggle-icon {
+    font-size: 10px;
+    color: var(--haven-text-muted);
+    width: 14px;
+    text-align: center;
   }
 
   .filter-section-actions {
@@ -548,16 +561,17 @@
     background: transparent;
     border: 1px solid var(--haven-border);
     border-radius: var(--haven-radius-pill);
-    padding: 2px 6px;
+    padding: 4px 8px;
     color: var(--haven-text);
     cursor: pointer;
+    font-size: var(--haven-font-caption);
   }
 
   .filter-panel-body {
     display: flex;
     flex-direction: column;
     gap: 8px;
-    padding: 8px;
+    padding: 10px 14px;
   }
 
   .search-row {
@@ -567,19 +581,32 @@
 
   .search-input {
     width: 100%;
-    border: 1px solid var(--haven-border);
-    border-radius: var(--haven-radius);
-    background: var(--haven-surface);
+    border: 1.5px solid var(--haven-border);
+    border-radius: var(--haven-radius-sm);
+    background: var(--haven-bg);
     color: var(--haven-text);
-    padding: 6px 8px;
-    font-size: 13px;
+    padding: 7px 12px;
+    font-size: var(--haven-font-body-sm);
+    outline: none;
+    transition: border-color var(--haven-transition);
   }
 
+  .search-input:focus {
+    border-color: var(--haven-primary);
+    box-shadow: 0 0 0 3px rgba(30, 58, 95, 0.12);
+  }
+
+  .search-input::placeholder {
+    color: var(--haven-text-muted);
+  }
+
+  /* === Data Table (Design Guide compliant) === */
   .table-wrap {
     overflow: auto;
     border: 1px solid var(--haven-border);
-    border-radius: var(--haven-radius);
-    background: var(--haven-surface);
+    border-radius: var(--haven-radius-lg);
+    box-shadow: var(--haven-shadow-sm);
+    background: var(--haven-bg);
   }
 
   table {
@@ -588,17 +615,31 @@
     min-width: 460px;
   }
 
-  th,
-  td {
-    padding: 8px 10px;
+  th {
+    background: var(--haven-surface);
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    font-size: 14px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+    color: var(--haven-text-secondary);
+    padding: 14px 16px;
     text-align: left;
     border-bottom: 1px solid var(--haven-border);
-    font-size: 13px;
   }
 
-  th {
-    color: var(--haven-text-muted);
-    font-weight: 600;
+  td {
+    padding: 14px 16px;
+    text-align: left;
+    border-bottom: 1px solid var(--haven-border);
+    font-size: var(--haven-font-body-sm);
+    color: var(--haven-text);
+  }
+
+  tbody tr:hover {
+    background: var(--haven-primary-wash);
   }
 
   .col-time {
@@ -616,9 +657,9 @@
   }
 
   .empty-message {
-    margin: 8px 0;
+    margin: 12px 0;
     color: var(--haven-text-muted);
-    font-size: 13px;
+    font-size: var(--haven-font-body-sm);
   }
 
   .rename-name {

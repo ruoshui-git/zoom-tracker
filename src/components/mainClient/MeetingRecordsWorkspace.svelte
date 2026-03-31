@@ -22,7 +22,7 @@
   import DataTable from '../common/DataTable.svelte';
   import ImportPreviewSummary from '../common/ImportPreviewSummary.svelte';
   import ImportWorkflowPanel from '../common/ImportWorkflowPanel.svelte';
-  import SessionRecordDisplay from '../common/SessionRecordDisplay.svelte';
+  import SessionRecordDetail from './recordDetail/SessionRecordDetail.svelte';
   import SlideOverPanel from '../common/SlideOverPanel.svelte';
 
   let selectedSessionId = $state<number | null>(null);
@@ -620,7 +620,7 @@
   onClose={closePanel}
 >
   {#if selectedSession}
-    <SessionRecordDisplay session={selectedSession} onDeleted={closePanel} />
+    <SessionRecordDetail session={selectedSession} onDeleted={closePanel} />
   {/if}
 </SlideOverPanel>
 

@@ -8,8 +8,6 @@
     POST_SESSION_TAGS,
   } from '../../../lib/attendance-score';
   import {
-    getLiveStatusLabel,
-    getLiveStatusVariant,
     getMatchStatusLabel,
     getMatchStatusVariant,
   } from '../../../lib/session-labels';
@@ -19,7 +17,7 @@
   import { normalizeName } from '../../../lib/name-utils';
 
   type FilterPreset = 'here' | 'late' | 'leftEarly' | 'returned' | 'missing' | 'ignored' | 'total' | null;
-  type SortKey = 'name' | 'status' | 'score' | 'firstJoin' | 'minutes';
+  type SortKey = 'name' | 'score' | 'firstJoin' | 'minutes';
   type SortDir = 'asc' | 'desc';
 
   interface Props {
@@ -134,21 +132,6 @@
           return direction * nameA;
         }
 
-        if (sortKey === 'status') {
-          const statusOrder: Record<string, number> = {
-            present: 1,
-            late: 2,
-            returnedAfterLongAbsence: 3,
-            leftEarly: 4,
-            missing: 5,
-            guest: 6,
-            unmatched: 7,
-          };
-          const statusA = statusOrder[a.currentStatus] ?? 99;
-          const statusB = statusOrder[b.currentStatus] ?? 99;
-          return direction * (statusA - statusB);
-        }
-
         if (sortKey === 'score') {
           const duration = getSessionDurationMinutes(session);
           const scoreA = computeAttendanceScore(a.totalPresenceMinutes, duration).percentage;
@@ -231,15 +214,16 @@
   });
 
   function formatZoomName(row: AttendanceRow) {
-    if (!row.canonicalName || row.canonicalName === row.zoomName) {
-      return row.zoomNames.join(' / ') || row.zoomName || '';
-    }
     const seenZooms = row.zoomNames.length ? row.zoomNames.join(' / ') : row.zoomName || '';
-    return seenZooms || row.zoomName;
+    if (!row.canonicalName || row.canonicalName === row.zoomName) {
+      return '';
+    }
+    return seenZooms || row.zoomName || '';
   }
 </script>
 
 <section class="session-attendance-table">
+  <!-- Mode toggle row -->
   <div class="toolbar">
     <div class="mode-toggle">
       <button type="button" class:active={mode === 'generic'} onclick={() => toggleMode('generic')}>
@@ -249,57 +233,90 @@
         {t('花名册视图', 'Roster View')}
       </button>
     </div>
-
-    <div class="extras">
-      <input
-        type="text"
-        placeholder={t('搜索姓名、拼音、Zoom 名称', 'Search name / pinyin / Zoom name')}
-        value={searchTerm}
-        oninput={(event: Event) => (searchTerm = (event.target as HTMLInputElement).value)}
-      />
-      <button
-        type="button"
-        class="filter-toggle"
-        onclick={() => (isFiltersExpanded = !isFiltersExpanded)}
-      >
-        {isFiltersExpanded ? t('隐藏筛选', 'Hide Filters') : t('显示筛选', 'Show Filters')}
-      </button>
+    <div class="result-bar">
+      <span>{t('显示', 'Showing')} {resultCount} / {totalCount} {t('人', 'people')}</span>
     </div>
   </div>
 
-  {#if isFiltersExpanded}
-    <div class="filter-panels">
-      <ChipFilter
-        chips={tagChips}
-        selected={selectedTags}
-        title={t('标签', 'Tags')}
-        isExpanded
-        showReset
-        isActive={isTagSectionActive}
-        onIsActiveChange={(value) => (isTagSectionActive = value)}
-        onSelectedChange={(values) => (selectedTags = values)}
-        onReset={() => (selectedTags = POST_SESSION_TAGS.map((tag) => tag.id))}
-        onReorder={() => undefined}
-      />
-      {#if mode === 'roster'}
+  <!-- FilterStack: single bordered collapsible container -->
+  <div class="filter-collapse-panel">
+    <div class="filter-section-bar" role="button" tabindex="0"
+      aria-expanded={isFiltersExpanded}
+      onclick={() => (isFiltersExpanded = !isFiltersExpanded)}
+      onkeydown={(event: KeyboardEvent) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); isFiltersExpanded = !isFiltersExpanded; } }}
+    >
+      <span class="filter-toggle-btn">
+        <span class="filter-toggle-icon">{isFiltersExpanded ? '▼' : '▶'}</span>
+        <span>{t('筛选', 'Filters')}</span>
+        {#if !isFiltersExpanded}
+          <span class="filter-section-summary">
+            {tagChips.length} {t('标签', 'tags')} · {selectedTags.length} {t('启用', 'active')}
+            {#if mode === 'roster'} · {groupChips.length} {t('组', 'groups')}{/if}
+          </span>
+        {/if}
+      </span>
+      <span class="filter-section-actions">
+        <button type="button" class="filter-action-btn" onclick={(e) => { e.stopPropagation(); searchTerm = ''; selectedTags = POST_SESSION_TAGS.map((tag) => tag.id); if (mode === 'roster') selectedGroups = groupChips.map((c) => c.id); }}>
+          {t('全部清除', 'Clear all')}
+        </button>
+      </span>
+    </div>
+
+    {#if isFiltersExpanded}
+      <!-- Name search row -->
+      <div class="filter-name-search">
+        <label for="attendance-filter-name" class="filter-name-label">{t('搜索', 'Search')}</label>
+        <div class="filter-name-input-wrap">
+          <input
+            id="attendance-filter-name"
+            type="text"
+            class="filter-name-input"
+            placeholder={t('输入姓名、拼音或 Zoom 名称…', 'Name, pinyin, or Zoom name…')}
+            value={searchTerm}
+            oninput={(event: Event) => (searchTerm = (event.target as HTMLInputElement).value)}
+          />
+          {#if searchTerm}
+            <button class="filter-name-clear" onclick={() => (searchTerm = '')} aria-label={t('清除', 'Clear')}>✕</button>
+          {/if}
+        </div>
+      </div>
+
+      <!-- Chip filter groups -->
+      <div class="filter-groups-container">
         <ChipFilter
-          chips={groupChips}
-          selected={selectedGroups}
-          title={t('组别', 'Groups')}
+          chips={tagChips}
+          selected={selectedTags}
+          title={t('标签', 'Tags')}
           isExpanded
           showReset
-          isActive={isGroupSectionActive}
-          onIsActiveChange={(value) => (isGroupSectionActive = value)}
-          onSelectedChange={(values) => (selectedGroups = values)}
-          onReset={() => (selectedGroups = groupChips.map((chip) => chip.id))}
+          sortable={false}
+          compact={false}
+          showReorderActions={false}
+          isActive={isTagSectionActive}
+          onIsActiveChange={(value) => (isTagSectionActive = value)}
+          onSelectedChange={(values) => (selectedTags = values)}
+          onReset={() => (selectedTags = POST_SESSION_TAGS.map((tag) => tag.id))}
           onReorder={() => undefined}
         />
-      {/if}
-    </div>
-  {/if}
-
-  <div class="result-bar">
-    <span>{t('显示', 'Showing')} {resultCount} / {totalCount} {t('人', 'people')}</span>
+        {#if mode === 'roster'}
+          <ChipFilter
+            chips={groupChips}
+            selected={selectedGroups}
+            title={t('组别', 'Groups')}
+            isExpanded
+            showReset
+            sortable={false}
+            compact={false}
+            showReorderActions={false}
+            isActive={isGroupSectionActive}
+            onIsActiveChange={(value) => (isGroupSectionActive = value)}
+            onSelectedChange={(values) => (selectedGroups = values)}
+            onReset={() => (selectedGroups = groupChips.map((chip) => chip.id))}
+            onReorder={() => undefined}
+          />
+        {/if}
+      </div>
+    {/if}
   </div>
 
   <div class="table-wrap">
@@ -313,9 +330,6 @@
           {#if mode === 'roster'}
             <th>{t('Zoom 名称', 'Zoom Name')}</th>
           {/if}
-          <th class="sortable" onclick={() => toggleSort('status')}>
-            {t('状态', 'Status')} {getSortArrow('status')}
-          </th>
           <th class="sortable" onclick={() => toggleSort('score')}>
             {t('出勤率', 'Score')} {getSortArrow('score')}
           </th>
@@ -339,20 +353,13 @@
             <td>{index + 1}</td>
             <td>
               <div>{row.canonicalName || row.zoomName}</div>
-              {#if row.canonicalName && row.zoomName && row.zoomName !== row.canonicalName}
-                <div class="subtext">{row.zoomName}</div>
+              {#if row.canonicalName && formatZoomName(row)}
+                <span class="zoom-name-badge">{formatZoomName(row)}</span>
               {/if}
             </td>
             {#if mode === 'roster'}
-              <td>{formatZoomName(row)}</td>
+              <td>{formatZoomName(row) || '—'}</td>
             {/if}
-            <td>
-              <StatusBadge
-                label={getLiveStatusLabel(row.currentStatus, $uiLanguage)}
-                variant={getLiveStatusVariant(row.currentStatus)}
-                compact
-              />
-            </td>
             <td>
               <div
                 class="score-pill"
@@ -378,7 +385,6 @@
                       : info.id === 'returned'
                       ? 'info'
                       : 'neutral'}
-                    compact
                   />
                 {/each}
               {/each}
@@ -389,7 +395,6 @@
                 <StatusBadge
                   label={getMatchStatusLabel(row.matchStatus, $uiLanguage)}
                   variant={getMatchStatusVariant(row.matchStatus)}
-                  compact
                 />
               </td>
             {/if}
@@ -400,7 +405,7 @@
         {/each}
         {#if filteredRows.length === 0}
           <tr>
-            <td colspan={mode === 'roster' ? 11 : 8} class="empty-row">{t('无匹配结果。', 'No matching rows.')}</td>
+            <td colspan={mode === 'roster' ? 9 : 7} class="empty-row">{t('无匹配结果。', 'No matching rows.')}</td>
           </tr>
         {/if}
       </tbody>
@@ -410,19 +415,18 @@
 
 <style>
   .session-attendance-table {
-    border: 1px solid var(--haven-border);
-    border-radius: 8px;
-    background: var(--haven-surface);
-    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
     margin-bottom: 16px;
   }
 
   .toolbar {
     display: flex;
     justify-content: space-between;
+    align-items: center;
     flex-wrap: wrap;
     gap: 8px;
-    margin-bottom: 8px;
   }
 
   .mode-toggle {
@@ -431,60 +435,176 @@
   }
 
   .mode-toggle button {
-    border: 1px solid var(--haven-border);
+    border: 1.5px solid var(--haven-border);
     background: var(--haven-bg);
-    color: var(--haven-text);
-    padding: 6px 10px;
-    border-radius: 6px;
+    color: var(--haven-text-secondary);
+    padding: 10px 20px;
+    border-radius: var(--haven-radius);
+    font-size: var(--haven-font-body-sm);
+    font-weight: 500;
     cursor: pointer;
-    transition: all 0.15s ease;
+    transition: all var(--haven-transition);
   }
 
   .mode-toggle button.active {
     background: var(--haven-primary);
     border-color: var(--haven-primary);
     color: #fff;
-  }
-
-  .extras {
-    display: flex;
-    gap: 8px;
-    align-items: center;
-  }
-
-  .extras input {
-    border: 1px solid var(--haven-border);
-    border-radius: 6px;
-    padding: 6px 8px;
-    min-width: 220px;
-  }
-
-  .filter-toggle {
-    border: 1px solid var(--haven-border);
-    background: var(--haven-bg);
-    padding: 6px 10px;
-    border-radius: 6px;
-    cursor: pointer;
-  }
-
-  .filter-panels {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 10px;
-    margin-bottom: 8px;
+    font-weight: 600;
   }
 
   .result-bar {
-    margin: 6px 0;
-    font-size: 0.92rem;
+    font-size: var(--haven-font-body-sm);
     color: var(--haven-text-secondary);
   }
 
-  .table-wrap {
-    max-height: 430px;
-    overflow: auto;
-    border-radius: 8px;
+  /* === FilterStack (matches OpusDesignDemo pattern) === */
+  .filter-collapse-panel {
     border: 1px solid var(--haven-border);
+    border-radius: var(--haven-radius);
+    background: var(--haven-bg);
+    overflow: hidden;
+  }
+
+  .filter-section-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 14px;
+    background: var(--haven-surface);
+    border-bottom: 1px solid transparent;
+    cursor: pointer;
+    transition: background var(--haven-transition);
+  }
+
+  .filter-collapse-panel:has(.filter-name-search) .filter-section-bar,
+  .filter-collapse-panel:has(.filter-groups-container) .filter-section-bar {
+    border-bottom-color: var(--haven-border);
+  }
+
+  .filter-section-bar:hover {
+    background: var(--haven-primary-tint);
+  }
+
+  .filter-toggle-btn {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--haven-text);
+  }
+
+  .filter-toggle-icon {
+    font-size: 10px;
+    color: var(--haven-text-muted);
+    width: 14px;
+    text-align: center;
+  }
+
+  .filter-section-summary {
+    font-weight: 400;
+    font-size: var(--haven-font-caption);
+    color: var(--haven-text-muted);
+    margin-left: 8px;
+  }
+
+  .filter-section-actions {
+    display: flex;
+    gap: 4px;
+  }
+
+  .filter-action-btn {
+    background: none;
+    border: none;
+    font-size: var(--haven-font-caption);
+    color: var(--haven-primary);
+    cursor: pointer;
+    padding: 4px 8px;
+    border-radius: var(--haven-radius-sm);
+    font-weight: 500;
+    transition: background var(--haven-transition);
+  }
+
+  .filter-action-btn:hover {
+    background: var(--haven-primary-tint);
+  }
+
+  .filter-name-search {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 14px;
+    border-bottom: 1px solid var(--haven-border);
+    background: var(--haven-bg);
+  }
+
+  .filter-name-label {
+    font-size: var(--haven-font-caption);
+    font-weight: 500;
+    color: var(--haven-text-secondary);
+    white-space: nowrap;
+  }
+
+  .filter-name-input-wrap {
+    position: relative;
+    flex: 1;
+  }
+
+  .filter-name-input {
+    width: 100%;
+    padding: 7px 28px 7px 12px;
+    border: 1.5px solid var(--haven-border);
+    border-radius: var(--haven-radius-sm);
+    font-size: var(--haven-font-body-sm);
+    color: var(--haven-text);
+    background: var(--haven-bg);
+    outline: none;
+    transition: border-color var(--haven-transition);
+  }
+
+  .filter-name-input:focus {
+    border-color: var(--haven-primary);
+    box-shadow: 0 0 0 3px rgba(30, 58, 95, 0.12);
+  }
+
+  .filter-name-input::placeholder {
+    color: var(--haven-text-muted);
+  }
+
+  .filter-name-clear {
+    position: absolute;
+    right: 6px;
+    top: 50%;
+    transform: translateY(-50%);
+    background: none;
+    border: none;
+    cursor: pointer;
+    font-size: 12px;
+    color: var(--haven-text-muted);
+    padding: 2px 4px;
+    border-radius: 3px;
+    line-height: 1;
+  }
+
+  .filter-name-clear:hover {
+    color: var(--haven-danger);
+    background: rgba(185, 28, 28, 0.08);
+  }
+
+  .filter-groups-container {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+  }
+
+  /* === Data Table (Design Guide compliant) === */
+  .table-wrap {
+    border: 1px solid var(--haven-border);
+    border-radius: var(--haven-radius-lg);
+    box-shadow: var(--haven-shadow-sm);
+    overflow: auto;
+    max-height: 500px;
   }
 
   table {
@@ -493,24 +613,37 @@
     min-width: 960px;
   }
 
-  th,
-  td {
-    padding: 8px 10px;
-    text-align: left;
-    border-bottom: 1px solid var(--haven-border);
-  }
-
   th {
     background: var(--haven-surface);
     position: sticky;
     top: 0;
     z-index: 2;
+    font-size: 14px;
     font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+    color: var(--haven-text-secondary);
+    padding: 14px 16px;
+    text-align: left;
+    border-bottom: 1px solid var(--haven-border);
     cursor: default;
   }
 
   th.sortable {
     cursor: pointer;
+    user-select: none;
+  }
+
+  th.sortable:hover {
+    color: var(--haven-primary);
+  }
+
+  td {
+    padding: 14px 16px;
+    text-align: left;
+    border-bottom: 1px solid var(--haven-border);
+    font-size: var(--haven-font-body-sm);
+    color: var(--haven-text);
   }
 
   tbody tr:hover {
@@ -525,24 +658,32 @@
     font-style: italic;
   }
 
-  .subtext {
-    font-size: 0.8rem;
+  .zoom-name-badge {
+    display: inline-flex;
+    margin-top: 6px;
+    padding: 2px 8px;
+    border-radius: var(--haven-radius-pill);
+    border: 1px solid var(--haven-border);
+    background: var(--haven-primary-wash);
     color: var(--haven-text-secondary);
+    font-size: var(--haven-font-caption);
+    font-weight: 500;
   }
 
   .score-pill {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    padding: 2px 8px;
-    border-radius: 999px;
-    font-size: 0.85rem;
+    padding: 4px 10px;
+    border-radius: var(--haven-radius-pill);
+    font-size: var(--haven-font-body-sm);
     font-weight: 600;
   }
 
   .empty-row {
     text-align: center;
-    padding: 16px;
+    padding: 24px 16px;
     color: var(--haven-text-muted);
+    font-size: var(--haven-font-body-sm);
   }
 </style>

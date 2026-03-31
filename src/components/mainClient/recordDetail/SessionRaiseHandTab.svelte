@@ -71,7 +71,6 @@
                   <StatusBadge
                     label={entry.action === 'raise' ? t('举手', 'Raise') : t('放下', 'Lower')}
                     variant={entry.action === 'raise' ? 'success' : 'neutral'}
-                    compact
                   />
                 </td>
               </tr>
@@ -125,23 +124,25 @@
 
   .section {
     border: 1px solid var(--haven-border);
-    border-radius: var(--haven-radius);
-    padding: 0.5rem;
+    border-radius: var(--haven-radius-lg);
+    padding: 16px;
     background: var(--haven-surface);
   }
 
   .section-title {
     font-weight: 600;
-    font-size: var(--haven-font-body-sm);
+    font-size: 20px;
     overflow-wrap: anywhere;
     color: var(--haven-text);
     cursor: pointer;
   }
 
+  /* === Data Table (Design Guide compliant) === */
   .table-wrap {
     overflow: auto;
     border: 1px solid var(--haven-border);
-    border-radius: var(--haven-radius-sm);
+    border-radius: var(--haven-radius-lg);
+    box-shadow: var(--haven-shadow-sm);
     margin-top: 0.75rem;
   }
 
@@ -150,12 +151,31 @@
     border-collapse: collapse;
   }
 
-  th,
-  td {
-    padding: 0.55rem 0.7rem;
-    border-bottom: 1px solid var(--haven-border);
+  th {
+    background: var(--haven-surface);
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    font-size: 14px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+    color: var(--haven-text-secondary);
+    padding: 14px 16px;
     text-align: left;
+    border-bottom: 1px solid var(--haven-border);
+  }
+
+  td {
+    padding: 14px 16px;
+    text-align: left;
+    border-bottom: 1px solid var(--haven-border);
     font-size: var(--haven-font-body-sm);
+    color: var(--haven-text);
+  }
+
+  tbody tr:hover {
+    background: var(--haven-primary-wash);
   }
 
   .event-time {
@@ -171,7 +191,7 @@
 
   .capture-card {
     border: 1px solid var(--haven-border);
-    border-radius: var(--haven-radius);
+    border-radius: var(--haven-radius-lg);
     background: var(--haven-bg);
   }
 
@@ -180,26 +200,27 @@
     justify-content: space-between;
     align-items: center;
     width: 100%;
-    font-weight: 500;
-    padding: 0.65rem 0.75rem;
+    font-weight: 600;
+    padding: 14px 16px;
     gap: 0.5rem;
     color: var(--haven-text);
+    font-size: var(--haven-font-body-sm);
   }
 
   .screen-name-pills {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.45rem;
-    padding: 0.75rem;
+    gap: 8px;
+    padding: 12px 16px;
   }
 
   .pill {
-    background: var(--haven-primary-soft);
+    background: var(--haven-primary-tint);
     color: var(--haven-text);
     border: 1px solid var(--haven-border);
-    border-radius: 999px;
-    padding: 0.25rem 0.7rem;
-    font-size: 0.82rem;
+    border-radius: var(--haven-radius-pill);
+    padding: 4px 12px;
+    font-size: var(--haven-font-body-sm);
   }
 
   .empty-state,

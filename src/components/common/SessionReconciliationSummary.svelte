@@ -125,7 +125,7 @@
           <article class="decision-card">
             <div class="decision-card-body">
               <span class="decision-text">{item.text}</span>
-              <StatusBadge label={item.actionLabel} variant={item.actionVariant} compact />
+              <StatusBadge label={item.actionLabel} variant={item.actionVariant} />
             </div>
           </article>
         {/each}
@@ -139,7 +139,7 @@
           <article class="decision-card">
             <div class="decision-card-body">
               <span class="decision-text">{name}</span>
-              <StatusBadge label={t('未处理', 'Unresolved')} variant="warning" compact />
+              <StatusBadge label={t('未处理', 'Unresolved')} variant="warning" />
             </div>
           </article>
         {/each}
@@ -151,21 +151,21 @@
 <style>
   .reconciliation-summary {
     border: 1px solid var(--haven-border);
-    border-radius: var(--haven-radius);
-    padding: 12px;
+    border-radius: var(--haven-radius-lg);
+    padding: 20px;
     background: var(--haven-surface);
     color: var(--haven-text);
   }
 
   .reconciliation-summary h3 {
-    margin: 0 0 10px;
-    font-size: 15px;
+    margin: 0 0 12px;
+    font-size: 20px;
     font-weight: 600;
   }
 
   .summary-count {
-    margin: 0 0 8px;
-    font-size: 13px;
+    margin: 0 0 10px;
+    font-size: var(--haven-font-body-sm);
     color: var(--haven-text-secondary);
   }
 
@@ -179,8 +179,8 @@
   .decision-card {
     border: 1px solid var(--haven-border);
     border-radius: var(--haven-radius);
-    background: var(--haven-surface);
-    padding: 10px;
+    background: var(--haven-bg);
+    padding: 16px;
   }
 
   .decision-card-body {
@@ -193,8 +193,8 @@
 
   .decision-text {
     color: var(--haven-text);
-    font-size: 14px;
-    line-height: 1.4;
+    font-size: var(--haven-font-body-sm);
+    line-height: 1.6;
     flex: 1;
     min-width: 0;
     overflow: hidden;
@@ -204,6 +204,7 @@
 
   .empty-state {
     margin: 0;
+    font-size: var(--haven-font-body-sm);
     color: var(--haven-text-secondary);
   }
 </style>

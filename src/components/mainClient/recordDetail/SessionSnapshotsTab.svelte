@@ -142,7 +142,7 @@
                     <ul>
                       {#each comparison.joined as participant}
                         <li>
-                          <StatusBadge label={formatSnapshotParticipant(participant)} variant="success" compact />
+                          <StatusBadge label={formatSnapshotParticipant(participant)} variant="success" />
                         </li>
                       {/each}
                     </ul>
@@ -157,7 +157,7 @@
                     <ul>
                       {#each comparison.left as participant}
                         <li>
-                          <StatusBadge label={formatSnapshotParticipant(participant)} variant="danger" compact />
+                          <StatusBadge label={formatSnapshotParticipant(participant)} variant="danger" />
                         </li>
                       {/each}
                     </ul>
@@ -173,9 +173,9 @@
                       {#each comparison.moved as change}
                         <li>
                           {formatSnapshotParticipant(change.after)}：
-                          <StatusBadge label={getParticipantLocationLabel(change.before.location, $uiLanguage)} variant="info" compact />
+                          <StatusBadge label={getParticipantLocationLabel(change.before.location, $uiLanguage)} variant="info" />
                           {t('→', '→')}
-                          <StatusBadge label={getParticipantLocationLabel(change.after.location, $uiLanguage)} variant="warning" compact />
+                          <StatusBadge label={getParticipantLocationLabel(change.after.location, $uiLanguage)} variant="warning" />
                         </li>
                       {/each}
                     </ul>
@@ -191,9 +191,9 @@
                       {#each comparison.rematched as change}
                         <li>
                           {change.after.screenName}：
-                          <StatusBadge label={getSnapshotMatchLabel(change.before)} variant="muted" compact />
+                          <StatusBadge label={getSnapshotMatchLabel(change.before)} variant="muted" />
                           {t('→', '→')}
-                          <StatusBadge label={getSnapshotMatchLabel(change.after)} variant="info" compact />
+                          <StatusBadge label={getSnapshotMatchLabel(change.after)} variant="info" />
                           {#if change.before.matchedCanonicalName || change.after.matchedCanonicalName}
                             <span class="delta-item">
                               ({change.before.matchedCanonicalName ?? t('未匹配', 'Unmatched')} → {change.after.matchedCanonicalName ?? t('未匹配', 'Unmatched')})
@@ -241,14 +241,12 @@
                       <StatusBadge
                         label={getParticipantLocationLabel(participant.location, $uiLanguage)}
                         variant={participant.location === 'meeting' ? 'success' : 'warning'}
-                        compact
                       />
                     </td>
                     <td>
                       <StatusBadge
                         label={getSnapshotMatchLabel(participant)}
                         variant={participant.matchStatus === 'matched' ? 'success' : participant.matchStatus === 'guest' ? 'muted' : 'info'}
-                        compact
                       />
                     </td>
                   </tr>
@@ -268,6 +266,25 @@
     color: var(--haven-text);
   }
 
+  .section-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 20px;
+    font-weight: 600;
+    color: var(--haven-text);
+    margin: 0 0 12px;
+  }
+
+  .count-badge {
+    font-size: var(--haven-font-caption);
+    color: var(--haven-primary);
+    background: var(--haven-primary-tint);
+    border-radius: var(--haven-radius-pill);
+    padding: 2px 10px;
+    font-weight: 600;
+  }
+
   .comparison-stack,
   .snapshot-stack {
     display: grid;
@@ -278,9 +295,9 @@
   .comparison-entry,
   .detail-box {
     border: 1px solid var(--haven-border);
-    border-radius: 10px;
+    border-radius: var(--haven-radius-lg);
     background: var(--haven-surface);
-    padding: 0.75rem;
+    padding: 16px;
   }
 
   .comparison-header {
@@ -288,8 +305,9 @@
     justify-content: space-between;
     flex-wrap: wrap;
     gap: 0.5rem;
-    margin-bottom: 0.5rem;
+    margin-bottom: 0.75rem;
     font-weight: 600;
+    font-size: var(--haven-font-body-sm);
   }
 
   .comparison-grid {
@@ -300,15 +318,23 @@
 
   .comparison-card {
     border: 1px solid var(--haven-border);
-    border-radius: 10px;
-    padding: 0.6rem;
+    border-radius: var(--haven-radius-lg);
+    padding: 16px;
     background: var(--haven-bg);
   }
 
+  .comparison-card strong {
+    font-size: var(--haven-font-body-sm);
+  }
+
+  /* === Data Table (Design Guide compliant) === */
   .table-wrap {
-    margin-top: 0.5rem;
+    margin-top: 0.75rem;
     overflow: auto;
-    max-height: 320px;
+    max-height: 400px;
+    border: 1px solid var(--haven-border);
+    border-radius: var(--haven-radius-lg);
+    box-shadow: var(--haven-shadow-sm);
   }
 
   table {
@@ -316,26 +342,43 @@
     border-collapse: collapse;
   }
 
-  th,
-  td {
-    padding: 0.45rem 0.65rem;
+  th {
+    background: var(--haven-surface);
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    font-size: 14px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+    color: var(--haven-text-secondary);
+    padding: 14px 16px;
     text-align: left;
     border-bottom: 1px solid var(--haven-border);
   }
 
-  th {
-    font-weight: 700;
+  td {
+    padding: 14px 16px;
+    text-align: left;
+    border-bottom: 1px solid var(--haven-border);
+    font-size: var(--haven-font-body-sm);
+    color: var(--haven-text);
+  }
+
+  tbody tr:hover {
+    background: var(--haven-primary-wash);
   }
 
   .empty-message,
   .comparison-empty {
     color: var(--haven-text-muted);
     padding: 0.5rem 0;
+    font-size: var(--haven-font-body-sm);
   }
 
   .delta-item {
     margin-left: 0.4rem;
     color: var(--haven-text-secondary);
-    font-size: 0.9rem;
+    font-size: var(--haven-font-body-sm);
   }
 </style>
