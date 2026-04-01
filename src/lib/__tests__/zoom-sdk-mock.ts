@@ -6,6 +6,7 @@ import type {
   ZoomSdkMockResponses,
 } from '../../lib/zoom-sdk-wrapper';
 import { zoomSdkWrapper } from '../../lib/zoom-sdk-wrapper';
+import { deriveMockResponsesFromRecording } from './recording-fixture';
 
 vi.mock('@zoom/appssdk', () => ({
   default: {
@@ -76,9 +77,14 @@ export class ZoomSdkMock {
       throw new Error('No recording loaded. Call loadRecording() first.');
     }
 
+    const derivedResponses = deriveMockResponsesFromRecording(this.recordedSession);
+
     zoomSdkWrapper.enableMockMode({
       events: this.recordedSession.events,
-      responses: config.responses,
+      responses: {
+        ...derivedResponses,
+        ...(config.responses ?? {}),
+      },
     });
   }
 
