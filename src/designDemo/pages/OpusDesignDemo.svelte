@@ -18,6 +18,7 @@
 
 <script lang="ts">
   import { pickText, uiLanguage } from '../../lib/i18n';
+  import Tooltip from '../../components/common/Tooltip.svelte';
 
   function t(zh: string, en: string) {
     return pickText($uiLanguage, zh, en);
@@ -46,7 +47,7 @@
     { id: 'present', label: '在场', labelEn: 'Present' },
     { id: 'late', label: '迟到', labelEn: 'Late' },
     { id: 'left-early', label: '早退', labelEn: 'Left Early' },
-    { id: 'missing', label: '缺席', labelEn: 'Missing' },
+    { id: 'missing', label: '缺席', labelEn: 'Absent' },
     { id: 'returned', label: '返回', labelEn: 'Returned' },
   ];
 
@@ -63,7 +64,7 @@
       'present': { label: t('在场', 'Present'), cls: 'badge-success', dotColor: 'var(--haven-success)' },
       'late': { label: t('迟到', 'Late'), cls: 'badge-warning', dotColor: 'var(--haven-warning)' },
       'left-early': { label: t('早退', 'Left Early'), cls: 'badge-danger', dotColor: 'var(--haven-danger)' },
-      'missing': { label: t('缺席', 'Missing'), cls: 'badge-neutral', dotColor: 'var(--haven-text-muted)' },
+      'missing': { label: t('缺席', 'Absent'), cls: 'badge-neutral', dotColor: 'var(--haven-text-muted)' },
       'returned': { label: t('返回', 'Returned'), cls: 'badge-info', dotColor: 'var(--haven-info)' },
     };
     return map[status] ?? { label: status, cls: 'badge-neutral', dotColor: 'var(--haven-text-muted)' };
@@ -74,7 +75,7 @@
       'present': { label: t('在场', 'Present'), dotColor: 'var(--haven-success)' },
       'late': { label: t('迟到', 'Late'), dotColor: 'var(--haven-warning)' },
       'left': { label: t('早退', 'Left Early'), dotColor: 'var(--haven-danger)' },
-      'missing': { label: t('缺席', 'Missing'), dotColor: 'var(--haven-text-muted)' },
+      'missing': { label: t('缺', 'A'), dotColor: 'var(--haven-text-muted)' },
       'returned': { label: t('返回', 'Returned'), dotColor: 'var(--haven-info)' },
     };
     return map[status] ?? { label: status, dotColor: 'var(--haven-text-muted)' };
@@ -269,9 +270,15 @@
 
     <h3>{t('图标按钮', 'Icon Buttons')}</h3>
     <div class="button-row">
-      <button class="btn btn-icon" title="Close">✕</button>
-      <button class="btn btn-icon" title="Menu">☰</button>
-      <button class="btn btn-icon" title="Refresh">↻</button>
+      <Tooltip content="Close">
+        <button class="btn btn-icon">✕</button>
+      </Tooltip>
+      <Tooltip content="Menu">
+        <button class="btn btn-icon">☰</button>
+      </Tooltip>
+      <Tooltip content="Refresh">
+        <button class="btn btn-icon">↻</button>
+      </Tooltip>
     </div>
 
     <h3>{t('按钮尺寸', 'Button Sizes')}</h3>
@@ -349,7 +356,7 @@
       <span class="badge badge-success">{t('在场', 'Present')}</span>
       <span class="badge badge-warning">{t('迟到', 'Late')}</span>
       <span class="badge badge-danger">{t('早退', 'Left Early')}</span>
-      <span class="badge badge-neutral">{t('缺席', 'Missing')}</span>
+      <span class="badge badge-neutral">{t('缺席', 'Absent')}</span>
       <span class="badge badge-info">{t('返回', 'Returned')}</span>
     </div>
 
@@ -464,7 +471,7 @@
       </div>
       <div class="summary-card summary-card-neutral">
         <span class="summary-value">4</span>
-        <span class="summary-label">{t('缺席', 'Missing')}</span>
+        <span class="summary-label">{t('缺席', 'Absent')}</span>
       </div>
     </div>
 
@@ -917,7 +924,7 @@
       <div class="chip-draggable chip-active">
         <span class="drag-handle">⋮⋮</span>
         <span class="chip-dot" style="background: var(--haven-text-muted);"></span>
-        {t('缺席', 'Missing')} <span class="chip-count">4</span>
+        {t('缺席', 'Absent')} <span class="chip-count">4</span>
       </div>
     </div>
     <p class="section-note" style="margin-top: 12px;">{t(
@@ -942,7 +949,9 @@
           <span class="chip-group-drag">⋮⋮</span>
           <span class="chip-group-title">{t('状态', 'Status')}</span>
           <span class="chip-group-count">4/5</span>
-          <button class="chip-group-reset" title={t('重置排序', 'Reset order')}>↺</button>
+          <Tooltip content={t('重置排序', 'Reset order')}>
+            <button class="chip-group-reset">↺</button>
+          </Tooltip>
           <button class="chip-group-toggle chip-group-toggle-on">{t('启用', 'On')}</button>
         </div>
         <div class="chip-group-body">
@@ -959,12 +968,12 @@
           <div class="chip-draggable chip-draggable-sm">
             <span class="drag-handle">⋮⋮</span>
             <span class="chip-dot" style="background: var(--haven-danger);"></span>
-            {t('早退', 'Left')} <span class="chip-count">1</span>
+            {t('早退', 'Left Early')} <span class="chip-count">1</span>
           </div>
           <div class="chip-draggable chip-draggable-sm chip-active">
             <span class="drag-handle">⋮⋮</span>
             <span class="chip-dot" style="background: var(--haven-text-muted);"></span>
-            {t('缺席', 'Miss')} <span class="chip-count">4</span>
+            {t('缺席', 'A')} <span class="chip-count">4</span>
           </div>
           <div class="chip-draggable chip-draggable-sm chip-active">
             <span class="drag-handle">⋮⋮</span>
@@ -980,7 +989,9 @@
           <span class="chip-group-drag">⋮⋮</span>
           <span class="chip-group-title">{t('分组', 'Groups')}</span>
           <span class="chip-group-count">2/3</span>
-          <button class="chip-group-reset" title={t('重置排序', 'Reset order')}>↺</button>
+          <Tooltip content={t('重置排序', 'Reset order')}>
+            <button class="chip-group-reset">↺</button>
+          </Tooltip>
           <button class="chip-group-toggle chip-group-toggle-on">{t('启用', 'On')}</button>
         </div>
         <div class="chip-group-body">
@@ -1005,7 +1016,9 @@
           <span class="chip-group-drag">⋮⋮</span>
           <span class="chip-group-title">{t('预期', 'Expected')}</span>
           <span class="chip-group-count chip-group-count-warning">0/2</span>
-          <button class="chip-group-reset" title={t('重置排序', 'Reset order')}>↺</button>
+          <Tooltip content={t('重置排序', 'Reset order')}>
+            <button class="chip-group-reset">↺</button>
+          </Tooltip>
           <button class="chip-group-toggle chip-group-toggle-off">{t('停用', 'Off')}</button>
         </div>
         <div class="chip-group-body">
@@ -1027,7 +1040,9 @@
           <div class="chip-group-header chip-group-header-compact">
             <span class="chip-group-drag">⋮⋮</span>
             <span class="chip-group-title">{t('状态', 'Status')}</span>
-            <button class="chip-group-reset" title={t('重置', 'Reset')}>↺</button>
+            <Tooltip content={t('重置', 'Reset')}>
+              <button class="chip-group-reset">↺</button>
+            </Tooltip>
             <button class="chip-group-toggle chip-group-toggle-on chip-group-toggle-compact">{t('启用', 'On')}</button>
           </div>
           <div class="chip-group-body chip-group-body-compact">
@@ -1044,12 +1059,12 @@
             <div class="chip-draggable chip-draggable-xs">
               <span class="drag-handle">⋮⋮</span>
               <span class="chip-dot" style="background: var(--haven-danger);"></span>
-              {t('早退', 'Left')} <span class="chip-count">1</span>
+              {t('早退', 'Left Early')} <span class="chip-count">1</span>
             </div>
             <div class="chip-draggable chip-draggable-xs chip-active">
               <span class="drag-handle">⋮⋮</span>
               <span class="chip-dot" style="background: var(--haven-text-muted);"></span>
-              {t('缺席', 'Miss')} <span class="chip-count">4</span>
+              {t('缺席', 'A')} <span class="chip-count">4</span>
             </div>
           </div>
         </div>
@@ -1057,7 +1072,9 @@
           <div class="chip-group-header chip-group-header-compact">
             <span class="chip-group-drag">⋮⋮</span>
             <span class="chip-group-title">{t('分组', 'Groups')}</span>
-            <button class="chip-group-reset" title={t('重置', 'Reset')}>↺</button>
+            <Tooltip content={t('重置', 'Reset')}>
+              <button class="chip-group-reset">↺</button>
+            </Tooltip>
             <button class="chip-group-toggle chip-group-toggle-on chip-group-toggle-compact">{t('启用', 'On')}</button>
           </div>
           <div class="chip-group-body chip-group-body-compact">
@@ -1338,12 +1355,12 @@
                 <div class="chip-draggable chip-draggable-sm">
                   <span class="drag-handle">⋮⋮</span>
                   <span class="chip-dot" style="background: var(--haven-danger);"></span>
-                  {t('早退', 'Left')} <span class="chip-count">1</span>
+                  {t('早退', 'Left Early')} <span class="chip-count">1</span>
                 </div>
                 <div class="chip-draggable chip-draggable-sm chip-active">
                   <span class="drag-handle">⋮⋮</span>
                   <span class="chip-dot" style="background: var(--haven-text-muted);"></span>
-                  {t('缺席', 'Missing')} <span class="chip-count">4</span>
+                  {t('缺席', 'Absent')} <span class="chip-count">4</span>
                 </div>
                 <div class="chip-draggable chip-draggable-sm chip-active">
                   <span class="drag-handle">⋮⋮</span>
@@ -1462,7 +1479,7 @@
               <div class="chip-draggable chip-draggable-xs">
                 <span class="drag-handle">⋮⋮</span>
                 <span class="chip-dot" style="background: var(--haven-danger);"></span>
-                {t('早退', 'Left')} <span class="chip-count">1</span>
+                {t('早退', 'Left Early')} <span class="chip-count">1</span>
               </div>
             </div>
           </div>
@@ -1507,9 +1524,15 @@
             <span class="mh-connection-text">{t('已连接', 'Connected')}</span>
           </div>
           <div class="mh-bar-right">
-            <button class="mh-icon-btn" title={t('同步数据', 'Sync Data')}>⇅</button>
-            <button class="mh-icon-btn" title={t('展开/折叠', 'Expand')}>⤢</button>
-            <button class="mh-icon-btn mh-lang-btn" title={t('切换语言', 'Language')}>中/En</button>
+            <Tooltip content={t('同步数据', 'Sync Data')}>
+              <button class="mh-icon-btn">⇅</button>
+            </Tooltip>
+            <Tooltip content={t('展开/折叠', 'Expand')}>
+              <button class="mh-icon-btn">⤢</button>
+            </Tooltip>
+            <Tooltip content={t('切换语言', 'Language')}>
+              <button class="mh-icon-btn mh-lang-btn">中/En</button>
+            </Tooltip>
           </div>
         </div>
 
@@ -1525,11 +1548,11 @@
         <div class="mh-summary-strip">
           <span class="mh-stat"><span class="mh-stat-num mh-stat-present">24</span><span class="mh-stat-label">{t('在场', 'Here')}</span></span>
           <span class="mh-stat-divider">·</span>
-          <span class="mh-stat"><span class="mh-stat-num mh-stat-missing">3</span><span class="mh-stat-label">{t('缺席', 'Miss')}</span></span>
+          <span class="mh-stat"><span class="mh-stat-num mh-stat-missing">3</span><span class="mh-stat-label">{t('缺席', 'A')}</span></span>
           <span class="mh-stat-divider">·</span>
           <span class="mh-stat"><span class="mh-stat-num mh-stat-late">2</span><span class="mh-stat-label">{t('迟到', 'Late')}</span></span>
           <span class="mh-stat-divider">·</span>
-          <span class="mh-stat"><span class="mh-stat-num">1</span><span class="mh-stat-label">{t('早退', 'Left')}</span></span>
+          <span class="mh-stat"><span class="mh-stat-num">1</span><span class="mh-stat-label">{t('早退', 'Left Early')}</span></span>
           <span class="mh-stat-divider">·</span>
           <span class="mh-stat"><span class="mh-stat-num mh-stat-total">30</span><span class="mh-stat-label">{t('总计', 'Total')}</span></span>
         </div>
@@ -1819,13 +1842,17 @@
     <div class="download-entry-demo">
       <div class="download-entry-toolbar">
         <span class="download-entry-label">{t('页头工具栏 →', 'Header toolbar →')}</span>
-        <button class="download-entry-btn" title={t('下载中心', 'Download Center')}>
-          <span class="download-entry-icon">↓</span>
-          <span class="download-entry-badge">3</span>
-        </button>
-        <button class="download-entry-btn download-entry-btn-idle" title={t('下载中心', 'Download Center')}>
-          <span class="download-entry-icon">↓</span>
-        </button>
+        <Tooltip content={t('下载中心', 'Download Center')}>
+          <button class="download-entry-btn">
+            <span class="download-entry-icon">↓</span>
+            <span class="download-entry-badge">3</span>
+          </button>
+        </Tooltip>
+        <Tooltip content={t('下载中心', 'Download Center')}>
+          <button class="download-entry-btn download-entry-btn-idle">
+            <span class="download-entry-icon">↓</span>
+          </button>
+        </Tooltip>
         <span class="download-entry-note">{t('← 有任务时 / 无任务时 →', '← Active / Idle →')}</span>
       </div>
     </div>

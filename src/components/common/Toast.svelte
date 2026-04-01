@@ -1,18 +1,13 @@
 <script module lang="ts">
-  export type ToastType = 'success' | 'error' | 'info' | 'warning';
-
-  export interface ToastMessage {
-    id: string;
-    type: ToastType;
-    message: string;
-    duration?: number;
-  }
+  export type { ToastType, ToastMessage } from './toast-types';
 </script>
 
 <script lang="ts">
   import { fade, slide } from 'svelte/transition';
   import { pickText, uiLanguage } from '../../lib/i18n';
   import { toast } from '../../stores/toast';
+  import Tooltip from './Tooltip.svelte';
+  import type { ToastMessage, ToastType } from './toast-types';
 
   let { toasts = [], onDismiss }: { toasts: ToastMessage[]; onDismiss: (id: string) => void } = $props();
 
@@ -118,15 +113,16 @@
     >
       <span class="toast-icon">{getTypeIcon(toast.type)}</span>
       <span class="toast-message">{toast.message}</span>
-      <button
-        type="button"
-        class="toast-dismiss"
-        onclick={() => onDismiss(toast.id)}
-        aria-label={t('关闭', 'Close')}
-        title={t('关闭', 'Close')}
-      >
-        ✕
-      </button>
+      <Tooltip content={t('关闭', 'Close')}>
+        <button
+          type="button"
+          class="toast-dismiss"
+          onclick={() => onDismiss(toast.id)}
+          aria-label={t('关闭', 'Close')}
+        >
+          ✕
+        </button>
+      </Tooltip>
       {#if toast.duration && toast.duration > 0}
         <div class="toast-progress">
           <div 

@@ -1,12 +1,14 @@
 ﻿<script lang="ts">
   import { DateTime } from 'luxon';
   import ChipFilter, { type Chip } from '../../common/ChipFilter.svelte';
-  import type { MeetingEventType, MovementEvent, NameChangeEvent } from '../../../lib/models';
+  import StatusBadge from '../../common/StatusBadge.svelte';
+  import Tooltip from '../../common/Tooltip.svelte';
+  import type { MeetingEventType, MovementEvent, NameChangeEvent, SessionRecord } from '../../../lib/models';
   import { activeSessionQuery } from '../../../lib/repository';
   import { pickText, uiLanguage } from '../../../lib/i18n';
   import { filterDefaults } from '../../../lib/filter-defaults-store';
   import { buildPinyin } from '../../../lib/name-utils';
-  import { eventTypeLabels } from '../../../lib/event-type-labels';
+  import { eventTypeLabels, compactEventTypeDisplay } from '../../../lib/event-type-labels';
 
   const activeSession = activeSessionQuery;
 
@@ -130,12 +132,6 @@
     return DateTime.fromISO(timestamp).toFormat('HH:mm:ss');
   }
 
-  function getLocationLabel(location: MovementEvent['participant']['location']) {
-    return location === 'meeting'
-      ? t('会议中', 'In Meeting')
-      : t('等候室', 'Waiting Room');
-  }
-
   function clearEventLogFilters() {
     eventLogSearch = '';
     selectedEventTypes = eventTypeChips.map((chip) => chip.id);
@@ -175,15 +171,16 @@
         <!-- svelte-ignore a11y_click_events_have_key_events -->
         <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
         <div class="filter-section-actions" role="group" onclick={(event) => event.stopPropagation()}>
-          <button
-            type="button"
-            class="filter-section-btn"
-            onclick={clearEventLogFilters}
-            aria-label={t('清除筛选', 'Clear Filters')}
-            title={t('清除筛选', 'Clear Filters')}
-          >
-            ↺
-          </button>
+          <Tooltip content={t('清除筛选', 'Clear Filters')}>
+            <button
+              type="button"
+              class="filter-section-btn"
+              onclick={clearEventLogFilters}
+              aria-label={t('清除筛选', 'Clear Filters')}
+            >
+              ↺
+            </button>
+          </Tooltip>
         </div>
       </div>
       {#if showEventLogFilters}
@@ -225,21 +222,26 @@
           </thead>
           <tbody>
             {#each filteredEvents as event}
+              {@const display = compactEventTypeDisplay[event.type]}
               <tr>
                 <td class="event-time">{formatEventTime(event.timestamp)}</td>
                 <td class="event-name">{event.participant.screenName}</td>
                 <td>
                   <div class="event-type-cell">
-                    <span class="event-type-chip">
-                      <span
-                        class="event-dot"
-                        style="background:{getEventTypeDotColor(event.type)}"
-                      ></span>
-                      {getEventTypeLabel(event.type)}
-                    </span>
-                    <span class="location-badge" class:waiting-room={event.participant.location === 'waiting-room'}>
-                      {getLocationLabel(event.participant.location)}
-                    </span>
+                    <span class="event-dot" style="background:{getEventTypeDotColor(event.type)}"></span>
+                    <span class="event-action">{t(display.action.zh, display.action.en)}</span>
+                    {#if display.location}
+                      <span 
+                        class="event-location-badge" 
+                        class:badge-meeting={display.location.en === 'Meeting'}
+                        class:badge-waiting-room={display.location.en === 'Waiting Room'}
+                      >
+                        {t(display.location.zh, display.location.en)}
+                      </span>
+                    {/if}
+                    {#if display.suffix}
+                      <span class="event-suffix">{t(display.suffix.zh, display.suffix.en)}</span>
+                    {/if}
                   </div>
                 </td>
               </tr>
@@ -626,15 +628,6 @@
     flex-wrap: wrap;
   }
 
-  .event-type-chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 13px;
-    font-weight: 500;
-    color: var(--haven-text);
-  }
-
   .event-dot {
     width: 8px;
     height: 8px;
@@ -642,22 +635,34 @@
     flex-shrink: 0;
   }
 
-  .location-badge {
-    display: inline-flex;
-    align-items: center;
-    min-height: 22px;
-    padding: 1px 8px;
-    border-radius: var(--haven-radius-pill);
-    background: var(--haven-primary-wash);
-    color: var(--haven-primary);
-    font-size: 11px;
-    font-weight: 700;
-    white-space: nowrap;
+  .event-action {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--haven-text);
   }
 
-  .location-badge.waiting-room {
+  .event-location-badge {
+    display: inline-block;
+    padding: 0px 6px;
+    font-size: 11px;
+    border-radius: var(--haven-radius-pill);
+    font-weight: 500;
+  }
+
+  .badge-meeting {
+    background: var(--haven-success-bg);
+    color: var(--haven-success);
+  }
+
+  .badge-waiting-room {
     background: var(--haven-warning-bg);
     color: var(--haven-warning);
+  }
+
+  .event-suffix {
+    font-size: 12px;
+    color: var(--haven-text-secondary);
+    font-style: italic;
   }
 
   .rename-arrow {

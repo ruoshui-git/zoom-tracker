@@ -1,20 +1,22 @@
 <script lang="ts">
   import { toggleUiLanguage, uiLanguage } from '../../lib/i18n';
+  import Tooltip from './Tooltip.svelte';
 
   let isEnglish = $derived($uiLanguage === 'en');
 </script>
 
-<button
-  type="button"
-  class="language-toggle"
-  aria-label={isEnglish ? 'Switch interface to Chinese' : 'Switch interface to English'}
-  title={isEnglish ? 'Switch interface to Chinese' : 'Switch interface to English'}
-  onclick={toggleUiLanguage}
->
-  <span class="toggle-label">
-    {isEnglish ? '中文' : 'EN'}
-  </span>
-</button>
+<Tooltip content={isEnglish ? 'Switch interface to Chinese' : 'Switch interface to English'}>
+  <button
+    type="button"
+    class="language-toggle"
+    aria-label={isEnglish ? 'Switch interface to Chinese' : 'Switch interface to English'}
+    onclick={toggleUiLanguage}
+  >
+    <span class="toggle-label">
+      {isEnglish ? '中文' : 'EN'}
+    </span>
+  </button>
+</Tooltip>
 
 <style>
   .language-toggle {

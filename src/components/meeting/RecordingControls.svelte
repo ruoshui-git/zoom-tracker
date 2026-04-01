@@ -1,5 +1,6 @@
 <script lang="ts">
   import { pickText, uiLanguage } from '../../lib/i18n';
+  import Tooltip from '../common/Tooltip.svelte';
 
   interface Props {
     isRecording: boolean;
@@ -56,21 +57,23 @@
         {recordedEventsCount} {t('事件', 'events')}
       </span>
     </div>
-    <button
-      class="stop-button"
-      onclick={onStopRecording}
-      title={t('停止录制并下载', 'Stop recording and download')}
-    >
-      ⏹️ {t('停止', 'Stop')}
-    </button>
+    <Tooltip content={t('停止录制并下载', 'Stop recording and download')}>
+      <button
+        class="stop-button"
+        onclick={onStopRecording}
+      >
+        ⏹️ {t('停止', 'Stop')}
+      </button>
+    </Tooltip>
   {:else}
-    <button
-      class="start-button"
-      onclick={onStartRecording}
-      title={t('开始录制 Zoom SDK 事件', 'Start recording Zoom SDK events')}
-    >
-      ⏺️ {t('录制', 'Record')}
-    </button>
+    <Tooltip content={t('开始录制 Zoom SDK 事件', 'Start recording Zoom SDK events')}>
+      <button
+        class="start-button"
+        onclick={onStartRecording}
+      >
+        ⏹️ {t('录制', 'Record')}
+      </button>
+    </Tooltip>
   {/if}
 </div>
 

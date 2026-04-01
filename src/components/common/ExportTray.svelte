@@ -3,6 +3,7 @@
   import { pickText, uiLanguage } from '../../lib/i18n';
   import { toast } from '../../stores/toast';
   import { openDownloadUrl } from '../../lib/file-transfer';
+  import Tooltip from './Tooltip.svelte';
   import {
     clearCompletedExportFiles,
     clearFailedExportAttempts,
@@ -289,7 +290,9 @@
                         <span class="tray-item-spinner"></span>
                       </div>
                       <div class="tray-item-info">
-                        <p class="tray-item-name" title={file.filename}>{file.filename}</p>
+                        <Tooltip content={file.filename}>
+                          <p class="tray-item-name">{file.filename}</p>
+                        </Tooltip>
                         <p class="tray-item-status tray-item-status-uploading">
                           {getArtifactStatusText(file)}
                         </p>
@@ -324,7 +327,9 @@
                         ↓
                       </div>
                       <div class="tray-item-info">
-                        <p class="tray-item-name" title={file.filename}>{file.filename}</p>
+                        <Tooltip content={file.filename}>
+                          <p class="tray-item-name">{file.filename}</p>
+                        </Tooltip>
                         <p class="tray-item-status tray-item-status-ready">
                           {getArtifactStatusText(file)}
                         </p>
@@ -367,7 +372,9 @@
                         ✓
                       </div>
                       <div class="tray-item-info">
-                        <p class="tray-item-name" title={file.filename}>{file.filename}</p>
+                        <Tooltip content={file.filename}>
+                          <p class="tray-item-name">{file.filename}</p>
+                        </Tooltip>
                         <p class="tray-item-status tray-item-status-completed">
                           {getArtifactStatusText(file)}
                         </p>
@@ -405,7 +412,9 @@
                         !
                       </div>
                       <div class="tray-item-info">
-                        <p class="tray-item-name" title={file.filename}>{file.filename}</p>
+                        <Tooltip content={file.filename}>
+                          <p class="tray-item-name">{file.filename}</p>
+                        </Tooltip>
                         <p class="tray-item-status tray-item-status-failed">
                           {getArtifactStatusText(file)}
                         </p>
