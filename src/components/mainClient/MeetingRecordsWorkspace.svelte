@@ -589,7 +589,7 @@
             <tr>
               <th scope="col">{t('行', 'Row')}</th>
               <th scope="col">{t('来源', 'Source')}</th>
-              <th scope="col">{t('动作', 'Action')}</th>
+              <th scope="col">{t('操作', 'Action')}</th>
               <th scope="col">{t('会议', 'Meeting')}</th>
               <th scope="col">{t('当前数据', 'Current')}</th>
               <th scope="col">{t('导入后', 'After Import')}</th>

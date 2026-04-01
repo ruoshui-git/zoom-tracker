@@ -190,7 +190,7 @@
 
     <div class="info-card">
       <div class="info-block">
-        <span class="info-label">{t('会议配置', 'Meeting Profile')}</span>
+        <span class="info-label">{t('考勤配置', 'Attendance Profile')}</span>
         {#if committedProfileOrphaned}
           <strong style="color: var(--haven-danger);">{t('已删除', 'Deleted')} {t('（使用已保存的设置）', '(using saved settings)')}</strong>
           <button type="button" class="btn btn-sm btn-secondary" onclick={handleRestoreDefaultProfile} disabled={isBusy}>
@@ -224,7 +224,7 @@
 
 
       <label class="form-row form-row-stack">
-        <span class="field-label">{t('会议配置', 'Meeting Profile')}</span>
+        <span class="field-label">{t('考勤配置', 'Attendance Profile')}</span>
         <select value={stagedSelectedProfileId} onchange={handleProfileChange} disabled={isBusy}>
           {#each profiles as profile}
             <option value={profile.id}>{profile.name}</option>

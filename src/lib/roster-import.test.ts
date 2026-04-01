@@ -145,7 +145,7 @@ describe('previewRosterImport', () => {
       personId: 1,
       aliasImpactCount: 2,
     });
-    expect(preview.warnings[0]).toContain('Zoom');
+    expect(preview.warnings[0]).toContain('昵称');
   });
 
   it('rejects duplicate explicit ids inside the same import', () => {

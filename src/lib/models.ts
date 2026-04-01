@@ -47,7 +47,7 @@ export type MatchStatus =
  * so the summary bar can derive accurate cross-cutting counts without ambiguity.
  *
  * Summary bar semantics (Meeting.svelte headerSummary):
- *   到场/Here    = isCurrentlyPresent && matched   (includes late + returned)
+ *   到场/Here    = isCurrentlyPresent && matched   (does NOT include late + returned)
  *   迟到/Late    = isCurrentlyPresent && matched && wasLate
  *   缺席/Missing = currentStatus === 'missing' && matched   (roster mode only)
  *   早退/Left    = currentStatus === 'leftEarly' && matched
@@ -413,7 +413,7 @@ export const DEFAULT_LATE_AFTER_MINUTES = 10;
 export const FACTORY_DEFAULT_PROFILE: MeetingProfile = {
   id: 'default-all',
   name: 'System Initial Profile/系统初始会议配制',
-  description: 'Profile that is used when no other meeting configuration is available/无其它会议配置时使用的默认会议配置',
+  description: 'Profile that is used when no other attendance configuration is available/无其它考勤配置时使用的默认考勤配置',
   includedSubgroups: [],
   lateAfterMinutes: DEFAULT_LATE_AFTER_MINUTES,
   returnWindowMinutes: DEFAULT_RETURN_WINDOW_MINUTES,

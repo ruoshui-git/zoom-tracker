@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { pickText, uiLanguage } from '../../lib/i18n';
   import type { Snippet } from 'svelte';
   import type { TransitionConfig } from 'svelte/transition';
 
@@ -30,6 +31,10 @@
   let resizeStartX = 0;
   let resizeStartWidth = 0;
   let justFinishedResizing = $state(false);
+
+  function t(zh: string, en: string) {
+    return pickText($uiLanguage, zh, en);
+  }
 
   function createCubicBezierEasing(x1: number, y1: number, x2: number, y2: number) {
     const cx = 3 * x1;
@@ -211,7 +216,7 @@
     >
       <div class="panel-header">
         {#if onClose}
-          <button type="button" class="back-button" onclick={onClose} aria-label="Back">
+          <button type="button" class="back-button" onclick={onClose} aria-label={t('返回', 'Back')}>
             <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M15 10H5" />
               <path d="M10 15l-5-5 5-5" />

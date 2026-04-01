@@ -199,8 +199,8 @@
       });
 
       toast.success(editingProfile
-        ? t('会议配置已更新。', 'Meeting profile updated.')
-        : t('已新增会议配置。', 'Meeting profile added.'));
+        ? t('考勤配置已更新。', 'Attendance profile updated.')
+        : t('已新增考勤配置。', 'Attendance profile added.'));
       resetEditor();
     } catch (error) {
       console.error(error);
@@ -289,7 +289,7 @@
       selectedProfileIds = selectedProfileIds.filter(
         (id) => id !== pendingDeleteProfile?.id
       );
-      toast.success(t('会议配置已删除。', 'Meeting profile deleted successfully.'));
+      toast.success(t('考勤配置已删除。', 'Attendance profile deleted successfully.'));
       if (editingProfile?.id === pendingDeleteProfile.id) {
         resetEditor();
       }
@@ -330,8 +330,8 @@
       } else {
         const deletedCount = await deleteMeetingProfiles(idsToDelete);
         toast.success(t(
-          `已删除 ${deletedCount} 个会议配置。`,
-          `Deleted ${deletedCount} meeting profile(s).`
+          `已删除 ${deletedCount} 个考勤配置。`,
+          `Deleted ${deletedCount} attendance profile(s).`
         ));
       }
       
@@ -405,7 +405,7 @@
       });
       previewScrollToken += 1;
       statusMessage = t(
-        '预览已生成。请核对将新增或更新的会议配置，再确认导入。',
+        '预览已生成。请核对将新增或更新的考勤配置，再确认导入。',
         'Preview generated. Review the profiles to add or update, then confirm the import.'
       );
     } catch (error) {
@@ -438,7 +438,7 @@
         rawText,
         commitPlan: profileImportPreview.commitPlan,
       });
-      toast.success(t('会议配置导入成功。', 'Meeting profiles imported successfully.'));
+      toast.success(t('考勤配置导入成功。', 'Attendance profiles imported successfully.'));
       clearImportInput();
       isProfileImportOpen = false;
     } catch (error) {
@@ -544,8 +544,8 @@
       }
 
       statusMessage = t(
-        `已批量更新 ${updatedCount} 个会议配置。`,
-        `Bulk updated ${updatedCount} meeting profile(s).`
+        `已批量更新 ${updatedCount} 个考勤配置。`,
+        `Bulk updated ${updatedCount} attendance profile(s).`
       );
       closeBulkEditPanel();
       clearSelection();
@@ -561,7 +561,7 @@
 </script>
 
   {#snippet tableHeader()}
-    <h2>{t('会议配置', 'Meeting Profiles')}</h2>
+    <h2>{t('考勤配置', 'Attendance Profiles')}</h2>
   {/snippet}
 
   <DataTable
@@ -588,7 +588,7 @@
       onClick: async () => {
         try {
           await exportProfilesJson();
-          toast.success(t('会议配置已导出。', 'Meeting profiles exported.'));
+          toast.success(t('考勤配置已导出。', 'Attendance profiles exported.'));
         } catch (error) {
           toast.error(t('导出失败。', 'Export failed.'));
         }
@@ -673,8 +673,8 @@
       }
     }}
     emptyMessage={t(
-      '当前没有会议配置记录。',
-      'No meeting profiles found.'
+      '当前没有考勤配置记录。',
+      'No attendance profiles found.'
     )}
     showAddButton={true}
     onAdd={openNewProfileEditor}
@@ -684,7 +684,7 @@
 
 <SlideOverPanel
   isOpen={isEditorOpen}
-  title={editingProfile ? t('编辑会议配置', 'Edit Meeting Profile') : t('新增会议配置', 'Add Meeting Profile')}
+  title={editingProfile ? t('编辑考勤配置', 'Edit Attendance Profile') : t('新增考勤配置', 'Add Attendance Profile')}
   onClose={resetEditor}
 >
   <div class="editor-form">
@@ -692,8 +692,8 @@
       <h3>{editingProfile ? t('基本信息', 'Basic Information') : t('新增配置', 'Add Profile')}</h3>
       <p class="form-note">
         {editingProfile
-          ? t('修改会议配置的详细信息。', 'Edit detailed information for meeting profile.')
-          : t('创建新的会议配置。', 'Create a new meeting profile.')}
+          ? t('修改考勤配置的详细信息。', 'Edit detailed information for attendance profile.')
+          : t('创建新的考勤配置。', 'Create a new attendance profile.')}
       </p>
       <div class="glob-note-row">
         <p class="glob-note">
@@ -908,7 +908,7 @@
 
 <SlideOverPanel
   isOpen={isBulkEditOpen}
-  title={t('批量编辑会议配置', 'Bulk Edit Meeting Profiles')}
+  title={t('批量编辑考勤配置', 'Bulk Edit Attendance Profiles')}
   onClose={closeBulkEditPanel}
 >
   <div class="editor-form">
@@ -975,10 +975,10 @@
   bind:filename
   bind:rawText
   isOpen={isProfileImportOpen}
-  title={t('导入会议配置', 'Import Meeting Profiles')}
+  title={t('导入考勤配置', 'Import Attendance Profiles')}
   introText={t(
-    '会议配置导入会按配置 ID 执行新增或更新。未出现在导入文件中的现有配置会保留不变。',
-    'Meeting profile import adds or updates by profile ID. Existing profiles that are not in the file stay unchanged.'
+    '考勤配置导入会按配置 ID 执行新增或更新。未出现在导入文件中的现有配置会保留不变。',
+    'Attendance profile import adds or updates by profile ID. Existing profiles that are not in the file stay unchanged.'
   )}
   fileLabel="选择 meeting-profiles.json"
   fileLabelEn="Choose meeting-profiles.json"
@@ -1042,7 +1042,7 @@
           <thead>
             <tr>
               <th scope="col">{t('行', 'Row')}</th>
-              <th scope="col">{t('动作', 'Action')}</th>
+              <th scope="col">{t('操作', 'Action')}</th>
               <th scope="col">{t('配置 ID', 'Profile ID')}</th>
               <th scope="col">{t('当前数据', 'Current')}</th>
               <th scope="col">{t('导入后', 'After Import')}</th>
@@ -1081,7 +1081,7 @@
 
 <ConfirmDialog
   isOpen={isSingleDeleteDialogOpen}
-  title={t('删除会议配置', 'Delete Meeting Profile')}
+  title={t('删除考勤配置', 'Delete Attendance Profile')}
   message={t(
     `确定要删除 "${pendingDeleteProfile?.name ?? ''}" 这个配置吗？此操作无法撤销。`,
     `Are you sure you want to delete "${pendingDeleteProfile?.name ?? ''}"? This action cannot be undone.`
@@ -1095,7 +1095,7 @@
 
 <ConfirmDialog
   isOpen={isBulkDeleteDialogOpen}
-  title={t('批量删除会议配置', 'Bulk Delete Meeting Profiles')}
+  title={t('批量删除考勤配置', 'Bulk Delete Attendance Profiles')}
   message={t(
     `确定要删除选中的 ${selectedProfileIds.length} 个配置吗？此操作无法撤销。`,
     `Are you sure you want to delete the selected ${selectedProfileIds.length} profile(s)? This action cannot be undone.`

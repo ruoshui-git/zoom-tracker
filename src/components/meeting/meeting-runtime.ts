@@ -230,7 +230,7 @@ export async function changeProfileAction(profileId: string) {
     profileId,
   });
   await setSessionProfile(sessionId, profileId || undefined);
-  toast.success(profileId ? t('已更新会议配置。', 'Meeting profile updated.') : t('已清除会议配置。', 'Meeting profile cleared.'));
+  toast.success(profileId ? t('已更新考勤配置。', 'Attendance profile updated.') : t('已清除考勤配置。', 'Attendance profile cleared.'));
 }
 
 export async function matchSessionParticipantAction(
@@ -293,7 +293,7 @@ export async function captureRaiseHandListAction() {
   const session = runtime.getActiveSession();
 
   await captureRaiseHandList(sessionId, session?.raiseHandEntries ?? []);
-  toast.success(t('已捕捉举手列表。', 'Raise hand list captured.'));
+  toast.success(t('已捕捉举手记录。', 'Raise hand records captured.'));
 }
 
 export async function checkAndHandleBlacklistAction() {
@@ -338,7 +338,7 @@ export async function checkAndHandleBlacklistAction() {
 
 export async function muteAllExceptSpecialParticipantsAction() {
   if (!enableProfileSpecialParticipants) {
-    toast.info(t('MVP 版本暂不提供该功能。', 'This feature is hidden in the MVP build.'));
+    toast.info(t('此功能在当前版本暂不可用。', 'This feature is not available in the current version.'));
     return;
   }
 
@@ -367,7 +367,7 @@ export async function muteAllExceptSpecialParticipantsAction() {
 
 export async function requestVideoExceptSpecialParticipantsAction() {
   if (!enableProfileSpecialParticipants) {
-    toast.info(t('MVP 版本暂不提供该功能。', 'This feature is hidden in the MVP build.'));
+    toast.info(t('此功能在当前版本暂不可用。', 'This feature is not available in the current version.'));
     return;
   }
 
@@ -396,7 +396,7 @@ export async function requestVideoExceptSpecialParticipantsAction() {
 
 export async function moveBlacklistToWaitingRoomAction() {
   if (!enableProfileBlacklist) {
-    toast.info(t('MVP 版本暂不提供该功能。', 'This feature is hidden in the MVP build.'));
+    toast.info(t('此功能在当前版本暂不可用。', 'This feature is not available in the current version.'));
     return;
   }
 
@@ -435,7 +435,7 @@ export async function moveBlacklistToWaitingRoomAction() {
 
 export async function removeBlacklistAction() {
   if (!enableProfileBlacklist) {
-    toast.info(t('MVP 版本暂不提供该功能。', 'This feature is hidden in the MVP build.'));
+    toast.info(t('此功能在当前版本暂不可用。', 'This feature is not available in the current version.'));
     return;
   }
 

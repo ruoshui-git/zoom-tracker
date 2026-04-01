@@ -688,7 +688,7 @@
               <td>
                 {#if isRosterMode}
                   {@const nameInfo = `${row.canonicalName ?? t('未匹配', 'Unmatched')}${row.canonicalName && row.canonicalName !== row.zoomName ? ` (${row.zoomName})` : ''}${row.sharedName ? ' · ' + t('疑似重名或共用账号名', 'Possible Duplicate or Shared Name') : ''}`}
-                  {@const tooltipContent = !row.isExpected ? `${nameInfo}\n${t('⚠️ 范围外参会者：此成员已匹配到花名册，但其分组不在当前会议配置的包含范围内。', '⚠️ Unexpected participant: matched to the roster, but their group is outside the current meeting profile.')}` : nameInfo}
+                  {@const tooltipContent = !row.isExpected ? `${nameInfo}\n${t('⚠️ 范围外参会者：此成员已匹配到花名册，但其分组不在当前考勤配置的包含范围内。', '⚠️ Unexpected participant: matched to the roster, but their group is outside the current attendance profile.')}` : nameInfo}
                   <span class="cell-content name-cell-content" data-tooltip={tooltipContent}>
                     {#if !row.isExpected}
                       <span class="unexpected-indicator" role="img" aria-label={t('范围外参会者', 'Unexpected roster participant')}>⚠️</span>

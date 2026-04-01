@@ -137,7 +137,7 @@
           onclick={() => runExport({ includeJson: false, includeSummaryCsv: false, includeSnapshotCsv: true })}
           role="menuitem"
         >
-          {t('导出手动考勤 CSV', 'Export Snapshots CSV')}
+          {t('导出手动考勤记录 CSV', 'Export Manual Attendance Records CSV')}
         </button>
       </li>
     </ul>

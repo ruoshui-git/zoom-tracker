@@ -675,7 +675,7 @@ function parseMeetingProfilesImportText(args: {
   const parsed = JSON.parse(args.rawText) as unknown;
 
   if (!Array.isArray(parsed)) {
-    throw new Error('会议配置预览需要 JSON 数组。');
+    throw new Error('考勤配置预览需要 JSON 数组。');
   }
 
   const existingById = new Map(args.existingProfiles.map((profile) => [profile.id, profile]));
@@ -690,7 +690,7 @@ function parseMeetingProfilesImportText(args: {
       changes.push({
         rowIndex,
         action: 'reject',
-        notes: ['这一行不是有效的会议配置对象。'],
+        notes: ['这一行不是有效的考勤配置对象。'],
       });
       return;
     }
@@ -703,7 +703,7 @@ function parseMeetingProfilesImportText(args: {
         rowIndex,
         action: 'reject',
         profileId: profileId || undefined,
-        notes: ['每个会议配置都必须包含非空的 id 和 name。'],
+        notes: ['每个考勤配置都必须包含非空的 id 和 name。'],
       });
       return;
     }
@@ -745,7 +745,7 @@ function parseMeetingProfilesImportText(args: {
   });
 
   if (parsed.length === 0) {
-    warnings.push('当前 JSON 是空数组。预览不会删除现有会议配置，也不会写入任何新配置。');
+    warnings.push('当前 JSON 是空数组。预览不会删除现有考勤配置，也不会写入任何新配置。');
   }
 
   const summary = {
@@ -1161,8 +1161,8 @@ async function validateCanonicalNameForRoster(args: {
   if (conflictingAlias) {
     throw new Error(
       translate(
-        'canonicalName 不能与已有 Zoom 名称匹配昵称相同。',
-        'Canonical name cannot match an existing Zoom Name Matching nickname.'
+        'canonicalName 不能与已有昵称匹配的昵称相同。',
+        'Canonical name cannot match an existing name matching nickname.'
       )
     );
   }
@@ -1200,8 +1200,8 @@ async function validateZoomNameForAlias(args: {
   if (duplicateAlias) {
     throw new Error(
       translate(
-        'Zoom 昵称已被另一条 Zoom 名称匹配记录使用。',
-        'Zoom nickname is already used by another Zoom Name Matching row.'
+        'Zoom 昵称已被另一条昵称匹配使用。',
+        'Zoom nickname is already used by another name matching row.'
       )
     );
   }
@@ -3131,8 +3131,8 @@ export async function previewSessionBundles(args: {
         const existing = existingByOriginKey.get(normalized.originSessionKey) ?? null;
         const action = existing ? 'update' : 'add';
         const notes = existing
-          ? ['导入后会覆盖当前归档中的同一场考勤记录。']
-          : ['这场考勤记录会新增到归档中。'];
+          ? ['导入后会覆盖当前已保存的同一场考勤记录。']
+          : ['这场考勤记录会新增到已保存记录中。'];
 
         sessionsToCommit.push(normalized);
         changes.push({
@@ -3340,7 +3340,7 @@ export async function previewAppDataRestore(args: {
   file?: File | null;
 }): Promise<BackupRestorePreviewResult> {
   if (await hasBlockingLiveMeetingSession()) {
-    throw new Error('Meeting Client 仍有正在进行的会议，当前不能恢复完整备份。');
+    throw new Error('会议端仍有正在进行的会议，当前不能恢复完整备份。');
   }
 
   let rawText = args.rawText ?? '';
@@ -3408,7 +3408,7 @@ export async function previewAppDataRestore(args: {
       label: '考勤记录 / Attendance Records',
       currentCount: currentTotals.sessions,
       incomingCount: incomingTotals.sessions,
-      changeHint: translate('恢复后会使用备份中的会议归档。', 'Will replace session archive from backup.'),
+      changeHint: translate('恢复后会使用备份中的考勤记录。', 'Will replace attendance records from backup.'),
     },
     {
       key: 'sessionPolicies',
@@ -3433,10 +3433,10 @@ export async function previewAppDataRestore(args: {
     },
     {
       key: 'meetingProfiles',
-      label: '会议配置 / Meeting Profiles',
+      label: '考勤配置 / Attendance Profiles',
       currentCount: currentTotals.meetingProfiles,
       incomingCount: incomingTotals.meetingProfiles,
-      changeHint: translate('恢复用于自动识别和范围控制的会议配置。', 'Restores meeting profiles used for auto-match and scoping.'),
+      changeHint: translate('恢复用于自动识别和范围控制的考勤配置。', 'Restores attendance profiles used for auto-match and scoping.'),
     },
     {
       key: 'aliasMutationReviewItems',
@@ -3521,7 +3521,7 @@ export async function resetAllLocalAppData(): Promise<{
   meetingProfiles: number;
 }> {
   if (await hasBlockingLiveMeetingSession()) {
-    throw new Error('Meeting Client 仍有正在进行的会议，当前不能清空本地数据。');
+    throw new Error('会议端仍有正在进行的会议，当前不能清空本地数据。');
   }
 
   const [sessions, rosterPeople, aliasMappings, meetingProfiles] = await Promise.all([
@@ -3553,7 +3553,7 @@ async function restoreAppDataBackup(backup: AppDataBackup): Promise<{
   appMeta: number;
 }> {
   if (await hasBlockingLiveMeetingSession()) {
-    throw new Error('Meeting Client 仍有正在进行的会议，当前不能恢复完整备份。');
+    throw new Error('会议端仍有正在进行的会议，当前不能恢复完整备份。');
   }
 
   const normalizedBackup = normalizeCloneable(backup);

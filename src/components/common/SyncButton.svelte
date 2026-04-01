@@ -32,7 +32,7 @@
         ? t('同步失败，请重试', 'Sync failed. Try again.')
         : t('未连接，无法同步', 'Not connected. Unable to sync.');
     }
-    return t('同步数据', 'Sync Data');
+    return t('同步', 'Sync');
   }
 
   function getIcon(): string {

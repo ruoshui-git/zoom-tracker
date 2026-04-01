@@ -469,7 +469,7 @@
       <div class="participant-header">
         <div>
           <h3>{t('参与者视角', 'Participant View')}</h3>
-          <p>{t('按人员/Zoom 名称聚合所选档案，便于看历史缺席、迟到、未匹配和共名情况。', 'Group the selected archives by person or Zoom name to review missing, late, unmatched, and shared-name history.')}</p>
+          <p>{t('按人员/Zoom 名称聚合所选考勤记录，便于查看缺席、迟到、未匹配和共名情况。', 'Group the selected attendance records by person or Zoom name to review missing, late, unmatched, and shared-name history.')}</p>
         </div>
         <label class="participant-search">
           {t('搜索参与者', 'Search Participants')}
@@ -675,7 +675,7 @@
                       class="archive-link-button"
                       onclick="window.openMeetingRecordFromAnalytics?.(${row.sessionId})"
                     >
-                      ${t('打开档案', 'Open Archive')}
+                      ${t('打开考勤记录', 'Open Attendance Record')}
                     </button>
                   `;
                 },

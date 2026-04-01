@@ -122,7 +122,7 @@
     <div class="workspace-header">
       <div>
         <h2>{t('操作面板', 'Operations')}</h2>
-        <p>{t('快捷操作、会议配置切换和特殊参与者处理。', 'Quick actions, profile switching, and special participant handling.')}</p>
+        <p>{t('快捷操作、考勤配置切换和特殊参与者处理。', 'Quick actions, profile switching, and special participant handling.')}</p>
       </div>
       <span>{getSessionModeLabel(session.mode, $uiLanguage)}</span>
     </div>
@@ -141,7 +141,7 @@
 
       {#if ($meetingProfiles?.length ?? 0) > 1}
         <label class="profile-select">
-          {t('会议配置：', 'Meeting Profile:')}
+          {t('考勤配置：', 'Attendance Profile:')}
           <select
             value={session.selectedProfileId ?? ''}
             onchange={(event) =>

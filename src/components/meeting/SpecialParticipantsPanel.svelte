@@ -90,7 +90,7 @@
       </ul>
     {:else}
       <p class="empty-note">
-        {t('当前会议配置中没有设置特殊参与者。', 'No special participants configured in current profile.')}
+        {t('当前考勤配置中没有设置特殊参与者。', 'No special participants configured in current profile.')}
       </p>
     {/if}
   </div>
@@ -172,7 +172,7 @@
       </div>
     {:else}
       <p class="empty-note">
-        {t('当前会议配置中没有设置黑名单。', 'No blacklist configured in current profile.')}
+        {t('当前考勤配置中没有设置黑名单。', 'No blacklist configured in current profile.')}
       </p>
     {/if}
   </div>

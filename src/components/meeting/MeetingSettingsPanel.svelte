@@ -156,7 +156,7 @@
 
   <div class="form-group">
     <label>
-      <span class="field-label">{t('会议配置', 'Meeting Profile')}</span>
+      <span class="field-label">{t('考勤配置', 'Attendance Profile')}</span>
       <select
         value={selectedProfileId}
         onchange={handleProfileChange}

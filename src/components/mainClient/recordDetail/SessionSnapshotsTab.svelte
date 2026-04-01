@@ -29,7 +29,7 @@
 
 <section class="manual-snapshots-tab">
   <h3 class="section-header">
-    {t('手动考勤记录', 'Manual Snapshots')} <span class="count-badge">{sortedSnapshots.length} {t('次', 'items')}</span>
+    {t('手动考勤记录', 'Manual Attendance Records')} <span class="count-badge">{sortedSnapshots.length} {t('次', 'items')}</span>
   </h3>
 
   {#if sortedSnapshots.length === 0}

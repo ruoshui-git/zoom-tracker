@@ -31,9 +31,9 @@ describe('session-labels', () => {
   it('returns expected live status variants', () => {
     expect(getLiveStatusVariant('present')).toBe('success');
     expect(getLiveStatusVariant('late')).toBe('warning');
-    expect(getLiveStatusVariant('leftEarly')).toBe('danger');
+    expect(getLiveStatusVariant('leftEarly')).toBe('warning');
     expect(getLiveStatusVariant('returnedAfterLongAbsence')).toBe('info');
-    expect(getLiveStatusVariant('missing')).toBe('muted');
+    expect(getLiveStatusVariant('missing')).toBe('danger');
     expect(getLiveStatusVariant('guest')).toBe('neutral');
     expect(getLiveStatusVariant('unmatched')).toBe('warning');
   });

@@ -20,13 +20,13 @@ export const CONFIG_TABS: ClientSectionTab[] = [
   },
   {
     href: '/client/config/profiles',
-    labelZh: '会议配置',
-    labelEn: 'Meeting Profiles',
+    labelZh: '考勤配置',
+    labelEn: 'Attendance Profiles',
   },
   {
     href: '/client/config/aliases',
-    labelZh: 'Zoom 名称匹配',
-    labelEn: 'Zoom Name Matching',
+    labelZh: '昵称匹配',
+    labelEn: 'Name Matching',
   },
   {
     href: '/client/config/sync-review',

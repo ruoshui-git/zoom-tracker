@@ -77,13 +77,13 @@
       </div>
       <p>
         {t(
-          '管理花名册、会议配置和 Zoom 名称匹配，不改变现有导入导出流程。',
-          'Manage roster, meeting profiles, and Zoom name matching without changing the existing workflows.'
+          '管理花名册、考勤配置和昵称匹配，不改变现有导入导出流程。',
+          'Manage roster, attendance profiles, and name matching without changing the existing workflows.'
         )}
       </p>
       <div class="card-meta grouped">
         <span>{t('花名册', 'Roster')}: {$rosterPeople?.length ?? 0}</span>
-        <span>{t('会议配置', 'Profiles')}: {$meetingProfiles?.length ?? 0}</span
+        <span>{t('考勤配置', 'Profiles')}: {$meetingProfiles?.length ?? 0}</span
         >
         <span>{t('名称匹配', 'Matching')}: {$aliasMappings?.length ?? 0}</span>
       </div>
@@ -122,8 +122,8 @@
       <strong>{t('同步复核待处理', 'Sync Review Pending')}</strong>
       <span>
         {t(
-          `当前有 ${pendingReviewCount} 条来自 Meeting Client 的名称匹配冲突需要处理。`,
-          `${pendingReviewCount} alias mutations from Meeting Client need review.`
+          `当前有 ${pendingReviewCount} 条来自会议端的昵称匹配冲突需要处理。`,
+          `${pendingReviewCount} name matching changes from Meeting panel need review.`
         )}
       </span>
     </a>

@@ -163,9 +163,9 @@
       void onCapture?.();
     }}
     disabled={isBusy || activeHands.length === 0}
-    aria-label={t('捕捉举手人员列表', 'Capture Raise Hand List')}
+    aria-label={t('捕捉举手记录', 'Capture Raise Hand Records')}
   >
-    {t('捕捉举手人员列表', 'Capture Raise Hand List')}
+    {t('捕捉举手记录', 'Capture Raise Hand Records')}
   </button>
 </div>
 
@@ -202,10 +202,10 @@
   {/if}
 </details>
 
-<!-- Section B: Raise/Lower History -->
+<!-- Section B: Raise Hand Events -->
 <details class="subpanel" bind:open={isHistoryOpen}>
   <summary class="generic-summary">
-    <h3>{t('举手历史', 'Raise/Lower History')}</h3>
+    <h3>{t('举手事件', 'Raise Hand Events')}</h3>
     <span class="summary-badge">{filteredHistory.length} / {raiseHandEntries.length} {t('条记录', 'records')}</span>
   </summary>
 
@@ -257,7 +257,7 @@
   {:else}
     <p class="empty-note">
       {raiseHandEntries.length === 0
-        ? t('暂无举手历史记录。', 'No raise hand history yet.')
+        ? t('暂无举手事件。', 'No raise hand events yet.')
         : t('没有符合搜索条件的记录。', 'No records matching your search.')}
     </p>
   {/if}
@@ -266,7 +266,7 @@
 <!-- Section C: Captured Snapshots -->
 <details class="subpanel subpanel-outlined" bind:open={isCapturesOpen}>
   <summary class="generic-summary">
-    <h3>{t('捕捉举手列表', 'Captured Raise Hand Lists')}</h3>
+    <h3>{t('举手记录', 'Raise Hand Records')}</h3>
     <span class="summary-badge">{sortedCaptures.length} {t('次', 'captures')}</span>
   </summary>
 
@@ -292,7 +292,7 @@
     </div>
   {:else}
     <p class="empty-note">
-      {t('尚未捕捉举手列表。', 'No raise hand lists captured yet.')}
+      {t('尚未捕捉举手记录。', 'No raise hand records captured yet.')}
     </p>
   {/if}
 </details>

@@ -94,7 +94,7 @@
           class:needs-attention={unmatchedCount > 0}
           onclick={() => handleSubviewChange('matching')}
         >
-          <span>{t('姓名对照', 'Name Matching')}</span>
+          <span>{t('昵称匹配', 'Name Matching')}</span>
           {#if unmatchedCount > 0}
             <span class="subnav-count">{unmatchedCount}</span>
           {/if}

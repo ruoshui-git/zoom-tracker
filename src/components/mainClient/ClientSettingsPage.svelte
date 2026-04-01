@@ -46,7 +46,7 @@
       case 'aliasMappings':
         return t('名称匹配', 'Name Matching');
       case 'meetingProfiles':
-        return t('会议配置', 'Meeting Profiles');
+        return t('考勤配置', 'Attendance Profiles');
       case 'aliasMutationReviewItems':
         return t('同步复核项', 'Review Queue');
       case 'processedAliasMutations':
@@ -59,7 +59,7 @@
   function getRestoreSectionDescription(key: BackupRestorePreviewResult['sections'][number]['key']) {
     switch (key) {
       case 'sessions':
-        return t('已保存的考勤记录，包括参与者、事件和手动记录。', 'Saved attendance records, including participants, events, and manual snapshots.');
+        return t('已保存的考勤记录，包括参与者、进出记录和手动考勤记录。', 'Saved attendance records, including participants, entry/exit logs, and manual attendance records.');
       case 'sessionPolicies':
         return t('控制哪些考勤记录被接受、抑制或视为主档。', 'Rules that decide which attendance records are accepted, suppressed, or treated as the authoritative archive.');
       case 'rosterPeople':
@@ -251,7 +251,7 @@
     try {
       const counts = await commitAppDataRestore(restorePreview.commitPlan);
       toast.success(t(
-        `完整备份已恢复。考勤记录 ${counts.sessions} 条，花名册 ${counts.rosterPeople} 条，名称匹配 ${counts.aliasMappings} 条，会议配置 ${counts.meetingProfiles} 条。`,
+        `完整备份已恢复。考勤记录 ${counts.sessions} 条，花名册 ${counts.rosterPeople} 条，名称匹配 ${counts.aliasMappings} 条，考勤配置 ${counts.meetingProfiles} 条。`,
         `Backup restored. Records: ${counts.sessions}, roster: ${counts.rosterPeople}, matching: ${counts.aliasMappings}, profiles: ${counts.meetingProfiles}.`
       ));
       clearRestoreInput();
@@ -274,7 +274,7 @@
       const counts = await populateExampleConfig(language);
       toast.success(
         t(
-          `示例数据已写入。花名册 ${counts.rosterPeople} 条，名称匹配 ${counts.aliasMappings} 条，会议配置 ${counts.meetingProfiles} 条。`,
+          `示例数据已写入。花名册 ${counts.rosterPeople} 条，名称匹配 ${counts.aliasMappings} 条，考勤配置 ${counts.meetingProfiles} 条。`,
           `Example data added. Roster: ${counts.rosterPeople}, matching: ${counts.aliasMappings}, profiles: ${counts.meetingProfiles}.`
         )
       );
@@ -298,7 +298,7 @@
       const counts = await resetAllLocalAppData();
       toast.success(
         t(
-          `本地数据已清空。考勤记录 ${counts.sessions} 条，花名册 ${counts.rosterPeople} 条，名称匹配 ${counts.aliasMappings} 条，会议配置 ${counts.meetingProfiles} 条已重置。`,
+          `本地数据已清空。考勤记录 ${counts.sessions} 条，花名册 ${counts.rosterPeople} 条，名称匹配 ${counts.aliasMappings} 条，考勤配置 ${counts.meetingProfiles} 条已重置。`,
           `Local data cleared. Reset ${counts.sessions} sessions, ${counts.rosterPeople} roster entries, ${counts.aliasMappings} matching rows, and ${counts.meetingProfiles} meeting profiles.`
         )
       );
@@ -341,8 +341,8 @@
         <h3>{t('完整数据备份', 'Full Data Backup')}</h3>
         <p>
           {t(
-            '导出包含考勤记录、花名册、名称匹配、会议配置和应用元数据的 JSON 备份。',
-            'Export a JSON backup containing attendance records, roster, name matching, meeting profiles, and app metadata.'
+            '导出包含考勤记录、花名册、名称匹配、考勤配置和应用元数据的 JSON 备份。',
+            'Export a JSON backup containing attendance records, roster, name matching, attendance profiles, and app metadata.'
           )}
         </p>
       </div>
@@ -500,8 +500,8 @@
         <h3>{t('示例数据', 'Example Data')}</h3>
         <p>
           {t(
-            '追加一套可立即体验的示例花名册、名称匹配和会议配置。若与现有配置冲突，系统会停止写入并保留原数据。',
-            'Append a ready-to-use sample roster, Zoom name matching, and meeting profiles. If any conflicts are found, the app aborts without changing existing data.'
+            '追加一套可立即体验的示例花名册、名称匹配和考勤配置。若与现有配置冲突，系统会停止写入并保留原数据。',
+            'Append a ready-to-use sample roster, Zoom name matching, and attendance profiles. If any conflicts are found, the app aborts without changing existing data.'
           )}
         </p>
       </div>
@@ -521,8 +521,8 @@
         <h3>{t('清空本地数据', 'Clear Local Data')}</h3>
         <p>
           {t(
-            '删除当前设备上的考勤记录、花名册、名称匹配、会议配置和同步状态，并恢复为全新空白状态。',
-            'Delete attendance records, roster, Zoom name matching, meeting profiles, and sync state on this device, then reset the app to a blank-slate state.'
+            '删除当前设备上的考勤记录、花名册、名称匹配、考勤配置和同步状态，并恢复为全新空白状态。',
+            'Delete attendance records, roster, Zoom name matching, attendance profiles, and sync state on this device, then reset the app to a blank-slate state.'
           )}
         </p>
       </div>
@@ -646,8 +646,8 @@
   isOpen={isResetConfirmOpen}
   title={t('清空本地数据', 'Clear Local Data')}
   message={t(
-    '确定要清空当前设备上的所有本地数据吗？这会删除考勤记录、花名册、名称匹配、会议配置和同步状态，并恢复为全新空白状态。此操作无法撤销。',
-    'Are you sure you want to clear all local data on this device? This deletes attendance records, roster, Zoom name matching, meeting profiles, and sync state, then resets the app to a blank slate. This cannot be undone.'
+    '确定要清空当前设备上的所有本地数据吗？这会删除考勤记录、花名册、名称匹配、考勤配置和同步状态，并恢复为全新空白状态。此操作无法撤销。',
+    'Are you sure you want to clear all local data on this device? This deletes attendance records, roster, Zoom name matching, attendance profiles, and sync state, then resets the app to a blank slate. This cannot be undone.'
   )}
   confirmText={t('确认清空', 'Clear Data')}
   cancelText={t('取消', 'Cancel')}

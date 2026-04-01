@@ -232,10 +232,10 @@
       });
       toast.success(
         editingAlias === null
-          ? t('已新增 Zoom 名称与实名匹配。', 'Zoom Name Matching row added.')
+          ? t('已新增昵称匹配。', 'Name matching row added.')
           : t(
-              '已更新 Zoom 名称与实名匹配。',
-              'Zoom Name Matching row updated.'
+              '已更新昵称匹配。',
+              'Name matching row updated.'
             )
       );
       resetAliasEditor();
@@ -286,8 +286,8 @@
       }
 
       toast.success(t(
-        `已批量更新 ${updatedCount} 条 Zoom 名称与实名匹配。`,
-        `Bulk updated ${updatedCount} Zoom Name Matching row(s).`
+        `已批量更新 ${updatedCount} 条昵称匹配。`,
+        `Bulk updated ${updatedCount} name matching row(s).`
       ));
       closeBulkEditPanel();
       clearSelection();
@@ -427,8 +427,8 @@
         (id) => id !== pendingDeleteAlias?.id
       );
       toast.success(t(
-        '已删除 Zoom 名称与实名匹配。',
-        'Zoom Name Matching row deleted.'
+        '已删除昵称匹配。',
+        'Name matching row deleted.'
       ));
       if (editingAlias?.id === pendingDeleteAlias.id) {
         resetAliasEditor();
@@ -462,8 +462,8 @@
     try {
       const deletedCount = await deleteAliasMappingEntries(selectedAliasIds);
       toast.success(t(
-        `已删除 ${deletedCount} 条 Zoom 名称与实名匹配。`,
-        `Deleted ${deletedCount} Zoom Name Matching row(s).`
+        `已删除 ${deletedCount} 条昵称匹配。`,
+        `Deleted ${deletedCount} name matching row(s).`
       ));
       if (
         editingAlias !== null &&
@@ -525,7 +525,7 @@
 </script>
 
   {#snippet tableHeader()}
-    <h2>{t('Zoom 名称与实名匹配', 'Zoom Name Matching')}</h2>
+    <h2>{t('昵称匹配', 'Name Matching')}</h2>
   {/snippet}
 
   <DataTable
@@ -666,7 +666,7 @@
 
 <SlideOverPanel
   isOpen={isAliasEditorOpen}
-  title={editingAlias ? t('编辑 Zoom 名称与实名匹配', 'Edit Zoom Name Matching') : t('新增 Zoom 名称与实名匹配', 'Add Zoom Name Matching')}
+  title={editingAlias ? t('编辑昵称匹配', 'Edit Name Matching') : t('新增昵称匹配', 'Add Name Matching')}
   onClose={resetAliasEditor}
 >
   <div class="editor-form">
@@ -674,8 +674,8 @@
       <h3>{editingAlias ? t('基本信息', 'Basic Information') : t('新增匹配', 'Add Matching')}</h3>
       <p class="form-note">
         {editingAlias
-          ? t('修改 Zoom 名称与实名的匹配关系。', 'Edit the Zoom name to canonical name matching.')
-          : t('创建新的 Zoom 名称与实名匹配。', 'Create a new Zoom name to canonical name matching.')}
+          ? t('修改昵称匹配关系。', 'Edit the name matching.')
+          : t('创建新的昵称匹配。', 'Create a new name matching entry.')}
       </p>
     </div>
 
@@ -791,7 +791,7 @@
 
 <SlideOverPanel
   isOpen={isBulkEditOpen}
-  title={t('批量编辑 Zoom 名称与实名匹配', 'Bulk Edit Zoom Name Matching')}
+  title={t('批量编辑昵称匹配', 'Bulk Edit Name Matching')}
   onClose={closeBulkEditPanel}
 >
   <div class="editor-form">
@@ -920,7 +920,7 @@
           <thead>
             <tr>
               <th scope="col">{t('行', 'Row')}</th>
-              <th scope="col">{t('动作', 'Action')}</th>
+              <th scope="col">{t('操作', 'Action')}</th>
               <th scope="col">{t('用户名', 'Nickname')}</th>
               <th scope="col">{t('当前数据', 'Current')}</th>
               <th scope="col">{t('导入后', 'After Import')}</th>
@@ -947,7 +947,7 @@
 
 <ConfirmDialog
   isOpen={isSingleDeleteDialogOpen}
-  title={t('删除 Zoom 名称与实名匹配', 'Delete Zoom Name Matching')}
+  title={t('删除昵称匹配', 'Delete Name Matching')}
   message={t(
     `确定要删除 "${pendingDeleteAlias?.zoomName ?? ''}" 这条匹配吗？此操作无法撤销。`,
     `Are you sure you want to delete "${pendingDeleteAlias?.zoomName ?? ''}"? This action cannot be undone.`
@@ -961,7 +961,7 @@
 
 <ConfirmDialog
   isOpen={isBulkDeleteDialogOpen}
-  title={t('批量删除 Zoom 名称与实名匹配', 'Bulk Delete Zoom Name Matching')}
+  title={t('批量删除昵称匹配', 'Bulk Delete Name Matching')}
   message={t(
     `确定要删除选中的 ${selectedAliasIds.length} 条匹配吗？此操作无法撤销。`,
     `Are you sure you want to delete the selected ${selectedAliasIds.length} matching row(s)? This action cannot be undone.`

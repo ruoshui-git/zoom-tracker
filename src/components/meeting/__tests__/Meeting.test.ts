@@ -159,7 +159,7 @@ describe('Meeting replay integration', () => {
         isCurrentlyPresent: true,
       });
     });
-    expect(mountedMeeting.target.querySelector('.mh-summary-strip')?.textContent).toContain('总计');
+    expect(mountedMeeting.target.querySelector('.mh-summary-strip')?.textContent).toContain('总');
   });
 
   it('preserves duration through same-timestamp waiting-room transitions during replay', async () => {
@@ -249,8 +249,8 @@ describe('Meeting replay integration', () => {
       );
       expect(currentlyIgnored).toHaveLength(1);
       expect(currentlyIgnored[0]?.zoomName).toBe('Another Guest');
-      expect(mountedMeeting.target.textContent).toContain('不计入');
-      expect(mountedMeeting.target.textContent).toContain('1 不计入');
+      expect(mountedMeeting.target.textContent).toContain('忽');
+      expect(mountedMeeting.target.textContent).toContain('1 忽');
     });
   });
 

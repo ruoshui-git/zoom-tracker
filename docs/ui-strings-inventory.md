@@ -1,6 +1,6 @@
 # UI Strings Inventory — Detailed Per-String Reference
 
-> Updated: 2026-04-02
+> Updated: 2026-04-01
 > Scope: Every user-facing string in `src/`, grouped by component
 
 ---
@@ -77,7 +77,7 @@
 |----|----|----|
 | 自动考勤子导航 | Auto attendance sub navigation | Aria label |
 | 状态 | Status | Subnav button |
-| 姓名对照 | Name Matching | Subnav button (with count) |
+| 昵称匹配 | Name Matching | Subnav button (with count) |
 | 改名记录 | Name Changes | Subnav button (with count) |
 | 设置与信息 | Settings & Info | Subnav button |
 | 当前还没有正在进行的考勤记录。 | There is no active attendance record yet. | Empty state |
@@ -152,10 +152,10 @@
 | ZH | EN | Context |
 |----|----|----|
 | 操作面板 | Operations | Section title |
-| 快捷操作、会议配置切换和特殊参与者处理。 | Quick actions, profile switching, and special participant handling. | Description |
+| 快捷操作、考勤配置切换和特殊参与者处理。 | Quick actions, profile switching, and special participant handling. | Description |
 | 快捷操作 | Quick Actions | Card header |
 | 刷新当前名单 | Refresh Current Roster | Button |
-| 会议配置： | Meeting Profile: | Label |
+| 考勤配置： | Attendance Profile: | Label |
 | 默认配置 | Default Profile | Option |
 | 当前选择： | Current selection: | Text |
 | 操作提醒 | Operator Alerts | Subpanel header |
@@ -183,26 +183,26 @@
 
 | ZH | EN | Context |
 |----|----|----|
-| 查看当前举手、历史记录和捕捉列表。因 Zoom Apps SDK 限制，无法记录本软件打开前的举手情况。 | Monitor active hands, history, and captured lists. Due to Zoom Apps SDK limits, hands raised before the app opened cannot be recorded. | Description |
-| 捕捉举手人员列表 | Capture Raise Hand List | Button |
+| 查看当前举手、举手事件和捕捉记录。因 Zoom Apps SDK 限制，无法记录本软件打开前的举手情况。 | Monitor active hands, raise hand events, and captured records. Due to Zoom Apps SDK limits, hands raised before the app opened cannot be recorded. | Description |
+| 捕捉举手记录 | Capture Raise Hand Records | Button |
 | 当前举手 | Current Hand Raises | Section |
 | 人 | people | Badge |
 | 时间 | Time | Table header |
 | 姓名 | Name | Table header |
 | 当前没有人举手。 | No one has raised their hand. | Empty |
-| 举手历史 | Raise/Lower History | Section |
+| 举手事件 | Raise Hand Events | Section |
 | 条记录 | records | Badge |
 | 搜索姓名/拼音... | Search by name/pinyin... | Placeholder |
 | 清除 | Clear | Button |
 | 状态 | Status | Table header |
 | 举手 | Raised | Badge |
 | 放下 | Lowered | Badge |
-| 暂无举手历史记录。 | No raise hand history yet. | Empty |
+| 暂无举手事件。 | No raise hand events yet. | Empty |
 | 没有符合搜索条件的记录。 | No records matching your search. | Empty (filtered) |
-| 捕捉举手列表 | Captured Raise Hand Lists | Section |
+| 举手记录 | Raise Hand Records | Section |
 | 次 | captures | Badge |
 | 人举手 | people raised hands | Count |
-| 尚未捕捉举手列表。 | No raise hand lists captured yet. | Empty |
+| 尚未捕捉举手记录。 | No raise hand records captured yet. | Empty |
 
 ---
 
@@ -214,7 +214,7 @@
 | 特殊参与者列表 | Special Participants List | Section |
 | 在场 | Present | Badge |
 | 缺席 | Absent | Badge |
-| 当前会议配置中没有设置特殊参与者。 | No special participants configured in current profile. | Empty |
+| 当前考勤配置中没有设置特殊参与者。 | No special participants configured in current profile. | Empty |
 | 批量操作 | Bulk Actions | Section |
 | 以下操作将影响所有普通参与者（不包括特殊参与者和黑名单人员）。操作者本人不受影响，主持人/联合主持人可能在某些操作中被排除。 | These actions affect all regular participants (excluding special participants and blacklisted users). The operator is excluded. Host/Co-Host may be excluded from certain actions. | Note |
 | 静音所有人 | Mute All | Button |
@@ -224,7 +224,7 @@
 | 当前没有黑名单人员在会场。 | No blacklisted participants currently in the meeting. | Empty |
 | 将黑名单移入等候室 | Move Blacklist to Waiting Room | Button |
 | 移除黑名单 | Remove Blacklist from Meeting | Button |
-| 当前会议配置中没有设置黑名单。 | No blacklist configured in current profile. | Empty |
+| 当前考勤配置中没有设置黑名单。 | No blacklist configured in current profile. | Empty |
 
 ---
 
@@ -235,7 +235,7 @@
 | 考勤记录号 | Record ID | Info label |
 | 开始时间 | Started | Info label |
 | 当前模式 | Current Mode | Info label |
-| 会议配置 | Meeting Profile | Info label |
+| 考勤配置 | Attendance Profile | Info label |
 | 已删除 | Deleted | Orphaned profile |
 | （使用已保存的设置） | (using saved settings) | Orphaned note |
 | 恢复默认配置 | Restore Default | Button |
@@ -272,9 +272,9 @@
 | 当前尚未导入花名册，不能切换到花名册模式。 | Roster not loaded yet, cannot switch to roster mode. | Error |
 | 已切换到花名册模式。 | Switched to roster mode. | Toast |
 | 已切换到通用模式。 | Switched to generic mode. | Toast |
-| 已更新会议配置。 | Meeting profile updated. | Toast |
-| 已清除会议配置。 | Meeting profile cleared. | Toast |
-| 已捕捉举手列表。 | Raise hand list captured. | Toast |
+| 已更新考勤配置。 | Attendance profile updated. | Toast |
+| 已清除考勤配置。 | Attendance profile cleared. | Toast |
+| 已捕捉举手记录。 | Raise hand records captured. | Toast |
 | MVP 版本暂不提供该功能。 | This feature is hidden in the MVP build. | Toast info (×4) |
 | 已静音所有普通参与者。 | Muted all regular participants. | Toast |
 | 已请求所有普通参与者开启视频。 | Requested video from all regular participants. | Toast |
@@ -311,9 +311,9 @@
 | 总记录数 | Total records | Card meta |
 | 打开 | Open | Link |
 | 考勤配置 | Attendance Configuration | Card |
-| 管理花名册、会议配置和 Zoom 名称匹配，不改变现有导入导出流程。 | Manage roster, meeting profiles, and Zoom name matching without changing the existing workflows. | Card desc |
+| 管理花名册、考勤配置和昵称匹配，不改变现有导入导出流程。 | Manage roster, attendance profiles, and name matching without changing the existing workflows. | Card desc |
 | 花名册 | Roster | Meta |
-| 会议配置 | Profiles | Meta |
+| 考勤配置 | Profiles | Meta |
 | 名称匹配 | Matching | Meta |
 | 其他设置 | Other Settings | Card |
 | 导出、恢复完整应用备份，以及更多设置。 | Export or restore full app backups and more settings. | Card desc |
@@ -338,7 +338,7 @@
 | 其他设置 | Other Settings | Page title |
 | 管理完整应用备份，并为后续设置项预留空间。 | Manage full app backups and leave room for future settings. | Summary |
 | 完整数据备份 | Full Data Backup | Card header |
-| 导出包含考勤记录、花名册、名称匹配、会议配置和应用元数据的 JSON 备份。 | Export a JSON backup containing attendance records, roster, name matching, meeting profiles, and app metadata. | Description |
+| 导出包含考勤记录、花名册、名称匹配、考勤配置和应用元数据的 JSON 备份。 | Export a JSON backup containing attendance records, roster, name matching, attendance profiles, and app metadata. | Description |
 | 导出完整备份 | Export Full Backup | Button |
 | 恢复完整备份 | Restore Full Backup | Card header / Panel title |
 | 恢复时会先清空当前本地数据库，再导入备份内容，请务必确认文件来源正确。 | Restore clears the current local database first, then imports the backup, so confirm the file source carefully. | Description |
@@ -353,10 +353,10 @@
 | 在会议界面中，控制筛选容器（范围筛选、分组筛选等）是否默认处于展开状态。 | In the Meeting panel, control whether filter containers (Roster Scope, Groups, etc.) are expanded by default. | Description |
 | 筛选器默认打开 | Filters start open | Toggle label |
 | 示例数据 | Example Data | Card header |
-| 追加一套可立即体验的示例花名册、名称匹配和会议配置。若与现有配置冲突，系统会停止写入并保留原数据。 | Append a ready-to-use sample roster, Zoom name matching, and meeting profiles. If any conflicts are found, the app aborts without changing existing data. | Description |
+| 追加一套可立即体验的示例花名册、名称匹配和考勤配置。若与现有配置冲突，系统会停止写入并保留原数据。 | Append a ready-to-use sample roster, name matching, and attendance profiles. If any conflicts are found, the app aborts without changing existing data. | Description |
 | 导入示例数据 | Load Example Data | Button |
 | 清空本地数据 | Clear Local Data | Card header / Dialog title |
-| 删除当前设备上的考勤记录、花名册、名称匹配、会议配置和同步状态，并恢复为全新空白状态。 | Delete attendance records, roster, Zoom name matching, meeting profiles, and sync state on this device, then reset the app to a blank-slate state. | Description |
+| 删除当前设备上的考勤记录、花名册、名称匹配、考勤配置和同步状态，并恢复为全新空白状态。 | Delete attendance records, roster, name matching, attendance profiles, and sync state on this device, then reset the app to a blank-slate state. | Description |
 | 会议端当前正在记录考勤，无法清空数据。请先结束考勤。 | Meeting panel is still capturing attendance. End the session before clearing data. | Tooltip |
 | 清空并重置 | Clear and Reset | Button |
 | 确认清空 | Clear Data | Confirm button |
@@ -381,7 +381,7 @@
 | 归档策略 | Archive Policy | sessionPolicies |
 | 花名册 | Roster | rosterPeople |
 | 名称匹配 | Name Matching | aliasMappings |
-| 会议配置 | Meeting Profiles | meetingProfiles |
+| 考勤配置 | Attendance Profiles | meetingProfiles |
 | 同步复核项 | Review Queue | aliasMutationReviewItems |
 | 已处理别名请求 | Processed Alias Requests | processedAliasRequests |
 | 应用设置 | App Settings | appMeta |
@@ -472,12 +472,12 @@
 | 花名册已更新。 | Roster row updated. | Toast |
 | 花名册已添加。 | Roster row added. | Toast |
 | 保存失败： | Save failed: | Error |
-| 已删除 {n} 位花名册人员，并级联删除 {m} 条 Zoom 名称与实名匹配。 | Deleted {n} roster person and cascaded {m} Zoom Name Matching row(s). | Toast |
+| 已删除 {n} 位花名册人员，并级联删除 {m} 条昵称匹配。 | Deleted {n} roster person and cascaded {m} name matching row(s). | Toast |
 | 批量删除失败： | Bulk delete failed: | Error |
 
 ---
 
-## Settings Panel — AliasBatchWorkspace.svelte (Zoom Name Matching)
+## Settings Panel — AliasBatchWorkspace.svelte (Name Matching)
 
 ### Import workflow
 
@@ -496,14 +496,14 @@
 
 | ZH | EN | Context |
 |----|----|----|
-| 新增 Zoom 名称与实名匹配。 | Zoom Name Matching row added. | Toast |
-| 已更新 Zoom 名称与实名匹配。 | Zoom Name Matching row updated. | Toast |
+| 新增昵称匹配。 | Name matching row added. | Toast |
+| 已更新昵称匹配。 | Name matching row updated. | Toast |
 | 保存失败： | Save failed: | Error |
-| 已批量更新 {count} 条 Zoom 名称与实名匹配。 | Bulk updated {count} Zoom Name Matching row(s). | Toast |
+| 已批量更新 {count} 条昵称匹配。 | Bulk updated {count} name matching row(s). | Toast |
 | 批量更新失败： | Bulk update failed: | Error |
-| 已删除 Zoom 名称与实名匹配。 | Zoom Name Matching row deleted. | Toast |
+| 已删除昵称匹配。 | Name matching row deleted. | Toast |
 | 删除失败： | Delete failed: | Error |
-| 已删除 {n} 条 Zoom 名称与实名匹配。 | Deleted {n} Zoom Name Matching row(s). | Toast |
+| 已删除 {n} 条昵称匹配。 | Deleted {n} name matching row(s). | Toast |
 | 批量删除失败： | Bulk delete failed: | Error |
 
 ### Validation
@@ -532,14 +532,14 @@
 | 迟到分钟数必须是正整数。 | Late minutes must be a positive integer. | Validation |
 | 返回窗口分钟数必须是正整数。 | Return window minutes must be a positive integer. | Validation |
 | 请修正以下错误后再保存。 | Please fix the following errors before saving. | Form error |
-| 会议配置已更新。 | Meeting profile updated. | Toast |
-| 已新增会议配置。 | Meeting profile added. | Toast |
+| 考勤配置已更新。 | Attendance profile updated. | Toast |
+| 已新增考勤配置。 | Attendance profile added. | Toast |
 | 保存失败： | Save failed: | Error |
 | 默认配置不能删除。 | Default profile cannot be deleted. | Status |
 | 无法删除默认配置。 | Cannot delete default profile. | Warning |
-| 会议配置已删除。 | Meeting profile deleted successfully. | Toast |
+| 考勤配置已删除。 | Attendance profile deleted successfully. | Toast |
 | 删除失败： | Delete failed: | Error |
-| 已删除 {n} 个会议配置。 | Deleted {n} meeting profile(s). | Toast |
+| 已删除 {n} 个考勤配置。 | Deleted {n} attendance profile(s). | Toast |
 | 批量删除失败： | Bulk delete failed: | Error |
 
 ### Reset
@@ -557,10 +557,10 @@
 | 文件已载入，请先预览，再确认导入。 | File loaded. Preview the changes before confirming the import. | Status |
 | 读取文件失败： | Failed to read file: | Error |
 | 请先选择文件或粘贴 JSON 内容。 | Choose a file or paste JSON content first. | Error |
-| 预览已生成。请核对将新增或更新的会议配置，再确认导入。 | Preview generated. Review the profiles to add or update, then confirm the import. | Status |
+| 预览已生成。请核对将新增或更新的考勤配置，再确认导入。 | Preview generated. Review the profiles to add or update, then confirm the import. | Status |
 | 预览失败： | Preview failed: | Error |
 | 当前没有可确认提交的变更，请先运行预览。 | There are no reviewed changes to commit yet. Run preview first. | Error |
-| 会议配置导入成功。 | Meeting profiles imported successfully. | Toast |
+| 考勤配置导入成功。 | Attendance profiles imported successfully. | Toast |
 | 导入失败： | Import failed: | Error |
 
 ### Record formatting
@@ -644,15 +644,15 @@
 | 自动考勤 | Auto Attendance | autoAttendance |
 | 进出记录 | Entry/Exit | events |
 | 举手记录 | Raise Hand | raiseHand |
-| 手动考勤 | Snapshots | manualSnapshots |
+| 手动考勤记录 | Manual Attendance Records | manualSnapshots |
 
 ### Auto Attendance subtabs
 
 | ZH | EN | Subtab ID |
 |----|----|----|
 | 状态 | Status | status |
-| 名称匹配 | Name Matching | matching |
-| 使用的设置 | Settings Used | settings |
+| 昵称匹配 | Name Matching | matching |
+| 考勤配置 | Attendance Profile | settings |
 | 改名记录 | Name Changes | nameChanges |
 
 ### Overview — Meeting Metadata
@@ -684,7 +684,7 @@
 | ZH | EN |
 |----|----|
 | 操作记录 | Operator Actions |
-| 手动考勤 | Manual Snapshots |
+| 手动考勤记录 | Manual Attendance Records |
 | 名单匹配记录 | Matching Decisions |
 | 进出记录 | Events |
 | 未匹配 | Unmatched |
@@ -735,7 +735,7 @@
 | 导出全部 | Export All | Menu item |
 | 导出 JSON | Export JSON | Menu item |
 | 导出汇总 CSV | Export Summary CSV | Menu item |
-| 导出手动考勤 CSV | Export Snapshots CSV | Menu item |
+| 导出手动考勤记录 CSV | Export Manual Attendance Records CSV | Menu item |
 | 导出失败：无效的会话 ID。 | Export failed: invalid session ID. | Error |
 | 导出成功。 | Export succeeded. | Toast |
 | 导出失败： | Export failed: | Error |
@@ -768,7 +768,7 @@
 
 | ZH | EN | Context |
 |----|----|----|
-| 手动考勤记录 | Manual Snapshots | Header |
+| 手动考勤记录 | Manual Attendance Records | Header |
 | 次 | items | Badge |
 | 暂无手动考勤记录。 | No manual attendance records yet. | Empty |
 | 共 | Total | Count prefix |
@@ -786,19 +786,19 @@
 | ZH | EN | Context |
 |----|----|----|
 | 此会议没有举手记录。 | There are no raise hand records for this meeting. | Empty |
-| 举手动作记录 | Raise Hand Action Log | Section |
+| 举手事件 | Raise Hand Events | Section |
 | 条 | items | Badge |
 | 时间 | Time | Table header |
 | 姓名 | Name | Table header |
-| 操作 | Action | Table header |
+| 事件 | Event | Table header |
 | 举手 | Raise | Badge |
 | 放下 | Lower | Badge |
-| 此会议无举手动作记录。 | No raise hand action records in this meeting. | Empty |
-| 举手快照 | Raise Hand Snapshots | Section |
+| 此会议无举手事件。 | No raise hand events in this meeting. | Empty |
+| 举手记录 | Raise Hand Records | Section |
 | 次 | times | Badge |
 | 人举手 | hands raised | Count |
 | 此快照无举手人员。 | No raised hands in this snapshot. | Empty |
-| 此会议无举手快照。 | No raise hand snapshots in this meeting. | Empty |
+| 此会议无举手记录。 | No raise hand records in this meeting. | Empty |
 
 ---
 
@@ -1030,6 +1030,63 @@ Import accepts these aliases:
 | 匹配固定编号 | matchedPersonId | matchedPersonId |
 | 匹配姓名 | matchedName | matchedCanonicalName |
 | 匹配状态 | matchStatus | matchStatus |
+
+---
+
+## Export/Import Keys & Headers Rework Plan
+
+Goal: align export/import naming with current UI terminology while keeping backward compatibility for existing user files.
+
+### Phase 0 — Freeze current contracts and test baseline
+
+| Task | Output |
+|----|----|
+| Enumerate all import parsers and export builders (roster, alias, profile, session summary, manual attendance, raise hand, backup JSON) | Source-of-truth contract list |
+| Tag each field as Internal Key vs Export Header vs Accepted Import Alias | Contract classification table |
+| Add baseline tests that assert currently accepted aliases still parse | Regression guardrail |
+
+### Phase 1 — Canonical naming map (no behavior change)
+
+| Concept | Canonical UI term | CSV header direction | JSON key direction |
+|----|----|----|----|
+| Name matching | 昵称匹配 / Name Matching | Prefer nickname over alias phrasing | Keep stable internal keys unless migration approved |
+| Attendance profile | 考勤配置 / Attendance Profile | Replace meeting-profile wording in human-facing labels | Keep `meetingProfiles` key in backup JSON for compatibility |
+| Manual attendance records | 手动考勤记录 / Manual Attendance Records | Replace snapshot wording in export labels | Keep internal `manualSnapshots` until explicit migration |
+| Raise hand events/records | 举手事件, 举手记录 / Raise Hand Events, Raise Hand Records | Event table headers use 事件/Event | Keep existing structural keys unless migration approved |
+
+### Phase 2 — Dual-read / canonical-write rollout
+
+| Rule | Implementation |
+|----|----|
+| Import accepts old + new headers | Keep alias map broad (old headers remain accepted) |
+| Export writes canonical headers only | New files always use latest approved wording |
+| Error messages reference canonical terms | Validation text uses 昵称匹配 / 考勤配置 / 举手记录 |
+| Preview UIs show canonical field names | Import preview and diff summaries use new naming |
+
+### Phase 3 — JSON key migration (optional, explicit approval required)
+
+| Option | Risk | Recommendation |
+|----|----|----|
+| Keep internal JSON keys stable (`meetingProfiles`, `manualSnapshots`) | Lowest risk, no re-import break | Default |
+| Introduce versioned key aliases in backup/session JSON | Medium complexity | Only if strong product need |
+| Hard rename JSON keys | High break risk | Avoid unless a migration tool is shipped |
+
+### Phase 4 — Validation & release checklist
+
+| Check | Pass criteria |
+|----|----|
+| Round-trip tests | Export → Import preserves semantics |
+| Mixed-header import tests | Old and new CSV headers both parse |
+| UI consistency scan | No legacy user-facing terms in import/export flows |
+| Release notes | Explicit compatibility note for old templates |
+
+### Suggested implementation order in this repo
+
+1. Update header label generators in export paths first.
+2. Update import alias maps to include canonical names where missing.
+3. Update import preview/validation wording in `src/lib/repository.ts`, `src/lib/roster-import.ts`, `src/lib/alias-import.ts`.
+4. Update tests in `src/lib/export-import.test.ts` and related fixture assertions.
+5. Ship with dual-read compatibility and document deprecation horizon for old templates.
 
 ---
 

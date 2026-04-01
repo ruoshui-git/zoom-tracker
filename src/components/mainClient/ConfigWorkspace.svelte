@@ -430,8 +430,8 @@
         resetRosterEditor();
       }
       toast.success(t(
-        `已删除 ${result.deletedRosterCount} 位花名册人员，并级联删除 ${result.deletedAliasCount} 条 Zoom 名称与实名匹配。`,
-        `Deleted ${result.deletedRosterCount} roster person and cascaded ${result.deletedAliasCount} Zoom Name Matching row(s).`
+        `已删除 ${result.deletedRosterCount} 位花名册人员，并级联删除 ${result.deletedAliasCount} 条昵称匹配。`,
+        `Deleted ${result.deletedRosterCount} roster person and cascaded ${result.deletedAliasCount} name matching row(s).`
       ));
     } catch (error) {
       console.error(error);
@@ -475,8 +475,8 @@
         resetRosterEditor();
       }
       toast.success(t(
-        `已删除 ${result.deletedRosterCount} 位花名册人员，并级联删除 ${result.deletedAliasCount} 条 Zoom 名称与实名匹配。`,
-        `Deleted ${result.deletedRosterCount} roster people and cascaded ${result.deletedAliasCount} Zoom Name Matching row(s).`
+        `已删除 ${result.deletedRosterCount} 位花名册人员，并级联删除 ${result.deletedAliasCount} 条昵称匹配。`,
+        `Deleted ${result.deletedRosterCount} roster people and cascaded ${result.deletedAliasCount} name matching row(s).`
       ));
       clearSelection();
     } catch (error) {
@@ -901,7 +901,7 @@
         <DataTerm>delete/删除</DataTerm>
         {t(' 为真时必须带 ', ' requires ')}
         <DataTerm>id</DataTerm>
-        {t('，并会级联删除相关的 Zoom 名称与实名匹配。', ' and cascades related Zoom Name Matching rows.')}
+        {t('，并会级联删除相关的昵称匹配。', ' and cascades related name matching rows.')}
       </li>
     </ul>
   {/snippet}
@@ -919,7 +919,7 @@
           <thead>
             <tr>
               <th scope="col">{t('行', 'Row')}</th>
-              <th scope="col">{t('动作', 'Action')}</th>
+              <th scope="col">{t('操作', 'Action')}</th>
               <th scope="col">{t('ID', 'ID')}</th>
               <th scope="col">{t('当前数据', 'Current')}</th>
               <th scope="col">{t('导入后', 'After Import')}</th>
@@ -963,8 +963,8 @@
   isOpen={isSingleDeleteDialogOpen}
   title={t('删除花名册人员', 'Delete Roster Person')}
   message={t(
-    `确定要删除 "${pendingDeletePerson?.canonicalName ?? ''}"（ID ${pendingDeletePerson?.personId ?? '—'}）吗？这会同时删除 ${pendingDeleteAliasCount} 条相关的 Zoom 名称与实名匹配。`,
-    `Are you sure you want to delete "${pendingDeletePerson?.canonicalName ?? ''}" (ID ${pendingDeletePerson?.personId ?? '—'})? This will also delete ${pendingDeleteAliasCount} related Zoom Name Matching row(s).`
+    `确定要删除 "${pendingDeletePerson?.canonicalName ?? ''}"（ID ${pendingDeletePerson?.personId ?? '—'}）吗？这会同时删除 ${pendingDeleteAliasCount} 条相关的昵称匹配。`,
+    `Are you sure you want to delete "${pendingDeletePerson?.canonicalName ?? ''}" (ID ${pendingDeletePerson?.personId ?? '—'})? This will also delete ${pendingDeleteAliasCount} related name matching row(s).`
   )}
   confirmText={t('删除', 'Delete')}
   cancelText={t('取消', 'Cancel')}
@@ -977,8 +977,8 @@
   isOpen={isBulkDeleteDialogOpen}
   title={t('批量删除花名册人员', 'Bulk Delete Roster People')}
   message={t(
-    `确定要删除选中的 ${selectedRosterIds.length} 位花名册人员吗？这会同时删除 ${pendingBulkDeleteAliasCount} 条相关的 Zoom 名称与实名匹配。`,
-    `Are you sure you want to delete the selected ${selectedRosterIds.length} roster people? This will also delete ${pendingBulkDeleteAliasCount} related Zoom Name Matching row(s).`
+    `确定要删除选中的 ${selectedRosterIds.length} 位花名册人员吗？这会同时删除 ${pendingBulkDeleteAliasCount} 条相关的昵称匹配。`,
+    `Are you sure you want to delete the selected ${selectedRosterIds.length} roster people? This will also delete ${pendingBulkDeleteAliasCount} related name matching row(s).`
   )}
   confirmText={t('删除', 'Delete')}
   cancelText={t('取消', 'Cancel')}

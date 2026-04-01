@@ -263,8 +263,8 @@
       },
       {
         id: 'manualSnapshots',
-        zh: '手动考勤',
-        en: 'Snapshots',
+        zh: '手动考勤记录',
+        en: 'Manual Attendance Records',
         count: summary.snapshots,
         show: true,
       },
@@ -401,11 +401,11 @@
             <section class="info-section">
               <h3 class="section-header">{t('操作记录', 'Operator Actions')}</h3>
               <div class="summary-grid compact">
-                <div class="summary-card"><strong>{t('手动考勤', 'Manual Snapshots')}</strong><span>{summary.snapshots}</span></div>
+                <div class="summary-card"><strong>{t('手动考勤记录', 'Manual Attendance Records')}</strong><span>{summary.snapshots}</span></div>
                 {#if summary.decisions > 0}
                   <div class="summary-card"><strong>{t('名单匹配记录', 'Matching Decisions')}</strong><span>{summary.decisions}</span></div>
                 {/if}
-                <div class="summary-card"><strong>{t('进出记录', 'Events')}</strong><span>{summary.events}</span></div>
+                <div class="summary-card"><strong>{t('进出记录', 'Entry/Exit')}</strong><span>{summary.events}</span></div>
                 {#if summary.unresolved > 0}
                   <div class="summary-card"><strong>{t('未匹配', 'Unmatched')}</strong><span>{summary.unresolved}</span></div>
                 {/if}
@@ -436,7 +436,7 @@
                 aria-selected={activeSubTab === 'matching'}
                 onclick={() => { activeSubTab = 'matching'; }}
               >
-                {t('名称匹配', 'Name Matching')}
+                {t('昵称匹配', 'Name Matching')}
               </button>
               <button
                 type="button"
@@ -446,7 +446,7 @@
                 aria-selected={activeSubTab === 'settings'}
                 onclick={() => { activeSubTab = 'settings'; }}
               >
-                {t('使用的设置', 'Settings Used')}
+                {t('考勤配置', 'Attendance Profile')}
               </button>
               <button
                 type="button"

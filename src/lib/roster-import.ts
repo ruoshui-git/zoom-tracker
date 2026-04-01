@@ -229,9 +229,9 @@ export function previewRosterImport(args: {
       const aliasImpactCount = aliasCountsByPersonId.get(explicitId) ?? 0;
       if (aliasImpactCount > 0) {
         warnings.push(
-          `第 ${rowIndex} 行将删除 ID ${explicitId}，并同时删除 ${aliasImpactCount} 条关联的 Zoom 名称匹配记录。`
+          `第 ${rowIndex} 行将删除 ID ${explicitId}，并同时删除 ${aliasImpactCount} 条关联的昵称匹配。`
         );
-        notes.push(`会级联删除 ${aliasImpactCount} 条关联的 Zoom 名称匹配记录。`);
+        notes.push(`会级联删除 ${aliasImpactCount} 条关联的昵称匹配。`);
       }
 
       changes.push({

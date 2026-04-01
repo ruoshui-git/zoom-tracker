@@ -49,7 +49,7 @@
 
   <details class="section" open>
     <summary class="section-title">
-      {t('举手动作记录', 'Raise Hand Action Log')} · {sortedEntries.length} {t('条', 'items')}
+      {t('举手事件', 'Raise Hand Events')} · {sortedEntries.length} {t('条', 'items')}
     </summary>
 
     {#if sortedEntries.length > 0}
@@ -59,7 +59,7 @@
             <tr>
               <th scope="col">{t('时间', 'Time')}</th>
               <th scope="col">{t('姓名', 'Name')}</th>
-              <th scope="col">{t('操作', 'Action')}</th>
+              <th scope="col">{t('事件', 'Event')}</th>
             </tr>
           </thead>
           <tbody>
@@ -79,13 +79,13 @@
         </table>
       </div>
     {:else}
-      <p>{t('此会议无举手动作记录。', 'No raise hand action records in this meeting.')}</p>
+      <p>{t('此会议无举手事件。', 'No raise hand events in this meeting.')}</p>
     {/if}
   </details>
 
   <details class="section" open>
     <summary class="section-title">
-      {t('举手快照', 'Raise Hand Snapshots')} · {sortedCaptures.length} {t('次', 'times')}
+      {t('举手记录', 'Raise Hand Records')} · {sortedCaptures.length} {t('次', 'times')}
     </summary>
 
     {#if sortedCaptures.length > 0}
@@ -109,13 +109,13 @@
                 {/each}
               </div>
             {:else}
-              <p class="empty-message">{t('此快照无举手人员。', 'No raised hands in this snapshot.')}</p>
+              <p class="empty-message">{t('此会议无举手人员。', 'No raised hands in this meeting.')}</p>
             {/if}
           </details>
         {/each}
       </div>
     {:else}
-      <p>{t('此会议无举手快照。', 'No raise hand snapshots in this meeting.')}</p>
+      <p>{t('此会议无举手记录。', 'No raise hand records in this meeting.')}</p>
     {/if}
   </details>
 </section>

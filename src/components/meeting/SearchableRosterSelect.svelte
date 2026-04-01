@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount, onDestroy } from 'svelte';
+  import { pickText, uiLanguage } from '../../lib/i18n';
   import type { RosterPerson } from '../../lib/models';
 
   export let rosterPeople: RosterPerson[] = [];
@@ -12,6 +13,10 @@
   let open = false;
   let highlightedIndex = 0;
   let hostElement: HTMLElement | null = null;
+
+  function t(zh: string, en: string) {
+    return pickText($uiLanguage, zh, en);
+  }
 
   const normalized = (text: string) => text.trim().toLowerCase();
 
@@ -117,7 +122,7 @@
   {#if open}
     <ul class="dropdown" role="listbox">
       {#if filteredPeople.length === 0}
-        <li class="dropdown-item disabled">{placeholder ? placeholder : 'No results'}</li>
+        <li class="dropdown-item disabled">{placeholder ? placeholder : t('未找到结果', 'No results')}</li>
       {:else}
         {#each filteredPeople as person, index}
           <li

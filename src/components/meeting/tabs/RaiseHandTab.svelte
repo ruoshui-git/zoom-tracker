@@ -21,7 +21,7 @@
       await captureRaiseHandListAction();
     } catch (error) {
       console.error(error);
-      toast.error(`${t('捕捉举手列表失败：', 'Failed to capture raise hand list: ')}${
+      toast.error(`${t('捕捉举手记录失败：', 'Failed to capture raise hand records: ')}${
         error instanceof Error ? error.message : String(error)
       }`);
     } finally {
