@@ -2,11 +2,15 @@ import type {
   RecordedSession,
   RecordingTimelineEntry,
   ZoomEvent,
-  ZoomSdkMockConfig,
   ZoomSdkMockResponses,
 } from '../zoom-sdk-wrapper';
 
 type ReplayResponseMethod = Exclude<keyof ZoomSdkMockResponses, 'connect'>;
+type DerivedMockResponses = Partial<{
+  [K in ReplayResponseMethod]:
+    | ZoomSdkMockResponses[K]
+    | ZoomSdkMockResponses[K][];
+}>;
 
 export interface ReplayRecordingDescriptor {
   sessionId: string;
@@ -108,8 +112,8 @@ export function createInlineRecording(args: {
 
 export function deriveMockResponsesFromRecording(
   recording: RecordedSession
-): ZoomSdkMockConfig['responses'] {
-  const responses: NonNullable<ZoomSdkMockConfig['responses']> = {};
+): DerivedMockResponses {
+  const responses: DerivedMockResponses = {};
 
   const configResponses = [
     ...collectSdkCallResponses(recording, 'config'),

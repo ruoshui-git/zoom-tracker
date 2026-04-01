@@ -8,6 +8,7 @@ import { ensureDefaultProfile, setSessionMode } from '../../../lib/repository';
 import { ZoomSdkMock } from '../../../lib/__tests__/zoom-sdk-mock';
 import { createInlineRecording } from '../../../lib/__tests__/recording-fixture';
 import type { RecordedSession } from '../../../lib/zoom-sdk-wrapper';
+import { takeManualSnapshotAction } from '../meeting-runtime';
 
 const ALL_TABLES = [
   db.sessions,
@@ -104,14 +105,16 @@ describe('Meeting replay integration', () => {
   });
 
   afterEach(async () => {
+    vi.useRealTimers();
     if (mounted) {
       unmount(mounted);
       mounted = null;
     }
-    vi.useRealTimers();
-    mock.teardown();
     userRole.set('');
     document.body.innerHTML = '';
+    await flushUi(300);
+    await mock.waitForIdle().catch(() => undefined);
+    mock.teardown();
     await clearDatabase();
   });
 
@@ -324,6 +327,35 @@ describe('Meeting replay integration', () => {
     });
   });
 
+  it.fails(
+    'replays a recorded leave-then-rejoin flow under the same display name',
+    async () => {
+    await mock.loadRecording(
+      './zoomsdk-recordings/leave-then-rejoin-same-name-1775009576013.json'
+    );
+    await mock.setupMock();
+
+    const mountedMeeting = await mountMeeting();
+    mounted = mountedMeeting.app;
+
+    await waitForMeetingReady(mountedMeeting.target);
+
+    await mock.playEvents();
+    await waitForCondition(async () => {
+      const session = await db.sessions.toCollection().first();
+      const rows = (session?.derivedRows ?? []).filter(
+        (candidate) => candidate.zoomName === 'Lucas Young'
+      );
+
+      expect(rows).toHaveLength(1);
+      expect(rows[0]?.isCurrentlyPresent).toBe(true);
+      expect(rows[0]?.currentStatus).toBe('present');
+      expect(rows[0]?.participantUUID).toBe('DE5339DC-9474-315D-8048-982F9A6DB25E');
+      expect(rows[0]?.absenceCount).toBeGreaterThanOrEqual(1);
+    });
+    }
+  );
+
   it('replays a recorded waiting-room admit transition with same-timestamp events', async () => {
     await mock.loadRecording(
       './zoomsdk-recordings/waiting-room-leave-plus-join-1775010058492.json'
@@ -353,6 +385,60 @@ describe('Meeting replay integration', () => {
         screenName: '赵美玲',
         location: 'meeting',
       });
+    });
+  });
+
+  it('replays a recorded move-to-waiting-room transition', async () => {
+    await mock.loadRecording(
+      './zoomsdk-recordings/move-to-waiting-room-1775010517314.json'
+    );
+    await mock.setupMock();
+
+    const mountedMeeting = await mountMeeting();
+    mounted = mountedMeeting.app;
+
+    await waitForMeetingReady(mountedMeeting.target);
+
+    await mock.playEvents();
+    await waitForCondition(async () => {
+      const session = await db.sessions.toCollection().first();
+      const rosterParticipant = (session?.latestRoster ?? []).find(
+        (participant) => participant.screenName === 'Mason Lee'
+      );
+      const row = session?.derivedRows.find(
+        (candidate) => candidate.zoomName === 'Mason Lee'
+      );
+
+      expect(rosterParticipant).toMatchObject({
+        screenName: 'Mason Lee',
+        location: 'waiting-room',
+      });
+      expect(row).toBeDefined();
+      expect(row?.currentLocation).toBe('waiting-room');
+    });
+  });
+
+  it('replays a recorded near-simultaneous join burst', async () => {
+    await mock.loadRecording(
+      './zoomsdk-recordings/two-joins-near-same-time-1775009780982.json'
+    );
+    await mock.setupMock();
+
+    const mountedMeeting = await mountMeeting();
+    mounted = mountedMeeting.app;
+
+    await waitForMeetingReady(mountedMeeting.target);
+
+    await mock.playEvents();
+    await waitForCondition(async () => {
+      const session = await db.sessions.toCollection().first();
+      const rows = (session?.derivedRows ?? []).filter(
+        (candidate) =>
+          candidate.zoomName === '刘志远' || candidate.zoomName === '赵美玲'
+      );
+
+      expect(rows).toHaveLength(2);
+      expect(rows.every((row) => row.isCurrentlyPresent)).toBe(true);
     });
   });
 
@@ -429,4 +515,56 @@ describe('Meeting replay integration', () => {
     });
     }
   );
+
+  it('ends the active session when a recorded meeting-ended event is replayed', async () => {
+    await mock.loadRecording(
+      './zoomsdk-recordings/meeting-end-with-active-participants-1775012457780.json'
+    );
+    await mock.setupMock();
+
+    const mountedMeeting = await mountMeeting();
+    mounted = mountedMeeting.app;
+
+    await waitForMeetingReady(mountedMeeting.target);
+
+    await mock.playEvents();
+    await waitForCondition(async () => {
+      const session = await db.sessions.toCollection().first();
+
+      expect(session).toBeDefined();
+      expect(session?.isActive).toBe(false);
+      expect(session?.endedAt).toBeDefined();
+      expect(mountedMeeting.target.textContent).toContain('开始考勤');
+    });
+  });
+
+  it('captures a manual snapshot using recorded participant responses', async () => {
+    await mock.loadRecording(
+      './zoomsdk-recordings/manual-snapshot-during-meeting-1775011081473.json'
+    );
+    await mock.setupMock();
+
+    const mountedMeeting = await mountMeeting();
+    mounted = mountedMeeting.app;
+
+    await waitForMeetingReady(mountedMeeting.target);
+    await waitForCondition(async () => {
+      const session = await db.sessions.toCollection().first();
+      expect(session?.id).toBeDefined();
+      expect(session?.isActive).toBe(true);
+    });
+
+    await takeManualSnapshotAction();
+    await waitForCondition(async () => {
+      const session = await db.sessions.toCollection().first();
+      const snapshot = session?.manualSnapshots.at(-1);
+
+      expect(snapshot).toBeDefined();
+      expect(snapshot?.participants).toHaveLength(8);
+      expect(snapshot?.participants.some((p) => p.screenName === 'Random Guest')).toBe(
+        true
+      );
+      expect(snapshot?.participants.some((p) => p.screenName === 'Admin')).toBe(true);
+    });
+  });
 });

@@ -470,13 +470,28 @@
     const eventsToSave = [...pendingEvents];
     pendingEvents = [];
 
-    await appendSessionEvents({
-      sessionId: currentSessionId,
-      events: eventsToSave,
-      latestRoster: options?.skipRosterRefresh
-        ? undefined
-        : await getCurrentMeetingParticipants(),
-    });
+    try {
+      await appendSessionEvents({
+        sessionId: currentSessionId,
+        events: eventsToSave,
+        latestRoster: options?.skipRosterRefresh
+          ? undefined
+          : await getCurrentMeetingParticipants(),
+      });
+    } catch (error) {
+      if (error instanceof Error && error.message === 'Session not found.') {
+        console.debug(
+          '[Meeting.svelte] flushPendingParticipantEvents skipped after session disappeared',
+          {
+            currentSessionId,
+            pendingEventCount: eventsToSave.length,
+          }
+        );
+        return;
+      }
+
+      throw error;
+    }
   }
 
   // Recording functions
