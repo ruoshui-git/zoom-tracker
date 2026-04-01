@@ -7,9 +7,10 @@
   import AttendanceStatusSubview from './AttendanceStatusSubview.svelte';
   import AttendanceNameMatchingSubview from './AttendanceNameMatchingSubview.svelte';
   import AttendanceSettingsInfoSubview from './AttendanceSettingsInfoSubview.svelte';
+  import NameChangeLogSubview from './NameChangeLogSubview.svelte';
   import { getNameChangeReviewParticipantIds } from '../../../lib/session-engine';
 
-  type AutoSubview = 'status' | 'matching' | 'settings';
+  type AutoSubview = 'status' | 'matching' | 'settings' | 'nameChanges';
 
   const activeSession = activeSessionQuery;
   const rosterPeople = rosterPeopleQuery;
@@ -26,6 +27,7 @@
     
     if (path === 'matching') return 'matching';
     if (path === 'settings') return 'settings';
+    if (path === 'name-changes') return 'nameChanges';
     return 'status';
   });
 
@@ -58,11 +60,15 @@
     return new Set([...pendingParticipantIds, ...nameChangeIds]).size;
   });
 
+  let nameChangeCount = $derived((session?.nameChangeEvents ?? []).length);
+
   function handleSubviewChange(subview: AutoSubview) {
     if (subview === 'status') {
       replace('/tracker/status');
     } else if (subview === 'matching') {
       replace('/tracker/status/matching');
+    } else if (subview === 'nameChanges') {
+      replace('/tracker/status/name-changes');
     } else {
       replace('/tracker/status/settings');
     }
@@ -97,6 +103,17 @@
       <button
         type="button"
         class="subnav-item"
+        class:is-active={activeSubview === 'nameChanges'}
+        onclick={() => handleSubviewChange('nameChanges')}
+      >
+        <span>{t('改名记录', 'Name Changes')}</span>
+        {#if nameChangeCount > 0}
+          <span class="subnav-count-muted">{nameChangeCount}</span>
+        {/if}
+      </button>
+      <button
+        type="button"
+        class="subnav-item"
         class:is-active={activeSubview === 'settings'}
         onclick={() => handleSubviewChange('settings')}
       >
@@ -109,6 +126,8 @@
         <AttendanceStatusSubview />
       {:else if activeSubview === 'matching'}
         <AttendanceNameMatchingSubview />
+      {:else if activeSubview === 'nameChanges'}
+        <NameChangeLogSubview />
       {:else}
         <AttendanceSettingsInfoSubview />
       {/if}
@@ -132,9 +151,12 @@
   .subnav {
     display: flex;
     gap: 0;
-    /* overflow-x: auto; */
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding-bottom: 2px;
     border-bottom: 1px solid var(--haven-border);
     margin-bottom: 2px;
+    scrollbar-width: thin;
   }
 
   .subnav-item {
@@ -188,6 +210,21 @@
     border-radius: var(--haven-radius-pill);
     background: var(--haven-warning);
     color: var(--haven-bg);
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1;
+  }
+
+  .subnav-count-muted {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 6px;
+    border-radius: var(--haven-radius-pill);
+    background: var(--haven-primary-tint);
+    color: var(--haven-primary);
     font-size: 12px;
     font-weight: 700;
     line-height: 1;

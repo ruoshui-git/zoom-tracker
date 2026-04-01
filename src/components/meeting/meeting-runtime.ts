@@ -59,7 +59,7 @@ function requireSessionId() {
   const runtime = requireRuntime();
   const sessionId = runtime.getCurrentSessionId();
   if (!sessionId) {
-    throw new Error(t('当前还没有正在进行的会议记录。', 'No active meeting session found.'));
+    throw new Error(t('当前还没有正在进行的考勤记录。', 'No active attendance record found.'));
   }
 
   return sessionId;
@@ -511,11 +511,11 @@ export async function stopSessionAction() {
   const session = runtime.getActiveSession();
 
   if (!session) {
-    throw new Error(t('当前还没有正在进行的会议记录。', 'No active meeting session found.'));
+    throw new Error(t('当前还没有正在进行的考勤记录。', 'No active attendance record found.'));
   }
 
   if (!session.isActive) {
-    throw new Error(t('会议记录已停止。', 'Session is not active.'));
+    throw new Error(t('考勤记录已停止。', 'Attendance record is not active.'));
   }
 
   zoomSdk.recordUserAction('stop_session', {

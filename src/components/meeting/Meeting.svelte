@@ -1747,6 +1747,7 @@
     flex: 1;
     overflow-y: auto;
     min-height: 0;
+    scrollbar-width: thin;
   }
 
   .mh-loading {

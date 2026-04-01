@@ -6,6 +6,7 @@
   import SessionAttendanceTable from './SessionAttendanceTable.svelte';
   import SessionEventsTab from './SessionEventsTab.svelte';
   import SessionRaiseHandTab from './SessionRaiseHandTab.svelte';
+  import SessionNameChangeTab from './SessionNameChangeTab.svelte';
   import { toast } from '../../../stores/toast';
   import SessionReconciliationSummary from '../../common/SessionReconciliationSummary.svelte';
   import SessionSnapshotsTab from './SessionSnapshotsTab.svelte';
@@ -15,7 +16,7 @@
   import Tooltip from '../../common/Tooltip.svelte';
 
   type SessionDetailTab = 'overview' | 'autoAttendance' | 'events' | 'raiseHand' | 'manualSnapshots';
-  type AutoAttendanceSubTab = 'status' | 'matching' | 'settings';
+  type AutoAttendanceSubTab = 'status' | 'matching' | 'settings' | 'nameChanges';
   type TabItem = {
     id: SessionDetailTab;
     zh: string;
@@ -248,8 +249,8 @@
       { id: 'autoAttendance', zh: '自动考勤', en: 'Auto Attendance', count: summary.totalRows, show: true },
       {
         id: 'events',
-        zh: '事件记录',
-        en: 'Events',
+        zh: '进出记录',
+        en: 'Entry/Exit',
         count: summary.events,
         show: true,
       },
@@ -365,7 +366,12 @@
 
                 <article class="info-card">
                   <p class="info-card-title">{t('数据来源', 'Record Source')}</p>
-                  <p class="info-card-value">{session.recordSource}</p>
+                  <p class="info-card-value">{
+                    session.recordSource === 'meeting_live' ? t('会议端实时记录', 'Live capture') :
+                    session.recordSource === 'main_import' ? t('导入', 'Imported') :
+                    session.recordSource === 'main_restore' ? t('备份恢复', 'Restored from backup') :
+                    session.recordSource
+                  }</p>
                 </article>
 
                 <article class="info-card">
@@ -430,7 +436,7 @@
                 aria-selected={activeSubTab === 'matching'}
                 onclick={() => { activeSubTab = 'matching'; }}
               >
-                {t('匹配', 'Matching')}
+                {t('名称匹配', 'Name Matching')}
               </button>
               <button
                 type="button"
@@ -441,6 +447,19 @@
                 onclick={() => { activeSubTab = 'settings'; }}
               >
                 {t('使用的设置', 'Settings Used')}
+              </button>
+              <button
+                type="button"
+                role="tab"
+                class="sub-tab-btn"
+                class:active={activeSubTab === 'nameChanges'}
+                aria-selected={activeSubTab === 'nameChanges'}
+                onclick={() => { activeSubTab = 'nameChanges'; }}
+              >
+                {t('改名记录', 'Name Changes')}
+                {#if (session.nameChangeEvents?.length ?? 0) > 0}
+                  <span class="sub-tab-count">{session.nameChangeEvents.length}</span>
+                {/if}
               </button>
             </div>
 
@@ -522,6 +541,10 @@
                   </article>
                 </div>
               </section>
+            {:else if activeSubTab === 'nameChanges'}
+              <section class="info-section first-subpanel">
+                <SessionNameChangeTab {session} />
+              </section>
             {/if}
           </div>
         {:else if activeTab === 'events'}
@@ -532,7 +555,7 @@
           <div class="tab-panel">
             <SessionRaiseHandTab {session} />
           </div>
-        {:else}
+        {:else if activeTab === 'manualSnapshots'}
           <div class="tab-panel">
             <SessionSnapshotsTab {session} />
           </div>
@@ -547,7 +570,7 @@
   title={t('删除考勤记录', 'Delete Attendance Record')}
   message={t(
     `确定要删除考勤记录 "${session.meetingTopic || session.sessionId || '未知'}" 吗？此操作无法撤销。`,
-    `Are you sure you want to delete the meeting record "${session.meetingTopic || session.sessionId || 'Unknown Meeting'}"? This action cannot be undone.`
+    `Are you sure you want to delete the attendance record "${session.meetingTopic || session.sessionId || 'Unknown Meeting'}"? This action cannot be undone.`
   )}
   confirmText={t('删除', 'Delete')}
   cancelText={t('取消', 'Cancel')}
@@ -666,6 +689,22 @@
     color: var(--haven-primary);
     border-bottom-color: var(--haven-primary);
     font-weight: 600;
+  }
+
+  .sub-tab-count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 6px;
+    border-radius: var(--haven-radius-pill);
+    background: var(--haven-primary-tint);
+    color: var(--haven-primary);
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1;
+    margin-left: 4px;
   }
 
   .summary-grid {

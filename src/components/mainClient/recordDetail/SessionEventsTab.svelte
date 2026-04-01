@@ -3,7 +3,7 @@
   import ChipFilter, { type Chip } from '../../common/ChipFilter.svelte';
   import StatusBadge from '../../common/StatusBadge.svelte';
   import Tooltip from '../../common/Tooltip.svelte';
-  import type { MeetingEventType, MovementEvent, NameChangeEvent, SessionRecord } from '../../../lib/models';
+  import type { MeetingEventType, MovementEvent, SessionRecord } from '../../../lib/models';
   import { pickText, uiLanguage } from '../../../lib/i18n';
   import { buildPinyin } from '../../../lib/name-utils';
   import { eventTypeLabels, compactEventTypeDisplay } from '../../../lib/event-type-labels';
@@ -11,26 +11,18 @@
   let { session }: { session: SessionRecord } = $props();
 
   let eventLogSearch = $state('');
-  let renameLogSearch = $state('');
   let showEventSection = $state(true);
-  let showRenameSection = $state(true);
   let expandedFilters = $state(false);
   let showEventLogFilters = $state(false);
-  let showRenameLogFilters = $state(false);
   let eventSortDesc = $state(true);
-  let renameSortDesc = $state(true);
   let selectedEventTypes = $state<string[]>([]);
 
   function t(zh: string, en: string) {
     return pickText($uiLanguage, zh, en);
   }
 
-  function getEventSortArrow() {
-    return eventSortDesc ? '▼' : '▲';
-  }
-
-  function getRenameSortArrow() {
-    return renameSortDesc ? '▼' : '▲';
+  function getEventSortIndicator() {
+    return eventSortDesc ? '↓' : '↑';
   }
 
   let eventTypeCounts = $derived.by(() => {
@@ -124,36 +116,6 @@
     return sorted;
   });
 
-  let filteredRenames = $derived.by(() => {
-    const normalizedSearch = renameLogSearch.trim().toLowerCase();
-
-    const sorted = (session?.nameChangeEvents ?? [])
-      .filter((event: NameChangeEvent) => {
-        if (!normalizedSearch) {
-          return true;
-        }
-
-        const beforeLower = event.previousScreenName.toLowerCase();
-        const afterLower = event.nextScreenName.toLowerCase();
-        const beforePinyin = buildPinyin(event.previousScreenName).toLowerCase();
-        const afterPinyin = buildPinyin(event.nextScreenName).toLowerCase();
-
-        return (
-          beforeLower.includes(normalizedSearch) ||
-          afterLower.includes(normalizedSearch) ||
-          beforePinyin.includes(normalizedSearch) ||
-          afterPinyin.includes(normalizedSearch)
-        );
-      })
-      .sort((left: NameChangeEvent, right: NameChangeEvent) =>
-        renameSortDesc
-          ? right.timestamp.localeCompare(left.timestamp)
-          : left.timestamp.localeCompare(right.timestamp)
-      );
-
-    return sorted;
-  });
-
   function getEventTypeLabel(eventType: MeetingEventType) {
     const label = eventTypeLabels[eventType];
     return label ? t(label.zh, label.en) : eventType;
@@ -172,14 +134,6 @@
   function clearEventLogFilters() {
     eventLogSearch = '';
     selectedEventTypes = eventTypeChips.map((chip) => chip.id);
-  }
-
-  function getEventSortIndicator() {
-    return eventSortDesc ? '↓' : '↑';
-  }
-
-  function getRenameSortIndicator() {
-    return renameSortDesc ? '↓' : '↑';
   }
 </script>
 
@@ -322,98 +276,6 @@
   </section>
 </details>
 
-<details class="section-detail" bind:open={showRenameSection}>
-  <summary class="section-detail-summary">
-    <span class="section-expand-indicator">{showRenameSection ? '▼' : '▶'}</span>
-    <span class="heading-with-badge">
-      <span class="section-title-text">{t('改名记录', 'Name Change Log')}</span>
-      <span class="section-badge">{session?.nameChangeEvents.length ?? 0} {t('条记录', 'records')}</span>
-    </span>
-  </summary>
-
-  <section class="log-section split-section">
-    <div class="section-heading-row">
-      <p>{t('记录会议中参与者的 Zoom 名称变化。', 'Track Zoom display name changes during the meeting.')}</p>
-    </div>
-    
-    {#if filteredRenames.length > 0}
-
-    <div class="filter-card">
-      <div
-        class="filter-section-bar"
-        role="button"
-        tabindex="0"
-        aria-expanded={showRenameLogFilters}
-        onclick={() => (showRenameLogFilters = !showRenameLogFilters)}
-        onkeydown={(event: KeyboardEvent) => {
-          if (event.key === 'Enter' || event.key === ' ') {
-            event.preventDefault();
-            showRenameLogFilters = !showRenameLogFilters;
-          }
-        }}
-      >
-        <span class="filter-toggle-btn">
-          <span class="filter-toggle-icon">{showRenameLogFilters ? '▼' : '▶'}</span>
-          <span>{t('筛选与搜索', 'Filters & Search')}</span>
-        </span>
-      </div>
-
-      {#if showRenameLogFilters}
-        <div class="filter-name-search">
-          <label for="rename-filter-name" class="filter-name-label">{t('搜索', 'Search')}</label>
-          <div class="filter-name-input-wrap">
-            <input
-              id="rename-filter-name"
-              type="text"
-              class="filter-name-input"
-              placeholder={t('搜索旧名、新名或拼音…', 'Old/new name or pinyin…')}
-              bind:value={renameLogSearch}
-            />
-            {#if renameLogSearch}
-              <button class="filter-name-clear" onclick={() => (renameLogSearch = '')} aria-label={t('清除', 'Clear')}>✕</button>
-            {/if}
-          </div>
-        </div>
-      {/if}
-    </div>
-
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th scope="col" class="col-time sortable-time" onclick={() => renameSortDesc = !renameSortDesc}>
-                <span class="sort-label">
-                  <span>{t('时间', 'Time')}</span>
-                  <span class="sort-indicator sort-indicator-active">{getRenameSortIndicator()}</span>
-                </span>
-              </th>
-              <th scope="col">{t('之前名称', 'Previous')}</th>
-              <th scope="col" class="col-arrow">→</th>
-              <th scope="col">{t('新名称', 'New')}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {#each filteredRenames as event}
-              <tr>
-                <td class="event-time">{formatEventTime(event.timestamp)}</td>
-                <td class="rename-name">{event.previousScreenName}</td>
-                <td class="rename-arrow">→</td>
-                <td class="rename-name">{event.nextScreenName}</td>
-              </tr>
-            {/each}
-          </tbody>
-        </table>
-      </div>
-    {:else}
-      <p class="empty-message">
-        {renameLogSearch
-          ? t('没有符合筛选条件的改名记录。', 'No matching rename events.')
-          : t('此会议无改名记录。', 'There are no name change records for this meeting.')}
-      </p>
-    {/if}
-  </section>
-</details>
-
 <style>
   .log-section {
     display: flex;
@@ -457,12 +319,6 @@
     font-size: 18px;
     font-weight: 600;
     color: var(--haven-text);
-  }
-
-  .split-section {
-    margin-top: 14px;
-    padding-top: 14px;
-    border-top: 1px solid var(--haven-border);
   }
 
   .section-heading-row {
@@ -724,8 +580,7 @@
     width: 220px;
   }
 
-  .col-event-type,
-  .col-arrow {
+  .col-event-type {
     width: 220px;
   }
 
@@ -781,12 +636,4 @@
     font-size: 12px;
   }
 
-  .rename-name {
-    min-width: 120px;
-  }
-
-  .rename-arrow {
-    text-align: center;
-    width: 30px;
-  }
 </style>

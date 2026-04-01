@@ -342,7 +342,7 @@
         <p>
           {t(
             '导出包含考勤记录、花名册、名称匹配、会议配置和应用元数据的 JSON 备份。',
-            'Export a JSON backup containing meeting records, roster, name matching, meeting profiles, and app metadata.'
+            'Export a JSON backup containing attendance records, roster, name matching, meeting profiles, and app metadata.'
           )}
         </p>
       </div>
@@ -522,7 +522,7 @@
         <p>
           {t(
             '删除当前设备上的考勤记录、花名册、名称匹配、会议配置和同步状态，并恢复为全新空白状态。',
-            'Delete meeting records, roster, Zoom name matching, meeting profiles, and sync state on this device, then reset the app to a blank-slate state.'
+            'Delete attendance records, roster, Zoom name matching, meeting profiles, and sync state on this device, then reset the app to a blank-slate state.'
           )}
         </p>
       </div>
@@ -647,7 +647,7 @@
   title={t('清空本地数据', 'Clear Local Data')}
   message={t(
     '确定要清空当前设备上的所有本地数据吗？这会删除考勤记录、花名册、名称匹配、会议配置和同步状态，并恢复为全新空白状态。此操作无法撤销。',
-    'Are you sure you want to clear all local data on this device? This deletes meeting records, roster, Zoom name matching, meeting profiles, and sync state, then resets the app to a blank slate. This cannot be undone.'
+    'Are you sure you want to clear all local data on this device? This deletes attendance records, roster, Zoom name matching, meeting profiles, and sync state, then resets the app to a blank slate. This cannot be undone.'
   )}
   confirmText={t('确认清空', 'Clear Data')}
   cancelText={t('取消', 'Cancel')}

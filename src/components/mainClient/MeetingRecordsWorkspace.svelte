@@ -158,7 +158,7 @@
       previewScrollToken += 1;
       archiveImportStatus = t(
         '预览已生成。请核对将新增或按同一逻辑会议覆盖的记录，再确认导入。',
-        'Preview generated. Review the meeting records to add or replace for the same logical session, then confirm the import.'
+        'Preview generated. Review the attendance records to add or replace for the same logical session, then confirm the import.'
       );
     } catch (error) {
       console.error(error);
@@ -174,8 +174,8 @@
   async function commitArchiveImport() {
     if (!archiveImportPreview?.commitPlan) {
       archiveImportError = t(
-        '当前没有可确认提交的会议记录，请先运行预览。',
-        'There are no reviewed meeting records to commit yet. Run preview first.'
+        '当前没有可确认提交的考勤记录，请先运行预览。',
+        'There are no reviewed attendance records to commit yet. Run preview first.'
       );
       return;
     }
@@ -187,8 +187,8 @@
     try {
       const imported = await commitSessionImport(archiveImportPreview.commitPlan);
       toast.success(t(
-        `成功导入 ${imported} 份会议记录。`,
-        `Imported ${imported} meeting record(s).`
+        `成功导入 ${imported} 份考勤记录。`,
+        `Imported ${imported} attendance record(s).`
       ));
       clearArchiveImportInput();
       isArchiveImportOpen = false;
@@ -217,7 +217,7 @@
       `${t('修订号', 'Revision')}: ${record.sessionRevision}`,
       `${t('参与者', 'Participants')}: ${record.participantCount}`,
       `${t('进出事件', 'Movement Events')}: ${record.movementEventCount}`,
-      `${t('手动快照', 'Manual Snapshots')}: ${record.snapshotCount}`,
+      `${t('手动考勤', 'Manual Snapshots')}: ${record.snapshotCount}`,
     ].join('\n');
   }
 
@@ -259,8 +259,8 @@
     try {
       await deleteSessionById(sessionId);
       toast.success(t(
-        '已成功删除会议记录。',
-        'Meeting record deleted successfully.'
+        '已成功删除考勤记录。',
+        'Attendance record deleted successfully.'
       ));
       if (selectedSessionId === sessionId) {
         closePanel();
@@ -309,8 +309,8 @@
       
       if (result.deleted > 0) {
         toast.success(t(
-          `成功删除 ${result.deleted} 份会议记录。`,
-          `Successfully deleted ${result.deleted} meeting record(s).`
+          `成功删除 ${result.deleted} 份考勤记录。`,
+          `Successfully deleted ${result.deleted} attendance record(s).`
         ));
       }
       if (result.failed > 0) {
@@ -358,7 +358,7 @@
 </script>
 
 {#snippet archiveHeader()}
-  <span class="table-header-title">{t('全部会议记录', 'Meeting Records')}</span>
+  <span class="table-header-title">{t('全部考勤记录', 'Attendance Records')}</span>
 {/snippet}
 
 {#snippet archiveFilters()}
@@ -396,8 +396,8 @@
   countLabel="条记录"
   countLabelEn="records"
   emptyMessage={sessionSearchDate
-    ? t('未搜到相应会议记录。', 'No meeting records found.')
-    : t('暂无会议记录。', 'No meeting records yet.')}
+    ? t('未搜到相应考勤记录。', 'No attendance records found.')
+    : t('暂无考勤记录。', 'No attendance records yet.')}
   onBulkModeToggle={enterSelectionMode}
   importAction={{
     label: '导入',
@@ -412,7 +412,7 @@
     onClick: async () => {
       try {
         await exportAllSessionsJson();
-        toast.success(t('会议记录已导出。', 'Meeting records exported.'));
+        toast.success(t('考勤记录已导出。', 'Attendance records exported.'));
       } catch (error) {
         toast.error(t('导出失败。', 'Export failed.'));
       }
@@ -539,21 +539,21 @@
 <ImportWorkflowPanel
   bind:rawText={archiveImportRawText}
   isOpen={isArchiveImportOpen}
-  title={t('导入会议记录 JSON', 'Import Meeting Records JSON')}
+  title={t('导入考勤记录 JSON', 'Import Attendance Records JSON')}
   introText={t(
-    '支持选择一个或多个会议记录 JSON，也支持直接粘贴 JSON 文本。若导入记录与现有记录拥有相同的来源键，确认后会覆盖同一逻辑会议的已存档版本。',
-    'Choose one or more meeting-record JSON files, or paste raw JSON text. If an imported record has the same origin key as an existing record, confirm will replace the saved copy for that logical session.'
+    '支持选择一个或多个考勤记录 JSON，也支持直接粘贴 JSON 文本。若导入记录与现有记录拥有相同的来源键，确认后会覆盖同一逻辑会议的已存档版本。',
+    'Choose one or more attendance record JSON files, or paste raw JSON text. If an imported record has the same origin key as an existing record, confirm will replace the saved copy for that logical session.'
   )}
-  fileLabel="选择会议记录 JSON"
-  fileLabelEn="Choose Meeting Record JSON"
+  fileLabel="选择考勤记录 JSON"
+  fileLabelEn="Choose Attendance Record JSON"
   fileAccept=".json,application/json"
   fileMultiple={true}
   selectedFileNames={selectedImportFiles.map((file) => file.name)}
   showFilenameField={false}
   rawTextLabel="JSON 原始文本"
   rawTextLabelEn="Raw JSON Text"
-  rawTextPlaceholder="可粘贴单场会议 JSON、带 session 包装的 JSON，或导出的会议记录数组。"
-  rawTextPlaceholderEn={`Paste a single session JSON, a wrapped { session } JSON, or an exported array of meeting records.`}
+  rawTextPlaceholder="可粘贴单场会议 JSON、带 session 包装的 JSON，或导出的考勤记录数组。"
+  rawTextPlaceholderEn={`Paste a single session JSON, a wrapped { session } JSON, or an exported array of attendance records.`}
   isBusy={isArchiveImportBusy}
   errorMessage={archiveImportError}
   statusMessage={archiveImportStatus}
@@ -633,7 +633,7 @@
 
 <SlideOverPanel
   isOpen={isPanelOpen}
-  title={t('会议记录详情', 'Meeting Record Detail')}
+  title={t('考勤记录详情', 'Attendance Record Detail')}
   initialWidth={1400}
   onClose={closePanel}
   maxWidth={1920}
@@ -645,10 +645,10 @@
 
 <ConfirmDialog
   isOpen={isDeleteDialogOpen}
-  title={t('删除会议记录', 'Delete Meeting Record')}
+  title={t('删除考勤记录', 'Delete Attendance Record')}
   message={t(
-    `确定要删除会议记录 "${pendingDeleteSession?.meetingTopic || pendingDeleteSession?.sessionId || '未知会议'}" 吗？此操作无法撤销。`,
-    `Are you sure you want to delete the meeting record "${pendingDeleteSession?.meetingTopic || pendingDeleteSession?.sessionId || 'Unknown Meeting'}"? This action cannot be undone.`
+    `确定要删除考勤记录 "${pendingDeleteSession?.meetingTopic || pendingDeleteSession?.sessionId || '未知会议'}" 吗？此操作无法撤销。`,
+    `Are you sure you want to delete the attendance record "${pendingDeleteSession?.meetingTopic || pendingDeleteSession?.sessionId || 'Unknown Meeting'}"? This action cannot be undone.`
   )}
   confirmText={t('删除', 'Delete')}
   cancelText={t('取消', 'Cancel')}
@@ -659,10 +659,10 @@
 
 <ConfirmDialog
   isOpen={isBulkDeleteDialogOpen}
-  title={t('批量删除会议记录', 'Bulk Delete Meeting Records')}
+  title={t('批量删除考勤记录', 'Bulk Delete Attendance Records')}
   message={t(
-    `确定要删除选中的 ${pendingBulkDeleteCount} 份会议记录吗？此操作无法撤销。`,
-    `Are you sure you want to delete the selected ${pendingBulkDeleteCount} meeting record(s)? This action cannot be undone.`
+    `确定要删除选中的 ${pendingBulkDeleteCount} 份考勤记录吗？此操作无法撤销。`,
+    `Are you sure you want to delete the selected ${pendingBulkDeleteCount} attendance record(s)? This action cannot be undone.`
   )}
   confirmText={t('删除', 'Delete')}
   cancelText={t('取消', 'Cancel')}

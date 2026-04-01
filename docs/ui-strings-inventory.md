@@ -1,275 +1,1056 @@
-# UI Strings Inventory — Full App Audit
+# UI Strings Inventory — Detailed Per-String Reference
 
-> Generated: 2026-04-01  
-> Purpose: Review artifact for UI wording overhaul. Each entry has current text, proposed text, location, usage type, and risk flags.  
-> **Review workflow**: Owner reviews proposed text per surface, approves or edits, then implementation proceeds per section.
-
----
-
-## Terminology Glossary (Pending Approval)
-
-| Concept | Current (mixed) | Proposed ZH | Proposed EN | Rationale |
-|---------|-----------------|-------------|-------------|-----------|
-| Meeting webview | 会议端 / Meeting panel | **会议端** | Meeting panel | Short, already used in some places |
-| Main Client webview | 设置端 / Config panel / Main Client | **设置端** | Settings panel | User thinks of it as settings, not "config" |
-| Attendance session | 会议记录 / Attendance Session / session | **考勤记录** | Attendance record | "会议" conflicts with Zoom meeting; "session" too technical |
-| Session archive | 会议记录 / Session Archive | **考勤存档** | Attendance archive | Distinguish active from archived |
-| Roster | 花名册 | **花名册** (keep) | Roster | Well understood |
-| Alias / Name matching | 名称匹配 / 别名 | **名称匹配** | Name matching | "别名" is developer jargon |
-| Meeting profile | 会议配置 | **会议配置** (keep) | Meeting profile | Acceptable |
-| Sync | 同步数据 | **同步** | Sync | Short enough for chip/button |
-| Feature gate / MVP gate | MVP 功能门控规则 | ❌ Remove | ❌ Remove | Dev jargon, not user-facing |
+> Updated: 2026-04-02
+> Scope: Every user-facing string in `src/`, grouped by component
 
 ---
 
-## Surface 1: Meeting Panel — Header Bar
+## Meeting Panel — Meeting.svelte
 
-**File**: `src/components/meeting/Meeting.svelte` (lines ~1175–1200)
-
-### Connection Status (Short Chip + Tooltip)
-
-| # | Current ZH | Current EN | Proposed ZH | Proposed EN | Usage | Risk |
-|---|-----------|-----------|-------------|-------------|-------|------|
-| M1 | 已连接 | Connected | **已连接设置端** | Connected to settings | chip text (host) | ⚠️ NO CONTEXT currently |
-| M2 | 未连接 | Disconnected | **未连接设置端** | Settings disconnected | chip text (host) | ⚠️ NO CONTEXT |
-| M3 | 已连接 (受限) | Connected (Limited) | **已连接设置端 (受限)** | Settings connected (limited) | chip text (non-host) | ⚠️ NO CONTEXT |
-| M4 | 未连接 (受限) | Disconnected (Limited) | **未连接设置端 (受限)** | Settings disconnected (limited) | chip text (non-host) | ⚠️ NO CONTEXT |
-| M5 | 权限受限：可同步配置，但无法进行考勤记录 | Limited mode: Can sync config but cannot capture attendance | **受限模式：可同步配置数据，但需要 Host/Co-Host 权限才能记录考勤** | Limited mode: Can sync config, but Host/Co-Host privileges are needed to capture attendance | tooltip (non-host) | OK |
-| M6 | (none for host) | (none) | **已与设置端建立连接，点击同步按钮可手动同步** | Connected to settings panel. Use the sync button to sync manually. | tooltip (host, connected) | 🆕 ADD |
-| M7 | (none for host) | (none) | **未连接设置端。请在设置端打开本应用以建立连接** | Not connected to settings panel. Open this app in the settings panel to connect. | tooltip (host, disconnected) | 🆕 ADD |
-
-### Session Control
-
-| # | Current ZH | Current EN | Proposed ZH | Proposed EN | Usage | Risk |
-|---|-----------|-----------|-------------|-------------|-------|------|
-| M8 | 停止考勤记录 | Stop Attendance Session | **停止考勤** | Stop attendance | tooltip (stop button) | Shorten |
-| M9 | 新的考勤记录已开始。 | New attendance session started. | **考勤记录已开始** | Attendance record started. | toast | OK |
-| M10 | 启动考勤记录失败。 | Failed to start attendance session. | **启动失败：** | Failed to start: | toast | OK |
-
----
-
-## Surface 2: Meeting Panel — Stop Session Dialog
-
-**File**: `src/components/meeting/StopSessionDialog.svelte`
-
-| # | Current ZH | Current EN | Proposed ZH | Proposed EN | Usage | Risk |
-|---|-----------|-----------|-------------|-------------|-------|------|
-| S1 | 停止当前考勤记录？ | Stop Attendance Session? | **停止考勤记录？** | Stop attendance record? | dialog title | Term harmonize |
-| S2 | 停止后，当前记录将被保存并自动同步到设置端。 | Your recording will be saved and synced to the settings panel. | **记录将保存并自动同步到设置端** | Record will be saved and synced to settings panel. | dialog body | OK (already uses 设置端) |
-| S3 | 您可以随时点击开始按钮重新开始记录新的会议记录。 | You can start a new recording anytime by clicking the start button. | **随时可点击开始按钮新建考勤记录** | You can start a new record anytime. | dialog note | Shorten |
+| ZH | EN | Context |
+|----|----|----|
+| 自动考勤 | Auto Attendance | Tab label |
+| 手动考勤 | Manual Attendance | Tab label |
+| 进出记录 | Entry/Exit | Tab label |
+| 举手跟踪 | Raise Hand | Tab label |
+| 紧凑 | Compact | Scale option |
+| 中等 | Medium | Scale option |
+| 大号 | Large | Scale option |
+| 超大 | Extra Large | Scale option |
+| 特大 | Maximum | Scale option |
+| 切换窗口大小失败 | Failed to toggle window size | Toast error |
+| 切换窗口模式失败 | Failed to toggle window mode | Toast error |
+| 已同步 | Synced | Toast success |
+| 同步失败，请检查会议端连接 | Sync failed. Check Meeting panel connection. | Toast error |
+| 同步失败，请重试 | Sync failed. Try again. | Toast error |
+| 考勤记录已开始。 | Attendance record started. | Toast success |
+| 已连接设置端 | Connected to Settings | Connection chip |
+| 未连接设置端 | Not connected to Settings | Connection chip |
+| 已连接设置端 (受限) | Connected to Settings (Limited) | Connection chip (non-host) |
+| 未连接设置端 (受限) | Not connected to Settings (Limited) | Connection chip (non-host) |
+| 已与设置端建立连接。可通过"同步数据"按钮手动同步配置和考勤数据。 | Connected to Settings panel. Use the "Sync Data" button to manually sync config and attendance data. | Tooltip (host, connected) |
+| 未连接设置端。请在 Zoom 设置端打开本应用以建立连接。 | Not connected to Settings panel. Open this app in Zoom Main Client to connect. | Tooltip (host, disconnected) |
+| 同步数据 | Sync Data | Button |
 
 ---
 
-## Surface 3: Meeting Panel — Session Stopped State
+## Meeting Panel — StopSessionDialog.svelte
 
-**File**: `src/components/meeting/SessionStoppedState.svelte`
-
-| # | Current ZH | Current EN | Proposed ZH | Proposed EN | Usage | Risk |
-|---|-----------|-----------|-------------|-------------|-------|------|
-| SS1 | 考勤记录已停止 | Attendance Session Stopped | **考勤已停止** | Attendance stopped | heading | Term |
-| SS2 | 数据已保存并自动同步到设置面板。 | Your data has been saved and synced to the settings panel. | **数据已保存并同步到设置端** | Data saved and synced to settings panel. | description | ⚠️ Uses 设置面板 → 设置端 |
-| SS3 | 点击下方按钮开始新的考勤记录。 | Click below to start a new attendance session. | **点击下方按钮开始新的考勤记录** (keep) | Click below to start a new record. | description | OK |
-| SS4 | 开始考勤 | Start Attendance Session | **开始考勤** (keep) | Start attendance | button | OK |
-
----
-
-## Surface 4: Meeting Panel — Attendance Live Tab
-
-**File**: `src/components/meeting/tabs/AttendanceStatusSubview.svelte`
-
-### Duplicate Name Warning
-
-| # | Current ZH | Current EN | Proposed ZH | Proposed EN | Usage | Risk |
-|---|-----------|-----------|-------------|-------------|-------|------|
-| A1 | 重复姓名提醒： | Duplicate name warning: | **⚠ 重复姓名：** | ⚠ Duplicate names: | warning label | Shorten |
-| A2 | (none — just lists names) | (none) | **检测到同名参与者，考勤匹配可能不准确。** | Duplicate names detected. Attendance matching may be inaccurate. | 🆕 warning context line | ⚠️ MISSING — user doesn't know impact |
+| ZH | EN | Context |
+|----|----|----|
+| 停止当前考勤记录？ | Stop Attendance Session? | Dialog title |
+| 停止后，当前记录将被保存并自动同步到设置端。 | Your recording will be saved and synced to the settings panel. | Dialog message |
+| 时长 | Duration | Summary label |
+| 分钟 | min | Duration unit |
+| 进出记录 | Entry/Exit Events | Summary stat |
+| 参与者 | Participants | Summary stat |
+| 随时可点击开始按钮新建考勤记录。 | You can start a new recording anytime by clicking the start button. | Dialog note |
+| 取消 | Cancel | Button |
+| 停止中… | Stopping... | Button busy |
+| 停止 | Stop | Button |
 
 ---
 
-## Surface 5: Meeting Panel — Insufficient Privilege
+## Meeting Panel — SessionStoppedState.svelte
 
-**File**: `src/components/meeting/InsufficientPrivilege.svelte`
-
-| # | Current ZH | Current EN | Proposed ZH | Proposed EN | Usage | Risk |
-|---|-----------|-----------|-------------|-------------|-------|------|
-| IP1 | 需要 Host 或 Co-Host 权限才能使用此功能。获得权限后请刷新重试。权限更改时，此页面会自动刷新。 | Host or Co-Host privileges are required... | **此功能需要 Host 或 Co-Host 权限。获得权限后页面将自动刷新。** | Host or Co-Host privileges required. Page will auto-refresh when granted. | error/heading | Shorten, remove redundancy |
-
----
-
-## Surface 6: Meeting Panel — Tabs
-
-**File**: `src/components/meeting/Meeting.svelte` (lines ~69-80)
-
-| # | Current ZH | Current EN | Proposed ZH | Proposed EN | Usage | Risk |
-|---|-----------|-----------|-------------|-------------|-------|------|
-| T1 | 自动考勤 | Auto Attendance | keep | keep | tab | OK |
-| T2 | 手动考勤 | Manual Attendance | keep | keep | tab | OK |
-| T3 | 事件日志 | Event Logs | **进出记录** | Entry/Exit | tab | ⚠️ "事件日志" sounds too technical |
-| T4 | 举手跟踪 | Raise Hand | keep | keep | tab | OK |
+| ZH | EN | Context |
+|----|----|----|
+| 考勤已停止 | Attendance Stopped | Title |
+| 数据已保存并同步到设置端。 | Data saved and synced to settings panel. | Message |
+| 点击下方按钮开始新的考勤记录。 | Click below to start a new record. | Message |
+| 启动中… | Starting... | Button busy |
+| 开始考勤 | Start Attendance | Button |
 
 ---
 
-## Surface 7: Meeting Panel — Entry/Exit Log Tab
+## Meeting Panel — InsufficientPrivilege.svelte
 
-**File**: `src/components/meeting/tabs/EntryExitLogTab.svelte`
-
-| # | Current ZH | Current EN | Proposed ZH | Proposed EN | Usage | Risk |
-|---|-----------|-----------|-------------|-------------|-------|------|
-| EE1 | 进出记录 | Entry/Exit Logs | keep | keep | section heading | OK |
-| EE2 | 查看参与者进入、离开和等候室事件。 | Review join, leave, and waiting room events. | keep | keep | description | OK |
-| EE3 | 搜索姓名或拼音... | Search by name or pinyin... | keep | keep | placeholder | OK |
-| EE4 | 改名记录 | Name Change Logs | keep | keep | section heading | OK |
-| EE5 | 单独记录同一参与者在会议中的 Zoom 名称变化。 | Track Zoom name changes separately... | keep | keep | description | OK |
+| ZH | EN | Context |
+|----|----|----|
+| 此功能需要 Host 或 Co-Host 权限。获得权限后页面将自动刷新。 | Host or Co-Host privileges required. Page will auto-refresh when granted. | Message |
 
 ---
 
-## Surface 8: Settings Panel (Main Client) — Header & Navigation
+## Meeting Panel — AttendanceLiveTab.svelte
 
-**File**: `src/components/mainClient/Client.svelte`
-
-### Connection Status
-
-| # | Current ZH | Current EN | Proposed ZH | Proposed EN | Usage | Risk |
-|---|-----------|-----------|-------------|-------------|-------|------|
-| C1 | 已连接 | Connected | **已连接会议端** | Meeting connected | chip text | ⚠️ NO CONTEXT |
-| C2 | 未连接 | Disconnected | **未连接会议端** | Meeting disconnected | chip text | ⚠️ NO CONTEXT |
-| C3 | 已连接到会议端。可以同步配置和会议数据。 | Connected to Meeting panel. Config and session data can sync. | **已连接会议端。可通过同步按钮手动同步配置和考勤数据。** | Connected to Meeting panel. Use the sync button to sync config and attendance data. | tooltip | OK (minor tweak) |
-| C4 | 未连接到会议端。请在 Zoom 会议中打开本应用。 | Not connected to Meeting panel. Open this app in a Zoom meeting. | **未连接会议端。请在 Zoom 会议中打开本应用以建立连接。** | Not connected. Open this app inside a Zoom meeting to connect. | tooltip | OK (minor tweak) |
-
-### Navigation Labels
-
-| # | Current ZH | Current EN | Proposed ZH | Proposed EN | Usage | Risk |
-|---|-----------|-----------|-------------|-------------|-------|------|
-| C5 | Zoom 考勤追踪 | Zoom Attendance Tracker | keep | keep | app title | OK |
+| ZH | EN | Context |
+|----|----|----|
+| 自动考勤子导航 | Auto attendance sub navigation | Aria label |
+| 状态 | Status | Subnav button |
+| 姓名对照 | Name Matching | Subnav button (with count) |
+| 改名记录 | Name Changes | Subnav button (with count) |
+| 设置与信息 | Settings & Info | Subnav button |
+| 当前还没有正在进行的考勤记录。 | There is no active attendance record yet. | Empty state |
 
 ---
 
-## Surface 9: Settings Panel — Settings Page
+## Meeting Panel — AttendanceStatusSubview.svelte
 
-**File**: `src/components/mainClient/ClientSettingsPage.svelte`
-
-| # | Current ZH | Current EN | Proposed ZH | Proposed EN | Usage | Risk |
-|---|-----------|-----------|-------------|-------------|-------|------|
-| CS1 | 会议记录 | Session Archive | **考勤记录** | Attendance Records | sidebar label | Term harmonize |
-| CS2 | 归档策略 | Archive Policy | keep | keep | sidebar label | OK |
-| CS3 | 同步复核项 | Review Queue | keep | keep | sidebar label | OK |
-| CS4 | 已处理别名请求 | Processed Alias Requests | keep | keep | sidebar label | OK |
-| CS5 | 保存的会议归档，包括参与者、事件和手动快照。 | Saved meeting archives... | **已保存的考勤记录，包括参与者、进出事件和手动快照。** | Saved attendance records, including participants, events, and manual snapshots. | description | Term |
-| CS6 | 等待 Main Client 处理的别名复核项目。 | Alias review items still waiting for Main Client review. | **等待处理的名称匹配复核项。** | Name matching review items pending processing. | description | ⚠️ "Main Client" exposed to user |
-| CS7 | 已经处理过的别名请求记录，用来避免重复应用。 | Records of handled alias requests so the same request is not applied twice. | **已处理的名称匹配请求记录。** | Processed name matching requests. | description | Shorten |
-| CS8 | Meeting Client 当前仍有正在进行的会议，结束后才能恢复完整备份。 | A live Meeting Client session is still active... | **会议端当前仍在记录考勤，请结束后再恢复备份。** | Meeting panel is still capturing attendance. End the session before restoring backup. | error | ⚠️ "Meeting Client" exposed |
+| ZH | EN | Context |
+|----|----|----|
+| 范围筛选 | Roster Scope | ChipFilter section |
+| 应到成员 | Expected Roster | Filter chip |
+| 范围外成员 | Unexpected Roster | Filter chip |
+| 分组筛选 | Groups | ChipFilter section |
+| ⚠ 检测到重复名称，以下考勤结果可能不准确。 | ⚠ Duplicate names detected. The attendance results below may be inaccurate. | Warning (when duplicates) |
 
 ---
 
-## Surface 10: Settings Panel — Meeting Profile Editor
+## Meeting Panel — EntryExitLogTab.svelte
 
-**File**: `src/components/mainClient/MeetingProfileWorkspace.svelte`
-
-### Feature Gate Jargon (HIGH PRIORITY)
-
-| # | Current ZH | Current EN | Proposed ZH | Proposed EN | Usage | Risk |
-|---|-----------|-----------|-------------|-------------|-------|------|
-| P1 | 等字段会按当前 MVP 功能门控规则清洗后再保存。 | ...sanitized using the current MVP feature-gate rules before save. | **等字段在当前版本暂未启用，保存时将被忽略。** | ...fields are not yet available in this version and will be ignored on save. | import rule note | ⚠️ DEV JARGON in UI |
-
-### Placeholders (Need Context Not Examples)
-
-| # | Field | Current Placeholder | Proposed Placeholder ZH | Proposed Placeholder EN | Risk |
-|---|-------|-------------------|------------------------|------------------------|------|
-| P2 | Profile Name | 员工会议 | **例：员工会议** | e.g., Staff Meeting | ⚠️ Looks like actual value |
-| P3 | Description | 仅统计员工出席... | **例：仅统计此分组成员** | e.g., Count this group only | ⚠️ Too long |
-| P4 | Included Subgroups | 员工-*\n分组-*-第二班 | **例：部门-*（支持通配符 *）** | e.g., Dept-* (wildcards supported) | ⚠️ No context on format |
-| P5 | Late Threshold | 10 | **例：10** | e.g., 10 | ⚠️ Bare number, label already says (分钟) |
-| P6 | Return Window | 8 | **例：8** | e.g., 8 | ⚠️ Same |
-| P7 | Meeting IDs | 7492058316 | **例：1234567890** | e.g., 1234567890 | ⚠️ Looks like real ID |
-| P8 | Topic Keywords | 员工, 全体 | **例：全体会议, 周会** | e.g., All Hands, Weekly | OK |
-| P9 | Group Sort Order | 员工-行政\n员工-教师\n员工-后勤 | keep (has context from help text) | keep | OK |
+| ZH | EN | Context |
+|----|----|----|
+| 进出记录 | Entry/Exit Logs | Section title |
+| 条记录 | records | Count badge |
+| 查看参与者进入、离开和等候室事件。 | Review join, leave, and waiting room events. | Description |
+| 筛选与搜索 | Filters & Search | Filter toggle |
+| 清除筛选 | Clear Filters | Tooltip/aria-label |
+| 搜索姓名或拼音... | Search by name or pinyin... | Placeholder |
+| 事件类型 | Event Type | ChipFilter title |
+| 时间 | Time | Table header |
+| 姓名 | Name | Table header |
+| 事件类型 | Event Type | Table header |
+| 没有符合筛选条件的事件。 | No matching events. | Empty (filtered) |
+| 暂无事件记录。 | No events recorded yet. | Empty (no data) |
+| 当前还没有正在进行的考勤记录。 | There is no active attendance record yet. | Empty (no session) |
 
 ---
 
-## Surface 11: Settings Panel — Session Record Detail
+## Meeting Panel — ManualAttendanceTab.svelte
 
-**File**: `src/components/mainClient/recordDetail/SessionRecordDetail.svelte`
-
-### Roster Mode Button (Missing Tooltip)
-
-| # | Current ZH | Current EN | Proposed ZH | Proposed EN | Usage | Risk |
-|---|-----------|-----------|-------------|-------------|-------|------|
-| D1 | 花名册模式 (disabled, no explanation) | Roster (disabled) | Add tooltip: **无可用花名册，请先导入花名册** | No roster loaded. Import a roster first. | tooltip on disabled | ⚠️ NO CONTEXT on disabled |
-
-### Section Labels
-
-| # | Current ZH | Current EN | Proposed ZH | Proposed EN | Usage | Risk |
-|---|-----------|-----------|-------------|-------------|-------|------|
-| D2 | 会议信息 | Meeting Metadata | **会议信息** (keep) | Meeting info | section header | "Metadata" too technical in EN |
-| D3 | 使用 Profile | Profile Used | **使用的配置** | Profile used | label | ⚠️ English "Profile" mixed in Chinese |
-| D4 | 删除会议记录 | Delete Meeting Record | **删除考勤记录** | Delete attendance record | dialog title | Term |
-| D5 | 已成功删除会议记录。 | Meeting record deleted successfully. | **考勤记录已删除** | Attendance record deleted. | toast | Term |
-| D6 | 会议记录详情标签页 | Meeting record detail tabs | **考勤记录详情** | Attendance record details | aria-label | Term |
+| ZH | EN | Context |
+|----|----|----|
+| 用于捕捉和回看手动考勤记录。 | Capture and review manual attendance records. | Panel copy |
+| 全部展开 | Expand All | Button |
+| 全部折叠 | Collapse All | Button |
+| 捕捉当前名单 | Capture Attendance | Button |
+| 暂无手动考勤记录。 | No manual attendance records yet. | Empty state |
+| 当前还没有正在进行的考勤记录。 | There is no active attendance record yet. | Empty (no session) |
 
 ---
 
-## Surface 12: Sync Button (Shared Component)
+## Meeting Panel — NameChangeLogSubview.svelte
 
-**File**: `src/components/common/SyncButton.svelte`
-
-| # | Current ZH | Current EN | Proposed ZH | Proposed EN | Usage | Risk |
-|---|-----------|-----------|-------------|-------------|-------|------|
-| SB1 | 同步数据 | Sync Data | **同步** | Sync | button label/tooltip | Shorten (icon button) |
-| SB2 | 未连接，无法同步 | Not connected. Unable to sync. | **未连接，无法同步** (keep) | Not connected. Cannot sync. | error state label | OK |
-| SB3 | 同步失败，请重试 | Sync failed. Try again. | keep | keep | error state label | OK |
-
----
-
-## Surface 13: Download Center (Export Tray)
-
-**File**: `src/components/common/ExportTray.svelte`
-
-| # | Current ZH | Current EN | Proposed ZH | Proposed EN | Usage | Risk |
-|---|-----------|-----------|-------------|-------------|-------|------|
-| ET1 | 会议记录文件准备失败 | Meeting record file preparation failed | **考勤记录文件准备失败** | Attendance record file preparation failed | error | Term |
+| ZH | EN | Context |
+|----|----|----|
+| 改名记录 | Name Changes | Title |
+| 条记录 | records | Badge |
+| 记录参与者在会议中的 Zoom 名称变化。 | Track Zoom display name changes during the meeting. | Description |
+| 筛选与搜索 | Filters & Search | Filter toggle |
+| 搜索旧名、新名或拼音... | Search old/new name or pinyin... | Placeholder |
+| 时间 | Time | Table header |
+| 旧名称 | Previous Name | Table header |
+| 新名称 | New Name | Table header |
+| 没有符合筛选条件的改名记录。 | No matching rename events. | Empty (filtered) |
+| 暂无改名记录。 | No rename events recorded yet. | Empty (no data) |
+| 当前还没有正在进行的考勤记录。 | There is no active attendance record yet. | Empty (no session) |
 
 ---
 
-## Surface 14: Import Preview
+## Meeting Panel — OperationsTab.svelte
 
-**File**: `src/components/common/ImportPreviewSummary.svelte`
-
-All labels OK (新增/更新/删除/拒绝/预警/可导入). No changes needed.
-
----
-
-## Cross-Cutting Issues
-
-### Issue A: "Meeting Client" / "Main Client" in user text
-| Location | Current | Proposed |
-|----------|---------|----------|
-| ClientSettingsPage descriptions | "Main Client" | 设置端 |
-| ClientSettingsPage error | "Meeting Client" | 会议端 |
-
-### Issue B: Inconsistent "考勤记录" vs "会议记录"
-Found ~30 instances of "会议记录" that should be "考勤记录" in user-facing text.
-Key files: SessionRecordDetail.svelte, ClientSettingsPage.svelte, ExportTray.svelte, repository.ts export labels.
-
-### Issue C: Missing tooltips on disabled controls
-| Control | File | Fix |
-|---------|------|-----|
-| Roster mode button (disabled) | SessionRecordDetail.svelte | Add tooltip |
-| Roster mode toggle (no roster) | Meeting.svelte mode switcher | Add tooltip |
-
-### Issue D: Placeholder styling
-Profile editor placeholders look like real values. Consider:
-- Prefixing with "例：" / "e.g.,"
-- Or using lighter placeholder color (CSS `::placeholder` opacity)
+| ZH | EN | Context |
+|----|----|----|
+| 操作面板 | Operations | Section title |
+| 快捷操作、会议配置切换和特殊参与者处理。 | Quick actions, profile switching, and special participant handling. | Description |
+| 快捷操作 | Quick Actions | Card header |
+| 刷新当前名单 | Refresh Current Roster | Button |
+| 会议配置： | Meeting Profile: | Label |
+| 默认配置 | Default Profile | Option |
+| 当前选择： | Current selection: | Text |
+| 操作提醒 | Operator Alerts | Subpanel header |
+| 条 | items | Count suffix |
+| 当前还没有正在进行的会议，暂时无法使用操作面板。 | There is no active meeting yet, so the operations panel is not available. | Alert |
+| 当前考勤记录已标记待下载，结束后请尽快下载 JSON/CSV 记录。 | This attendance record is marked for download. Download the JSON/CSV record soon after the meeting. | Alert |
+| 当前未加载花名册，会议会保持在通用模式下运行。 | No roster is loaded, so the meeting will stay in generic mode. | Alert |
+| 当前仍有 {count} 条未匹配记录，建议尽快处理。 | {count} unmatched record(s) still need attention. | Alert (dynamic) |
+| 当前有 {count} 位应到未到。 | {count} expected attendee(s) are still absent. | Alert (dynamic) |
+| 当前检测到 {count} 位离开/早退。 | {count} attendee(s) have left early or are away. | Alert (dynamic) |
+| 当前没有额外提醒，可以继续观察实时状态。 | There are no extra alerts right now. You can continue monitoring the live state. | No alerts |
+| 当前还没有正在进行的考勤记录。 | There is no active attendance record yet. | Empty (no session) |
 
 ---
 
-## Summary: Priority Order for Implementation
+## Meeting Panel — RaiseHandTab.svelte
 
-1. **🔴 Connection status context** (M1–M7, C1–C4) — users confused now
-2. **🔴 Feature gate jargon removal** (P1) — dev term in UI
-3. **🔴 Duplicate name warning context** (A1–A2) — missing accuracy caveat
-4. **🟠 Disabled roster mode tooltip** (D1) — no explanation for disabled
-5. **🟠 Profile placeholders** (P2–P8) — misleading placeholders
-6. **🟠 Panel naming standardization** — "Meeting Client"/"Main Client" → 会议端/设置端
-7. **🟡 Session terminology** — 会议记录 → 考勤记录 sweep
-8. **🟡 Minor wording improvements** — shortening, consistency
+| ZH | EN | Context |
+|----|----|----|
+| 当前还没有正在进行的考勤记录。 | There is no active attendance record yet. | Empty state |
+
+---
+
+## Meeting Panel — RaiseHandPanel.svelte
+
+| ZH | EN | Context |
+|----|----|----|
+| 查看当前举手、历史记录和捕捉列表。因 Zoom Apps SDK 限制，无法记录本软件打开前的举手情况。 | Monitor active hands, history, and captured lists. Due to Zoom Apps SDK limits, hands raised before the app opened cannot be recorded. | Description |
+| 捕捉举手人员列表 | Capture Raise Hand List | Button |
+| 当前举手 | Current Hand Raises | Section |
+| 人 | people | Badge |
+| 时间 | Time | Table header |
+| 姓名 | Name | Table header |
+| 当前没有人举手。 | No one has raised their hand. | Empty |
+| 举手历史 | Raise/Lower History | Section |
+| 条记录 | records | Badge |
+| 搜索姓名/拼音... | Search by name/pinyin... | Placeholder |
+| 清除 | Clear | Button |
+| 状态 | Status | Table header |
+| 举手 | Raised | Badge |
+| 放下 | Lowered | Badge |
+| 暂无举手历史记录。 | No raise hand history yet. | Empty |
+| 没有符合搜索条件的记录。 | No records matching your search. | Empty (filtered) |
+| 捕捉举手列表 | Captured Raise Hand Lists | Section |
+| 次 | captures | Badge |
+| 人举手 | people raised hands | Count |
+| 尚未捕捉举手列表。 | No raise hand lists captured yet. | Empty |
+
+---
+
+## Meeting Panel — SpecialParticipantsPanel.svelte
+
+| ZH | EN | Context |
+|----|----|----|
+| 特殊参与者管理 | Special Participants Management | Header |
+| 特殊参与者列表 | Special Participants List | Section |
+| 在场 | Present | Badge |
+| 缺席 | Absent | Badge |
+| 当前会议配置中没有设置特殊参与者。 | No special participants configured in current profile. | Empty |
+| 批量操作 | Bulk Actions | Section |
+| 以下操作将影响所有普通参与者（不包括特殊参与者和黑名单人员）。操作者本人不受影响，主持人/联合主持人可能在某些操作中被排除。 | These actions affect all regular participants (excluding special participants and blacklisted users). The operator is excluded. Host/Co-Host may be excluded from certain actions. | Note |
+| 静音所有人 | Mute All | Button |
+| 请求视频 | Request Video | Button |
+| 黑名单管理 | Blacklist Management | Section |
+| 黑名单人员将被自动移入等候室。以下显示当前在会场的黑名单人员。 | Blacklisted users will be automatically moved to the waiting room. Below shows blacklisted participants currently in the meeting. | Note |
+| 当前没有黑名单人员在会场。 | No blacklisted participants currently in the meeting. | Empty |
+| 将黑名单移入等候室 | Move Blacklist to Waiting Room | Button |
+| 移除黑名单 | Remove Blacklist from Meeting | Button |
+| 当前会议配置中没有设置黑名单。 | No blacklist configured in current profile. | Empty |
+
+---
+
+## Meeting Panel — AttendanceSettingsInfoSubview.svelte
+
+| ZH | EN | Context |
+|----|----|----|
+| 考勤记录号 | Record ID | Info label |
+| 开始时间 | Started | Info label |
+| 当前模式 | Current Mode | Info label |
+| 会议配置 | Meeting Profile | Info label |
+| 已删除 | Deleted | Orphaned profile |
+| （使用已保存的设置） | (using saved settings) | Orphaned note |
+| 恢复默认配置 | Restore Default | Button |
+| 包含分组 | Included Groups | Info label |
+| 全部 | All | Default |
+| 迟到判定 | Late Threshold | Info label |
+| 分钟 | min | Unit |
+| 返回判定 | Return Window | Info label |
+| 自动考勤设置 | Auto Attendance Settings | Section title |
+| 切换配置时，会同时更新迟到和返回设置。 | Changing the profile also updates the late and return settings. | Help text |
+| 迟到判定 | Late Rule | Field label |
+| 在 {0} 之后到会，将记为迟到（从会议开始后 {1} 分钟算起）。 | Arriving after {0} will count as late ({1} minutes after the meeting starts). | Help text |
+| 返回判定 | Return Rule | Field label |
+| 离开会议 {0} 分钟或更久后再回来，会显示为"返回"。 | Leaving for {0} minutes or longer and then coming back will show a "Returned" status. | Help text |
+| 清除 | Reset | Button |
+| 应用设置 | Apply | Button |
+| 设置已应用 | Settings applied | Toast |
+| 保存失败： | Save failed: | Toast error |
+| 切换模式失败： | Failed to switch mode: | Toast error |
+| 已切换到默认配置 | Switched to default profile | Toast info |
+| 恢复默认配置失败： | Failed to restore default profile: | Toast error |
+
+---
+
+## Meeting Panel — meeting-runtime.ts
+
+| ZH | EN | Context |
+|----|----|----|
+| 当前还没有正在进行的考勤记录。 | No active attendance record found. | Error (×2) |
+| 考勤记录已停止。 | Attendance record is not active. | Error |
+| 未命名用户 | Unnamed User | Default name |
+| 已刷新当前名单，共 {count} 人。 | Roster refreshed with {count} participants. | Toast |
+| 已记录手动考勤名单：{timestamp}，共 {count} 人。 | Manual snapshot recorded: {timestamp}, {count} participants. | Toast |
+| 当前尚未导入花名册，不能切换到花名册模式。 | Roster not loaded yet, cannot switch to roster mode. | Error |
+| 已切换到花名册模式。 | Switched to roster mode. | Toast |
+| 已切换到通用模式。 | Switched to generic mode. | Toast |
+| 已更新会议配置。 | Meeting profile updated. | Toast |
+| 已清除会议配置。 | Meeting profile cleared. | Toast |
+| 已捕捉举手列表。 | Raise hand list captured. | Toast |
+| MVP 版本暂不提供该功能。 | This feature is hidden in the MVP build. | Toast info (×4) |
+| 已静音所有普通参与者。 | Muted all regular participants. | Toast |
+| 已请求所有普通参与者开启视频。 | Requested video from all regular participants. | Toast |
+| 已将黑名单人员移入等候室。 | Blacklisted participants moved to waiting room. | Toast |
+| 当前没有可处理的黑名单人员。 | No blacklisted participants to process. | Toast info (×2) |
+| 已将黑名单人员移除会议。 | Blacklisted participants removed from meeting. | Toast |
+
+---
+
+## Settings Panel — Client.svelte
+
+| ZH | EN | Context |
+|----|----|----|
+| Zoom 考勤追踪 | Zoom Attendance Tracker | App title |
+| 下载中心 | Download Center | Export tray |
+| 收起下载中心 | Collapse download center | Tooltip |
+| 展开下载中心 | Expand download center | Tooltip |
+| 已连接会议端。可通过同步按钮手动同步配置和考勤数据。 | Connected to Meeting panel. Use the sync button to sync config and attendance data. | Tooltip |
+| 未连接会议端。请在 Zoom 会议中打开本应用以建立连接。 | Not connected to Meeting panel. Open this app inside a Zoom meeting to connect. | Tooltip |
+| 已连接会议端 | Meeting connected | Connection chip |
+| 未连接会议端 | Meeting disconnected | Connection chip |
+| 切换语言 | Switch language | Aria-label |
+
+---
+
+## Settings Panel — ClientHomePage.svelte
+
+| ZH | EN | Context |
+|----|----|----|
+| 主页 | Home | Title |
+| 考勤记录、配置和其他设置。 | Attendance records, configuration, and settings. | Subtitle |
+| 考勤记录 | Attendance Records | Card |
+| 查看全部考勤记录，并打开记录详情。 | Review all records and open record details. | Card desc |
+| 总记录数 | Total records | Card meta |
+| 打开 | Open | Link |
+| 考勤配置 | Attendance Configuration | Card |
+| 管理花名册、会议配置和 Zoom 名称匹配，不改变现有导入导出流程。 | Manage roster, meeting profiles, and Zoom name matching without changing the existing workflows. | Card desc |
+| 花名册 | Roster | Meta |
+| 会议配置 | Profiles | Meta |
+| 名称匹配 | Matching | Meta |
+| 其他设置 | Other Settings | Card |
+| 导出、恢复完整应用备份，以及更多设置。 | Export or restore full app backups and more settings. | Card desc |
+| 设计系统 | Design System | Card |
+| Haven 设计系统参考 — 沉稳权威风格的交互演示。 | Haven Design System reference — interactive demo of the Calm Authority style. | Card desc |
+| 查看 | View | Link |
+| 同步复核待处理 | Sync Review Pending | Alert |
+| 当前会议 | Active Meeting | Strip |
+| 未命名会议 | Untitled Meeting | Default |
+| 会议编号： | Meeting ID: | Label |
+| 考勤模式： | Attendance Mode: | Label |
+| 花名册模式 | Roster Mode | Mode label |
+| 通用模式 | Generic Mode | Mode label |
+| 开始于： | Started: | Label |
+
+---
+
+## Settings Panel — ClientSettingsPage.svelte
+
+| ZH | EN | Context |
+|----|----|----|
+| 其他设置 | Other Settings | Page title |
+| 管理完整应用备份，并为后续设置项预留空间。 | Manage full app backups and leave room for future settings. | Summary |
+| 完整数据备份 | Full Data Backup | Card header |
+| 导出包含考勤记录、花名册、名称匹配、会议配置和应用元数据的 JSON 备份。 | Export a JSON backup containing attendance records, roster, name matching, meeting profiles, and app metadata. | Description |
+| 导出完整备份 | Export Full Backup | Button |
+| 恢复完整备份 | Restore Full Backup | Card header / Panel title |
+| 恢复时会先清空当前本地数据库，再导入备份内容，请务必确认文件来源正确。 | Restore clears the current local database first, then imports the backup, so confirm the file source carefully. | Description |
+| 会议端当前正在记录考勤，无法恢复数据。请先结束考勤。 | Meeting panel is still capturing attendance. End the session before restoring data. | Tooltip |
+| 打开恢复面板 | Open Restore Panel | Button |
+| 导出语言 | Export Language | Card header |
+| 选择导出 CSV 文件时使用的语言。导入时会自动识别中英文表头。 | Select the language for CSV exports. Imports automatically detect both Chinese and English headers. | Description |
+| 会议界面字号 | Meeting UI Size | Card header |
+| 设置 Meeting 界面的默认显示大小。会议中也可随时通过标题栏切换。 | Set the default display size for the Meeting panel. You can also change it on the fly during a meeting. | Description |
+| 当前： | Current: | Label |
+| 会议筛选器默认 | Meeting Filter Defaults | Card header |
+| 在会议界面中，控制筛选容器（范围筛选、分组筛选等）是否默认处于展开状态。 | In the Meeting panel, control whether filter containers (Roster Scope, Groups, etc.) are expanded by default. | Description |
+| 筛选器默认打开 | Filters start open | Toggle label |
+| 示例数据 | Example Data | Card header |
+| 追加一套可立即体验的示例花名册、名称匹配和会议配置。若与现有配置冲突，系统会停止写入并保留原数据。 | Append a ready-to-use sample roster, Zoom name matching, and meeting profiles. If any conflicts are found, the app aborts without changing existing data. | Description |
+| 导入示例数据 | Load Example Data | Button |
+| 清空本地数据 | Clear Local Data | Card header / Dialog title |
+| 删除当前设备上的考勤记录、花名册、名称匹配、会议配置和同步状态，并恢复为全新空白状态。 | Delete attendance records, roster, Zoom name matching, meeting profiles, and sync state on this device, then reset the app to a blank-slate state. | Description |
+| 会议端当前正在记录考勤，无法清空数据。请先结束考勤。 | Meeting panel is still capturing attendance. End the session before clearing data. | Tooltip |
+| 清空并重置 | Clear and Reset | Button |
+| 确认清空 | Clear Data | Confirm button |
+| 确定要清空当前设备上的所有本地数据吗？…此操作无法撤销。 | Are you sure you want to clear all local data on this device?…This cannot be undone. | Confirm message |
+| 恢复完整备份是一次全量替换操作。… | Full backup restore is a full replacement.… | Import panel intro |
+| 选择完整备份 JSON | Choose Full Backup JSON | File label |
+| 备份 JSON 原始文本 | Raw Backup JSON Text | Text label |
+| 预览恢复 | Preview Restore | Button |
+| 确认恢复 | Confirm Restore | Button |
+| 备份版本 | Backup Version | Restore meta |
+| 备份时间 | Backed Up At | Restore meta |
+| 数据区域 | Data Area | Table header |
+| 当前本地 | Current Local | Table header |
+| 备份内容 | Backup Content | Table header |
+| 内容说明 | What This Contains | Table header |
+
+### Restore section labels
+
+| ZH | EN | Section key |
+|----|----|----|
+| 考勤记录 | Attendance Records | sessions |
+| 归档策略 | Archive Policy | sessionPolicies |
+| 花名册 | Roster | rosterPeople |
+| 名称匹配 | Name Matching | aliasMappings |
+| 会议配置 | Meeting Profiles | meetingProfiles |
+| 同步复核项 | Review Queue | aliasMutationReviewItems |
+| 已处理别名请求 | Processed Alias Requests | processedAliasRequests |
+| 应用设置 | App Settings | appMeta |
+
+### Restore section descriptions
+
+| ZH | EN |
+|----|----|
+| 已保存的考勤记录，包括参与者、事件和手动记录。 | Saved attendance records, including participants, events, and manual snapshots. |
+| 控制哪些考勤记录被接受、抑制或视为主档。 | Rules that decide which attendance records are accepted, suppressed, or treated as the authoritative archive. |
+| 花名册中的人员主数据。 | The people list used by the roster. |
+| Zoom 昵称与花名册实名之间的匹配关系。 | The matching rules between Zoom display names and roster names. |
+| 用于自动识别会议和控制显示范围的配置。 | Profiles used to identify meetings and control attendance scope. |
+| 来自会议端的名称匹配请求，等待确认。 | Name matching requests from Meeting panel, awaiting confirmation. |
+| 已处理的名称匹配请求记录。 | Processed name matching request history. |
+| 导出语言、下一个 roster ID 等本地应用设置。 | Local app settings such as export language and the next roster ID. |
+
+### Toast messages
+
+| ZH | EN | Type |
+|----|----|----|
+| 会议界面字号已设为{option}。 | Meeting UI size set to {option}. | Success |
+| 保存会议界面字号失败： | Failed to save Meeting UI size: | Error |
+| 导出语言已设置为中文。 | Export language set to Chinese. | Success |
+| 导出语言已设置为英文。 | Export language set to English. | Success |
+| 筛选器默认打开。 | Filters default to open. | Success |
+| 筛选器默认关闭。 | Filters default to closed. | Success |
+| 完整备份已导出：{filename} | Full app backup exported: {filename} | Success |
+| 导出备份失败： | Backup export failed: | Error |
+| 会议端当前仍在记录考勤，请结束后再恢复备份。 | Meeting panel is still capturing attendance. End the session before restoring a full backup. | Error |
+| 备份文件已选择，请先预览恢复结果。 | Backup file selected. Preview the restore result before confirming. | Status |
+| 预览已生成。… | Preview generated.… | Status |
+| 预览失败： | Preview failed: | Error |
+| 当前没有可恢复的备份内容，请先运行预览。 | There is no reviewed backup content to restore yet. Run preview first. | Error |
+| 完整备份已恢复。 | Backup restored. | Success |
+| 本地数据已清空。 | Local data cleared. | Success |
+| 清空本地数据失败： | Failed to clear local data: | Error |
+| 会议端当前仍在记录考勤，请结束后再清空本地数据。 | Meeting panel is still capturing attendance. End the session before clearing local data. | Error |
+
+---
+
+## Settings Panel — ConfigWorkspace.svelte (Roster Management)
+
+### Import workflow
+
+| ZH | EN | Context |
+|----|----|----|
+| 文件已载入，请先预览再确认导入。 | File loaded. Review the preview before confirming the import. | Status |
+| 读取文件失败： | Failed to read file: | Error |
+| 请先粘贴 roster.csv 内容或选择一个文件。 | Paste roster.csv content or choose a file first. | Error |
+| 预览已生成。请核对变更，再确认导入。 | Preview generated. Review the changes, then confirm the import. | Status |
+| 预览失败： | Preview failed: | Error |
+| 当前没有可确认提交的变更，请先运行预览。 | There are no reviewed changes to commit yet. Run preview first. | Error |
+| 花名册导入成功。 | Roster imported successfully. | Toast |
+| 导入失败： | Import failed: | Error |
+
+### Preview action labels
+
+| ZH | EN |
+|----|----|
+| 新增 | Add |
+| 更新 | Update |
+| 删除 | Delete |
+| 拒绝 | Reject |
+
+### Record formatting
+
+| ZH | EN | Context |
+|----|----|----|
+| 无 | None | Empty value |
+| 姓名 | Canonical Name | Field |
+| 用户名 | Nickname | Field |
+| ID | ID | Field |
+| 备注 | Notes | Field |
+| 拼音 | Pinyin | Field |
+| 分组 | Group | Field |
+| 分组: 空 | Group: blank | Empty group |
+| 启用 | Active | Status |
+| 停用 | Inactive | Status |
+| 未分组 | Ungrouped | Group display |
+
+### Form & CRUD
+
+| ZH | EN | Context |
+|----|----|----|
+| 姓名不能为空。 | Canonical name cannot be empty. | Validation |
+| 请修正以下错误后再保存。 | Please fix the following errors before saving. | Form error |
+| 花名册已更新。 | Roster row updated. | Toast |
+| 花名册已添加。 | Roster row added. | Toast |
+| 保存失败： | Save failed: | Error |
+| 已删除 {n} 位花名册人员，并级联删除 {m} 条 Zoom 名称与实名匹配。 | Deleted {n} roster person and cascaded {m} Zoom Name Matching row(s). | Toast |
+| 批量删除失败： | Bulk delete failed: | Error |
+
+---
+
+## Settings Panel — AliasBatchWorkspace.svelte (Zoom Name Matching)
+
+### Import workflow
+
+| ZH | EN | Context |
+|----|----|----|
+| 文件已载入，请先预览再确认导入。 | File loaded. Preview the changes before confirming the import. | Status |
+| 读取文件失败： | Failed to read file: | Error |
+| 请先粘贴 zoom-name-matching.csv 内容或选择一个文件。 | Paste zoom-name-matching.csv content or choose a file first. | Error |
+| 预览已生成。请核对变更，再确认导入。 | Preview generated. Review the changes, then confirm the import. | Status |
+| 预览失败： | Preview failed: | Error |
+| 当前没有可确认提交的变更，请先运行预览。 | There are no reviewed changes to commit yet. Run preview first. | Error |
+| 名称匹配导入成功。 | Name matching imported successfully. | Toast |
+| 导入失败： | Import failed: | Error |
+
+### CRUD
+
+| ZH | EN | Context |
+|----|----|----|
+| 新增 Zoom 名称与实名匹配。 | Zoom Name Matching row added. | Toast |
+| 已更新 Zoom 名称与实名匹配。 | Zoom Name Matching row updated. | Toast |
+| 保存失败： | Save failed: | Error |
+| 已批量更新 {count} 条 Zoom 名称与实名匹配。 | Bulk updated {count} Zoom Name Matching row(s). | Toast |
+| 批量更新失败： | Bulk update failed: | Error |
+| 已删除 Zoom 名称与实名匹配。 | Zoom Name Matching row deleted. | Toast |
+| 删除失败： | Delete failed: | Error |
+| 已删除 {n} 条 Zoom 名称与实名匹配。 | Deleted {n} Zoom Name Matching row(s). | Toast |
+| 批量删除失败： | Bulk delete failed: | Error |
+
+### Validation
+
+| ZH | EN |
+|----|----|
+| Zoom 用户名不能为空。 | Zoom nickname cannot be empty. |
+| 请选择对应人员。 | Please select a roster person. |
+
+### Labels
+
+| ZH | EN |
+|----|----|
+| 未使用 | Unused |
+| 未知人员 | Unknown person |
+
+---
+
+## Settings Panel — MeetingProfileWorkspace.svelte
+
+### CRUD
+
+| ZH | EN | Context |
+|----|----|----|
+| 配置名称不能为空。 | Profile name cannot be empty. | Validation |
+| 迟到分钟数必须是正整数。 | Late minutes must be a positive integer. | Validation |
+| 返回窗口分钟数必须是正整数。 | Return window minutes must be a positive integer. | Validation |
+| 请修正以下错误后再保存。 | Please fix the following errors before saving. | Form error |
+| 会议配置已更新。 | Meeting profile updated. | Toast |
+| 已新增会议配置。 | Meeting profile added. | Toast |
+| 保存失败： | Save failed: | Error |
+| 默认配置不能删除。 | Default profile cannot be deleted. | Status |
+| 无法删除默认配置。 | Cannot delete default profile. | Warning |
+| 会议配置已删除。 | Meeting profile deleted successfully. | Toast |
+| 删除失败： | Delete failed: | Error |
+| 已删除 {n} 个会议配置。 | Deleted {n} meeting profile(s). | Toast |
+| 批量删除失败： | Bulk delete failed: | Error |
+
+### Reset
+
+| ZH | EN |
+|----|----|
+| 确定要重置默认配置吗？此操作无法撤销。 | Are you sure you want to reset the default profile? This cannot be undone. |
+| 默认配置已重置为出厂设置。 | Default profile reset to factory defaults. |
+| 重置失败： | Reset failed: |
+
+### Import
+
+| ZH | EN | Context |
+|----|----|----|
+| 文件已载入，请先预览，再确认导入。 | File loaded. Preview the changes before confirming the import. | Status |
+| 读取文件失败： | Failed to read file: | Error |
+| 请先选择文件或粘贴 JSON 内容。 | Choose a file or paste JSON content first. | Error |
+| 预览已生成。请核对将新增或更新的会议配置，再确认导入。 | Preview generated. Review the profiles to add or update, then confirm the import. | Status |
+| 预览失败： | Preview failed: | Error |
+| 当前没有可确认提交的变更，请先运行预览。 | There are no reviewed changes to commit yet. Run preview first. | Error |
+| 会议配置导入成功。 | Meeting profiles imported successfully. | Toast |
+| 导入失败： | Import failed: | Error |
+
+### Record formatting
+
+| ZH | EN |
+|----|----|
+| 名称 | Name |
+| 描述 | Description |
+| 包含分组 | Subgroups |
+| 迟到阈值 | Late Threshold |
+| 返回窗口 | Return Window |
+| 会议 ID | Meeting IDs |
+| 主题关键词 | Topic Keywords |
+| 启用 | Active |
+| 是 | Yes |
+| 否 | No |
+| 无 | None |
+
+---
+
+## Settings Panel — MeetingRecordsWorkspace.svelte
+
+| ZH | EN | Context |
+|----|----|----|
+| 全部考勤记录 | All Attendance Records | DataTable header |
+| 考勤记录详情 | Attendance Record Detail | SlideOverPanel title |
+| 删除考勤记录 | Delete Attendance Record | ConfirmDialog |
+| 批量删除考勤记录 | Delete Attendance Records | ConfirmDialog (bulk) |
+| 暂无考勤记录 | No attendance records yet | Empty state |
+| 导入考勤记录 JSON | Import Attendance Record JSON | Import title |
+| 成功导入 {count} 份考勤记录。 | Imported {count} attendance record(s). | Toast |
+| 未结束 | Not Ended | Default date |
+| 结束时间 | Ended At | Tooltip meta |
+| 模式 | Mode | Tooltip meta |
+| 花名册模式 | Roster Mode | Mode label |
+| 通用模式 | Generic Mode | Mode label |
+| 修订号 | Revision | Meta |
+| 参与者 | Participants | Meta |
+| 进出事件 | Movement Events | Meta |
+| 手动考勤 | Manual Snapshots | Meta |
+
+---
+
+## Settings Panel — MeetingRecordsAnalysisPage.svelte
+
+| ZH | EN | Context |
+|----|----|----|
+| 考勤记录 | Attendance Records | Page title |
+| 按会次和参与者视角查看归档分析结果。 | Review archive analytics by session and by participant. | Summary |
+
+---
+
+## Settings Panel — SyncReviewWorkspace.svelte
+
+| ZH | EN | Context |
+|----|----|----|
+| 同步复核 | Sync Review | Header |
+| 条待复核 | pending items | Count |
+| 当前没有待复核的同步冲突。 | There are no sync conflicts to review right now. | Empty |
+| 操作 | Op | Column |
+| 删除 | Delete | Op type |
+| 新增/更新 | Upsert | Op type |
+| Zoom 名称 | Zoom Name | Column |
+| 目标人员 | Target Person | Column |
+| 请填写有效的 Zoom 名称和固定编号。 | Enter a valid Zoom name and roster ID. | Error |
+| 请填写有效的 Zoom 名称。 | Enter a valid Zoom name. | Error |
+| 已批准并删除别名。 | Approved and deleted alias. | Toast |
+| 已批准并写入名称匹配。 | Approved and saved to alias mappings. | Toast |
+| 处理失败： | Resolution failed: | Error |
+| 已忽略该待复核项。 | Dismissed the review item. | Toast |
+
+---
+
+## Record Detail — SessionRecordDetail.svelte
+
+### Tabs
+
+| ZH | EN | Tab ID |
+|----|----|----|
+| 概况 | Overview | overview |
+| 自动考勤 | Auto Attendance | autoAttendance |
+| 进出记录 | Entry/Exit | events |
+| 举手记录 | Raise Hand | raiseHand |
+| 手动考勤 | Snapshots | manualSnapshots |
+
+### Auto Attendance subtabs
+
+| ZH | EN | Subtab ID |
+|----|----|----|
+| 状态 | Status | status |
+| 名称匹配 | Name Matching | matching |
+| 使用的设置 | Settings Used | settings |
+| 改名记录 | Name Changes | nameChanges |
+
+### Overview — Meeting Metadata
+
+| ZH | EN |
+|----|----|
+| 会议信息 | Meeting Metadata |
+| 会议号 | Meeting ID |
+| 开始时间 | Start |
+| 结束时间 | End |
+| 进行中 | In Progress |
+| 时长 | Duration |
+| 使用的配置 | Profile Used |
+| 未设定 | Not Set |
+| 数据来源 | Record Source |
+| 会议端实时记录 | Live capture |
+| 导入 | Imported |
+| 备份恢复 | Restored from backup |
+| 版本号 | Revision |
+| 权限获取时间 | Privilege Acquired |
+| 导出状态 | Export Status |
+| 待导出 | Pending Export |
+| 已导出 | Exported |
+| 会议 UUID | Meeting UUID |
+| 未知 | Unknown |
+
+### Overview — Operator Actions
+
+| ZH | EN |
+|----|----|
+| 操作记录 | Operator Actions |
+| 手动考勤 | Manual Snapshots |
+| 名单匹配记录 | Matching Decisions |
+| 进出记录 | Events |
+| 未匹配 | Unmatched |
+| 来宾 | Guests |
+
+### Settings subtab
+
+| ZH | EN |
+|----|----|
+| 考勤设置 | Attendance Settings |
+| 使用的配置 | Profile Used |
+| 迟到阈值 | Late Threshold |
+| 分钟 | minutes |
+| 返回窗口 | Return Window |
+| 适用范围 | Included Subgroups |
+| 全部 | All |
+| 普通模式 | Generic |
+| 花名册模式 | Roster |
+| 无可用花名册，请先导入花名册 | No roster loaded. Import a roster first. |
+| 出席情况 | Attendance Status |
+
+### Delete dialog
+
+| ZH | EN |
+|----|----|
+| 删除考勤记录 | Delete Attendance Record |
+| 删除 | Delete |
+| 取消 | Cancel |
+
+---
+
+## Record Detail — SessionDetailHeader.svelte
+
+| ZH | EN | Context |
+|----|----|----|
+| 会议 | Meeting | Title prefix |
+| 删除 | Delete | Button |
+| 正在进行的会议不能被删除。 | Meeting in progress, cannot be deleted. | Tooltip |
+
+---
+
+## Record Detail — SessionExportDropdown.svelte
+
+| ZH | EN | Context |
+|----|----|----|
+| 导出 | Export | Button |
+| 导出选项 | Export options | Aria-label |
+| 导出全部 | Export All | Menu item |
+| 导出 JSON | Export JSON | Menu item |
+| 导出汇总 CSV | Export Summary CSV | Menu item |
+| 导出手动考勤 CSV | Export Snapshots CSV | Menu item |
+| 导出失败：无效的会话 ID。 | Export failed: invalid session ID. | Error |
+| 导出成功。 | Export succeeded. | Toast |
+| 导出失败： | Export failed: | Error |
+
+---
+
+## Record Detail — SessionEventsTab.svelte
+
+| ZH | EN | Context |
+|----|----|----|
+| 进出记录 | Entry/Exit Log | Section title |
+| 条记录 | records | Badge |
+| 查看参与者进入、离开和等候室事件。 | Review join, leave, and waiting room events. | Description |
+| 筛选与搜索 | Filters & Search | Toggle |
+| 类型 | types | Filter count |
+| 全部清除 | Clear all | Button |
+| 搜索 | Search | Label |
+| 输入姓名或拼音… | Name or pinyin… | Placeholder |
+| 清除 | Clear | Aria-label |
+| 事件类型 | Event Type | ChipFilter title |
+| 时间 | Time | Table header |
+| 姓名 | Name | Table header |
+| 事件 | Event | Table header |
+| 没有符合筛选条件的事件。 | No matching events. | Empty (filtered) |
+| 此会议无进出记录。 | There are no entry/exit records for this meeting. | Empty |
+
+---
+
+## Record Detail — SessionSnapshotsTab.svelte
+
+| ZH | EN | Context |
+|----|----|----|
+| 手动考勤记录 | Manual Snapshots | Header |
+| 次 | items | Badge |
+| 暂无手动考勤记录。 | No manual attendance records yet. | Empty |
+| 共 | Total | Count prefix |
+| 人 | participants | Count suffix |
+| 姓名 | Name | Table header |
+| Zoom 用户名显示在徽章中 | Zoom display name shown in badge | Tooltip |
+| 位置 | Location | Table header |
+| 姓名匹配 | Name Match | Table header |
+| Zoom 用户名 | Zoom Display Name | Tooltip |
+
+---
+
+## Record Detail — SessionRaiseHandTab.svelte
+
+| ZH | EN | Context |
+|----|----|----|
+| 此会议没有举手记录。 | There are no raise hand records for this meeting. | Empty |
+| 举手动作记录 | Raise Hand Action Log | Section |
+| 条 | items | Badge |
+| 时间 | Time | Table header |
+| 姓名 | Name | Table header |
+| 操作 | Action | Table header |
+| 举手 | Raise | Badge |
+| 放下 | Lower | Badge |
+| 此会议无举手动作记录。 | No raise hand action records in this meeting. | Empty |
+| 举手快照 | Raise Hand Snapshots | Section |
+| 次 | times | Badge |
+| 人举手 | hands raised | Count |
+| 此快照无举手人员。 | No raised hands in this snapshot. | Empty |
+| 此会议无举手快照。 | No raise hand snapshots in this meeting. | Empty |
+
+---
+
+## Record Detail — SessionAttendanceTable.svelte
+
+| ZH | EN | Context |
+|----|----|----|
+| 显示 | Showing | Count prefix |
+| 人 | people | Count suffix |
+| 筛选 | Filters | Toggle |
+| 标签 | tags | Filter summary |
+| 组 | groups | Filter summary |
+| 全部清除 | Clear all | Button |
+| 搜索 | Search | Label |
+| 输入姓名、拼音或 Zoom 名称… | Name, pinyin, or Zoom name… | Placeholder |
+| 清除 | Clear | Aria-label |
+| 标签 | Tags | ChipFilter title |
+| 组别 | Groups | ChipFilter title |
+| 姓名 | Name | Table header (roster) |
+| Zoom名称 | Name | Table header (generic) |
+| Zoom 用户名显示在徽章中 | Zoom display name shown in badge | Tooltip |
+| 出勤率 | Score | Table header |
+| 出席时长占会议总时长的百分比 | Percentage of meeting duration the participant was present | Title tooltip |
+| 组别 | Group | Table header |
+| 姓名匹配 | Name Match | Table header |
+| 状态 | Status | Table header |
+| 首次加入 | First Join | Table header |
+| 总时长 | Total | Table header |
+| 分钟 | min | Unit |
+| 无匹配结果。 | No matching rows. | Empty |
+
+---
+
+## Record Detail — SessionNameChangeTab.svelte
+
+| ZH | EN | Context |
+|----|----|----|
+| 改名记录 | Name Changes | Title |
+| 条记录 | records | Badge |
+| 记录会议中参与者的 Zoom 名称变化。 | Track Zoom display name changes during the meeting. | Description |
+| 筛选与搜索 | Filters & Search | Toggle |
+| 搜索 | Search | Label |
+| 搜索旧名、新名或拼音… | Old/new name or pinyin… | Placeholder |
+| 清除 | Clear | Aria-label |
+| 时间 | Time | Table header |
+| 之前名称 | Previous | Table header |
+| 新名称 | New | Table header |
+| 没有符合筛选条件的改名记录。 | No matching rename events. | Empty (filtered) |
+| 此会议无改名记录。 | There are no name change records for this meeting. | Empty |
+
+---
+
+## Record Detail — SessionReconciliationSummary.svelte
+
+| ZH | EN | Context |
+|----|----|----|
+| 名单匹配结果 | Reconciliation Summary | Header |
+| 此会议无手动匹配记录。 | No manual reconciliation records for this meeting. | Empty |
+| 共 | Total | Count |
+| 条匹配记录 | match records | Count suffix |
+| 未处理 | Unresolved | Label |
+| 项 | items | Count suffix |
+| 已关联 | Matched | Badge |
+| 来宾 | Guest | Badge |
+| 已拆分 | Split | Badge |
+| 保持匹配 | Keep Match | Badge |
+| 恢复匹配 | Revert Match | Badge |
+| 未知人员 | Unknown person | Fallback |
+| 未知 | Unknown | Fallback |
+
+---
+
+## Library — session-labels.ts
+
+### LiveStatus labels
+
+| ZH | EN | Key |
+|----|----|----|
+| 出席 | Present | present |
+| 缺席 | Absent | missing |
+| 迟到 | Late | late |
+| 早退 | Left Early | leftEarly |
+| 返回 | Returned | returnedAfterLongAbsence |
+| 来宾 | Guest | guest |
+| 未匹配 | Unmatched | unmatched |
+
+### MatchStatus labels
+
+| ZH | EN | Key |
+|----|----|----|
+| 已匹配 | Matched | matched |
+| 未匹配 | Unmatched | unmatched |
+| 来宾 | Guest | guest |
+| 多人共用 | Shared | split |
+| 不适用 | N/A | (fallback) |
+
+### ParticipantLocation labels
+
+| ZH | EN | Key |
+|----|----|----|
+| 会议中 | Meeting | meeting |
+| 等候室 | Waiting Room | waiting-room |
+
+### SessionMode labels
+
+| ZH | EN | Key |
+|----|----|----|
+| 通用模式 | Generic | generic |
+| 花名册模式 | Roster | roster |
+
+---
+
+## Library — event-type-labels.ts
+
+| ZH | EN | Key |
+|----|----|----|
+| 启动时已加入 | Already In Meeting At Startup | joinedBefore |
+| 进入会议 | Joined Meeting | join |
+| 离开会议 | Left Meeting | leave |
+| 进入等候室 | Entered Waiting Room | waitingRoomJoinFromOutside |
+| 被移到等候室 | Moved To Waiting Room | waitingRoomJoinFromMeeting |
+| 启动时已在等候室 | Already In Waiting Room At Startup | waitingRoomJoinedBefore |
+| 离开等候室 | Left Waiting Room | waitingRoomLeave |
+
+---
+
+## Library — status-summary-config.ts
+
+| ZH (full) | EN (full) | ZH (compact) | EN (compact) | Key |
+|----|----|----|----|----|
+| 出席 | Present | 出席 | P | present |
+| 迟到 | Late | 迟 | Lt | late |
+| 返回 | Returned | 返 | R | returned |
+| 早退 | Left Early | 退 | LE | leftEarly |
+| 缺席 | Absent | 缺 | A | absent |
+| 不计入 | Ignored | 忽 | Ig | ignored |
+| 总计 | Total | 总 | T | total |
+
+---
+
+## Library — attendance-score.ts
+
+### Grade labels
+
+| ZH | EN | Type |
+|----|----|----|
+| 优秀 | Excellent | 90%+ |
+| 良好 | Good | 75%+ |
+| 一般 | Moderate | 50%+ |
+| 较差 | Poor | 1%+ |
+| 缺席 | Absent | 0% |
+
+### Post-session tags
+
+| ZH | EN | Key |
+|----|----|----|
+| 全程到场 | Present Full | present_full |
+| 迟到 | Late | late |
+| 早退 | Left Early | left_early |
+| 返回 | Returned | returned |
+| 缺席 | Absent | missing |
+| 来宾 | Guest | guest |
+| 未匹配 | Unmatched | unmatched |
+
+---
+
+## CSV Export/Import — Column Headers
+
+### Roster CSV (roster-import.ts / i18n.ts)
+
+Export headers (bilingual, controlled by export language setting):
+
+| ZH | EN | Internal key |
+|----|----|----|
+| id | id | personId |
+| 姓名 | canonicalName | canonicalName |
+| 拼音 | pinyin | pinyin |
+| 分组 | group | group |
+| 启用 | active | active |
+| 删除 | delete | delete |
+
+Import accepts these aliases (case-insensitive):
+`id`, `姓名`, `canonicalName`, `canonicalName/姓名`, `拼音`, `pinyin`, `pinyin/拼音`, `分组`, `group`, `group/分组`, `启用`, `active`, `active/启用`, `删除`, `delete`, `delete/删除`
+
+### Alias CSV (alias-import.ts / i18n.ts)
+
+Export headers:
+
+| ZH | EN | Internal key |
+|----|----|----|
+| 固定编号 | personId | personId |
+| 姓名 | canonicalName | canonicalName |
+| 用户名 | zoomName | zoomName |
+| 删除 | delete | delete |
+| 最后使用时间 | lastUsedAt | lastUsedAt |
+
+Import accepts these aliases:
+`id`, `personId`, `姓名`, `canonicalName`, `canonicalName/姓名`, `用户名`, `nickname`, `nickname/用户名`, `zoomName`, `zoom名称`, `删除`, `delete`, `delete/删除`, `最后使用时间`, `lastUsed`, `lastUsedAt`, `lastUsed/最后使用时间`
+
+### Session Summary CSV (repository.ts)
+
+| ZH | EN | Internal key |
+|----|----|----|
+| 固定编号 | id | personId |
+| 姓名 | canonicalName | canonicalName |
+| Zoom名称 | zoomName | zoomName |
+| 组别 | group | group |
+| 角色 | role | role |
+| 当前状态 | status | currentStatus |
+| 当前所在位置 | location | currentLocation |
+| 是否应到 | expected | isExpected |
+| 是否当前在会 | currentlyPresent | isCurrentlyPresent |
+| 匹配状态 | matchStatus | matchStatus |
+| 首次进入时间 | firstJoinAt | firstJoinAt |
+| 最后出现时间 | lastSeenAt | lastSeenAt |
+| 累计在线分钟 | totalPresenceMinutes | totalPresenceMinutes |
+| 离开次数 | absenceCount | absenceCount |
+| 是否疑似共用名称 | sharedName | sharedName |
+| 备注 | notes | notes |
+
+### Snapshot CSV (repository.ts)
+
+| ZH | EN | Internal key |
+|----|----|----|
+| 手动考勤时间 | snapshotTime | timestamp |
+| Zoom名称 | zoomName | screenName |
+| 参与者标识 | participantUUID | participantUUID |
+| 位置 | location | location |
+| 匹配固定编号 | matchedPersonId | matchedPersonId |
+| 匹配姓名 | matchedName | matchedCanonicalName |
+| 匹配状态 | matchStatus | matchStatus |
+
+---
+
+## Config — example-config-data.ts (Placeholder Strings)
+
+### Profile placeholders
+
+| ZH | EN | Field |
+|----|----|----|
+| 例：员工会议 | e.g., Staff Meeting | name |
+| 例：仅统计此分组成员，不启用迟到规则 | e.g., Count only this group… | description |
+| 例：员工-*（支持通配符 *） | e.g., Staff-* (wildcards supported) | includedSubgroups |
+| 例：1234567890 | e.g., 1234567890 | meetingIds |
+| 例：全体会议, 周会 | e.g., All Hands, Weekly | topicKeywords |
+| 员工-行政\n员工-教师\n员工-后勤 | Staff-Admin\nStaff-Teachers\nStaff-Support | groupSortOrder |
+
+### Example profile names
+
+| ZH | EN |
+|----|----|
+| 员工会议 | Staff Meetings |
+| 学生会议 | Student Meeting |
+| 全员会议 | All Personnel Meeting |
+| 我的个人会议 | My Personal Meeting |

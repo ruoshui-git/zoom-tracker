@@ -2,7 +2,7 @@
   import { DateTime } from 'luxon';
   import ChipFilter, { type Chip } from '../../common/ChipFilter.svelte';
   import Tooltip from '../../common/Tooltip.svelte';
-  import type { MeetingEventType, MovementEvent, NameChangeEvent, SessionRecord } from '../../../lib/models';
+  import type { MeetingEventType, MovementEvent } from '../../../lib/models';
   import { activeSessionQuery } from '../../../lib/repository';
   import { pickText, uiLanguage } from '../../../lib/i18n';
   import { filterDefaults } from '../../../lib/filter-defaults-store';
@@ -12,10 +12,8 @@
   const activeSession = activeSessionQuery;
 
   let eventLogSearch = $state('');
-  let renameLogSearch = $state('');
   let expandedFilters = $state(!$filterDefaults.allClosed);
   let showEventLogFilters = $state(!$filterDefaults.allClosed);
-  let showRenameLogFilters = $state(!$filterDefaults.allClosed);
 
   function t(zh: string, en: string) {
     return pickText($uiLanguage, zh, en);
@@ -93,31 +91,6 @@
         return true;
       })
       .sort((left: MovementEvent, right: MovementEvent) =>
-        right.timestamp.localeCompare(left.timestamp)
-      );
-  });
-
-  let filteredRenames = $derived.by(() => {
-    const normalizedSearch = renameLogSearch.trim().toLowerCase();
-    return (session?.nameChangeEvents ?? [])
-      .filter((event: NameChangeEvent) => {
-        if (!normalizedSearch) {
-          return true;
-        }
-
-        const beforeLower = event.previousScreenName.toLowerCase();
-        const afterLower = event.nextScreenName.toLowerCase();
-        const beforePinyin = buildPinyin(event.previousScreenName).toLowerCase();
-        const afterPinyin = buildPinyin(event.nextScreenName).toLowerCase();
-
-        return (
-          beforeLower.includes(normalizedSearch) ||
-          afterLower.includes(normalizedSearch) ||
-          beforePinyin.includes(normalizedSearch) ||
-          afterPinyin.includes(normalizedSearch)
-        );
-      })
-      .sort((left: NameChangeEvent, right: NameChangeEvent) =>
         right.timestamp.localeCompare(left.timestamp)
       );
   });
@@ -256,82 +229,6 @@
       </p>
     {/if}
   </section>
-
-  <section class="log-section split-section">
-    <div class="section-heading-row">
-      <div>
-        <div class="heading-with-badge">
-          <h3>{t('改名记录', 'Name Change Logs')}</h3>
-          <span class="section-badge">{session.nameChangeEvents.length} {t('条记录', 'records')}</span>
-        </div>
-        <p>{t('单独记录同一参与者在会议中的 Zoom 名称变化。', 'Track Zoom name changes separately from movement events.')}</p>
-      </div>
-    </div>
-
-    <div class="filter-card rename-filter-card" class:expanded={showRenameLogFilters}>
-      <div
-        class="filter-section-bar"
-        onclick={() => { showRenameLogFilters = !showRenameLogFilters; }}
-        role="button"
-        aria-expanded={showRenameLogFilters}
-        tabindex="0"
-        onkeydown={(event: KeyboardEvent) => {
-          if (event.key === 'Enter' || event.key === ' ') {
-            event.preventDefault();
-            showRenameLogFilters = !showRenameLogFilters;
-          }
-        }}
-      >
-        <span class="filter-toggle-btn">
-          <span class="filter-toggle-icon">{showRenameLogFilters ? '▼' : '▶'}</span>
-          <span>{t('筛选与搜索', 'Filters & Search')}</span>
-        </span>
-      </div>
-      {#if showRenameLogFilters}
-        <div class="filter-panel-body">
-          <div class="search-row single-search-row event-log-search-row">
-              <input
-                type="text"
-                class="search-input"
-                placeholder={t('搜索旧名、新名或拼音...', 'Search old/new name or pinyin...')}
-                bind:value={renameLogSearch}
-              />
-          </div>
-        </div>
-      {/if}
-    </div>
-
-    {#if filteredRenames.length > 0}
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th scope="col" class="col-time">{t('时间', 'Time')}</th>
-              <th scope="col">{t('旧名称', 'Previous Name')}</th>
-              <th scope="col" class="col-arrow">&rarr;</th>
-              <th scope="col">{t('新名称', 'New Name')}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {#each filteredRenames as event}
-              <tr>
-                <td class="event-time">{formatEventTime(event.timestamp)}</td>
-                <td class="rename-name">{event.previousScreenName}</td>
-                <td class="rename-arrow">&rarr;</td>
-                <td class="rename-name">{event.nextScreenName}</td>
-              </tr>
-            {/each}
-          </tbody>
-        </table>
-      </div>
-    {:else}
-      <p class="empty-message">
-        {renameLogSearch
-          ? t('没有符合筛选条件的改名记录。', 'No matching rename events.')
-          : t('暂无改名记录。', 'No rename events recorded yet.')}
-      </p>
-    {/if}
-  </section>
 {:else}
   <div class="empty-state">
     <p>{t('当前还没有正在进行的考勤记录。', 'There is no active attendance record yet.')}</p>
@@ -344,12 +241,6 @@
     flex-direction: column;
     gap: 10px;
     color: var(--haven-text);
-  }
-
-  .split-section {
-    margin-top: 14px;
-    padding-top: 14px;
-    border-top: 1px solid var(--haven-border);
   }
 
   .section-heading-row {
@@ -409,10 +300,6 @@
     border-radius: var(--haven-radius);
     background: var(--haven-surface);
     overflow: hidden;
-  }
-
-  .rename-filter-card {
-    margin-top: 2px;
   }
 
   .filter-section-bar {
@@ -529,10 +416,6 @@
     border-bottom: 1px solid var(--haven-border);
   }
 
-  .single-search-row {
-    justify-content: flex-start;
-  }
-
   .search-input {
     width: 100%;
     min-height: 32px;
@@ -600,11 +483,6 @@
     width: 236px;
   }
 
-  .col-arrow {
-    width: 40px;
-    text-align: center;
-  }
-
   .event-time {
     font-family: monospace;
     font-size: 12px;
@@ -612,8 +490,7 @@
     white-space: nowrap;
   }
 
-  .event-name,
-  .rename-name {
+  .event-name {
     font-size: 13px;
     font-weight: 600;
     color: var(--haven-text);
@@ -662,12 +539,6 @@
     font-size: 12px;
     color: var(--haven-text-secondary);
     font-style: italic;
-  }
-
-  .rename-arrow {
-    text-align: center;
-    font-size: 16px;
-    color: var(--haven-text-secondary);
   }
 
   .empty-message,

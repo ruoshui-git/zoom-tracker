@@ -44,8 +44,8 @@
   <div class="empty-state">
     <p>
       {t(
-        '当前还没有正在进行的会议记录。',
-        'There is no active meeting record yet.'
+        '当前还没有正在进行的考勤记录。',
+        'There is no active attendance record yet.'
       )}
     </p>
   </div>

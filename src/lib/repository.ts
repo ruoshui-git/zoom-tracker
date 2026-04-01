@@ -2797,41 +2797,45 @@ export async function clearSessionReconciliation(args: {
   return saveSession(session);
 }
 
-function buildSessionSummaryRows(rows: AttendanceRow[]) {
+function buildSessionSummaryRows(rows: AttendanceRow[], lang: 'zh-CN' | 'en') {
+  const yes = lang === 'en' ? 'Yes' : '是';
+  const no = lang === 'en' ? 'No' : '否';
+  const uiLang = lang === 'en' ? 'en' : 'zh-CN';
   return rows.map((row) => ({
     固定编号: row.personId ?? '',
-    姓名: row.canonicalName ?? '未匹配',
+    姓名: row.canonicalName ?? (lang === 'en' ? 'Unmatched' : '未匹配'),
     Zoom名称: row.zoomNames.join(' / ') || row.zoomName,
     组别: row.group ?? '',
     角色: row.role ?? '',
-    当前状态: getLiveStatusLabel(row.currentStatus),
-    当前所在位置: getParticipantLocationLabel(row.currentLocation),
-    是否应到: row.isExpected ? '是' : '否',
-    是否当前在会: row.isCurrentlyPresent ? '是' : '否',
-    匹配状态: getMatchStatusLabel(row.matchStatus),
+    当前状态: getLiveStatusLabel(row.currentStatus, uiLang),
+    当前所在位置: getParticipantLocationLabel(row.currentLocation, uiLang),
+    是否应到: row.isExpected ? yes : no,
+    是否当前在会: row.isCurrentlyPresent ? yes : no,
+    匹配状态: getMatchStatusLabel(row.matchStatus, uiLang),
     首次进入时间: formatDateTimeForExport(row.firstJoinAt),
     最后出现时间: formatDateTimeForExport(row.lastSeenAt),
     累计在线分钟: row.totalPresenceMinutes,
     离开次数: row.absenceCount,
-    是否疑似共用名称: row.sharedName ? '是' : '否',
+    是否疑似共用名称: row.sharedName ? yes : no,
     备注:
       row.notes ??
       (row.splitCanonicalNames?.length
-        ? `拆分到：${row.splitCanonicalNames.join(' / ')}`
+        ? `${lang === 'en' ? 'Split to: ' : '拆分到：'}${row.splitCanonicalNames.join(' / ')}`
         : ''),
   }));
 }
 
-function buildSnapshotRows(snapshots: ManualSnapshot[]) {
+function buildSnapshotRows(snapshots: ManualSnapshot[], lang: 'zh-CN' | 'en') {
+  const uiLang = lang === 'en' ? 'en' : 'zh-CN';
   return snapshots.flatMap((snapshot) =>
     snapshot.participants.map((participant) => ({
       手动考勤时间: formatDateTimeForExport(snapshot.timestamp),
       Zoom名称: participant.screenName,
       参与者标识: participant.participantUUID,
-      位置: getParticipantLocationLabel(participant.location),
+      位置: getParticipantLocationLabel(participant.location, uiLang),
       匹配固定编号: participant.matchedPersonId ?? '',
       匹配姓名: participant.matchedCanonicalName ?? '',
-      匹配状态: getMatchStatusLabel(participant.matchStatus),
+      匹配状态: getMatchStatusLabel(participant.matchStatus, uiLang),
     }))
   );
 }
@@ -2841,6 +2845,8 @@ function buildSessionExportArtifacts(
   options: Required<SessionExportOptions>
 ) {
   const timestamp = DateTime.fromISO(session.startedAt).toFormat('yyyyLLdd-HHmmss');
+  const lang = getExportLanguage();
+  const isEn = lang === 'en';
   const exportBundle: SessionExportBundle = {
     version: 2,
     exportedAt: new Date().toISOString(),
@@ -2859,23 +2865,23 @@ function buildSessionExportArtifacts(
   if (options.includeSummaryCsv) {
     artifacts.push({
       filename: `session-${timestamp}-${session.sessionId}.csv`,
-      content: serializeCsv(buildSessionSummaryRows(session.derivedRows), [
-        { key: '固定编号', label: '固定编号' },
-        { key: '姓名', label: '姓名' },
-        { key: 'Zoom名称', label: 'Zoom名称' },
-        { key: '组别', label: '组别' },
-        { key: '角色', label: '角色' },
-        { key: '当前状态', label: '当前状态' },
-        { key: '当前所在位置', label: '当前所在位置' },
-        { key: '是否应到', label: '是否应到' },
-        { key: '是否当前在会', label: '是否当前在会' },
-        { key: '匹配状态', label: '匹配状态' },
-        { key: '首次进入时间', label: '首次进入时间' },
-        { key: '最后出现时间', label: '最后出现时间' },
-        { key: '累计在线分钟', label: '累计在线分钟' },
-        { key: '离开次数', label: '离开次数' },
-        { key: '是否疑似共用名称', label: '是否疑似共用名称' },
-        { key: '备注', label: '备注' },
+      content: serializeCsv(buildSessionSummaryRows(session.derivedRows, lang), [
+        { key: '固定编号', label: isEn ? 'id' : '固定编号' },
+        { key: '姓名', label: isEn ? 'canonicalName' : '姓名' },
+        { key: 'Zoom名称', label: isEn ? 'zoomName' : 'Zoom名称' },
+        { key: '组别', label: isEn ? 'group' : '组别' },
+        { key: '角色', label: isEn ? 'role' : '角色' },
+        { key: '当前状态', label: isEn ? 'status' : '当前状态' },
+        { key: '当前所在位置', label: isEn ? 'location' : '当前所在位置' },
+        { key: '是否应到', label: isEn ? 'expected' : '是否应到' },
+        { key: '是否当前在会', label: isEn ? 'currentlyPresent' : '是否当前在会' },
+        { key: '匹配状态', label: isEn ? 'matchStatus' : '匹配状态' },
+        { key: '首次进入时间', label: isEn ? 'firstJoinAt' : '首次进入时间' },
+        { key: '最后出现时间', label: isEn ? 'lastSeenAt' : '最后出现时间' },
+        { key: '累计在线分钟', label: isEn ? 'totalPresenceMinutes' : '累计在线分钟' },
+        { key: '离开次数', label: isEn ? 'absenceCount' : '离开次数' },
+        { key: '是否疑似共用名称', label: isEn ? 'sharedName' : '是否疑似共用名称' },
+        { key: '备注', label: isEn ? 'notes' : '备注' },
       ]),
       mimeType: 'text/csv;charset=utf-8',
     });
@@ -2884,14 +2890,14 @@ function buildSessionExportArtifacts(
   if (options.includeSnapshotCsv) {
     artifacts.push({
       filename: `session-snapshots-${timestamp}-${session.sessionId}.csv`,
-      content: serializeCsv(buildSnapshotRows(session.manualSnapshots), [
-        { key: '手动考勤时间', label: '手动考勤时间' },
-        { key: 'Zoom名称', label: 'Zoom名称' },
-        { key: '参与者标识', label: '参与者标识' },
-        { key: '位置', label: '位置' },
-        { key: '匹配固定编号', label: '匹配固定编号' },
-        { key: '匹配姓名', label: '匹配姓名' },
-        { key: '匹配状态', label: '匹配状态' },
+      content: serializeCsv(buildSnapshotRows(session.manualSnapshots, lang), [
+        { key: '手动考勤时间', label: isEn ? 'snapshotTime' : '手动考勤时间' },
+        { key: 'Zoom名称', label: isEn ? 'zoomName' : 'Zoom名称' },
+        { key: '参与者标识', label: isEn ? 'participantUUID' : '参与者标识' },
+        { key: '位置', label: isEn ? 'location' : '位置' },
+        { key: '匹配固定编号', label: isEn ? 'matchedPersonId' : '匹配固定编号' },
+        { key: '匹配姓名', label: isEn ? 'matchedName' : '匹配姓名' },
+        { key: '匹配状态', label: isEn ? 'matchStatus' : '匹配状态' },
       ]),
       mimeType: 'text/csv;charset=utf-8',
     });
