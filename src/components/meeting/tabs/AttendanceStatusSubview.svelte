@@ -8,6 +8,7 @@
   import { pickText, uiLanguage } from '../../../lib/i18n';
   import { toast } from '../../../stores/toast';
   import { appActions } from '../../../stores/app-state';
+  import { filterDefaults } from '../../../lib/filter-defaults-store';
   import {
     getLiveStatusLabel,
     getParticipantLocationLabel,
@@ -63,19 +64,19 @@
   let isBusy = $state(false);
   let liveStatusSearch = $state('');
   let expectationFilterActive = $state(true);
-  let expectationExpanded = $state(true);
+  let expectationExpanded = $state(!$filterDefaults.allClosed);
   // Status filter is hidden (no chip UI) — controlled by summary bar presets
   let statusFilterActive = $state(false);
   let selectedStatuses = $state<string[]>([...DEFAULT_STATUS_SELECTION]);
   let groupFilterActive = $state(true);
   let selectedExpectationScopes = $state<string[]>([...DEFAULT_EXPECTATION_SELECTION]);
-  let groupExpanded = $state(true);
+  let groupExpanded = $state(!$filterDefaults.allClosed);
   let selectedGroups = $state<string[]>([]);
   let expectationChipOrder = $state<string[]>([...DEFAULT_EXPECTATION_ORDER]);
   let groupChipOrder = $state<string[]>([]);
   let filterSectionOrder = $state<string[]>([...DEFAULT_FILTER_SECTION_ORDER]);
   let pinyinSortAscending = $state(true);
-  let showFilters = $state(true);
+  let showFilters = $state(!$filterDefaults.allClosed);
   let isFlashing = $state(false);
   let tableElement: HTMLTableElement | null = $state(null);
   let columnWidths = $state<Record<string, string>>({
@@ -600,7 +601,7 @@
                     onToggleExpand={() => { expectationExpanded = !expectationExpanded; }}
                     onReset={() => {
                       expectationFilterActive = true;
-                      expectationExpanded = true;
+                      expectationExpanded = !$filterDefaults.allClosed;
                       selectedExpectationScopes = [...DEFAULT_EXPECTATION_SELECTION];
                       expectationChipOrder = [...DEFAULT_EXPECTATION_ORDER];
                     }}
@@ -649,7 +650,7 @@
                     onToggleExpand={() => { groupExpanded = !groupExpanded; }}
                     onReset={() => {
                       groupFilterActive = true;
-                      groupExpanded = true;
+                      groupExpanded = !$filterDefaults.allClosed;
                       selectedGroups = [...allGroups];
                       groupChipOrder = [...allGroups];
                     }}

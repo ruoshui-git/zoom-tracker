@@ -12,10 +12,12 @@
     setMeetingScalePreference,
   } from '../../lib/repository';
   import { isMeetingLiveSessionBlocking } from '../../lib/meeting-sync-state';
+  import { filterDefaults } from '../../lib/filter-defaults-store';
   import { get } from 'svelte/store';
   import ImportWorkflowPanel from '../common/ImportWorkflowPanel.svelte';
   import Tooltip from '../common/Tooltip.svelte';
   import ConfirmDialog from '../common/ConfirmDialog.svelte';
+  import ToggleSwitch from '../common/ToggleSwitch.svelte';
   import ClientSecondaryPage from './ClientSecondaryPage.svelte';
 
   let isBusy = $state(false);
@@ -137,6 +139,16 @@
     toast.success(newLanguage === 'zh-CN'
       ? t('导出语言已设置为中文。', 'Export language set to Chinese.')
       : t('导出语言已设置为英文。', 'Export language set to English.')
+    );
+  }
+
+  function handleFilterDefaultsToggle(newState: boolean) {
+    // Toggle ON (true) = open filters (allClosed = false)
+    // Toggle OFF (false) = closed filters (allClosed = true)
+    filterDefaults.setAllClosed(!newState);
+    toast.success(newState
+      ? t('筛选器默认打开。', 'Filters default to open.')
+      : t('筛选器默认关闭。', 'Filters default to closed.')
     );
   }
 
@@ -459,6 +471,27 @@
         <p class="scale-slider-selection">
           {t('当前：', 'Current: ')}{t(selectedMeetingScaleOption.zh, selectedMeetingScaleOption.en)}
         </p>
+      </div>
+    </article>
+
+    <article class="settings-card">
+      <div class="card-header">
+        <h3>{t('会议筛选器默认', 'Meeting Filter Defaults')}</h3>
+        <p>
+          {t(
+            '在会议界面中，控制筛选容器（范围筛选、分组筛选等）是否默认处于展开状态。',
+            'In the Meeting panel, control whether filter containers (Roster Scope, Groups, etc.) are expanded by default.'
+          )}
+        </p>
+      </div>
+
+      <div class="filter-defaults-toggle">
+        <ToggleSwitch
+          checked={!$filterDefaults.allClosed}
+          onChange={handleFilterDefaultsToggle}
+          labelZh="筛选器默认打开"
+          labelEn="Filters start open"
+        />
       </div>
     </article>
 
@@ -911,6 +944,12 @@
     margin: 0;
     font-size: 13px;
     color: var(--haven-text-secondary);
+  }
+
+  .filter-defaults-toggle {
+    display: flex;
+    gap: 16px;
+    align-items: center;
   }
 
   .restore-meta-grid {

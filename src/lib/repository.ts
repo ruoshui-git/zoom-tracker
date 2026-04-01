@@ -20,6 +20,10 @@ import {
   META_MEETING_SCALE_KEY,
   normalizeMeetingScale,
 } from './meeting-scale-store';
+import {
+  getFilterDefaultsFromDexie,
+  META_FILTER_DEFAULTS_CLOSED_KEY,
+} from './filter-defaults-store';
 export {
   sanitizeMeetingProfileForFeatureGate,
   sanitizeMeetingProfilesForFeatureGate,
@@ -3650,22 +3654,24 @@ export async function importAllAppData(json: string): Promise<{
 }
 
 export async function getConfigSnapshot() {
-  const [configVersion, rosterPeople, aliasMappings, meetingProfiles, meetingScale] =
+  const [configVersion, rosterPeople, aliasMappings, meetingProfiles, meetingScale, filterDefaultsClosed] =
     await Promise.all([
       getConfigVersion(),
       db.rosterPeople.orderBy('canonicalName').toArray(),
       db.aliasMappings.toArray(),
       db.meetingProfiles.toArray().then(sanitizeMeetingProfilesForFeatureGate),
       getMeetingScaleFromDexie(),
+      getFilterDefaultsFromDexie(),
     ]);
 
   console.log(
-    '[getConfigSnapshot] Snapshot created: version=%d, roster=%d people, aliases=%d, profiles=%d, meetingScale=%s',
+    '[getConfigSnapshot] Snapshot created: version=%d, roster=%d people, aliases=%d, profiles=%d, meetingScale=%s, filterDefaultsClosed=%s',
     configVersion,
     rosterPeople.length,
     aliasMappings.length,
     meetingProfiles.length,
-    meetingScale
+    meetingScale,
+    filterDefaultsClosed
   );
 
   return {
@@ -3674,6 +3680,7 @@ export async function getConfigSnapshot() {
     aliasMappings: JSON.parse(JSON.stringify(aliasMappings)),
     meetingProfiles: JSON.parse(JSON.stringify(meetingProfiles)),
     meetingScale,
+    filterDefaultsClosed,
   };
 }
 
@@ -3683,6 +3690,7 @@ export async function applyConfigSnapshot(snapshot: {
   aliasMappings: AliasMapping[];
   meetingProfiles: MeetingProfile[];
   meetingScale: MeetingScale;
+  filterDefaultsClosed: boolean;
 }) {
   const currentVersion = await getConfigVersion();
   console.log(
@@ -3705,12 +3713,13 @@ export async function applyConfigSnapshot(snapshot: {
   }
 
   console.log(
-    '[applyConfigSnapshot] ACCEPTED: applying config with version=%d, roster=%d, aliases=%d, profiles=%d, meetingScale=%s',
+    '[applyConfigSnapshot] ACCEPTED: applying config with version=%d, roster=%d, aliases=%d, profiles=%d, meetingScale=%s, filterDefaultsClosed=%s',
     snapshot.configVersion,
     snapshot.rosterPeople.length,
     snapshot.aliasMappings.length,
     snapshot.meetingProfiles.length,
-    snapshot.meetingScale
+    snapshot.meetingScale,
+    snapshot.filterDefaultsClosed
   );
 
   // Check for orphaned profile references before clearing
@@ -3758,6 +3767,11 @@ export async function applyConfigSnapshot(snapshot: {
       await db.appMeta.put({
         key: META_MEETING_SCALE_KEY,
         value: normalizeMeetingScale(snapshot.meetingScale ?? DEFAULT_MEETING_SCALE),
+        updatedAt: new Date().toISOString(),
+      });
+      await db.appMeta.put({
+        key: META_FILTER_DEFAULTS_CLOSED_KEY,
+        value: snapshot.filterDefaultsClosed,
         updatedAt: new Date().toISOString(),
       });
       await setConfigVersion(snapshot.configVersion);

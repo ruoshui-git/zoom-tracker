@@ -4,6 +4,7 @@
   import type { MeetingEventType, MovementEvent, NameChangeEvent } from '../../../lib/models';
   import { activeSessionQuery } from '../../../lib/repository';
   import { pickText, uiLanguage } from '../../../lib/i18n';
+  import { filterDefaults } from '../../../lib/filter-defaults-store';
   import { buildPinyin } from '../../../lib/name-utils';
   import { eventTypeLabels } from '../../../lib/event-type-labels';
 
@@ -11,9 +12,9 @@
 
   let eventLogSearch = $state('');
   let renameLogSearch = $state('');
-  let expandedFilters = $state(true);
-  let showEventLogFilters = $state(true);
-  let showRenameLogFilters = $state(true);
+  let expandedFilters = $state(!$filterDefaults.allClosed);
+  let showEventLogFilters = $state(!$filterDefaults.allClosed);
+  let showRenameLogFilters = $state(!$filterDefaults.allClosed);
 
   function t(zh: string, en: string) {
     return pickText($uiLanguage, zh, en);

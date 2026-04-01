@@ -366,6 +366,7 @@ export interface ConfigSnapshotMessage {
   aliasMappings: AliasMapping[];
   meetingProfiles: MeetingProfile[];
   meetingScale: MeetingScale;
+  filterDefaultsClosed: boolean;
 }
 
 export interface AliasMutationMessage {
