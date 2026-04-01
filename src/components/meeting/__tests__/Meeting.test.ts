@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mount, unmount } from 'svelte';
 import Meeting from '../Meeting.svelte';
 import { db } from '../../../database/db';
@@ -108,6 +108,7 @@ describe('Meeting replay integration', () => {
       unmount(mounted);
       mounted = null;
     }
+    vi.useRealTimers();
     mock.teardown();
     userRole.set('');
     document.body.innerHTML = '';
@@ -295,4 +296,137 @@ describe('Meeting replay integration', () => {
       });
     });
   });
+
+  it('replays a recorded direct join and leave flow from captured Zoom events', async () => {
+    await mock.loadRecording('./zoomsdk-recordings/direct-join-then-leave.json');
+    await mock.setupMock();
+
+    const mountedMeeting = await mountMeeting();
+    mounted = mountedMeeting.app;
+
+    await waitForMeetingReady(mountedMeeting.target);
+
+    await mock.playEvents();
+    await waitForCondition(async () => {
+      const session = await db.sessions.toCollection().first();
+      const row = session?.derivedRows.find(
+        (candidate) => candidate.zoomName === 'Liam Bennett'
+      );
+
+      expect(row).toBeDefined();
+      expect(row?.isCurrentlyPresent).toBe(false);
+      expect(row?.currentStatus).toBe('leftEarly');
+      expect(
+        (session?.latestRoster ?? []).some(
+          (participant) => participant.screenName === 'Liam Bennett'
+        )
+      ).toBe(false);
+    });
+  });
+
+  it('replays a recorded waiting-room admit transition with same-timestamp events', async () => {
+    await mock.loadRecording(
+      './zoomsdk-recordings/waiting-room-leave-plus-join-1775010058492.json'
+    );
+    await mock.setupMock();
+
+    const mountedMeeting = await mountMeeting();
+    mounted = mountedMeeting.app;
+
+    await waitForMeetingReady(mountedMeeting.target);
+
+    await mock.playEvents();
+    await waitForCondition(async () => {
+      const session = await db.sessions.toCollection().first();
+      const row = session?.derivedRows.find(
+        (candidate) => candidate.zoomName === '赵美玲'
+      );
+
+      expect(row).toBeDefined();
+      expect(row?.isCurrentlyPresent).toBe(true);
+      expect(row?.currentLocation).toBe('meeting');
+      expect(
+        (session?.latestRoster ?? []).find(
+          (participant) => participant.screenName === '赵美玲'
+        )
+      ).toMatchObject({
+        screenName: '赵美玲',
+        location: 'meeting',
+      });
+    });
+  });
+
+  it('drops the recorded guest from current ignored rows after they leave', async () => {
+    await seedRosterForRosterMode();
+    await mock.loadRecording(
+      './zoomsdk-recordings/unmatched-guest-joins-leaves-1775010197531.json'
+    );
+    await mock.setupMock();
+
+    const mountedMeeting = await mountMeeting();
+    mounted = mountedMeeting.app;
+
+    await waitForMeetingReady(mountedMeeting.target);
+    await waitForCondition(async () => {
+      const session = await db.sessions.toCollection().first();
+      expect(session?.id).toBeDefined();
+    });
+
+    const startedSession = await db.sessions.toCollection().first();
+    await setSessionMode(Number(startedSession?.id), 'roster');
+
+    await waitForCondition(async () => {
+      const session = await db.sessions.toCollection().first();
+      expect(session?.mode).toBe('roster');
+    });
+
+    await mock.playEvents();
+    await waitForCondition(async () => {
+      const session = await db.sessions.toCollection().first();
+      const guestRow = session?.derivedRows.find(
+        (candidate) => candidate.zoomName === 'Random Guest'
+      );
+      const currentlyIgnored = (session?.derivedRows ?? []).filter(
+        (row) =>
+          row.isCurrentlyPresent &&
+          (row.matchStatus === 'unmatched' || row.matchStatus === 'guest')
+      );
+
+      expect(guestRow).toBeDefined();
+      expect(guestRow?.isCurrentlyPresent).toBe(false);
+      expect(
+        currentlyIgnored.some((row) => row.zoomName === 'Random Guest')
+      ).toBe(false);
+    });
+  });
+
+  it.fails(
+    'keeps duplicate display names as separate rows during recorded replay',
+    async () => {
+    await mock.loadRecording(
+      './zoomsdk-recordings/duplicate-display-names-1775010675841.json'
+    );
+    await mock.setupMock();
+
+    const mountedMeeting = await mountMeeting();
+    mounted = mountedMeeting.app;
+
+    await waitForMeetingReady(mountedMeeting.target);
+
+    await mock.playEvents();
+    await waitForCondition(async () => {
+      const session = await db.sessions.toCollection().first();
+      const rows = (session?.derivedRows ?? []).filter(
+        (candidate) => candidate.zoomName === '刘志远'
+      );
+      const participantIds = new Set(
+        rows.map((row) => row.sessionParticipantId).filter(Boolean)
+      );
+
+      expect(rows).toHaveLength(2);
+      expect(participantIds.size).toBe(2);
+      expect(rows.every((row) => row.isCurrentlyPresent)).toBe(true);
+    });
+    }
+  );
 });
