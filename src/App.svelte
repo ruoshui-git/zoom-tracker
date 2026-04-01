@@ -315,7 +315,8 @@
         start: async (label?: string) => {
           await startConsoleRecording(label);
         },
-        stop: async () => stopConsoleRecording(),
+        stop: async (options?: { persist?: boolean }) =>
+          stopConsoleRecording(options),
         status: () => ({
           isRecording: zoomSdk.getIsRecording(),
           eventsCount: zoomSdk.getEventsCount(),
