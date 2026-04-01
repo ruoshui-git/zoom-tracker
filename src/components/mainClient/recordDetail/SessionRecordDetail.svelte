@@ -1,8 +1,8 @@
 <script lang="ts">
   import { DateTime } from 'luxon';
-  import type { SessionRecord } from '../../../lib/models';
+  import type { SessionRecord, AttendanceRow } from '../../../lib/models';
   import { pickText, uiLanguage } from '../../../lib/i18n';
-  import { deleteSessionById, rosterPeopleQuery } from '../../../lib/repository';
+  import { deleteSessionById, rosterPeopleQuery, meetingProfilesQuery } from '../../../lib/repository';
   import SessionAttendanceTable from './SessionAttendanceTable.svelte';
   import SessionEventsTab from './SessionEventsTab.svelte';
   import SessionRaiseHandTab from './SessionRaiseHandTab.svelte';
@@ -12,7 +12,8 @@
   import ConfirmDialog from '../../common/ConfirmDialog.svelte';
   import SessionDetailHeader from './SessionDetailHeader.svelte';
 
-  type SessionDetailTab = 'overview' | 'attendance' | 'reconciliation' | 'events' | 'raiseHand' | 'manualSnapshots';
+  type SessionDetailTab = 'overview' | 'autoAttendance' | 'events' | 'raiseHand' | 'manualSnapshots';
+  type AutoAttendanceSubTab = 'status' | 'matching' | 'settings';
   type TabItem = {
     id: SessionDetailTab;
     zh: string;
@@ -22,7 +23,8 @@
   };
 
   let { session, onDeleted }: { session: SessionRecord; onDeleted?: () => void } = $props();
-  let activeTab = $state<SessionDetailTab>('attendance');
+  let activeTab = $state<SessionDetailTab>('autoAttendance');
+  let activeSubTab = $state<AutoAttendanceSubTab>('status');
   let activeSessionIdentity = $state<string | number | undefined>(undefined);
   let attendanceFilterPreset = $state<'here' | 'late' | 'leftEarly' | 'returned' | 'missing' | 'ignored' | 'total' | null>(null);
 
@@ -34,6 +36,39 @@
   }
 
   const rosterPeople = rosterPeopleQuery;
+  const profiles = meetingProfilesQuery;
+
+  function isMatchedAttendanceRow(row: AttendanceRow) {
+    return row.matchStatus !== 'guest' && row.matchStatus !== 'unmatched';
+  }
+
+  function getEndedSessionReturnedParticipantIds(currentSession: SessionRecord) {
+    const returnedIds = new Set<string>();
+    const lastLeaveByParticipant = new Map<string, string>();
+
+    for (const event of [...(currentSession.movementEvents ?? [])].sort((left, right) =>
+      left.timestamp.localeCompare(right.timestamp)
+    )) {
+      if (!event.sessionParticipantId) continue;
+
+      if (event.type === 'leave' || event.type === 'waitingRoomLeave') {
+        lastLeaveByParticipant.set(event.sessionParticipantId, event.timestamp);
+        continue;
+      }
+
+      const lastLeaveAt = lastLeaveByParticipant.get(event.sessionParticipantId);
+      if (!lastLeaveAt) continue;
+
+      const gapMinutes = DateTime.fromISO(event.timestamp)
+        .diff(DateTime.fromISO(lastLeaveAt), 'minutes')
+        .minutes;
+      if (gapMinutes > currentSession.returnWindowMinutes) {
+        returnedIds.add(event.sessionParticipantId);
+      }
+    }
+
+    return returnedIds;
+  }
 
   let summary = $derived.by(() => ({
     totalRows: session.derivedRows.length,
@@ -47,26 +82,72 @@
     events: session.movementEvents.length,
   }));
 
-  let canDelete = $derived(!(session.isActive && session.recordSource === 'meeting_live'));
+  let canDelete = $derived.by(() => !(session.isActive && session.recordSource === 'meeting_live'));
 
   let attendanceSummary = $derived.by(() => {
     const rows = session.derivedRows ?? [];
-    const here = rows.filter((r) => r.isCurrentlyPresent && r.matchStatus !== 'guest' && r.matchStatus !== 'unmatched').length;
-    const late = rows.filter((r) => r.wasLate).length;
-    const left = rows.filter((r) => r.currentStatus === 'leftEarly').length;
-    const returned = rows.filter((r) => r.currentStatus === 'returnedAfterLongAbsence').length;
-    const missing = rows.filter((r) => r.currentStatus === 'missing').length;
-    const ignored = rows.filter((r) => r.matchStatus === 'unmatched' || r.matchStatus === 'guest').length;
-    const total = rows.filter((r) => r.matchStatus !== 'unmatched' && r.matchStatus !== 'guest').length;
+    const isEnded = !!session.endedAt && !session.isActive;
+    const endedReturnedParticipantIds = isEnded
+      ? getEndedSessionReturnedParticipantIds(session)
+      : new Set<string>();
+
+    let here: number;
+    if (isEnded) {
+      // For ended sessions, "Here" = all matched people who were ever seen during the session
+      here = rows.filter((r) => isMatchedAttendanceRow(r) && r.hasBeenSeen).length;
+    } else {
+      // Live session: "Here" = matched people currently present
+      here = rows.filter((r) => isMatchedAttendanceRow(r) && r.isCurrentlyPresent).length;
+    }
+
+    const late = rows.filter((r) => isMatchedAttendanceRow(r) && r.isCurrentlyPresent && r.wasLate).length;
+    const left = rows.filter((r) => isMatchedAttendanceRow(r) && r.currentStatus === 'leftEarly').length;
+    const returned = isEnded
+      ? rows.filter(
+          (r) =>
+            isMatchedAttendanceRow(r) &&
+            !!r.sessionParticipantId &&
+            endedReturnedParticipantIds.has(r.sessionParticipantId)
+        ).length
+      : rows.filter(
+          (r) =>
+            isMatchedAttendanceRow(r) &&
+            r.isCurrentlyPresent &&
+            r.currentStatus === 'returnedAfterLongAbsence'
+        ).length;
+    const missing = rows.filter((r) => isMatchedAttendanceRow(r) && r.currentStatus === 'missing').length;
+    const ignored = isEnded
+      ? rows.filter((r) => !isMatchedAttendanceRow(r) && r.hasBeenSeen).length
+      : rows.filter((r) => !isMatchedAttendanceRow(r) && r.isCurrentlyPresent).length;
+    const total = rows.filter(isMatchedAttendanceRow).length;
     return { here, late, left, returned, missing, ignored, total };
+  });
+
+  // Resolve profile name from selectedProfileId or guessedProfileId
+  let activeProfileName = $derived.by(() => {
+    const profileId = session.selectedProfileId || session.guessedProfileId;
+    if (!profileId) {
+      return null;
+    }
+    const profileList = $profiles ?? [];
+    const found = profileList.find((p) => p.id === profileId);
+    return found?.name ?? null;
   });
 
   $effect(() => {
     const nextSessionIdentity = session.id ?? session.originSessionKey ?? session.sessionId;
     if (activeSessionIdentity !== nextSessionIdentity) {
       activeSessionIdentity = nextSessionIdentity;
-      activeTab = 'attendance';
+      activeTab = 'autoAttendance';
+      activeSubTab = 'status';
       attendanceFilterPreset = null;
+    }
+  });
+
+  // Reset sub-tab when switching to autoAttendance tab
+  $effect(() => {
+    if (activeTab === 'autoAttendance') {
+      activeSubTab = 'status';
     }
   });
 
@@ -131,14 +212,7 @@
     const raiseHandCount = (session.raiseHandEntries?.length ?? 0) + (session.raiseHandCaptures?.length ?? 0);
     return [
       { id: 'overview', zh: '概况', en: 'Overview', count: 0, show: true },
-      { id: 'attendance', zh: '出席情况', en: 'Attendance', count: summary.totalRows, show: true },
-      {
-        id: 'reconciliation',
-        zh: '名单匹配',
-        en: 'Matching',
-        count: summary.decisions,
-        show: true,
-      },
+      { id: 'autoAttendance', zh: '自动考勤', en: 'Auto Attendance', count: summary.totalRows, show: true },
       {
         id: 'events',
         zh: '事件记录',
@@ -210,7 +284,7 @@
             aria-selected={activeTab === tab.id}
             onclick={() => {
               activeTab = tab.id;
-              if (tab.id !== 'attendance') {
+              if (tab.id !== 'autoAttendance') {
                 attendanceFilterPreset = null;
               }
             }}
@@ -252,13 +326,8 @@
                 </article>
 
                 <article class="info-card">
-                  <p class="info-card-title">{t('迟到阈值', 'Late Threshold')}</p>
-                  <p class="info-card-value">{session.lateThresholdMinutes ?? 0} {t('分钟', 'minutes')}</p>
-                </article>
-
-                <article class="info-card">
-                  <p class="info-card-title">{t('返回窗口', 'Return Window')}</p>
-                  <p class="info-card-value">{session.returnWindowMinutes ?? 0} {t('分钟', 'minutes')}</p>
+                  <p class="info-card-title">{t('使用 Profile', 'Profile Used')}</p>
+                  <p class="info-card-value">{activeProfileName ?? t('未设定', 'Not Set')}</p>
                 </article>
 
                 <article class="info-card">
@@ -274,11 +343,6 @@
                 <article class="info-card">
                   <p class="info-card-title">{t('权限获取时间', 'Privilege Acquired')}</p>
                   <p class="info-card-value">{privilegeAcquiredText}</p>
-                </article>
-
-                <article class="info-card">
-                  <p class="info-card-title">{t('适用范围', 'Included Subgroups')}</p>
-                  <p class="info-card-value">{includedSubgroupsText}</p>
                 </article>
 
                 <article class="info-card">
@@ -313,42 +377,103 @@
             </section>
 
           </div>
-        {:else if activeTab === 'attendance'}
+        {:else if activeTab === 'autoAttendance'}
           <div class="tab-panel">
-            <section class="info-section first-subpanel">
-              <div class="summary-strip">
-                <button type="button" class="stat-button stat-here" onclick={() => (attendanceFilterPreset = 'here')}>
-                  {t('到场', 'Here')} <span>{attendanceSummary.here}</span>
-                </button>
-                <button type="button" class="stat-button stat-late" onclick={() => (attendanceFilterPreset = 'late')}>
-                  {t('迟到', 'Late')} <span>{attendanceSummary.late}</span>
-                </button>
-                <button type="button" class="stat-button stat-left" onclick={() => (attendanceFilterPreset = 'leftEarly')}>
-                  {t('早退', 'Left')} <span>{attendanceSummary.left}</span>
-                </button>
-                <button type="button" class="stat-button stat-returned" onclick={() => (attendanceFilterPreset = 'returned')}>
-                  {t('返回', 'Returned')} <span>{attendanceSummary.returned}</span>
-                </button>
-                <button type="button" class="stat-button stat-missing" onclick={() => (attendanceFilterPreset = 'missing')}>
-                  {t('缺席', 'Missing')} <span>{attendanceSummary.missing}</span>
-                </button>
-                <button type="button" class="stat-button stat-ignored" onclick={() => (attendanceFilterPreset = 'ignored')}>
-                  {t('不计入', 'Ignored')} <span>{attendanceSummary.ignored}</span>
-                </button>
-                <button type="button" class="stat-button stat-total" onclick={() => (attendanceFilterPreset = 'total')}>
-                  {t('总计', 'Total')} <span>{attendanceSummary.total}</span>
-                </button>
-              </div>
-            </section>
+            <!-- Sub-tabs for Auto Attendance -->
+            <div class="sub-tab-group" role="tablist" aria-label={t('自动考勤子标签页', 'Auto Attendance sub-tabs')}>
+              <button
+                type="button"
+                role="tab"
+                class="sub-tab-btn"
+                class:active={activeSubTab === 'status'}
+                aria-selected={activeSubTab === 'status'}
+                onclick={() => { activeSubTab = 'status'; }}
+              >
+                {t('状态', 'Status')}
+              </button>
+              <button
+                type="button"
+                role="tab"
+                class="sub-tab-btn"
+                class:active={activeSubTab === 'matching'}
+                aria-selected={activeSubTab === 'matching'}
+                onclick={() => { activeSubTab = 'matching'; }}
+              >
+                {t('匹配', 'Matching')}
+              </button>
+              <button
+                type="button"
+                role="tab"
+                class="sub-tab-btn"
+                class:active={activeSubTab === 'settings'}
+                aria-selected={activeSubTab === 'settings'}
+                onclick={() => { activeSubTab = 'settings'; }}
+              >
+                {t('设置', 'Settings')}
+              </button>
+            </div>
 
-            <section class="info-section">
-              <h3 class="section-header">{t('出席情况', 'Attendance Status')}</h3>
-              <SessionAttendanceTable session={session} filterPreset={attendanceFilterPreset} />
-            </section>
-          </div>
-        {:else if activeTab === 'reconciliation'}
-          <div class="tab-panel">
-            <SessionReconciliationSummary {session} rosterPeople={$rosterPeople ?? []} />
+            {#if activeSubTab === 'status'}
+              <section class="info-section first-subpanel">
+                <div class="summary-strip">
+                  <button type="button" class="stat-button stat-here" onclick={() => (attendanceFilterPreset = 'here')}>
+                    {t('到场', 'Here')} <span>{attendanceSummary.here}</span>
+                  </button>
+                  <button type="button" class="stat-button stat-late" onclick={() => (attendanceFilterPreset = 'late')}>
+                    {t('迟到', 'Late')} <span>{attendanceSummary.late}</span>
+                  </button>
+                  <button type="button" class="stat-button stat-left" onclick={() => (attendanceFilterPreset = 'leftEarly')}>
+                    {t('早退', 'Left')} <span>{attendanceSummary.left}</span>
+                  </button>
+                  <button type="button" class="stat-button stat-returned" onclick={() => (attendanceFilterPreset = 'returned')}>
+                    {t('返回', 'Returned')} <span>{attendanceSummary.returned}</span>
+                  </button>
+                  <button type="button" class="stat-button stat-missing" onclick={() => (attendanceFilterPreset = 'missing')}>
+                    {t('缺席', 'Missing')} <span>{attendanceSummary.missing}</span>
+                  </button>
+                  <button type="button" class="stat-button stat-ignored" onclick={() => (attendanceFilterPreset = 'ignored')}>
+                    {t('不计入', 'Ignored')} <span>{attendanceSummary.ignored}</span>
+                  </button>
+                  <button type="button" class="stat-button stat-total" onclick={() => (attendanceFilterPreset = 'total')}>
+                    {t('总计', 'Total')} <span>{attendanceSummary.total}</span>
+                  </button>
+                </div>
+              </section>
+
+              <section class="info-section">
+                <h3 class="section-header">{t('出席情况', 'Attendance Status')}</h3>
+                <SessionAttendanceTable session={session} filterPreset={attendanceFilterPreset} />
+              </section>
+            {:else if activeSubTab === 'matching'}
+              <section class="info-section first-subpanel">
+                <SessionReconciliationSummary {session} rosterPeople={$rosterPeople ?? []} />
+              </section>
+            {:else if activeSubTab === 'settings'}
+              <section class="info-section first-subpanel">
+                <h3 class="section-header">{t('考勤设置', 'Attendance Settings')}</h3>
+                <div class="metadata-grid">
+                  <article class="info-card">
+                    <p class="info-card-title">{t('使用 Profile', 'Profile Used')}</p>
+                    <p class="info-card-value">{activeProfileName ?? t('未设定', 'Not Set')}</p>
+                  </article>
+
+                  <article class="info-card">
+                    <p class="info-card-title">{t('迟到阈值', 'Late Threshold')}</p>
+                    <p class="info-card-value">{session.lateThresholdMinutes ?? 0} {t('分钟', 'minutes')}</p>
+                  </article>
+
+                  <article class="info-card">
+                    <p class="info-card-title">{t('返回窗口', 'Return Window')}</p>
+                    <p class="info-card-value">{session.returnWindowMinutes ?? 0} {t('分钟', 'minutes')}</p>
+                  </article>
+
+                  <article class="info-card">
+                    <p class="info-card-title">{t('适用范围', 'Included Subgroups')}</p>
+                    <p class="info-card-value">{includedSubgroupsText}</p>
+                  </article>
+                </div>
+              </section>
+            {/if}
           </div>
         {:else if activeTab === 'events'}
           <div class="tab-panel">
@@ -459,6 +584,36 @@
     display: flex;
     flex-direction: column;
     gap: 1rem;
+  }
+
+  /* Sub-tab segmented button group */
+  .sub-tab-group {
+    display: inline-flex;
+    border: 1.5px solid var(--haven-border);
+    border-radius: var(--haven-radius);
+    overflow: hidden;
+    margin-bottom: 1rem;
+  }
+
+  .sub-tab-btn {
+    font-size: 15px;
+    font-weight: 500;
+    padding: 8px 20px;
+    border: none;
+    background: var(--haven-bg);
+    color: var(--haven-text-secondary);
+    cursor: pointer;
+    transition: all var(--haven-transition);
+  }
+
+  .sub-tab-btn:not(:last-child) {
+    border-right: 1.5px solid var(--haven-border);
+  }
+
+  .sub-tab-btn.active {
+    background: var(--haven-primary-tint);
+    color: var(--haven-primary);
+    font-weight: 600;
   }
 
   .summary-grid {

@@ -163,6 +163,13 @@
     font-size: var(--haven-font-body-sm);
     font-weight: 600;
     cursor: pointer;
+    transition: all var(--haven-transition);
+  }
+
+  .export-btn:hover:not(:disabled) {
+    background: var(--haven-primary-tint);
+    border-color: var(--haven-primary);
+    color: var(--haven-primary);
   }
 
   .spinner {

@@ -11,15 +11,25 @@
 
   let eventLogSearch = $state('');
   let renameLogSearch = $state('');
-  let expandedFilters = $state(true);
-  let showEventLogFilters = $state(true);
-  let showRenameLogFilters = $state(true);
+  let showEventSection = $state(true);
+  let showRenameSection = $state(true);
+  let expandedFilters = $state(false);
+  let showEventLogFilters = $state(false);
+  let showRenameLogFilters = $state(false);
   let eventSortDesc = $state(true);
   let renameSortDesc = $state(true);
   let selectedEventTypes = $state<string[]>([]);
 
   function t(zh: string, en: string) {
     return pickText($uiLanguage, zh, en);
+  }
+
+  function getEventSortArrow() {
+    return eventSortDesc ? '▼' : '▲';
+  }
+
+  function getRenameSortArrow() {
+    return renameSortDesc ? '▼' : '▲';
   }
 
   let eventTypeCounts = $derived.by(() => {
@@ -162,10 +172,19 @@
     eventLogSearch = '';
     selectedEventTypes = eventTypeChips.map((chip) => chip.id);
   }
+
+  function getEventSortIndicator() {
+    return eventSortDesc ? '↓' : '↑';
+  }
+
+  function getRenameSortIndicator() {
+    return renameSortDesc ? '↓' : '↑';
+  }
 </script>
 
-<details class="section-detail" open>
+<details class="section-detail" bind:open={showEventSection}>
   <summary class="section-detail-summary">
+    <span class="section-expand-indicator">{showEventSection ? '▾' : '▸'}</span>
     <span class="heading-with-badge">
       <span class="section-title-text">{t('进出记录', 'Entry/Exit Log')}</span>
       <span class="section-badge">{session?.movementEvents.length ?? 0} {t('条记录', 'records')}</span>
@@ -175,28 +194,9 @@
   <section class="log-section">
     <div class="section-heading-row">
       <p>{t('查看参与者进入、离开和等候室事件。', 'Review join, leave, and waiting room events.')}</p>
-
-      <div class="sort-controls">
-        <button type="button" class="sort-btn" onclick={() => (eventSortDesc = !eventSortDesc)}>
-          {eventSortDesc ? t('最新优先', 'Newest First') : t('最早优先', 'Oldest First')}
-        </button>
-      </div>
     </div>
 
-    <div class="event-summary-grid">
-      {#each Object.entries(eventTypeLabels) as [eventType, label]}
-        <div class="event-summary-card">
-          <StatusBadge
-            label={t(label.zh, label.en)}
-            variant={getEventBadgeVariant(eventType as MeetingEventType)}
-            dot
-          />
-          <span class="event-summary-count">{eventTypeCounts[eventType as MeetingEventType] ?? 0}</span>
-        </div>
-      {/each}
-    </div>
-
-    <div class="filter-card" class:expanded={showEventLogFilters}>
+    <div class="filter-card">
     <div
       class="filter-section-bar"
       role="button"
@@ -211,7 +211,7 @@
       }}
     >
       <span class="filter-toggle-btn">
-        <span class="filter-toggle-icon">{showEventLogFilters ? '▼' : '▶'}</span>
+        <span class="filter-toggle-icon">{showEventLogFilters ? '▾' : '▸'}</span>
         <span>{t('筛选与搜索', 'Filters & Search')}</span>
       </span>
 
@@ -246,6 +246,7 @@
           chips={eventTypeChips}
           selected={selectedEventTypes}
           title={t('事件类型', 'Event Type')}
+          size="comfortable"
           compact={false}
           sortable={false}
           showActiveToggle={false}
@@ -264,7 +265,12 @@
         <table>
           <thead>
             <tr>
-              <th scope="col" class="col-time">{t('时间', 'Time')}</th>
+              <th scope="col" class="col-time sortable-time" onclick={() => eventSortDesc = !eventSortDesc}>
+                <span class="sort-label">
+                  <span>{t('时间', 'Time')}</span>
+                  <span class="sort-indicator sort-indicator-active">{getEventSortIndicator()}</span>
+                </span>
+              </th>
               <th scope="col" class="col-name">{t('姓名', 'Name')}</th>
               <th scope="col" class="col-event-type">{t('事件类型', 'Event Type')}</th>
               <th scope="col" class="col-location">{t('位置', 'Location')}</th>
@@ -303,8 +309,9 @@
   </section>
 </details>
 
-<details class="section-detail" open>
+<details class="section-detail" bind:open={showRenameSection}>
   <summary class="section-detail-summary">
+    <span class="section-expand-indicator">{showRenameSection ? '▾' : '▸'}</span>
     <span class="heading-with-badge">
       <span class="section-title-text">{t('改名记录', 'Name Change Log')}</span>
       <span class="section-badge">{session?.nameChangeEvents.length ?? 0} {t('条记录', 'records')}</span>
@@ -314,15 +321,9 @@
   <section class="log-section split-section">
     <div class="section-heading-row">
       <p>{t('记录会议中参与者的 Zoom 名称变化。', 'Track Zoom display name changes during the meeting.')}</p>
-
-      <div class="sort-controls">
-        <button type="button" class="sort-btn" onclick={() => (renameSortDesc = !renameSortDesc)}>
-          {renameSortDesc ? t('最新优先', 'Newest First') : t('最早优先', 'Oldest First')}
-        </button>
-      </div>
     </div>
 
-    <div class="filter-card" class:expanded={showRenameLogFilters}>
+    <div class="filter-card">
     <div
       class="filter-section-bar"
       role="button"
@@ -337,7 +338,7 @@
       }}
     >
       <span class="filter-toggle-btn">
-        <span class="filter-toggle-icon">{showRenameLogFilters ? '▼' : '▶'}</span>
+        <span class="filter-toggle-icon">{showRenameLogFilters ? '▾' : '▸'}</span>
         <span>{t('筛选与搜索', 'Filters & Search')}</span>
       </span>
     </div>
@@ -361,7 +362,12 @@
         <table>
           <thead>
             <tr>
-              <th scope="col" class="col-time">{t('时间', 'Time')}</th>
+              <th scope="col" class="col-time sortable-time" onclick={() => renameSortDesc = !renameSortDesc}>
+                <span class="sort-label">
+                  <span>{t('时间', 'Time')}</span>
+                  <span class="sort-indicator sort-indicator-active">{getRenameSortIndicator()}</span>
+                </span>
+              </th>
               <th scope="col">{t('之前名称', 'Previous')}</th>
               <th scope="col" class="col-arrow">→</th>
               <th scope="col">{t('新名称', 'New')}</th>
@@ -404,11 +410,22 @@
     padding: 16px;
   }
 
+  .section-expand-indicator {
+    font-size: 12px;
+    color: var(--haven-text-muted);
+    width: 14px;
+    display: inline-block;
+    text-align: center;
+    margin-right: 4px;
+  }
+
   .section-detail-summary {
     cursor: pointer;
     list-style: none;
     margin: 0;
     padding: 8px 4px 12px;
+    display: flex;
+    align-items: center;
   }
 
   .section-detail-summary::-webkit-details-marker {
@@ -460,49 +477,28 @@
     color: var(--haven-text-muted);
   }
 
-  .sort-controls {
-    display: flex;
+  th.sortable-time {
+    cursor: pointer;
+    user-select: none;
+  }
+
+  th.sortable-time:hover {
+    color: var(--haven-primary);
+  }
+
+  .sort-label {
+    display: inline-flex;
     align-items: center;
     gap: 6px;
   }
 
-  .sort-btn {
-    font-size: var(--haven-font-body-sm);
-    border: 1.5px solid var(--haven-border);
-    border-radius: var(--haven-radius);
-    background: var(--haven-bg);
-    color: var(--haven-text-secondary);
-    padding: 10px 20px;
-    font-weight: 500;
-    cursor: pointer;
-    transition: background var(--haven-transition), border-color var(--haven-transition);
+  .sort-indicator {
+    font-size: 12px;
+    color: var(--haven-text-muted);
   }
 
-  .sort-btn:hover {
-    border-color: var(--haven-primary);
+  .sort-indicator-active {
     color: var(--haven-primary);
-  }
-
-  .event-summary-grid {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-
-  .event-summary-card {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    padding: 8px 14px;
-    border-radius: var(--haven-radius-pill);
-    background: var(--haven-bg);
-    border: 1px solid var(--haven-border);
-    font-size: var(--haven-font-body-sm);
-    color: var(--haven-text);
-  }
-
-  .event-summary-count {
-    font-weight: 600;
   }
 
   .filter-card {
@@ -513,10 +509,6 @@
     border-radius: var(--haven-radius);
     background: var(--haven-bg);
     overflow: hidden;
-  }
-
-  .filter-card.expanded .filter-section-bar {
-    border-bottom: 1px solid var(--haven-border);
   }
 
   .filter-section-bar {

@@ -19,6 +19,22 @@
   type FilterPreset = 'here' | 'late' | 'leftEarly' | 'returned' | 'missing' | 'ignored' | 'total' | null;
   type SortKey = 'name' | 'score' | 'firstJoin' | 'minutes';
   type SortDir = 'asc' | 'desc';
+  type GenericAttendanceRow = {
+    canonicalName: string;
+    zoomName: string;
+    zoomNames: string[];
+    pinyin: string;
+    group: string;
+    currentStatus: AttendanceRow['currentStatus'];
+    totalPresenceMinutes: number;
+    firstJoinAt: string;
+    absenceCount: number;
+    matchStatus: 'not-applicable';
+    postSessionTags: string[];
+    isCurrentlyPresent: boolean;
+    scorePercentage: number;
+    scoreColorVar: string;
+  };
 
   interface Props {
     session: SessionRecord;
@@ -39,7 +55,83 @@
   let isGroupSectionActive = $state(true);
   let sortKey = $state<SortKey>('name');
   let sortDir = $state<SortDir>('asc');
-  let isFiltersExpanded = $state(true);
+  let isFiltersExpanded = $state(false);
+
+  const genericDerivedRowsByParticipant = $derived.by(() => {
+    const rowsByParticipant = new Map<string, AttendanceRow>();
+    for (const row of session.derivedRows ?? []) {
+      if (!row.sessionParticipantId || rowsByParticipant.has(row.sessionParticipantId)) {
+        continue;
+      }
+      rowsByParticipant.set(row.sessionParticipantId, row);
+    }
+    return rowsByParticipant;
+  });
+
+  // Derived rows for generic mode: use raw Zoom names while preserving session-derived timings/status.
+  const genericRows = $derived.by(() => {
+    return session.sessionParticipants
+      .filter((p) => p.firstSeenAt || p.lastSeenAt)
+      .map((p) => {
+        const derivedRow = genericDerivedRowsByParticipant.get(p.sessionParticipantId);
+        const firstJoin = p.firstSeenAt || '';
+        const zoomNames = p.screenNames || [];
+        const zoomName = zoomNames.length > 0 ? zoomNames[zoomNames.length - 1] : p.currentScreenName || '';
+
+        if (derivedRow) {
+          const score = computeAttendanceScore(derivedRow.totalPresenceMinutes, getSessionDurationMinutes(session));
+          const scoreColorVar =
+            derivedRow.currentStatus === 'returnedAfterLongAbsence'
+              ? '--haven-info'
+              : derivedRow.currentStatus === 'late'
+                ? '--haven-warning'
+                : derivedRow.currentStatus === 'present'
+                  ? '--haven-success'
+                  : '--haven-danger';
+          return {
+            canonicalName: zoomName,
+            zoomName,
+            zoomNames,
+            pinyin: '',
+            group: '',
+            currentStatus: derivedRow.currentStatus,
+            totalPresenceMinutes: derivedRow.totalPresenceMinutes,
+            firstJoinAt: derivedRow.firstJoinAt || firstJoin,
+            absenceCount: derivedRow.absenceCount,
+            matchStatus: 'not-applicable' as const,
+            postSessionTags: derivePostSessionTags(derivedRow),
+            isCurrentlyPresent: derivedRow.isCurrentlyPresent,
+            scorePercentage: score.percentage,
+            scoreColorVar,
+          } satisfies GenericAttendanceRow;
+        }
+
+        const currentlyInMeeting = p.currentLocation === 'meeting';
+        const hasBeenSeen = Boolean(firstJoin || p.lastSeenAt);
+        const currentStatus = !hasBeenSeen
+          ? 'missing'
+          : currentlyInMeeting
+            ? 'present'
+            : 'leftEarly';
+        const scoreColorVar = currentlyInMeeting ? '--haven-success' : '--haven-danger';
+        return {
+          canonicalName: zoomName,
+          zoomName,
+          zoomNames,
+          pinyin: '',
+          group: '',
+          currentStatus,
+          totalPresenceMinutes: 0,
+          firstJoinAt: firstJoin,
+          absenceCount: currentStatus === 'leftEarly' ? 1 : 0,
+          matchStatus: 'not-applicable' as const,
+          postSessionTags: currentlyInMeeting ? ['present_full'] : currentStatus === 'leftEarly' ? ['left_early'] : [],
+          isCurrentlyPresent: currentlyInMeeting,
+          scorePercentage: 0,
+          scoreColorVar,
+        } satisfies GenericAttendanceRow;
+      });
+  });
 
   const tagPresetMap: Record<Exclude<FilterPreset, 'total' | null>, string[]> = {
     here: ['present_full', 'late', 'returned'],
@@ -66,6 +158,9 @@
   });
 
   let allRows = $derived.by(() => {
+    if (mode === 'generic') {
+      return genericRows;
+    }
     return session.derivedRows.map((row) => ({
       ...row,
       postSessionTags: derivePostSessionTags(row),
@@ -133,9 +228,8 @@
         }
 
         if (sortKey === 'score') {
-          const duration = getSessionDurationMinutes(session);
-          const scoreA = computeAttendanceScore(a.totalPresenceMinutes, duration).percentage;
-          const scoreB = computeAttendanceScore(b.totalPresenceMinutes, duration).percentage;
+          const scoreA = getScoreInfo(a).percentage;
+          const scoreB = getScoreInfo(b).percentage;
           return direction * (scoreA - scoreB);
         }
 
@@ -160,6 +254,35 @@
     mode = selectedMode;
   }
 
+  // Compute display name per row depending on mode
+  function getDisplayName(row: AttendanceRow | GenericAttendanceRow) {
+    if (mode === 'generic') {
+      // For generic rows, use the most recent zoom name
+      const g = row as GenericAttendanceRow;
+      return g.zoomNames.length > 0 ? g.zoomNames[g.zoomNames.length - 1] : g.zoomName;
+    }
+    // Roster mode: canonical name is primary
+    return row.canonicalName || row.zoomName || '';
+  }
+
+  // Zoom name badge: only show when different from primary display name
+  function getZoomBadge(row: AttendanceRow | GenericAttendanceRow) {
+    if (mode === 'generic') {
+      return '';
+    }
+    const r = row as AttendanceRow;
+    const zoomName = r.zoomName || '';
+    const canonical = r.canonicalName || '';
+    if (!zoomName || normalizeName(zoomName) === normalizeName(canonical)) {
+      return '';
+    }
+    const zoomNames = r.zoomNames || [];
+    return zoomNames.length > 1 ? zoomNames.join(' / ') : zoomName;
+  }
+
+  // Determine colspan for generic mode table header
+  const genericColspan = $derived(mode === 'generic' ? 6 : 9);
+
   function toggleSort(key: SortKey) {
     if (sortKey === key) {
       sortDir = sortDir === 'asc' ? 'desc' : 'asc';
@@ -169,17 +292,35 @@
     sortDir = 'asc';
   }
 
+  function getSortIndicator(key: SortKey) {
+    if (sortKey !== key) return '↕';
+    return sortDir === 'asc' ? '↑' : '↓';
+  }
+
   function getSortArrow(key: SortKey) {
     if (sortKey !== key) return '';
     return sortDir === 'asc' ? '▲' : '▼';
   }
 
-  function getAttendanceScore(row: AttendanceRow) {
-    return computeAttendanceScore(row.totalPresenceMinutes, getSessionDurationMinutes(session));
+  // Compute score display: returns { label, labelEn, percentage, colorVar }
+  type ScoreInfo = { label: string; labelEn: string; percentage: number; colorVar: string };
+  function getScoreInfo(row: AttendanceRow | typeof genericRows[number]): ScoreInfo {
+    if (mode === 'generic') {
+      const g = row as typeof genericRows[number];
+      const colorVar = g.scoreColorVar;
+      return {
+        label: g.currentStatus === 'present' ? '在场' : '早退',
+        labelEn: g.currentStatus === 'present' ? 'Present' : 'Left Early',
+        percentage: g.scorePercentage,
+        colorVar,
+      };
+    }
+    const r = row as AttendanceRow;
+    return computeAttendanceScore(r.totalPresenceMinutes, getSessionDurationMinutes(session));
   }
 
-  function getScoreStyle(row: AttendanceRow) {
-    const score = getAttendanceScore(row);
+  function getScoreStyle(row: AttendanceRow | typeof genericRows[number]) {
+    const score = getScoreInfo(row);
     const bgVar = `${score.colorVar}-bg`;
     return `background-color: var(${bgVar}); color: var(${score.colorVar});`;
   }
@@ -212,25 +353,27 @@
       type: 'status' as const,
     }));
   });
-
-  function formatZoomName(row: AttendanceRow) {
-    const seenZooms = row.zoomNames.length ? row.zoomNames.join(' / ') : row.zoomName || '';
-    if (!row.canonicalName || row.canonicalName === row.zoomName) {
-      return '';
-    }
-    return seenZooms || row.zoomName || '';
-  }
 </script>
 
 <section class="session-attendance-table">
   <!-- Mode toggle row -->
   <div class="toolbar">
-    <div class="mode-toggle">
-      <button type="button" class:active={mode === 'generic'} onclick={() => toggleMode('generic')}>
-        {t('通用视图', 'Generic View')}
+    <div class="mode-segment-group">
+      <button
+        type="button"
+        class="mode-segment-btn"
+        class:mode-segment-active={mode === 'generic'}
+        onclick={() => toggleMode('generic')}
+      >
+        {t('通用', 'Generic')}
       </button>
-      <button type="button" class:active={mode === 'roster'} onclick={() => toggleMode('roster')}>
-        {t('花名册视图', 'Roster View')}
+      <button
+        type="button"
+        class="mode-segment-btn"
+        class:mode-segment-active={mode === 'roster'}
+        onclick={() => toggleMode('roster')}
+      >
+        {t('花名册', 'Roster')}
       </button>
     </div>
     <div class="result-bar">
@@ -290,6 +433,7 @@
           isExpanded
           showReset
           sortable={false}
+          size="comfortable"
           compact={false}
           showReorderActions={false}
           isActive={isTagSectionActive}
@@ -306,6 +450,7 @@
             isExpanded
             showReset
             sortable={false}
+            size="comfortable"
             compact={false}
             showReorderActions={false}
             isActive={isGroupSectionActive}
@@ -325,26 +470,42 @@
         <tr>
           <th>{t('#', '#')}</th>
           <th class="sortable" onclick={() => toggleSort('name')}>
-            {t('姓名', 'Name')} {getSortArrow('name')}
+            <span class="sort-label">
+              <span>{t(mode === 'generic' ? '名称' : '姓名', 'Name')}</span>
+              <span class="sort-indicator" class:sort-indicator-active={sortKey === 'name'}>{getSortIndicator('name')}</span>
+            </span>
           </th>
           {#if mode === 'roster'}
-            <th>{t('Zoom 名称', 'Zoom Name')}</th>
-          {/if}
-          <th class="sortable" onclick={() => toggleSort('score')}>
-            {t('出勤率', 'Score')} {getSortArrow('score')}
-          </th>
-          <th>{t('标签', 'Tags')}</th>
-          {#if mode === 'roster'}
+            <th class="sortable" onclick={() => toggleSort('score')}>
+              <span class="sort-label">
+                <span>{t('出勤率', 'Score')}</span>
+                <span class="sort-indicator" class:sort-indicator-active={sortKey === 'score'}>{getSortIndicator('score')}</span>
+              </span>
+            </th>
+            <th>{t('标签', 'Tags')}</th>
             <th>{t('组别', 'Group')}</th>
             <th>{t('匹配', 'Match')}</th>
+          {:else}
+            <th class="sortable" onclick={() => toggleSort('score')}>
+              <span class="sort-label">
+                <span>{t('出勤率', 'Score')}</span>
+                <span class="sort-indicator" class:sort-indicator-active={sortKey === 'score'}>{getSortIndicator('score')}</span>
+              </span>
+            </th>
+            <th>{t('状态', 'Status')}</th>
           {/if}
           <th class="sortable" onclick={() => toggleSort('firstJoin')}>
-            {t('首次加入', 'First Join')} {getSortArrow('firstJoin')}
+            <span class="sort-label">
+              <span>{t('首次加入', 'First Join')}</span>
+              <span class="sort-indicator" class:sort-indicator-active={sortKey === 'firstJoin'}>{getSortIndicator('firstJoin')}</span>
+            </span>
           </th>
           <th class="sortable" onclick={() => toggleSort('minutes')}>
-            {t('到场时间', 'Minutes')} {getSortArrow('minutes')}
+            <span class="sort-label">
+              <span>{t('总时长', 'Total')}</span>
+              <span class="sort-indicator" class:sort-indicator-active={sortKey === 'minutes'}>{getSortIndicator('minutes')}</span>
+            </span>
           </th>
-          <th>{t('离开次数', 'Abs. Count')}</th>
         </tr>
       </thead>
       <tbody>
@@ -352,44 +513,41 @@
           <tr class={(row.currentStatus === 'missing' ? 'missing-row' : '') + (row.matchStatus === 'guest' || row.matchStatus === 'unmatched' ? ' italic-row' : '')}>
             <td>{index + 1}</td>
             <td>
-              <div>{row.canonicalName || row.zoomName}</div>
-              {#if row.canonicalName && formatZoomName(row)}
-                <span class="zoom-name-badge">{formatZoomName(row)}</span>
+              <div class="name-cell-primary">{getDisplayName(row)}</div>
+              {#if getZoomBadge(row)}
+                <span class="zoom-name-badge">{getZoomBadge(row)}</span>
               {/if}
             </td>
             {#if mode === 'roster'}
-              <td>{formatZoomName(row) || '—'}</td>
-            {/if}
-            <td>
-              <div
-                class="score-pill"
-                style={getScoreStyle(row)}
-                title={`${getAttendanceScore(row).label} (${getAttendanceScore(row).labelEn})`}
-              >
-                {getAttendanceScore(row).percentage}%
-              </div>
-            </td>
-            <td>
-              {#each row.postSessionTags as tag}
-                {#each POST_SESSION_TAGS.filter((t) => t.id === tag) as info}
-                  <StatusBadge
-                    label={t(info.zh, info.en)}
-                    variant={info.id === 'missing'
-                      ? 'muted'
-                      : info.id === 'present_full'
-                      ? 'success'
-                      : info.id === 'late'
-                      ? 'warning'
-                      : info.id === 'left_early'
-                      ? 'danger'
-                      : info.id === 'returned'
-                      ? 'info'
-                      : 'neutral'}
-                  />
+              <td>
+                <div
+                  class="score-pill"
+                  style={getScoreStyle(row)}
+                  title={`${getScoreInfo(row).label} (${getScoreInfo(row).labelEn})`}
+                >
+                  {getScoreInfo(row).percentage}%
+                </div>
+              </td>
+              <td>
+                {#each row.postSessionTags as tag}
+                  {#each POST_SESSION_TAGS.filter((t) => t.id === tag) as info}
+                    <StatusBadge
+                      label={t(info.zh, info.en)}
+                      variant={info.id === 'missing'
+                        ? 'muted'
+                        : info.id === 'present_full'
+                        ? 'success'
+                        : info.id === 'late'
+                        ? 'warning'
+                        : info.id === 'left_early'
+                        ? 'danger'
+                        : info.id === 'returned'
+                        ? 'info'
+                        : 'neutral'}
+                    />
+                  {/each}
                 {/each}
-              {/each}
-            </td>
-            {#if mode === 'roster'}
+              </td>
               <td>{row.group ?? ''}</td>
               <td>
                 <StatusBadge
@@ -397,15 +555,42 @@
                   variant={getMatchStatusVariant(row.matchStatus)}
                 />
               </td>
+            {:else}
+              <td>
+                <div
+                  class="score-pill"
+                  style={getScoreStyle(row)}
+                  title={`${getScoreInfo(row).label} (${getScoreInfo(row).labelEn})`}
+                >
+                  {getScoreInfo(row).percentage}%
+                </div>
+              </td>
+              <td>
+                {#each row.postSessionTags as tag}
+                  {#each POST_SESSION_TAGS.filter((t) => t.id === tag) as info}
+                    <StatusBadge
+                      label={t(info.zh, info.en)}
+                      variant={info.id === 'present_full'
+                        ? 'success'
+                        : info.id === 'late'
+                        ? 'warning'
+                        : info.id === 'left_early'
+                        ? 'danger'
+                        : info.id === 'returned'
+                        ? 'info'
+                        : 'neutral'}
+                    />
+                  {/each}
+                {/each}
+              </td>
             {/if}
             <td>{row.firstJoinAt ? DateTime.fromISO(row.firstJoinAt).toFormat('HH:mm:ss') : ''}</td>
             <td>{row.totalPresenceMinutes} {t('分钟', 'min')}</td>
-            <td>{row.absenceCount > 0 ? row.absenceCount : '—'}</td>
           </tr>
         {/each}
         {#if filteredRows.length === 0}
           <tr>
-            <td colspan={mode === 'roster' ? 9 : 7} class="empty-row">{t('无匹配结果。', 'No matching rows.')}</td>
+            <td colspan={genericColspan} class="empty-row">{t('无匹配结果。', 'No matching rows.')}</td>
           </tr>
         {/if}
       </tbody>
@@ -429,28 +614,37 @@
     gap: 8px;
   }
 
-  .mode-toggle {
-    display: flex;
-    gap: 6px;
+  /* === Segmented button group (mode selector) — main-client size === */
+  .mode-segment-group {
+    display: inline-flex;
+    border: 1.5px solid var(--haven-border);
+    border-radius: var(--haven-radius);
+    overflow: hidden;
   }
 
-  .mode-toggle button {
-    border: 1.5px solid var(--haven-border);
+  .mode-segment-btn {
+    font-size: 15px;
+    font-weight: 500;
+    padding: 8px 20px;
+    border: none;
     background: var(--haven-bg);
     color: var(--haven-text-secondary);
-    padding: 10px 20px;
-    border-radius: var(--haven-radius);
-    font-size: var(--haven-font-body-sm);
-    font-weight: 500;
     cursor: pointer;
     transition: all var(--haven-transition);
   }
 
-  .mode-toggle button.active {
-    background: var(--haven-primary);
-    border-color: var(--haven-primary);
-    color: #fff;
+  .mode-segment-btn:not(:last-child) {
+    border-right: 1.5px solid var(--haven-border);
+  }
+
+  .mode-segment-btn.mode-segment-active {
+    background: var(--haven-primary-tint);
+    color: var(--haven-primary);
     font-weight: 600;
+  }
+
+  .mode-segment-btn:hover:not(:disabled) {
+    background: var(--haven-primary-wash);
   }
 
   .result-bar {
@@ -604,7 +798,7 @@
     border-radius: var(--haven-radius-lg);
     box-shadow: var(--haven-shadow-sm);
     overflow: auto;
-    max-height: 500px;
+    max-height: calc(100vh - 300px);
   }
 
   table {
@@ -638,6 +832,21 @@
     color: var(--haven-primary);
   }
 
+  .sort-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .sort-indicator {
+    font-size: 12px;
+    color: var(--haven-text-muted);
+  }
+
+  .sort-indicator-active {
+    color: var(--haven-primary);
+  }
+
   td {
     padding: 14px 16px;
     text-align: left;
@@ -659,15 +868,22 @@
   }
 
   .zoom-name-badge {
-    display: inline-flex;
-    margin-top: 6px;
+    display: block;
+    margin-top: 4px;
     padding: 2px 8px;
-    border-radius: var(--haven-radius-pill);
+    border-radius: var(--haven-radius);
     border: 1px solid var(--haven-border);
-    background: var(--haven-primary-wash);
-    color: var(--haven-text-secondary);
-    font-size: var(--haven-font-caption);
+    background: var(--haven-surface);
+    color: var(--haven-text-muted);
+    font-size: 13px;
+    font-weight: 400;
+    text-align: center;
+    width: fit-content;
+  }
+
+  .name-cell-primary {
     font-weight: 500;
+    color: var(--haven-text);
   }
 
   .score-pill {

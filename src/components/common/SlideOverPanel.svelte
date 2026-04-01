@@ -24,7 +24,8 @@
     children,
   }: SlideOverPanelProps = $props();
 
-  let panelWidth = $state(700);
+  // svelte-ignore state_referenced_locally
+    let panelWidth = $state(initialWidth);
   let isResizing = $state(false);
   let resizeStartX = 0;
   let resizeStartWidth = 0;
@@ -107,11 +108,6 @@
       css: (t) => `opacity: ${t * 0.5};`,
     };
   }
-
-  // Sync panelWidth with initialWidth prop
-  $effect(() => {
-    panelWidth = initialWidth;
-  });
 
   function handleResizeStart(event: MouseEvent) {
     isResizing = true;

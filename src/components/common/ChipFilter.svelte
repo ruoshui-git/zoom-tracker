@@ -27,6 +27,7 @@
     isActive?: boolean;
     hideEmptyChips?: boolean;
     compact?: boolean;
+    size?: 'default' | 'comfortable';
     sortable?: boolean;
     sectionHandle?: Snippet;
     showActiveToggle?: boolean;
@@ -50,6 +51,7 @@
     isActive = true,
     hideEmptyChips = false,
     compact = false,
+    size = 'default',
     sortable = true,
     sectionHandle,
     showActiveToggle = true,
@@ -112,7 +114,7 @@
   }
 </script>
 
-<div class="chip-filter" class:compact>
+<div class="chip-filter" class:compact class:chip-filter-comfortable={size === 'comfortable'}>
   <!-- svelte-ignore a11y_click_events_have_key_events -->
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
   <div
@@ -607,6 +609,65 @@
   .chip-list.bypassed .color-indicator,
   .chip.disabled .color-indicator {
     opacity: 0.6;
+  }
+
+  /* ── Comfortable size (main client) ── */
+  .chip-filter-comfortable .chip-header {
+    padding: 10px 14px;
+    gap: 8px;
+  }
+
+  .chip-filter-comfortable .chip-title {
+    font-size: 16px;
+    font-weight: 600;
+  }
+
+  .chip-filter-comfortable .count-badge {
+    font-size: 13px;
+    padding: 2px 7px;
+    min-width: 36px;
+  }
+
+  .chip-filter-comfortable .chip-actions {
+    gap: 5px;
+  }
+
+  .chip-filter-comfortable .action-btn {
+    min-width: 30px;
+    height: 26px;
+    padding: 0 8px;
+    font-size: 14px;
+  }
+
+  .chip-filter-comfortable .active-toggle-btn {
+    min-width: 34px;
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  .chip-filter-comfortable .chip-list {
+    gap: 10px;
+    padding: 8px 12px 10px;
+  }
+
+  .chip-filter-comfortable .chip {
+    gap: 8px;
+    padding: 7px 16px;
+    font-size: 15px;
+    font-weight: 500;
+  }
+
+  .chip-filter-comfortable .drag-handle {
+    font-size: 12px;
+  }
+
+  .chip-filter-comfortable .chip-count {
+    font-size: 13px;
+  }
+
+  .chip-filter-comfortable .bypass-note {
+    font-size: 13px;
+    padding: 6px 12px;
   }
 
   /* ── Compact mode (prop + auto narrow) ── */

@@ -617,7 +617,9 @@
 <SlideOverPanel
   isOpen={isPanelOpen}
   title={t('会议记录详情', 'Meeting Record Detail')}
+  initialWidth={1400}
   onClose={closePanel}
+  maxWidth={1920}
 >
   {#if selectedSession}
     <SessionRecordDetail session={selectedSession} onDeleted={closePanel} />
