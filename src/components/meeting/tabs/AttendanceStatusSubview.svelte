@@ -473,8 +473,9 @@
   <section class="status-shell">
     {#if simultaneousDuplicates.length > 0}
       <div class="duplicate-warning">
-        <strong>{t('重复姓名提醒：', 'Duplicate name warning:')}</strong>
+        <strong>{t('⚠ 重复姓名：', '⚠ Duplicate names:')}</strong>
         <span>{simultaneousDuplicates.map((duplicate) => `${duplicate.name} (${duplicate.count}${t('人', ' people')})`).join('、')}</span>
+        <span class="duplicate-warning-note">{t('检测到同名参与者，考勤匹配可能不准确。', 'Duplicate names detected. Attendance matching may be inaccurate.')}</span>
       </div>
     {/if}
 
@@ -747,6 +748,13 @@
     background: var(--haven-danger-bg);
     color: var(--haven-danger);
     font-size: 13px;
+  }
+
+  .duplicate-warning-note {
+    display: block;
+    width: 100%;
+    font-weight: normal;
+    opacity: 0.85;
   }
 
   .result-bar {

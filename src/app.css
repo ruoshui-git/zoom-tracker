@@ -71,6 +71,13 @@
   --haven-transition: 0.15s ease;
 }
 
+/* Global placeholder styling — lighter so placeholders are clearly not real values */
+::placeholder {
+  color: var(--haven-text-muted);
+  opacity: 0.6;
+  font-style: italic;
+}
+
 *,
 *::before,
 *::after {

@@ -282,7 +282,7 @@
 
     try {
       await deleteSessionById(session.id);
-      toast.success(t('已成功删除会议记录。', 'Meeting record deleted successfully.'));
+      toast.success(t('考勤记录已删除。', 'Attendance record deleted.'));
       isDeleteDialogOpen = false;
       onDeleted?.();
     } catch (error) {
@@ -306,7 +306,7 @@
   />
 
   <div class="tab-shell">
-    <div class="tab-bar" role="tablist" aria-label={t('会议记录详情标签页', 'Meeting record detail tabs')}>
+    <div class="tab-bar" role="tablist" aria-label={t('考勤记录详情', 'Attendance record details')}>
       {#each getTabItems() as tab}
         {#if tab.show}
           <button
@@ -359,7 +359,7 @@
                 </article>
 
                 <article class="info-card">
-                  <p class="info-card-title">{t('使用 Profile', 'Profile Used')}</p>
+                  <p class="info-card-title">{t('使用的配置', 'Profile Used')}</p>
                   <p class="info-card-value">{activeProfileName ?? t('未设定', 'Not Set')}</p>
                 </article>
 
@@ -473,15 +473,17 @@
                       >
                         {t('普通模式', 'Generic')}
                       </button>
-                      <button
-                        type="button"
-                        class="mode-segment-btn"
-                        class:mode-segment-active={mode === 'roster'}
-                        onclick={() => (mode = 'roster')}
-                        disabled={($rosterPeople?.length ?? 0) === 0}
-                      >
-                        {t('花名册模式', 'Roster')}
-                      </button>
+                      <Tooltip content={($rosterPeople?.length ?? 0) === 0 ? t('无可用花名册，请先导入花名册', 'No roster loaded. Import a roster first.') : ''}>
+                        <button
+                          type="button"
+                          class="mode-segment-btn"
+                          class:mode-segment-active={mode === 'roster'}
+                          onclick={() => (mode = 'roster')}
+                          disabled={($rosterPeople?.length ?? 0) === 0}
+                        >
+                          {t('花名册模式', 'Roster')}
+                        </button>
+                      </Tooltip>
                     </div>
                   </div>
                 </div>
@@ -500,7 +502,7 @@
                 <h3 class="section-header">{t('考勤设置', 'Attendance Settings')}</h3>
                 <div class="metadata-grid">
                   <article class="info-card">
-                    <p class="info-card-title">{t('使用 Profile', 'Profile Used')}</p>
+                    <p class="info-card-title">{t('使用的配置', 'Profile Used')}</p>
                     <p class="info-card-value">{activeProfileName ?? t('未设定', 'Not Set')}</p>
                   </article>
 
@@ -542,9 +544,9 @@
 
 <ConfirmDialog
   isOpen={isDeleteDialogOpen}
-  title={t('删除会议记录', 'Delete Meeting Record')}
+  title={t('删除考勤记录', 'Delete Attendance Record')}
   message={t(
-    `确定要删除会议记录 "${session.meetingTopic || session.sessionId || '未知会议'}" 吗？此操作无法撤销。`,
+    `确定要删除考勤记录 "${session.meetingTopic || session.sessionId || '未知'}" 吗？此操作无法撤销。`,
     `Are you sure you want to delete the meeting record "${session.meetingTopic || session.sessionId || 'Unknown Meeting'}"? This action cannot be undone.`
   )}
   confirmText={t('删除', 'Delete')}

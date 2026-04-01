@@ -3125,8 +3125,8 @@ export async function previewSessionBundles(args: {
         const existing = existingByOriginKey.get(normalized.originSessionKey) ?? null;
         const action = existing ? 'update' : 'add';
         const notes = existing
-          ? ['导入后会覆盖当前归档中的同一场会议记录。']
-          : ['这场会议记录会新增到归档中。'];
+          ? ['导入后会覆盖当前归档中的同一场考勤记录。']
+          : ['这场考勤记录会新增到归档中。'];
 
         sessionsToCommit.push(normalized);
         changes.push({
@@ -3218,7 +3218,7 @@ export async function commitSessionImport(
 export async function importSessionBundles(files: File[]) {
   const preview = await previewSessionBundles({ files });
   if (!preview.commitPlan) {
-    throw new Error('当前没有可导入的会议记录。');
+    throw new Error('当前没有可导入的考勤记录。');
   }
   return commitSessionImportPlan(preview.commitPlan);
 }
@@ -3399,7 +3399,7 @@ export async function previewAppDataRestore(args: {
   const sections: BackupRestorePreviewSection[] = [
     {
       key: 'sessions',
-      label: '会议记录 / Session Archive',
+      label: '考勤记录 / Attendance Records',
       currentCount: currentTotals.sessions,
       incomingCount: incomingTotals.sessions,
       changeHint: translate('恢复后会使用备份中的会议归档。', 'Will replace session archive from backup.'),

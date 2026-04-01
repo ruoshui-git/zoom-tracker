@@ -765,7 +765,7 @@
             type="number"
             disabled={isBusy}
             min="1"
-            placeholder="10"
+            placeholder={t('例：10', 'e.g., 10')}
           />
         </label>
       </div>
@@ -778,7 +778,7 @@
             type="number"
             disabled={isBusy}
             min="1"
-            placeholder="8"
+            placeholder={t('例：8', 'e.g., 8')}
           />
         </label>
       </div>
@@ -1022,14 +1022,7 @@
         <DataTerm>id</DataTerm>
         {t(' 新增或更新配置；未出现在文件中的现有配置会保留。', '. Existing profiles that are not present in the file remain unchanged.')}
       </li>
-      <li>
-        <DataTerm>includedSubgroups</DataTerm>
-        {t('、', ', ')}
-        <DataTerm>meetingIds</DataTerm>
-        {t('、', ', ')}
-        <DataTerm>topicKeywords</DataTerm>
-        {t(' 等字段会按当前 MVP 功能门控规则清洗后再保存。', ' and related fields are sanitized using the current MVP feature-gate rules before save.')}
-      </li>
+
     </ul>
   {/snippet}
 

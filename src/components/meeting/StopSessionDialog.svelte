@@ -79,7 +79,7 @@
 
         <p class="stop-dialog-note">
           {t(
-            '您可以随时点击开始按钮重新开始记录新的会议记录。',
+            '随时可点击开始按钮新建考勤记录。',
             'You can start a new recording anytime by clicking the start button.'
           )}
         </p>

@@ -41,8 +41,8 @@
       <h2>{t('主页', 'Home')}</h2>
       <p>
         {t(
-          '会议记录、考勤配置和其他设置。',
-          'Meeting records, attendance configuration, and settings.'
+          '考勤记录、配置和其他设置。',
+          'Attendance records, configuration, and settings.'
         )}
       </p>
     </div>
@@ -51,12 +51,12 @@
   <div class="home-grid">
     <a href="/client/meeting-records/records" class="home-card" use:link>
       <div class="card-topline">
-        <span class="card-label">{t('会议记录', 'Meeting Records')}</span>
+        <span class="card-label">{t('考勤记录', 'Attendance Records')}</span>
         <span class="card-count">{$sessionRecords?.length ?? 0}</span>
       </div>
       <p>
         {t(
-          '查看全部会议记录，并打开记录详情。',
+          '查看全部考勤记录，并打开记录详情。',
           'Review all records and open record details.'
         )}
       </p>

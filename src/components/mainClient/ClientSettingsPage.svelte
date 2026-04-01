@@ -38,7 +38,7 @@
   function getRestoreSectionLabel(key: BackupRestorePreviewResult['sections'][number]['key']) {
     switch (key) {
       case 'sessions':
-        return t('会议记录', 'Session Archive');
+        return t('考勤记录', 'Attendance Records');
       case 'sessionPolicies':
         return t('归档策略', 'Archive Policy');
       case 'rosterPeople':
@@ -59,9 +59,9 @@
   function getRestoreSectionDescription(key: BackupRestorePreviewResult['sections'][number]['key']) {
     switch (key) {
       case 'sessions':
-        return t('保存的会议归档，包括参与者、事件和手动快照。', 'Saved meeting archives, including participants, events, and manual snapshots.');
+        return t('已保存的考勤记录，包括参与者、事件和手动记录。', 'Saved attendance records, including participants, events, and manual snapshots.');
       case 'sessionPolicies':
-        return t('控制哪些会议记录被接受、抑制或视为主档。', 'Rules that decide which meeting records are accepted, suppressed, or treated as the authoritative archive.');
+        return t('控制哪些考勤记录被接受、抑制或视为主档。', 'Rules that decide which attendance records are accepted, suppressed, or treated as the authoritative archive.');
       case 'rosterPeople':
         return t('花名册中的人员主数据。', 'The people list used by the roster.');
       case 'aliasMappings':
@@ -69,9 +69,9 @@
       case 'meetingProfiles':
         return t('用于自动识别会议和控制显示范围的配置。', 'Profiles used to identify meetings and control attendance scope.');
       case 'aliasMutationReviewItems':
-        return t('等待 Main Client 处理的别名复核项目。', 'Alias review items still waiting for Main Client review.');
+        return t('来自会议端的名称匹配请求，等待确认。', 'Name matching requests from Meeting panel, awaiting confirmation.');
       case 'processedAliasMutations':
-        return t('已经处理过的别名请求记录，用来避免重复应用。', 'Records of handled alias requests so the same request is not applied twice.');
+        return t('已处理的名称匹配请求记录。', 'Processed name matching request history.');
       case 'appMeta':
         return t('导出语言、下一个 roster ID 等本地应用设置。', 'Local app settings such as export language and the next roster ID.');
     }
@@ -181,8 +181,8 @@
     if (get(isMeetingLiveSessionBlocking)) {
       toast.error(
         t(
-          'Meeting Client 当前仍有正在进行的会议，结束后才能恢复完整备份。',
-          'A live Meeting Client session is still active. End it before restoring a full backup.'
+          '会议端当前仍在记录考勤，请结束后再恢复备份。',
+          'Meeting panel is still capturing attendance. End the session before restoring a full backup.'
         )
       );
       return;
@@ -251,8 +251,8 @@
     try {
       const counts = await commitAppDataRestore(restorePreview.commitPlan);
       toast.success(t(
-        `完整备份已恢复。会议记录 ${counts.sessions} 条，花名册 ${counts.rosterPeople} 条，名称匹配 ${counts.aliasMappings} 条，会议配置 ${counts.meetingProfiles} 条。`,
-        `Backup restored. Sessions: ${counts.sessions}, roster: ${counts.rosterPeople}, matching: ${counts.aliasMappings}, profiles: ${counts.meetingProfiles}.`
+        `完整备份已恢复。考勤记录 ${counts.sessions} 条，花名册 ${counts.rosterPeople} 条，名称匹配 ${counts.aliasMappings} 条，会议配置 ${counts.meetingProfiles} 条。`,
+        `Backup restored. Records: ${counts.sessions}, roster: ${counts.rosterPeople}, matching: ${counts.aliasMappings}, profiles: ${counts.meetingProfiles}.`
       ));
       clearRestoreInput();
       isRestorePanelOpen = false;
@@ -298,7 +298,7 @@
       const counts = await resetAllLocalAppData();
       toast.success(
         t(
-          `本地数据已清空。会议记录 ${counts.sessions} 条，花名册 ${counts.rosterPeople} 条，名称匹配 ${counts.aliasMappings} 条，会议配置 ${counts.meetingProfiles} 条已重置。`,
+          `本地数据已清空。考勤记录 ${counts.sessions} 条，花名册 ${counts.rosterPeople} 条，名称匹配 ${counts.aliasMappings} 条，会议配置 ${counts.meetingProfiles} 条已重置。`,
           `Local data cleared. Reset ${counts.sessions} sessions, ${counts.rosterPeople} roster entries, ${counts.aliasMappings} matching rows, and ${counts.meetingProfiles} meeting profiles.`
         )
       );
@@ -319,8 +319,8 @@
     if (get(isMeetingLiveSessionBlocking)) {
       toast.error(
         t(
-          'Meeting Client 当前仍有正在进行的会议，结束后才能清空本地数据。',
-          'A live Meeting Client session is still active. End it before clearing local data.'
+          '会议端当前仍在记录考勤，请结束后再清空本地数据。',
+          'Meeting panel is still capturing attendance. End the session before clearing local data.'
         )
       );
       return;
@@ -341,7 +341,7 @@
         <h3>{t('完整数据备份', 'Full Data Backup')}</h3>
         <p>
           {t(
-            '导出包含会议记录、花名册、名称匹配、会议配置和应用元数据的 JSON 备份。',
+            '导出包含考勤记录、花名册、名称匹配、会议配置和应用元数据的 JSON 备份。',
             'Export a JSON backup containing meeting records, roster, name matching, meeting profiles, and app metadata.'
           )}
         </p>
@@ -369,7 +369,7 @@
       </div>
 
       {#if $isMeetingLiveSessionBlocking}
-        <Tooltip content={t('Meeting Client 当前有正在进行的会议，无法恢复数据。请先结束会议。', 'A live meeting is in progress. End it before restoring data.')}>
+        <Tooltip content={t('会议端当前正在记录考勤，无法恢复数据。请先结束考勤。', 'Meeting panel is still capturing attendance. End the session before restoring data.')}>
           <button
             type="button"
             class="danger-button"
@@ -521,14 +521,14 @@
         <h3>{t('清空本地数据', 'Clear Local Data')}</h3>
         <p>
           {t(
-            '删除当前设备上的会议记录、花名册、名称匹配、会议配置和同步状态，并恢复为全新空白状态。',
+            '删除当前设备上的考勤记录、花名册、名称匹配、会议配置和同步状态，并恢复为全新空白状态。',
             'Delete meeting records, roster, Zoom name matching, meeting profiles, and sync state on this device, then reset the app to a blank-slate state.'
           )}
         </p>
       </div>
 
       {#if $isMeetingLiveSessionBlocking}
-        <Tooltip content={t('Meeting Client 当前有正在进行的会议，无法清空数据。请先结束会议。', 'A live meeting is in progress. End it before clearing data.')}>
+        <Tooltip content={t('会议端当前正在记录考勤，无法清空数据。请先结束考勤。', 'Meeting panel is still capturing attendance. End the session before clearing data.')}>
           <button
             type="button"
             class="danger-button"
@@ -646,7 +646,7 @@
   isOpen={isResetConfirmOpen}
   title={t('清空本地数据', 'Clear Local Data')}
   message={t(
-    '确定要清空当前设备上的所有本地数据吗？这会删除会议记录、花名册、名称匹配、会议配置和同步状态，并恢复为全新空白状态。此操作无法撤销。',
+    '确定要清空当前设备上的所有本地数据吗？这会删除考勤记录、花名册、名称匹配、会议配置和同步状态，并恢复为全新空白状态。此操作无法撤销。',
     'Are you sure you want to clear all local data on this device? This deletes meeting records, roster, Zoom name matching, meeting profiles, and sync state, then resets the app to a blank slate. This cannot be undone.'
   )}
   confirmText={t('确认清空', 'Clear Data')}

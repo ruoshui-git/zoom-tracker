@@ -175,7 +175,7 @@
   <section class="settings-shell">
     <div class="info-card">
       <div class="info-block">
-        <span class="info-label">{t('会议记录号', 'Session ID')}</span>
+        <span class="info-label">{t('考勤记录号', 'Record ID')}</span>
         <strong>{session.sessionId}</strong>
       </div>
       <div class="info-block">

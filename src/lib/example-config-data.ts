@@ -34,20 +34,20 @@ export const EXAMPLE_PROFILE_EDITOR_PLACEHOLDERS: Record<
   }
 > = {
   en: {
-    name: 'Staff Meetings',
+    name: 'e.g., Staff Meeting',
     description:
-      'Meeting for staff members only, exclude attendance for students. No lateness rules.',
-    includedSubgroups: 'Staff-*\nGroup-*-Section2',
-    meetingIds: '7492058316',
-    topicKeywords: 'Staff, All Hands',
+      'e.g., Count only this group. No lateness rules.',
+    includedSubgroups: 'e.g., Staff-* (wildcards supported)',
+    meetingIds: 'e.g., 1234567890',
+    topicKeywords: 'e.g., All Hands, Weekly',
     groupSortOrder: 'Staff-Admin\nStaff-Teachers\nStaff-Support',
   },
   'zh-CN': {
-    name: '员工会议',
-    description: '仅统计员工出席，不统计学生。不启用严格迟到规则。',
-    includedSubgroups: '员工-*\n分组-*-第二班',
-    meetingIds: '7492058316',
-    topicKeywords: '员工, 全体',
+    name: '例：员工会议',
+    description: '例：仅统计此分组成员，不启用迟到规则',
+    includedSubgroups: '例：员工-*（支持通配符 *）',
+    meetingIds: '例：1234567890',
+    topicKeywords: '例：全体会议, 周会',
     groupSortOrder: '员工-行政\n员工-教师\n员工-后勤',
   },
 };

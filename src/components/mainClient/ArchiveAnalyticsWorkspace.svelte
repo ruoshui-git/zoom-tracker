@@ -72,7 +72,7 @@
   async function runAnalytics() {
     if (selectedSessionIds.length === 0) {
       analytics = null;
-      errorMessage = t('请先选择至少一份会议记录。', 'Select at least one meeting record first.');
+      errorMessage = t('请先选择至少一份考勤记录。', 'Select at least one attendance record first.');
       return;
     }
 
@@ -228,8 +228,8 @@
 </script>
 
   {#snippet tableHeader()}
-    <h2>{t('会议记录分析', 'Meeting Record Analysis')}</h2>
-    <p>{t('分析会议记录并查看参与者统计信息', 'Analyze meeting records and view participant statistics')}</p>
+    <h2>{t('考勤记录分析', 'Attendance Record Analysis')}</h2>
+    <p>{t('分析考勤记录并查看参与者统计信息', 'Analyze attendance records and view participant statistics')}</p>
   {/snippet}
 
   {#snippet tableFilters()}
@@ -336,7 +336,7 @@
         clearSelection();
       }
     }}
-    emptyMessage={t('当前筛选条件下没有会议记录。', 'No meeting records match the current filters.')}
+    emptyMessage={t('当前筛选条件下没有考勤记录。', 'No attendance records match the current filters.')}
   >
   </DataTable>
 

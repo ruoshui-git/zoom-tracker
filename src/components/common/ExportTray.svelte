@@ -214,7 +214,7 @@
 
   function getFailedAttemptTitle(attempt: FailedExportAttempt) {
     return attempt.kind === 'session-package'
-      ? t('会议记录文件准备失败', 'Meeting record file preparation failed')
+      ? t('考勤记录文件准备失败', 'Attendance record file preparation failed')
       : t('配置文件准备失败', 'Config file preparation failed');
   }
 
@@ -267,7 +267,7 @@
                 <h3>{t('暂无可下载内容', 'No downloads yet')}</h3>
                 <p>
                   {t(
-                    '当你导出会议记录或配置后，下载内容会显示在这里。',
+                    '当你导出考勤记录或配置后，下载内容会显示在这里。',
                     'Exported meeting/config files will appear here.'
                   )}
                 </p>

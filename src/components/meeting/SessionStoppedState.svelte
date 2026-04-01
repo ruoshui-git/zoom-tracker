@@ -27,17 +27,17 @@
 
 <div class="session-stopped-container">
   <div class="session-stopped-content">
-    <h2 class="session-stopped-title">{t('考勤记录已停止', 'Attendance Session Stopped')}</h2>
+    <h2 class="session-stopped-title">{t('考勤已停止', 'Attendance Stopped')}</h2>
     <p class="session-stopped-text">
       {t(
-        '数据已保存并自动同步到设置面板。',
-        'Your data has been saved and synced to the settings panel.'
+        '数据已保存并同步到设置端。',
+        'Data saved and synced to settings panel.'
       )}
     </p>
     <p class="session-stopped-text">
       {t(
         '点击下方按钮开始新的考勤记录。',
-        'Click below to start a new attendance session.'
+        'Click below to start a new record.'
       )}
     </p>
     <button
@@ -46,7 +46,7 @@
       onclick={handleStartClick}
       disabled={isBusy || isLoading}
     >
-      {isBusy || isLoading ? t('启动中…', 'Starting...') : t('开始考勤', 'Start Attendance Session')}
+      {isBusy || isLoading ? t('启动中…', 'Starting...') : t('开始考勤', 'Start Attendance')}
     </button>
   </div>
 </div>

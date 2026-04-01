@@ -89,8 +89,8 @@
     },
     {
       href: '/tracker/entry-exit-log',
-      zh: '事件日志',
-      en: 'Event Logs',
+      zh: '进出记录',
+      en: 'Entry/Exit',
     },
     {
       href: '/tracker/raise-hand',
@@ -893,7 +893,7 @@
       });
       hasStartedSession = true;
       registerListeners();
-      toast.success(t('已开始新的会议记录。', 'Started new meeting record.'));
+      toast.success(t('考勤记录已开始。', 'Attendance record started.'));
       console.log('[Meeting.svelte] startTracking() completed successfully:', {
         currentSessionId,
       });
@@ -1179,20 +1179,28 @@
         {#if $userRole !== 'host' && $userRole !== 'coHost'}
           <Tooltip
             content={t(
-              '权限受限：可同步配置，但无法进行考勤记录',
-              'Limited mode: Can sync config but cannot capture attendance'
+              '受限模式：可同步配置数据，但需要 Host/Co-Host 权限才能记录考勤',
+              'Limited mode: Can sync config, but Host/Co-Host privileges are needed to capture attendance'
             )}
           >
             <span>
               {$effectiveConnection
-                ? t('已连接 (受限)', 'Connected (Limited)')
-                : t('未连接 (受限)', 'Disconnected (Limited)')}
+                ? t('已连接设置端 (受限)', 'Settings connected (limited)')
+                : t('未连接设置端 (受限)', 'Settings disconnected (limited)')}
             </span>
           </Tooltip>
         {:else}
-          {$effectiveConnection
-            ? t('已连接', 'Connected')
-            : t('未连接', 'Disconnected')}
+          <Tooltip
+            content={$effectiveConnection
+              ? t('已与设置端建立连接，点击同步按钮可手动同步', 'Connected to settings panel. Use the sync button to sync manually.')
+              : t('未连接设置端。请在设置端打开本应用以建立连接', 'Not connected to settings panel. Open this app in the settings panel to connect.')}
+          >
+            <span>
+              {$effectiveConnection
+                ? t('已连接设置端', 'Settings connected')
+                : t('未连接设置端', 'Settings disconnected')}
+            </span>
+          </Tooltip>
         {/if}
       </span>
     </div>

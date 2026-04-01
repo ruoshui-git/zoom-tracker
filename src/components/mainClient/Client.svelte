@@ -52,13 +52,13 @@
   let connectionTooltip = $derived.by(() => {
     if ($effectiveConnection) {
       return t(
-        '已连接到会议端。可以同步配置和会议数据。',
-        'Connected to Meeting panel. Config and session data can sync.'
+        '已连接会议端。可通过同步按钮手动同步配置和考勤数据。',
+        'Connected to Meeting panel. Use the sync button to sync config and attendance data.'
       );
     }
     return t(
-      '未连接到会议端。请在 Zoom 会议中打开本应用。',
-      'Not connected to Meeting panel. Open this app in a Zoom meeting.'
+      '未连接会议端。请在 Zoom 会议中打开本应用以建立连接。',
+      'Not connected to Meeting panel. Open this app inside a Zoom meeting to connect.'
     );
   });
 
@@ -103,14 +103,14 @@
           class="connection-pill"
           class:connection-pill-connected={$effectiveConnection}
           aria-label={$effectiveConnection
-            ? t('已连接', 'Connected')
-            : t('未连接', 'Disconnected')}
+            ? t('已连接会议端', 'Meeting connected')
+            : t('未连接会议端', 'Meeting disconnected')}
         >
           <span class="connection-dot"></span>
           <span class="connection-label">
             {$effectiveConnection
-              ? t('已连接', 'Connected')
-              : t('未连接', 'Disconnected')}
+              ? t('已连接会议端', 'Meeting connected')
+              : t('未连接会议端', 'Meeting disconnected')}
           </span>
         </span>
       </Tooltip>

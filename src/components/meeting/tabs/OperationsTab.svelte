@@ -60,8 +60,8 @@
     if (session.needsExport) {
       alerts.push(
         t(
-          '当前会议记录已标记待下载，结束后请尽快下载 JSON/CSV 记录。',
-          'This meeting record is marked for download. Download the JSON/CSV record soon after the meeting.'
+          '当前考勤记录已标记待下载，结束后请尽快下载 JSON/CSV 记录。',
+          'This attendance record is marked for download. Download the JSON/CSV record soon after the meeting.'
         )
       );
     }
