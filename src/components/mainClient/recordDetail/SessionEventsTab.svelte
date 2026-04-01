@@ -2,10 +2,11 @@
   import { DateTime } from 'luxon';
   import ChipFilter, { type Chip } from '../../common/ChipFilter.svelte';
   import StatusBadge from '../../common/StatusBadge.svelte';
+  import Tooltip from '../../common/Tooltip.svelte';
   import type { MeetingEventType, MovementEvent, NameChangeEvent, SessionRecord } from '../../../lib/models';
   import { pickText, uiLanguage } from '../../../lib/i18n';
   import { buildPinyin } from '../../../lib/name-utils';
-  import { eventTypeLabels } from '../../../lib/event-type-labels';
+  import { eventTypeLabels, compactEventTypeDisplay } from '../../../lib/event-type-labels';
 
   let { session }: { session: SessionRecord } = $props();
 
@@ -184,7 +185,7 @@
 
 <details class="section-detail" bind:open={showEventSection}>
   <summary class="section-detail-summary">
-    <span class="section-expand-indicator">{showEventSection ? '▾' : '▸'}</span>
+    <span class="section-expand-indicator">{showEventSection ? '▼' : '▶'}</span>
     <span class="heading-with-badge">
       <span class="section-title-text">{t('进出记录', 'Entry/Exit Log')}</span>
       <span class="section-badge">{session?.movementEvents.length ?? 0} {t('条记录', 'records')}</span>
@@ -197,67 +198,76 @@
     </div>
 
     <div class="filter-card">
-    <div
-      class="filter-section-bar"
-      role="button"
-      tabindex="0"
-      aria-expanded={showEventLogFilters}
-      onclick={() => (showEventLogFilters = !showEventLogFilters)}
-      onkeydown={(event: KeyboardEvent) => {
-        if (event.key === 'Enter' || event.key === ' ') {
-          event.preventDefault();
-          showEventLogFilters = !showEventLogFilters;
-        }
-      }}
-    >
-      <span class="filter-toggle-btn">
-        <span class="filter-toggle-icon">{showEventLogFilters ? '▾' : '▸'}</span>
-        <span>{t('筛选与搜索', 'Filters & Search')}</span>
-      </span>
-
-      <div class="filter-section-actions" role="group">
-        <button
-          type="button"
-          class="filter-section-btn"
-          onclick={(event) => {
-            event.stopPropagation();
-            clearEventLogFilters();
-          }}
-          aria-label={t('清除筛选', 'Clear Filters')}
-          title={t('清除筛选', 'Clear Filters')}
-        >
-          ↺
-        </button>
+      <div
+        class="filter-section-bar"
+        role="button"
+        tabindex="0"
+        aria-expanded={showEventLogFilters}
+        onclick={() => (showEventLogFilters = !showEventLogFilters)}
+        onkeydown={(event: KeyboardEvent) => {
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            showEventLogFilters = !showEventLogFilters;
+          }
+        }}
+      >
+        <span class="filter-toggle-btn">
+          <span class="filter-toggle-icon">{showEventLogFilters ? '▼' : '▶'}</span>
+          <span>{t('筛选与搜索', 'Filters & Search')}</span>
+          {#if !showEventLogFilters}
+            <span class="filter-section-summary">
+              {selectedEventTypes.length}/{eventTypeChips.length} {t('类型', 'types')}
+            </span>
+          {/if}
+        </span>
+        <span class="filter-section-actions">
+          <button
+            type="button"
+            class="filter-action-btn"
+            onclick={(event) => {
+              event.stopPropagation();
+              clearEventLogFilters();
+            }}
+          >
+            {t('全部清除', 'Clear all')}
+          </button>
+        </span>
       </div>
-    </div>
 
-    {#if showEventLogFilters}
-      <div class="filter-panel-body">
-        <div class="search-row event-log-search-row">
-          <input
-            type="text"
-            class="search-input"
-            placeholder={t('搜索姓名或拼音...', 'Search by name or pinyin...')}
-            bind:value={eventLogSearch}
-          />
+      {#if showEventLogFilters}
+        <div class="filter-name-search">
+          <label for="event-filter-name" class="filter-name-label">{t('搜索', 'Search')}</label>
+          <div class="filter-name-input-wrap">
+            <input
+              id="event-filter-name"
+              type="text"
+              class="filter-name-input"
+              placeholder={t('输入姓名或拼音…', 'Name or pinyin…')}
+              bind:value={eventLogSearch}
+            />
+            {#if eventLogSearch}
+              <button class="filter-name-clear" onclick={() => (eventLogSearch = '')} aria-label={t('清除', 'Clear')}>✕</button>
+            {/if}
+          </div>
         </div>
 
-        <ChipFilter
-          chips={eventTypeChips}
-          selected={selectedEventTypes}
-          title={t('事件类型', 'Event Type')}
-          size="comfortable"
-          compact={false}
-          sortable={false}
-          showActiveToggle={false}
-          showReorderActions={false}
-          isExpanded={expandedFilters}
-          onSelectedChange={(value) => (selectedEventTypes = value)}
-          onReorder={() => {}}
-          onToggleExpand={() => (expandedFilters = !expandedFilters)}
-        />
-      </div>
-    {/if}
+        <div class="filter-groups-container">
+          <ChipFilter
+            chips={eventTypeChips}
+            selected={selectedEventTypes}
+            title={t('事件类型', 'Event Type')}
+            size="comfortable"
+            compact={false}
+            sortable={false}
+            showActiveToggle={false}
+            showReorderActions={false}
+            isExpanded={expandedFilters}
+            onSelectedChange={(value) => (selectedEventTypes = value)}
+            onReorder={() => {}}
+            onToggleExpand={() => (expandedFilters = !expandedFilters)}
+          />
+        </div>
+      {/if}
     </div>
 
     {#if filteredEvents.length > 0}
@@ -272,27 +282,30 @@
                 </span>
               </th>
               <th scope="col" class="col-name">{t('姓名', 'Name')}</th>
-              <th scope="col" class="col-event-type">{t('事件类型', 'Event Type')}</th>
-              <th scope="col" class="col-location">{t('位置', 'Location')}</th>
+              <th scope="col" class="col-event-type">{t('事件', 'Event')}</th>
             </tr>
           </thead>
           <tbody>
             {#each filteredEvents as event}
+              {@const display = compactEventTypeDisplay[event.type]}
               <tr>
                 <td class="event-time">{formatEventTime(event.timestamp)}</td>
                 <td class="event-name">{event.participant.screenName}</td>
-                <td>
-                  <StatusBadge
-                    label={getEventTypeLabel(event.type)}
-                    variant={getEventBadgeVariant(event.type)}
-                    dot
-                  />
-                </td>
-                <td>
-                  <StatusBadge
-                    label={getLocationLabel(event.participant.location)}
-                    variant={event.participant.location === 'meeting' ? 'success' : 'warning'}
-                  />
+                <td class="event-action-cell">
+                  <span class="event-type-dot" style="background: {getEventTypeDotColor(event.type)}"></span>
+                  <span class="event-action">{t(display.action.zh, display.action.en)}</span>
+                  {#if display.location}
+                    <span 
+                      class="event-location-badge" 
+                      class:badge-meeting={display.location.en === 'Meeting'}
+                      class:badge-waiting-room={display.location.en === 'Waiting Room'}
+                    >
+                      {t(display.location.zh, display.location.en)}
+                    </span>
+                  {/if}
+                  {#if display.suffix}
+                    <span class="event-suffix">{t(display.suffix.zh, display.suffix.en)}</span>
+                  {/if}
                 </td>
               </tr>
             {/each}
@@ -311,7 +324,7 @@
 
 <details class="section-detail" bind:open={showRenameSection}>
   <summary class="section-detail-summary">
-    <span class="section-expand-indicator">{showRenameSection ? '▾' : '▸'}</span>
+    <span class="section-expand-indicator">{showRenameSection ? '▼' : '▶'}</span>
     <span class="heading-with-badge">
       <span class="section-title-text">{t('改名记录', 'Name Change Log')}</span>
       <span class="section-badge">{session?.nameChangeEvents.length ?? 0} {t('条记录', 'records')}</span>
@@ -322,42 +335,48 @@
     <div class="section-heading-row">
       <p>{t('记录会议中参与者的 Zoom 名称变化。', 'Track Zoom display name changes during the meeting.')}</p>
     </div>
+    
+    {#if filteredRenames.length > 0}
 
     <div class="filter-card">
-    <div
-      class="filter-section-bar"
-      role="button"
-      tabindex="0"
-      aria-expanded={showRenameLogFilters}
-      onclick={() => (showRenameLogFilters = !showRenameLogFilters)}
-      onkeydown={(event: KeyboardEvent) => {
-        if (event.key === 'Enter' || event.key === ' ') {
-          event.preventDefault();
-          showRenameLogFilters = !showRenameLogFilters;
-        }
-      }}
-    >
-      <span class="filter-toggle-btn">
-        <span class="filter-toggle-icon">{showRenameLogFilters ? '▾' : '▸'}</span>
-        <span>{t('筛选与搜索', 'Filters & Search')}</span>
-      </span>
-    </div>
-
-    {#if showRenameLogFilters}
-      <div class="filter-panel-body">
-        <div class="search-row single-search-row event-log-search-row">
-          <input
-            type="text"
-            class="search-input"
-            placeholder={t('搜索旧名、新名或拼音...', 'Search old/new name or pinyin...')}
-            bind:value={renameLogSearch}
-          />
-        </div>
+      <div
+        class="filter-section-bar"
+        role="button"
+        tabindex="0"
+        aria-expanded={showRenameLogFilters}
+        onclick={() => (showRenameLogFilters = !showRenameLogFilters)}
+        onkeydown={(event: KeyboardEvent) => {
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            showRenameLogFilters = !showRenameLogFilters;
+          }
+        }}
+      >
+        <span class="filter-toggle-btn">
+          <span class="filter-toggle-icon">{showRenameLogFilters ? '▼' : '▶'}</span>
+          <span>{t('筛选与搜索', 'Filters & Search')}</span>
+        </span>
       </div>
-    {/if}
+
+      {#if showRenameLogFilters}
+        <div class="filter-name-search">
+          <label for="rename-filter-name" class="filter-name-label">{t('搜索', 'Search')}</label>
+          <div class="filter-name-input-wrap">
+            <input
+              id="rename-filter-name"
+              type="text"
+              class="filter-name-input"
+              placeholder={t('搜索旧名、新名或拼音…', 'Old/new name or pinyin…')}
+              bind:value={renameLogSearch}
+            />
+            {#if renameLogSearch}
+              <button class="filter-name-clear" onclick={() => (renameLogSearch = '')} aria-label={t('清除', 'Clear')}>✕</button>
+            {/if}
+          </div>
+        </div>
+      {/if}
     </div>
 
-    {#if filteredRenames.length > 0}
       <div class="table-wrap">
         <table>
           <thead>
@@ -411,12 +430,14 @@
   }
 
   .section-expand-indicator {
-    font-size: 12px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
     color: var(--haven-text-muted);
-    width: 14px;
-    display: inline-block;
-    text-align: center;
-    margin-right: 4px;
+    flex-shrink: 0;
+    font-size: 12px;
   }
 
   .section-detail-summary {
@@ -519,8 +540,14 @@
     min-height: 40px;
     padding: 10px 14px;
     background: var(--haven-surface);
+    border-bottom: 1px solid transparent;
     cursor: pointer;
     transition: background var(--haven-transition), border-color var(--haven-transition);
+  }
+
+  .filter-card:has(.filter-name-search) .filter-section-bar,
+  .filter-card:has(.filter-groups-container) .filter-section-bar {
+    border-bottom-color: var(--haven-border);
   }
 
   .filter-section-bar:hover {
@@ -537,59 +564,114 @@
   }
 
   .filter-toggle-icon {
-    font-size: 10px;
-    color: var(--haven-text-muted);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     width: 14px;
+    height: 14px;
+    color: var(--haven-text-muted);
+    flex-shrink: 0;
+    font-size: 10px;
     text-align: center;
+  }
+
+  .filter-section-summary {
+    font-weight: 400;
+    font-size: var(--haven-font-caption);
+    color: var(--haven-text-muted);
+    margin-left: 8px;
   }
 
   .filter-section-actions {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 4px;
   }
 
-  .filter-section-btn {
-    background: transparent;
-    border: 1px solid var(--haven-border);
-    border-radius: var(--haven-radius-pill);
-    padding: 4px 8px;
-    color: var(--haven-text);
-    cursor: pointer;
+  .filter-action-btn {
+    background: none;
+    border: none;
     font-size: var(--haven-font-caption);
+    color: var(--haven-primary);
+    cursor: pointer;
+    padding: 4px 8px;
+    border-radius: var(--haven-radius-sm);
+    font-weight: 500;
+    transition: background var(--haven-transition);
   }
 
-  .filter-panel-body {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    padding: 10px 14px;
+  .filter-action-btn:hover {
+    background: var(--haven-primary-tint);
   }
 
-  .search-row {
+  /* Name/Pinyin search row */
+  .filter-name-search {
     display: flex;
     align-items: center;
-  }
-
-  .search-input {
-    width: 100%;
-    border: 1.5px solid var(--haven-border);
-    border-radius: var(--haven-radius-sm);
+    gap: 8px;
+    padding: 8px 14px;
+    border-bottom: 1px solid var(--haven-border);
     background: var(--haven-bg);
+  }
+
+  .filter-name-label {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--haven-text-secondary);
+    white-space: nowrap;
+  }
+
+  .filter-name-input-wrap {
+    position: relative;
+    flex: 1;
+  }
+
+  .filter-name-input {
+    width: 100%;
+    padding: 5px 28px 5px 10px;
+    border: 1px solid var(--haven-border);
+    border-radius: var(--haven-radius-sm);
+    font-size: 14px;
     color: var(--haven-text);
-    padding: 7px 12px;
-    font-size: var(--haven-font-body-sm);
+    background: var(--haven-bg);
     outline: none;
-    transition: border-color var(--haven-transition);
+    transition: border-color 0.15s ease;
   }
 
-  .search-input:focus {
+  .filter-name-input:focus {
     border-color: var(--haven-primary);
-    box-shadow: 0 0 0 3px rgba(30, 58, 95, 0.12);
+    box-shadow: 0 0 0 2px rgba(30, 58, 95, 0.12);
   }
 
-  .search-input::placeholder {
+  .filter-name-input::placeholder {
     color: var(--haven-text-muted);
+  }
+
+  .filter-name-clear {
+    position: absolute;
+    right: 4px;
+    top: 50%;
+    transform: translateY(-50%);
+    background: none;
+    border: none;
+    cursor: pointer;
+    font-size: 12px;
+    color: var(--haven-text-muted);
+    padding: 2px 4px;
+    border-radius: 3px;
+    line-height: 1;
+  }
+
+  .filter-name-clear:hover {
+    color: var(--haven-danger);
+    background: rgba(185, 28, 28, 0.08);
+  }
+
+  /* Chip filter groups container */
+  .filter-groups-container {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
   }
 
   /* === Data Table (Design Guide compliant) === */
@@ -643,15 +725,60 @@
   }
 
   .col-event-type,
-  .col-location,
   .col-arrow {
-    width: 130px;
+    width: 220px;
   }
 
   .empty-message {
     margin: 12px 0;
     color: var(--haven-text-muted);
     font-size: var(--haven-font-body-sm);
+  }
+
+  .event-action-cell {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .event-action {
+    display: inline;
+  }
+
+  .event-type-dot {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .event-location-badge {
+    display: inline-block;
+    padding: 2px 8px;
+    font-size: 12px;
+    border-radius: var(--haven-radius-pill);
+    font-weight: 500;
+    white-space: nowrap;
+  }
+
+  .badge-meeting {
+    background: var(--haven-success-bg);
+    color: var(--haven-success);
+    border: 1px solid var(--haven-success-border);
+  }
+
+  .badge-waiting-room {
+    background: var(--haven-warning-bg);
+    color: var(--haven-warning);
+    border: 1px solid var(--haven-warning-border);
+  }
+
+  .event-suffix {
+    display: inline;
+    color: var(--haven-text-muted);
+    font-size: 12px;
   }
 
   .rename-name {

@@ -85,7 +85,7 @@
       alerts.push(
         t(
           `当前有 ${summary.missing} 位应到未到。`,
-          `${summary.missing} expected attendee(s) are still missing.`
+          `${summary.missing} expected attendee(s) are still absent.`
         )
       );
     }

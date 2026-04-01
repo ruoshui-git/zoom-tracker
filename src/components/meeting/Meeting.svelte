@@ -7,6 +7,7 @@
     ZoomParticipantRecord,
   } from '../../lib/models';
   import { pickText, uiLanguage, toggleUiLanguage } from '../../lib/i18n';
+  import { summaryStatConfigs, type SummaryStats } from '../../lib/status-summary-config';
   import {
     hasActiveRaisedHand,
     resolveRaiseHandParticipantName,
@@ -137,15 +138,19 @@
   //   unmatched/guest – in meeting but not matched to any roster person
   //
   // Summary bar numbers (roster mode):
-  //   到场/Here       = all currently in meeting AND matched (includes late + returned)
-  //   迟到/Late       = subset of "Here" who arrived late
-  //   缺席/Missing    = roster-expected, never seen
-  //   早退/Left       = matched person no longer in meeting
-  //   返回/Returned   = matched person who left and came back (subset of "Here")
-  //   不计入/Ignored  = unmatched/guest currently present
-  //   总计/Total      = all matched people who have been seen OR are roster-expected
-  //                     (i.e. everyone except unmatched/guest)
-  let headerSummary = $derived.by(() => {
+  //   出席/Present    = matched, currently present, ZERO issue tags
+  //   迟到/Late       = subset of present who arrived late
+  //   缺席/Absent     = roster-expected, never seen
+  //   早退/Left Early = matched person no longer in meeting
+  //   返回/Returned   = matched person who left and came back
+  // "present" = matched, currently in meeting, with ZERO issue tags (not late, not leftEarly, not returned, not absent)
+  // "late" = currently in meeting & wasLate
+  // "returned" = currently in meeting & returnedAfterLongAbsence
+  // "leftEarly" = currentStatus === 'leftEarly'
+  // "absent" = currentStatus === 'missing' (roster mode only)
+  // "ignored" = unmatched/guest currently present (roster mode only)
+  // "total" = all matched rows
+  let headerSummary = $derived.by((): SummaryStats => {
     const rows = $activeSession?.derivedRows ?? [];
     const isRosterMode = $activeSession?.mode === 'roster';
     
@@ -153,23 +158,23 @@
     const isMatched = (r: any) => r.matchStatus === 'matched' || r.matchStatus === 'split';
     const isUnmatched = (r: any) => r.matchStatus === 'unmatched' || r.matchStatus === 'guest';
     
-    // "Here" = currently in meeting & matched (includes late and returned)
-    const here = isRosterMode
-      ? rows.filter((r) => r.isCurrentlyPresent && isMatched(r)).length
-      : rows.filter((r) => r.isCurrentlyPresent).length;
+    // Present = matched, currently in meeting, zero issue tags
+    const present = isRosterMode
+      ? rows.filter((r) => r.isCurrentlyPresent && isMatched(r) && !r.wasLate && r.currentStatus !== 'returnedAfterLongAbsence' && r.currentStatus !== 'leftEarly').length
+      : rows.filter((r) => r.isCurrentlyPresent && !r.wasLate && r.currentStatus !== 'returnedAfterLongAbsence' && r.currentStatus !== 'leftEarly').length;
     
-    // Late = currently in meeting & matched & arrived late
+    // Late = currently in meeting & arrived late
     const late = isRosterMode
       ? rows.filter((r) => r.isCurrentlyPresent && isMatched(r) && r.wasLate).length
       : rows.filter((r) => r.isCurrentlyPresent && r.wasLate).length;
     
-    // Returned = currently in meeting & matched & returnedAfterLongAbsence
+    // Returned = currently in meeting & returnedAfterLongAbsence
     const returned = isRosterMode
       ? rows.filter((r) => r.isCurrentlyPresent && isMatched(r) && r.currentStatus === 'returnedAfterLongAbsence').length
       : rows.filter((r) => r.isCurrentlyPresent && r.currentStatus === 'returnedAfterLongAbsence').length;
     
-    // Missing = roster-expected, never joined (roster mode only)
-    const missing = isRosterMode
+    // Absent = roster-expected, never joined (roster mode only)
+    const absent = isRosterMode
       ? rows.filter((r) => r.currentStatus === 'missing' && isMatched(r)).length
       : 0;
     
@@ -189,11 +194,11 @@
       : rows.length;
     
     return {
-      here,
+      present,
       late,
       returned,
-      missing,
       leftEarly,
+      absent,
       ignored,
       total,
     };
@@ -262,6 +267,14 @@
     console.log('[Meeting.svelte] handleUnmatchedClick');
     $appActions.switchTab?.('/tracker/status/matching');
   }
+
+  let visibleSummaryConfigs = $derived.by(() => {
+    return summaryStatConfigs.filter((config) => {
+      if (config.rosterOnly && $activeSession?.mode === 'generic') return false;
+      const value = headerSummary[config.key];
+      return value > 0 || config.key === 'total';
+    });
+  });
 
   const meetingScaleOptions: Array<{
     value: MeetingScale;
@@ -1290,126 +1303,71 @@
             </a>
           {/each}
         </nav>
-        <!-- Summary strip (22px) -->
-        {#if headerSummary.total > 0}
+        
+        <!-- Summary strip with mode switcher on the right -->
+        {#if $activeSession}
         <div class="mh-summary-strip">
           <div class="left">
-            {#if headerSummary.here > 0}
-              <Tooltip content={t('所有当前在会场的人（含迟到、返回）', 'Everyone currently in the meeting (includes late & returned)')}>
+            {#if headerSummary.total > 0}
+            {#each visibleSummaryConfigs as config, idx}
+              {@const value = headerSummary[config.key]}
+              <Tooltip content={t(
+                config.key === 'present' ? '完美出席（准时、无迟到或早退）' : 
+                config.key === 'late' ? '迟到（当前在会场但到达超过规定时间）' : 
+                config.key === 'returned' ? '返回（早退后又返回会场）' : 
+                config.key === 'leftEarly' ? '早退（已加入但当前不在会场）' : 
+                config.key === 'absent' ? '缺席（花名册中应到但从未加入）' : 
+                config.key === 'ignored' ? '忽略（未匹配的成员）' : 
+                '总计（已匹配的所有人）',
+                config.key === 'present' ? 'Perfect (on time, no issues)' :
+                config.key === 'late' ? 'Late (currently here but arrived late)' :
+                config.key === 'returned' ? 'Returned (left early and came back)' :
+                config.key === 'leftEarly' ? 'Left Early (joined but no longer here)' :
+                config.key === 'absent' ? 'Absent (roster-expected, never joined)' :
+                config.key === 'ignored' ? 'Ignored (not roster-matched)' :
+                'Total (all roster-matched)'
+              )}>
                 <button
                   type="button"
                   class="mh-stat mh-stat-btn"
-                  onclick={() => handleStatClick('here')}
+                  style="--stat-color: var({config.colorVar})"
+                  onclick={() => config.key === 'ignored' ? handleUnmatchedClick() : handleStatClick(config.key)}
                 >
-                  <span class="mh-stat-num mh-stat-present">{headerSummary.here}</span>
-                  <span class="mh-stat-label">{t('到场', 'Here')}</span>
+                  <span class="mh-stat-num" style="color: var({config.colorVar})">{value}</span>
+                  <span class="mh-stat-label">{t(config.zhCompact, config.enCompact)}</span>
                 </button>
               </Tooltip>
-              <span class="mh-stat-divider">·</span>
+              {#if idx < visibleSummaryConfigs.length - 1}
+                <span class="mh-stat-divider">·</span>
+              {/if}
+            {/each}
             {/if}
-            {#if headerSummary.ignored > 0}
-              <Tooltip content={t('查看未匹配成员（不计入考勤）', 'View unmatched members (not counted in attendance)')}>
-                <button
-                  type="button"
-                  class="mh-stat mh-stat-btn"
-                  onclick={handleUnmatchedClick}
-                >
-                  <span class="mh-stat-num mh-stat-total">{headerSummary.ignored}</span>
-                  <span class="mh-stat-label">{t('不计入', 'Ignored')}</span>
-                </button>
-              </Tooltip>
-              <span class="mh-stat-divider">·</span>
-            {/if}
-            {#if $activeSession.mode === 'roster' && headerSummary.missing > 0}
-              <Tooltip content={t('花名册中应到但从未加入的人', 'Roster-expected members who have never joined')}>
-                <button
-                  type="button"
-                  class="mh-stat mh-stat-btn"
-                  onclick={() => handleStatClick('missing')}
-                >
-                  <span class="mh-stat-num mh-stat-missing">{headerSummary.missing}</span>
-                  <span class="mh-stat-label">{t('缺席', 'Miss')}</span>
-                </button>
-              </Tooltip>
-              <span class="mh-stat-divider">·</span>
-            {/if}
-            {#if headerSummary.late > 0}
-              <Tooltip content={t('当前在会场但迟到的人（到场的子集）', 'Currently in meeting but arrived late (subset of Here)')}>
-                <button
-                  type="button"
-                  class="mh-stat mh-stat-btn"
-                  onclick={() => handleStatClick('late')}
-                >
-                  <span class="mh-stat-num mh-stat-late">{headerSummary.late}</span>
-                  <span class="mh-stat-label">{t('迟到', 'Late')}</span>
-                </button>
-              </Tooltip>
-              <span class="mh-stat-divider">·</span>
-            {/if}
-            {#if headerSummary.returned > 0}
-              <Tooltip content={t('曾早退后又返回会场的人（到场的子集）', 'People who left early and came back (subset of Here)')}>
-                <button
-                  type="button"
-                  class="mh-stat mh-stat-btn"
-                  onclick={() => handleStatClick('returned')}
-                >
-                  <span class="mh-stat-num mh-stat-info">{headerSummary.returned}</span>
-                  <span class="mh-stat-label">{t('返回', 'Returned')}</span>
-                </button>
-              </Tooltip>
-              <span class="mh-stat-divider">·</span>
-            {/if}
-            {#if headerSummary.leftEarly > 0}
-              <Tooltip content={t('曾加入但当前已不在会场的人', 'People who joined but are no longer in the meeting')}>
-                <button
-                  type="button"
-                  class="mh-stat mh-stat-btn"
-                  onclick={() => handleStatClick('leftEarly')}
-                >
-                  <span class="mh-stat-num mh-stat-danger">{headerSummary.leftEarly}</span>
-                  <span class="mh-stat-label">{t('早退', 'Left')}</span>
-                </button>
-              </Tooltip>
-              <span class="mh-stat-divider">·</span>
-            {/if}
-            <Tooltip content={t('所有匹配花名册的人（含早退，不含未匹配）', 'All roster-matched people (includes left early, excludes unmatched)')}>
-              <button
-                type="button"
-                class="mh-stat mh-stat-btn"
-                onclick={() => handleStatClick('total')}
-              >
-                <span class="mh-stat-num mh-stat-total">{headerSummary.total}</span>
-                <span class="mh-stat-label">{t('总计', 'Total')}</span>
-              </button>
-            </Tooltip>
           </div>
           <div class="right">
-            {#if $activeSession}
-              <Tooltip content={t('考勤模式', 'Attendance Mode')}>
-                <div class="mode-segment-group">
-                  <button
-                    type="button"
-                    class="mode-segment-btn"
-                    class:mode-segment-active={$activeSession.mode === 'generic'}
-                    onclick={() => handleModeChange('generic')}
-                    disabled={isBusy}
-                    aria-label={t('普通模式', 'Generic Mode')}
-                  >
-                    {t('普通模式', 'Generic')}
-                  </button>
-                  <button
-                    type="button"
-                    class="mode-segment-btn"
-                    class:mode-segment-active={$activeSession.mode === 'roster'}
-                    onclick={() => handleModeChange('roster')}
-                    disabled={isBusy || ($rosterPeople?.length ?? 0) === 0}
-                    aria-label={t('花名册模式', 'Roster Mode')}
-                  >
-                    {t('花名册模式', 'Roster')}
-                  </button>
-                </div>
-              </Tooltip>
-            {/if}
+            <Tooltip content={t('考勤模式', 'Attendance Mode')}>
+              <div class="mode-segment-group">
+                <button
+                  type="button"
+                  class="mode-segment-btn"
+                  class:mode-segment-active={$activeSession.mode === 'generic'}
+                  onclick={() => handleModeChange('generic')}
+                  disabled={isBusy}
+                  aria-label={t('普通模式', 'Generic Mode')}
+                >
+                  {t('普通', 'Gen')}
+                </button>
+                <button
+                  type="button"
+                  class="mode-segment-btn"
+                  class:mode-segment-active={$activeSession.mode === 'roster'}
+                  onclick={() => handleModeChange('roster')}
+                  disabled={isBusy || ($rosterPeople?.length ?? 0) === 0}
+                  aria-label={t('花名册模式', 'Roster Mode')}
+                >
+                  {t('花名册', 'Roster')}
+                </button>
+              </div>
+            </Tooltip>
           </div>
         </div>
       {/if}
@@ -1713,7 +1671,7 @@
     font-weight: 600;
   }
 
-  /* === Summary strip — 22px === */
+  /* === Summary strip — compact === */
   .mh-summary-strip {
     display: flex;
     align-items: center;
@@ -1724,6 +1682,18 @@
     border-bottom: 1px solid
       color-mix(in srgb, var(--haven-border) 60%, transparent);
     font-size: 13px;
+    flex-shrink: 0;
+  }
+
+  .mh-summary-strip .left {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+
+  .mh-summary-strip .right {
     flex-shrink: 0;
   }
 
@@ -1747,25 +1717,6 @@
   .mh-stat-divider {
     color: var(--haven-border);
     font-size: 14px;
-  }
-
-  .mh-stat-present {
-    color: var(--haven-success);
-  }
-  .mh-stat-missing {
-    color: var(--haven-text-muted);
-  }
-  .mh-stat-late {
-    color: var(--haven-warning);
-  }
-  .mh-stat-danger {
-    color: var(--haven-danger);
-  }
-  .mh-stat-info {
-    color: var(--haven-info);
-  }
-  .mh-stat-total {
-    color: var(--haven-text);
   }
 
   .mh-stat-btn {

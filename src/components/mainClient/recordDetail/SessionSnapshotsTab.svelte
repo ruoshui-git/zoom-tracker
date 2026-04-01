@@ -1,9 +1,10 @@
 <script lang="ts">
   import { DateTime } from 'luxon';
-  import type { ManualSnapshot, SessionRecord, SnapshotParticipant } from '../../../lib/models';
+  import type { SessionRecord, SnapshotParticipant } from '../../../lib/models';
   import { pickText, uiLanguage } from '../../../lib/i18n';
   import { getMatchStatusLabel, getParticipantLocationLabel } from '../../../lib/session-labels';
   import StatusBadge from '../../common/StatusBadge.svelte';
+  import Tooltip from '../../common/Tooltip.svelte';
 
   let { session }: { session: SessionRecord } = $props();
 
@@ -15,16 +16,6 @@
     return DateTime.fromISO(value).toFormat('yyyy-LL-dd HH:mm:ss');
   }
 
-  function formatSnapshotParticipant(participant: SnapshotParticipant) {
-    return participant.matchedCanonicalName
-      ? `${participant.matchedCanonicalName} / ${participant.screenName}`
-      : participant.screenName;
-  }
-
-  function getParticipantSortLabel(participant: SnapshotParticipant) {
-    return participant.matchedCanonicalName ?? participant.screenName;
-  }
-
   function getSnapshotMatchLabel(participant: SnapshotParticipant) {
     return getMatchStatusLabel(participant.matchStatus, $uiLanguage);
   }
@@ -34,189 +25,18 @@
       right.timestamp.localeCompare(left.timestamp)
     )
   );
-
-  interface SnapshotParticipantChange {
-    before: SnapshotParticipant;
-    after: SnapshotParticipant;
-  }
-
-  interface SnapshotComparison {
-    current: ManualSnapshot;
-    previous: ManualSnapshot;
-    joined: SnapshotParticipant[];
-    left: SnapshotParticipant[];
-    moved: SnapshotParticipantChange[];
-    rematched: SnapshotParticipantChange[];
-  }
-
-  const snapshotComparisons = $derived.by(() => {
-    return sortedSnapshots
-      .slice(0, -1)
-      .map((current, index) => {
-        const previous = sortedSnapshots[index + 1];
-        const currentMap = new Map(
-          current.participants.map((participant) => [participant.participantUUID, participant])
-        );
-        const previousMap = new Map(
-          previous.participants.map((participant) => [participant.participantUUID, participant])
-        );
-
-        const joined: SnapshotParticipant[] = [];
-        const left: SnapshotParticipant[] = [];
-        const moved: SnapshotParticipantChange[] = [];
-        const rematched: SnapshotParticipantChange[] = [];
-
-        for (const participant of current.participants) {
-          const before = previousMap.get(participant.participantUUID);
-          if (!before) {
-            joined.push(participant);
-            continue;
-          }
-
-          if (before.location !== participant.location) {
-            moved.push({ before, after: participant });
-          }
-
-          if (
-            before.matchStatus !== participant.matchStatus ||
-            (before.matchedPersonId ?? '') !== (participant.matchedPersonId ?? '') ||
-            (before.matchedCanonicalName ?? '') !== (participant.matchedCanonicalName ?? '')
-          ) {
-            rematched.push({ before, after: participant });
-          }
-        }
-
-        for (const participant of previous.participants) {
-          if (!currentMap.has(participant.participantUUID)) {
-            left.push(participant);
-          }
-        }
-
-        return {
-          current,
-          previous,
-          joined: joined.sort((left, right) =>
-            getParticipantSortLabel(left).localeCompare(getParticipantSortLabel(right), 'zh-CN')
-          ),
-          left: left.sort((left, right) =>
-            getParticipantSortLabel(left).localeCompare(getParticipantSortLabel(right), 'zh-CN')
-          ),
-          moved: moved.sort((left, right) =>
-            getParticipantSortLabel(left.after).localeCompare(getParticipantSortLabel(right.after), 'zh-CN')
-          ),
-          rematched: rematched.sort((left, right) =>
-            getParticipantSortLabel(left.after).localeCompare(getParticipantSortLabel(right.after), 'zh-CN')
-          ),
-        } satisfies SnapshotComparison;
-      });
-  });
 </script>
 
 <section class="manual-snapshots-tab">
   <h3 class="section-header">
-    {t('手动考勤对比', 'Snapshot Comparison')} <span class="count-badge">{sortedSnapshots.length} {t('次', 'items')}</span>
+    {t('手动考勤记录', 'Manual Snapshots')} <span class="count-badge">{sortedSnapshots.length} {t('次', 'items')}</span>
   </h3>
 
   {#if sortedSnapshots.length === 0}
     <p class="empty-message">{t('暂无手动考勤记录。', 'No manual attendance records yet.')}</p>
   {:else}
-    {#if snapshotComparisons.length > 0}
-      <details class="detail-box" open={false}>
-        <summary>{t('展示手动考勤对比', 'View snapshot comparisons')}</summary>
-        <div class="comparison-stack">
-          {#each snapshotComparisons as comparison}
-            <article class="comparison-entry">
-              <div class="comparison-header">
-                <h4>
-                  {formatSnapshotTime(comparison.current.timestamp)} {t('vs', 'vs')} {formatSnapshotTime(comparison.previous.timestamp)}
-                </h4>
-                <span>
-                  {t('新增', 'Joined')} {comparison.joined.length} · {t('离开', 'Left')} {comparison.left.length} · {t('位置变化', 'Location Changes')} {comparison.moved.length} · {t('匹配状态变化', 'Match Status Changes')} {comparison.rematched.length}
-                </span>
-              </div>
-
-              <div class="comparison-grid">
-                <section class="comparison-card">
-                  <strong>{t('新增', 'Joined')}</strong>
-                  {#if comparison.joined.length > 0}
-                    <ul>
-                      {#each comparison.joined as participant}
-                        <li>
-                          <StatusBadge label={formatSnapshotParticipant(participant)} variant="success" />
-                        </li>
-                      {/each}
-                    </ul>
-                  {:else}
-                    <p>{t('无', 'None')}</p>
-                  {/if}
-                </section>
-
-                <section class="comparison-card">
-                  <strong>{t('离开', 'Left')}</strong>
-                  {#if comparison.left.length > 0}
-                    <ul>
-                      {#each comparison.left as participant}
-                        <li>
-                          <StatusBadge label={formatSnapshotParticipant(participant)} variant="danger" />
-                        </li>
-                      {/each}
-                    </ul>
-                  {:else}
-                    <p>{t('无', 'None')}</p>
-                  {/if}
-                </section>
-
-                <section class="comparison-card">
-                  <strong>{t('位置变化', 'Location Changes')}</strong>
-                  {#if comparison.moved.length > 0}
-                    <ul>
-                      {#each comparison.moved as change}
-                        <li>
-                          {formatSnapshotParticipant(change.after)}：
-                          <StatusBadge label={getParticipantLocationLabel(change.before.location, $uiLanguage)} variant="info" />
-                          {t('→', '→')}
-                          <StatusBadge label={getParticipantLocationLabel(change.after.location, $uiLanguage)} variant="warning" />
-                        </li>
-                      {/each}
-                    </ul>
-                  {:else}
-                    <p>{t('无', 'None')}</p>
-                  {/if}
-                </section>
-
-                <section class="comparison-card">
-                  <strong>{t('匹配状态变化', 'Match Status Changes')}</strong>
-                  {#if comparison.rematched.length > 0}
-                    <ul>
-                      {#each comparison.rematched as change}
-                        <li>
-                          {change.after.screenName}：
-                          <StatusBadge label={getSnapshotMatchLabel(change.before)} variant="muted" />
-                          {t('→', '→')}
-                          <StatusBadge label={getSnapshotMatchLabel(change.after)} variant="info" />
-                          {#if change.before.matchedCanonicalName || change.after.matchedCanonicalName}
-                            <span class="delta-item">
-                              ({change.before.matchedCanonicalName ?? t('未匹配', 'Unmatched')} → {change.after.matchedCanonicalName ?? t('未匹配', 'Unmatched')})
-                            </span>
-                          {/if}
-                        </li>
-                      {/each}
-                    </ul>
-                  {:else}
-                    <p>{t('无', 'None')}</p>
-                  {/if}
-                </section>
-              </div>
-            </article>
-          {/each}
-        </div>
-      </details>
-    {:else if sortedSnapshots.length === 1}
-      <p class="comparison-empty">{t('至少需要两次手动考勤才能对比。', 'At least two manual snapshots are required for comparison.')}</p>
-    {/if}
-
     <div class="snapshot-stack">
-      {#each sortedSnapshots as snapshot, index}
+      {#each sortedSnapshots as snapshot}
         <details class="detail-box" open={false}>
           <summary>
             {formatSnapshotTime(snapshot.timestamp)} · {t('共', 'Total')} {snapshot.participants.length} {t('人', 'participants')}
@@ -227,16 +47,33 @@
               <thead>
                 <tr>
                   <th scope="col">#</th>
-                  <th scope="col">{t('姓名', 'Name')}</th>
+                  <th scope="col">
+                    {t('姓名', 'Name')}
+                    <Tooltip content={t('Zoom 用户名显示在徽章中', 'Zoom display name shown in badge')}>
+                      <span class="column-hint">ℹ</span>
+                    </Tooltip>
+                  </th>
                   <th scope="col">{t('位置', 'Location')}</th>
-                  <th scope="col">{t('匹配', 'Match')}</th>
+                  <th scope="col">{t('姓名匹配', 'Name Match')}</th>
                 </tr>
               </thead>
               <tbody>
                 {#each snapshot.participants as participant, idx}
                   <tr>
                     <td>{idx + 1}</td>
-                    <td>{formatSnapshotParticipant(participant)}</td>
+                    <td>
+                      <span class="name-primary">
+                        {participant.matchedCanonicalName ?? participant.screenName}
+                      </span>
+                      {#if participant.matchedCanonicalName && participant.screenName !== participant.matchedCanonicalName}
+                        <span
+                          class="name-zoom-badge"
+                          title={t('Zoom 用户名', 'Zoom Display Name')}
+                        >
+                          {participant.screenName}
+                        </span>
+                      {/if}
+                    </td>
                     <td>
                       <StatusBadge
                         label={getParticipantLocationLabel(participant.location, $uiLanguage)}
@@ -285,14 +122,12 @@
     font-weight: 600;
   }
 
-  .comparison-stack,
   .snapshot-stack {
     display: grid;
     gap: 0.75rem;
     margin-top: 0.75rem;
   }
 
-  .comparison-entry,
   .detail-box {
     border: 1px solid var(--haven-border);
     border-radius: var(--haven-radius-lg);
@@ -300,31 +135,8 @@
     padding: 16px;
   }
 
-  .comparison-header {
-    display: flex;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-    margin-bottom: 0.75rem;
-    font-weight: 600;
-    font-size: var(--haven-font-body-sm);
-  }
-
-  .comparison-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.75rem;
-  }
-
-  .comparison-card {
-    border: 1px solid var(--haven-border);
-    border-radius: var(--haven-radius-lg);
-    padding: 16px;
-    background: var(--haven-bg);
-  }
-
-  .comparison-card strong {
-    font-size: var(--haven-font-body-sm);
+  details > summary {
+    cursor: pointer;
   }
 
   /* === Data Table (Design Guide compliant) === */
@@ -357,6 +169,12 @@
     border-bottom: 1px solid var(--haven-border);
   }
 
+  .column-hint {
+    margin-left: 6px;
+    font-size: 12px;
+    opacity: 0.6;
+  }
+
   td {
     padding: 14px 16px;
     text-align: left;
@@ -369,16 +187,24 @@
     background: var(--haven-primary-wash);
   }
 
-  .empty-message,
-  .comparison-empty {
-    color: var(--haven-text-muted);
-    padding: 0.5rem 0;
-    font-size: var(--haven-font-body-sm);
+  .name-primary {
+    font-weight: 500;
   }
 
-  .delta-item {
-    margin-left: 0.4rem;
-    color: var(--haven-text-secondary);
+  .name-zoom-badge {
+    display: inline-block;
+    margin-left: 6px;
+    padding: 1px 8px;
+    font-size: 12px;
+    color: var(--haven-text-muted);
+    background: var(--haven-surface);
+    border-radius: var(--haven-radius-pill);
+    vertical-align: middle;
+  }
+
+  .empty-message {
+    color: var(--haven-text-muted);
+    padding: 0.5rem 0;
     font-size: var(--haven-font-body-sm);
   }
 </style>

@@ -85,13 +85,13 @@ export interface PostSessionTagInfo {
 }
 
 export const POST_SESSION_TAGS: PostSessionTagInfo[] = [
-  { id: 'present_full', zh: '全程到场', en: 'Present Full', colorVar: '--haven-success' },
-  { id: 'late', zh: '迟到', en: 'Late', colorVar: '--haven-warning' },
-  { id: 'left_early', zh: '早退', en: 'Left Early', colorVar: '--haven-danger' },
-  { id: 'returned', zh: '返回', en: 'Returned', colorVar: '--haven-info' },
-  { id: 'missing', zh: '缺席', en: 'Missing', colorVar: '--haven-text-muted' },
-  { id: 'guest', zh: '来宾', en: 'Guest', colorVar: '--haven-text-secondary' },
-  { id: 'unmatched', zh: '未匹配', en: 'Unmatched', colorVar: '--haven-warning' },
+  { id: 'present_full', zh: '全程到场', en: 'Present Full', colorVar: '--haven-status-present' },
+  { id: 'late', zh: '迟到', en: 'Late', colorVar: '--haven-status-late' },
+  { id: 'left_early', zh: '早退', en: 'Left Early', colorVar: '--haven-status-left-early' },
+  { id: 'returned', zh: '返回', en: 'Returned', colorVar: '--haven-status-returned' },
+  { id: 'missing', zh: '缺席', en: 'Absent', colorVar: '--haven-status-absent' },
+  { id: 'guest', zh: '来宾', en: 'Guest', colorVar: '--haven-status-ignored' },
+  { id: 'unmatched', zh: '未匹配', en: 'Unmatched', colorVar: '--haven-status-ignored' },
 ];
 
 export function derivePostSessionTags(row: AttendanceRow): PostSessionTag[] {

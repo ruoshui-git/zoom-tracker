@@ -12,11 +12,13 @@
     getMatchStatusVariant,
   } from '../../../lib/session-labels';
   import StatusBadge from '../../common/StatusBadge.svelte';
+  import Tooltip from '../../common/Tooltip.svelte';
   import ChipFilter from '../../common/ChipFilter.svelte';
   import { pickText, uiLanguage } from '../../../lib/i18n';
   import { normalizeName } from '../../../lib/name-utils';
+  import type { SummaryStatKey } from '../../../lib/status-summary-config';
 
-  type FilterPreset = 'here' | 'late' | 'leftEarly' | 'returned' | 'missing' | 'ignored' | 'total' | null;
+  type FilterPreset = SummaryStatKey | null;
   type SortKey = 'name' | 'score' | 'firstJoin' | 'minutes';
   type SortDir = 'asc' | 'desc';
   type GenericAttendanceRow = {
@@ -39,13 +41,14 @@
   interface Props {
     session: SessionRecord;
     filterPreset?: FilterPreset;
+    mode?: 'generic' | 'roster';
   }
 
-  let { session, filterPreset = null }: Props = $props();
+  let { session, filterPreset = null, mode: modeProp = undefined }: Props = $props();
 
   let mode = $state<'generic' | 'roster'>('generic');
   $effect(() => {
-    mode = session.mode ?? 'generic';
+    mode = modeProp ?? session.mode ?? 'generic';
   });
 
   let selectedTags = $state<string[]>(POST_SESSION_TAGS.map((tag) => tag.id));
@@ -53,6 +56,8 @@
   let searchTerm = $state('');
   let isTagSectionActive = $state(true);
   let isGroupSectionActive = $state(true);
+  let isTagSectionExpanded = $state(true);
+  let isGroupSectionExpanded = $state(true);
   let sortKey = $state<SortKey>('name');
   let sortDir = $state<SortDir>('asc');
   let isFiltersExpanded = $state(false);
@@ -134,11 +139,11 @@
   });
 
   const tagPresetMap: Record<Exclude<FilterPreset, 'total' | null>, string[]> = {
-    here: ['present_full', 'late', 'returned'],
+    present: ['present_full'],
     late: ['late'],
     leftEarly: ['left_early'],
     returned: ['returned'],
-    missing: ['missing'],
+    absent: ['missing'],
     ignored: ['guest', 'unmatched'],
   };
 
@@ -356,26 +361,7 @@
 </script>
 
 <section class="session-attendance-table">
-  <!-- Mode toggle row -->
   <div class="toolbar">
-    <div class="mode-segment-group">
-      <button
-        type="button"
-        class="mode-segment-btn"
-        class:mode-segment-active={mode === 'generic'}
-        onclick={() => toggleMode('generic')}
-      >
-        {t('通用', 'Generic')}
-      </button>
-      <button
-        type="button"
-        class="mode-segment-btn"
-        class:mode-segment-active={mode === 'roster'}
-        onclick={() => toggleMode('roster')}
-      >
-        {t('花名册', 'Roster')}
-      </button>
-    </div>
     <div class="result-bar">
       <span>{t('显示', 'Showing')} {resultCount} / {totalCount} {t('人', 'people')}</span>
     </div>
@@ -393,8 +379,8 @@
         <span>{t('筛选', 'Filters')}</span>
         {#if !isFiltersExpanded}
           <span class="filter-section-summary">
-            {tagChips.length} {t('标签', 'tags')} · {selectedTags.length} {t('启用', 'active')}
-            {#if mode === 'roster'} · {groupChips.length} {t('组', 'groups')}{/if}
+            {selectedTags.length}/{tagChips.length} {t('标签', 'tags')}
+            {#if mode === 'roster'} · {selectedGroups.length}/{groupChips.length} {t('组', 'groups')}{/if}
           </span>
         {/if}
       </span>
@@ -430,7 +416,7 @@
           chips={tagChips}
           selected={selectedTags}
           title={t('标签', 'Tags')}
-          isExpanded
+          isExpanded={isTagSectionExpanded}
           showReset
           sortable={false}
           size="comfortable"
@@ -440,6 +426,7 @@
           onIsActiveChange={(value) => (isTagSectionActive = value)}
           onSelectedChange={(values) => (selectedTags = values)}
           onReset={() => (selectedTags = POST_SESSION_TAGS.map((tag) => tag.id))}
+          onToggleExpand={() => (isTagSectionExpanded = !isTagSectionExpanded)}
           onReorder={() => undefined}
         />
         {#if mode === 'roster'}
@@ -447,7 +434,7 @@
             chips={groupChips}
             selected={selectedGroups}
             title={t('组别', 'Groups')}
-            isExpanded
+            isExpanded={isGroupSectionExpanded}
             showReset
             sortable={false}
             size="comfortable"
@@ -457,6 +444,7 @@
             onIsActiveChange={(value) => (isGroupSectionActive = value)}
             onSelectedChange={(values) => (selectedGroups = values)}
             onReset={() => (selectedGroups = groupChips.map((chip) => chip.id))}
+            onToggleExpand={() => (isGroupSectionExpanded = !isGroupSectionExpanded)}
             onReorder={() => undefined}
           />
         {/if}
@@ -469,14 +457,26 @@
       <thead>
         <tr>
           <th>{t('#', '#')}</th>
+          {#if mode === 'roster'}
           <th class="sortable" onclick={() => toggleSort('name')}>
             <span class="sort-label">
-              <span>{t(mode === 'generic' ? '名称' : '姓名', 'Name')}</span>
+              <span>{t('姓名', 'Name')}</span>
+              <span class="sort-indicator" class:sort-indicator-active={sortKey === 'name'}>{getSortIndicator('name')}</span>
+            </span>
+              <Tooltip content={t('Zoom 用户名显示在徽章中', 'Zoom display name shown in badge')}>
+                <span class="column-hint">ℹ</span>
+              </Tooltip>
+            </th>
+          {:else}
+          <th class="sortable" onclick={() => toggleSort('name')}>
+            <span class="sort-label">
+              <span>{t('Zoom名称', 'Name')}</span>
               <span class="sort-indicator" class:sort-indicator-active={sortKey === 'name'}>{getSortIndicator('name')}</span>
             </span>
           </th>
+            {/if}
           {#if mode === 'roster'}
-            <th class="sortable" onclick={() => toggleSort('score')}>
+            <th class="sortable" title={t('出席时长占会议总时长的百分比', 'Percentage of meeting duration the participant was present')} onclick={() => toggleSort('score')}>
               <span class="sort-label">
                 <span>{t('出勤率', 'Score')}</span>
                 <span class="sort-indicator" class:sort-indicator-active={sortKey === 'score'}>{getSortIndicator('score')}</span>
@@ -484,9 +484,9 @@
             </th>
             <th>{t('标签', 'Tags')}</th>
             <th>{t('组别', 'Group')}</th>
-            <th>{t('匹配', 'Match')}</th>
+            <th>{t('姓名匹配', 'Name Match')}</th>
           {:else}
-            <th class="sortable" onclick={() => toggleSort('score')}>
+            <th class="sortable" title={t('出席时长占会议总时长的百分比', 'Percentage of meeting duration the participant was present')} onclick={() => toggleSort('score')}>
               <span class="sort-label">
                 <span>{t('出勤率', 'Score')}</span>
                 <span class="sort-indicator" class:sort-indicator-active={sortKey === 'score'}>{getSortIndicator('score')}</span>
@@ -533,17 +533,7 @@
                   {#each POST_SESSION_TAGS.filter((t) => t.id === tag) as info}
                     <StatusBadge
                       label={t(info.zh, info.en)}
-                      variant={info.id === 'missing'
-                        ? 'muted'
-                        : info.id === 'present_full'
-                        ? 'success'
-                        : info.id === 'late'
-                        ? 'warning'
-                        : info.id === 'left_early'
-                        ? 'danger'
-                        : info.id === 'returned'
-                        ? 'info'
-                        : 'neutral'}
+                      colorVar={info.colorVar}
                     />
                   {/each}
                 {/each}
@@ -570,15 +560,7 @@
                   {#each POST_SESSION_TAGS.filter((t) => t.id === tag) as info}
                     <StatusBadge
                       label={t(info.zh, info.en)}
-                      variant={info.id === 'present_full'
-                        ? 'success'
-                        : info.id === 'late'
-                        ? 'warning'
-                        : info.id === 'left_early'
-                        ? 'danger'
-                        : info.id === 'returned'
-                        ? 'info'
-                        : 'neutral'}
+                      colorVar={info.colorVar}
                     />
                   {/each}
                 {/each}
@@ -798,7 +780,6 @@
     border-radius: var(--haven-radius-lg);
     box-shadow: var(--haven-shadow-sm);
     overflow: auto;
-    max-height: calc(100vh - 300px);
   }
 
   table {
@@ -901,5 +882,11 @@
     padding: 24px 16px;
     color: var(--haven-text-muted);
     font-size: var(--haven-font-body-sm);
+  }
+
+  .column-hint {
+    margin-left: 6px;
+    font-size: 12px;
+    opacity: 0.6;
   }
 </style>

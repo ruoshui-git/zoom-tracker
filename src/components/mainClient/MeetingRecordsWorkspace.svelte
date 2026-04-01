@@ -2,6 +2,7 @@
   import { DateTime } from 'luxon';
   import { db } from '../../database/db';
   import { pickText, uiLanguage } from '../../lib/i18n';
+  import { type AttendanceRow } from '../../lib/models';
   import {
     commitSessionImport,
     deleteSessionById,
@@ -475,6 +476,22 @@
         session.mode === 'roster'
           ? t('花名册模式', 'Roster Mode')
           : t('通用模式', 'Generic Mode'),
+    },
+    {
+      key: 'attended',
+      title: t('参与人数', '# Attended'),
+      render: (session) => {
+        // Prefer derivedRows count, fall back to sessionParticipants
+        if (session.derivedRows?.length) {
+          return String(
+            session.derivedRows.filter((r: AttendanceRow) => r.hasBeenSeen).length
+          );
+        }
+        if (session.sessionParticipants?.length) {
+          return String(session.sessionParticipants.length);
+        }
+        return '—';
+      },
     },
     {
       key: 'status',

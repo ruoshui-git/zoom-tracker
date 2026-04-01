@@ -167,9 +167,13 @@
   }
 
   .export-btn:hover:not(:disabled) {
-    background: var(--haven-primary-tint);
-    border-color: var(--haven-primary);
-    color: var(--haven-primary);
+    background: var(--haven-surface);
+    border-color: #c8cad4;
+  }
+
+  .export-btn:focus-visible {
+    outline: 2px solid var(--haven-primary);
+    outline-offset: 2px;
   }
 
   .spinner {

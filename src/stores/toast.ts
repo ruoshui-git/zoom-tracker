@@ -1,5 +1,5 @@
 import { writable, get } from 'svelte/store';
-import type { ToastMessage, ToastType } from '../components/common/Toast.svelte';
+import type { ToastMessage, ToastType } from '../components/common/toast-types';
 
 interface ToastWithTimer {
   id: string;

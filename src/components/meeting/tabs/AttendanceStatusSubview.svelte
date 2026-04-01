@@ -39,14 +39,14 @@
   };
 
   const statusDotColors: Record<string, string> = {
-    present: 'var(--haven-success)',
-    late: 'var(--haven-warning)',
-    returnedAfterLongAbsence: 'var(--haven-info)',
-    leftEarly: 'var(--haven-danger)',
+    present: 'var(--haven-status-present)',
+    late: 'var(--haven-status-late)',
+    returnedAfterLongAbsence: 'var(--haven-status-returned)',
+    leftEarly: 'var(--haven-status-left-early)',
     waitingRoom: 'var(--haven-warning)',
-    missing: 'var(--haven-text-muted)',
-    unmatched: 'var(--haven-text-muted)',
-    guest: 'var(--haven-text-muted)',
+    missing: 'var(--haven-status-absent)',
+    unmatched: 'var(--haven-status-ignored)',
+    guest: 'var(--haven-status-ignored)',
   };
 
   const DEFAULT_STATUS_SELECTION = [
@@ -359,9 +359,9 @@
         
         // Set hidden status filter based on summary bar preset.
         // Preset names match the summary bar stat keys from Meeting.svelte.
-        if (status === 'here') {
-          // All currently in meeting (present + late + returnedAfterLongAbsence)
-          selectedStatuses = ['present', 'late', 'returnedAfterLongAbsence'];
+        if (status === 'present') {
+          // Perfect attendance: zero issue tags (not late, not leftEarly, not returned)
+          selectedStatuses = ['present'];
           statusFilterActive = true;
         } else if (status === 'late') {
           selectedStatuses = ['late'];
@@ -369,7 +369,7 @@
         } else if (status === 'returned') {
           selectedStatuses = ['returnedAfterLongAbsence'];
           statusFilterActive = true;
-        } else if (status === 'missing') {
+        } else if (status === 'absent') {
           selectedStatuses = ['missing'];
           statusFilterActive = true;
         } else if (status === 'leftEarly') {

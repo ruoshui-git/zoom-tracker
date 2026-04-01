@@ -18,9 +18,19 @@ export type BadgeVariant =
   | 'neutral'
   | 'muted';
 
+/**
+ * Display labels for LiveStatus values.
+ *
+ * Terminology:
+ * - `missing` displays as "Absent" / "缺席" — roster-expected person who never joined.
+ * - `returnedAfterLongAbsence` displays as "Returned" / "返回" — shorthand used in UI.
+ *   "Returned" means the participant left and came back after the return window threshold.
+ * - `present` displays as "Present" / "出席" — currently/was in meeting (may include late/returned).
+ *   In summary bars, "Present" means PERFECT attendance (zero issue tags).
+ */
 const liveStatusLabels: Record<LiveStatus, { zh: string; en: string }> = {
-  present: { zh: '到场', en: 'Present' },
-  missing: { zh: '缺席', en: 'Missing' },
+  present: { zh: '出席', en: 'Present' },
+  missing: { zh: '缺席', en: 'Absent' },
   late: { zh: '迟到', en: 'Late' },
   leftEarly: { zh: '早退', en: 'Left Early' },
   returnedAfterLongAbsence: { zh: '返回', en: 'Returned' },
@@ -97,11 +107,11 @@ export function getLiveStatusVariant(status: LiveStatus): BadgeVariant {
     case 'late':
       return 'warning';
     case 'leftEarly':
-      return 'danger';
+      return 'warning';
     case 'returnedAfterLongAbsence':
       return 'info';
     case 'missing':
-      return 'muted';
+      return 'danger';
     case 'guest':
       return 'neutral';
     case 'unmatched':

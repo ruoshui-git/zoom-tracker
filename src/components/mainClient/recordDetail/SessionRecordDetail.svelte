@@ -11,6 +11,8 @@
   import SessionSnapshotsTab from './SessionSnapshotsTab.svelte';
   import ConfirmDialog from '../../common/ConfirmDialog.svelte';
   import SessionDetailHeader from './SessionDetailHeader.svelte';
+  import { summaryStatConfigs, type SummaryStatKey } from '../../../lib/status-summary-config';
+  import Tooltip from '../../common/Tooltip.svelte';
 
   type SessionDetailTab = 'overview' | 'autoAttendance' | 'events' | 'raiseHand' | 'manualSnapshots';
   type AutoAttendanceSubTab = 'status' | 'matching' | 'settings';
@@ -26,7 +28,8 @@
   let activeTab = $state<SessionDetailTab>('autoAttendance');
   let activeSubTab = $state<AutoAttendanceSubTab>('status');
   let activeSessionIdentity = $state<string | number | undefined>(undefined);
-  let attendanceFilterPreset = $state<'here' | 'late' | 'leftEarly' | 'returned' | 'missing' | 'ignored' | 'total' | null>(null);
+  let attendanceFilterPreset = $state<SummaryStatKey | null>(null);
+  let mode = $state<'generic' | 'roster'>('generic');
 
   // Delete confirmation dialog state
   let isDeleteDialogOpen = $state(false);
@@ -37,6 +40,10 @@
 
   const rosterPeople = rosterPeopleQuery;
   const profiles = meetingProfilesQuery;
+
+  $effect(() => {
+    mode = session.mode ?? 'generic';
+  });
 
   function isMatchedAttendanceRow(row: AttendanceRow) {
     return row.matchStatus !== 'guest' && row.matchStatus !== 'unmatched';
@@ -91,36 +98,62 @@
       ? getEndedSessionReturnedParticipantIds(session)
       : new Set<string>();
 
-    let here: number;
-    if (isEnded) {
-      // For ended sessions, "Here" = all matched people who were ever seen during the session
-      here = rows.filter((r) => isMatchedAttendanceRow(r) && r.hasBeenSeen).length;
-    } else {
-      // Live session: "Here" = matched people currently present
-      here = rows.filter((r) => isMatchedAttendanceRow(r) && r.isCurrentlyPresent).length;
-    }
+    // In generic mode, all participants are "counted" (no roster matching).
+    // In roster mode, only matched/split rows are counted.
+    const isCounted = (r: AttendanceRow) =>
+      mode === 'generic'
+        ? true
+        : r.matchStatus === 'matched' || r.matchStatus === 'split';
 
-    const late = rows.filter((r) => isMatchedAttendanceRow(r) && r.isCurrentlyPresent && r.wasLate).length;
-    const left = rows.filter((r) => isMatchedAttendanceRow(r) && r.currentStatus === 'leftEarly').length;
-    const returned = isEnded
-      ? rows.filter(
-          (r) =>
-            isMatchedAttendanceRow(r) &&
-            !!r.sessionParticipantId &&
-            endedReturnedParticipantIds.has(r.sessionParticipantId)
-        ).length
-      : rows.filter(
-          (r) =>
-            isMatchedAttendanceRow(r) &&
-            r.isCurrentlyPresent &&
-            r.currentStatus === 'returnedAfterLongAbsence'
-        ).length;
-    const missing = rows.filter((r) => isMatchedAttendanceRow(r) && r.currentStatus === 'missing').length;
-    const ignored = isEnded
-      ? rows.filter((r) => !isMatchedAttendanceRow(r) && r.hasBeenSeen).length
-      : rows.filter((r) => !isMatchedAttendanceRow(r) && r.isCurrentlyPresent).length;
-    const total = rows.filter(isMatchedAttendanceRow).length;
-    return { here, late, left, returned, missing, ignored, total };
+    // Compute "returned" set
+    const isReturned = (r: AttendanceRow): boolean => {
+      if (isEnded) {
+        return isCounted(r) && !!r.sessionParticipantId && endedReturnedParticipantIds.has(r.sessionParticipantId);
+      }
+      return isCounted(r) && r.isCurrentlyPresent && r.currentStatus === 'returnedAfterLongAbsence';
+    };
+
+    // Compute per-row flags:
+    // late: wasLate flag AND (hasBeenSeen for ended, isCurrentlyPresent for live)
+    const isLate = (r: AttendanceRow): boolean => {
+      return isCounted(r) && r.wasLate && (isEnded ? r.hasBeenSeen : r.isCurrentlyPresent);
+    };
+
+    // leftEarly: currentStatus is leftEarly
+    const isLeftEarly = (r: AttendanceRow): boolean => {
+      return isCounted(r) && r.currentStatus === 'leftEarly';
+    };
+
+    // absent: currentStatus is missing (roster only)
+    const isAbsent = (r: AttendanceRow): boolean => {
+      return isCounted(r) && r.currentStatus === 'missing';
+    };
+
+    // "present" = counted, has been seen (or currently present), and has ZERO issue tags
+    const isPresent = (r: AttendanceRow): boolean => {
+      const seen = isEnded ? r.hasBeenSeen : r.isCurrentlyPresent;
+      if (!isCounted(r) || !seen) return false;
+      // Zero issue tags: not late, not leftEarly, not returned, not absent
+      return !isLate(r) && !isLeftEarly(r) && !isReturned(r) && !isAbsent(r);
+    };
+
+    const late = rows.filter(isLate).length;
+    const returned = rows.filter(isReturned).length;
+    const leftEarly = rows.filter(isLeftEarly).length;
+    const absent = rows.filter(isAbsent).length;
+    const present = rows.filter(isPresent).length;
+
+    // Ignored: uncounted rows that have been seen (roster mode only)
+    const ignored = mode === 'generic'
+      ? 0
+      : isEnded
+        ? rows.filter((r) => !isCounted(r) && r.hasBeenSeen).length
+        : rows.filter((r) => !isCounted(r) && r.isCurrentlyPresent).length;
+
+    // Total: all counted rows, excluding absent/missing in generic mode (since they are not really "absent" without a roster)
+    const total = rows.filter(r => isCounted(r) && (mode === 'generic' ? r.currentStatus !== 'missing' : true)).length;
+
+    return { present, late, returned, leftEarly, absent, ignored, total };
   });
 
   // Resolve profile name from selectedProfileId or guessedProfileId
@@ -352,27 +385,25 @@
 
                 <article class="info-card">
                   <p class="info-card-title">{t('会议 UUID', 'Meeting UUID')}</p>
-                  <p class="info-card-value" title={getMeetingUUIDSummary().tooltip}>{getMeetingUUIDSummary().display}</p>
+                  <Tooltip content={getMeetingUUIDSummary().tooltip}>
+                    <p class="info-card-value">{getMeetingUUIDSummary().display}</p>
+                  </Tooltip>
                 </article>
               </div>
             </section>
 
             <section class="info-section">
-              <h3 class="section-header">{t('会议概况', 'Meeting Summary')}</h3>
+              <h3 class="section-header">{t('操作记录', 'Operator Actions')}</h3>
               <div class="summary-grid compact">
-                <div class="summary-card"><strong>{t('总计', 'Total')}</strong><span>{summary.totalRows}</span></div>
-                <div class="summary-card"><strong>{t('到场', 'Present')}</strong><span>{summary.present}</span></div>
-                <div class="summary-card"><strong>{t('缺席', 'Missing')}</strong><span>{summary.missing}</span></div>
-                <div class="summary-card"><strong>{t('迟到', 'Late')}</strong><span>{summary.late}</span></div>
-                {#if summary.unresolved > 0}
-                  <div class="summary-card"><strong>{t('未匹配', 'Unmatched')}</strong><span>{summary.unresolved}</span></div>
-                {/if}
-                <div class="summary-card"><strong>{t('来宾', 'Guests')}</strong><span>{summary.guests}</span></div>
                 <div class="summary-card"><strong>{t('手动考勤', 'Manual Snapshots')}</strong><span>{summary.snapshots}</span></div>
                 {#if summary.decisions > 0}
                   <div class="summary-card"><strong>{t('名单匹配记录', 'Matching Decisions')}</strong><span>{summary.decisions}</span></div>
                 {/if}
                 <div class="summary-card"><strong>{t('进出记录', 'Events')}</strong><span>{summary.events}</span></div>
+                {#if summary.unresolved > 0}
+                  <div class="summary-card"><strong>{t('未匹配', 'Unmatched')}</strong><span>{summary.unresolved}</span></div>
+                {/if}
+                <div class="summary-card"><strong>{t('来宾', 'Guests')}</strong><span>{summary.guests}</span></div>
               </div>
             </section>
 
@@ -409,40 +440,56 @@
                 aria-selected={activeSubTab === 'settings'}
                 onclick={() => { activeSubTab = 'settings'; }}
               >
-                {t('设置', 'Settings')}
+                {t('使用的设置', 'Settings Used')}
               </button>
             </div>
 
             {#if activeSubTab === 'status'}
               <section class="info-section first-subpanel">
-                <div class="summary-strip">
-                  <button type="button" class="stat-button stat-here" onclick={() => (attendanceFilterPreset = 'here')}>
-                    {t('到场', 'Here')} <span>{attendanceSummary.here}</span>
-                  </button>
-                  <button type="button" class="stat-button stat-late" onclick={() => (attendanceFilterPreset = 'late')}>
-                    {t('迟到', 'Late')} <span>{attendanceSummary.late}</span>
-                  </button>
-                  <button type="button" class="stat-button stat-left" onclick={() => (attendanceFilterPreset = 'leftEarly')}>
-                    {t('早退', 'Left')} <span>{attendanceSummary.left}</span>
-                  </button>
-                  <button type="button" class="stat-button stat-returned" onclick={() => (attendanceFilterPreset = 'returned')}>
-                    {t('返回', 'Returned')} <span>{attendanceSummary.returned}</span>
-                  </button>
-                  <button type="button" class="stat-button stat-missing" onclick={() => (attendanceFilterPreset = 'missing')}>
-                    {t('缺席', 'Missing')} <span>{attendanceSummary.missing}</span>
-                  </button>
-                  <button type="button" class="stat-button stat-ignored" onclick={() => (attendanceFilterPreset = 'ignored')}>
-                    {t('不计入', 'Ignored')} <span>{attendanceSummary.ignored}</span>
-                  </button>
-                  <button type="button" class="stat-button stat-total" onclick={() => (attendanceFilterPreset = 'total')}>
-                    {t('总计', 'Total')} <span>{attendanceSummary.total}</span>
-                  </button>
+                <div class="summary-mode-row">
+                  <div class="summary-strip">
+                    {#each summaryStatConfigs as config}
+                      {#if !config.rosterOnly || mode === 'roster'}
+                        {@const value = attendanceSummary[config.key]}
+                        {#if value > 0 || config.key === 'total'}
+                          <button type="button"
+                            class="stat-button"
+                            style="--stat-color: var({config.colorVar})"
+                            onclick={() => (attendanceFilterPreset = config.key)}>
+                            {pickText($uiLanguage, config.zh, config.en)}
+                            <span class="stat-value">{value}</span>
+                          </button>
+                        {/if}
+                      {/if}
+                    {/each}
+                  </div>
+                  <div class="mode-switcher">
+                    <div class="mode-segment-group">
+                      <button
+                        type="button"
+                        class="mode-segment-btn"
+                        class:mode-segment-active={mode === 'generic'}
+                        onclick={() => (mode = 'generic')}
+                      >
+                        {t('普通模式', 'Generic')}
+                      </button>
+                      <button
+                        type="button"
+                        class="mode-segment-btn"
+                        class:mode-segment-active={mode === 'roster'}
+                        onclick={() => (mode = 'roster')}
+                        disabled={($rosterPeople?.length ?? 0) === 0}
+                      >
+                        {t('花名册模式', 'Roster')}
+                      </button>
+                    </div>
+                  </div>
                 </div>
               </section>
 
               <section class="info-section">
                 <h3 class="section-header">{t('出席情况', 'Attendance Status')}</h3>
-                <SessionAttendanceTable session={session} filterPreset={attendanceFilterPreset} />
+                <SessionAttendanceTable session={session} filterPreset={attendanceFilterPreset} {mode} />
               </section>
             {:else if activeSubTab === 'matching'}
               <section class="info-section first-subpanel">
@@ -522,12 +569,13 @@
   .tab-bar {
     display: flex;
     gap: 0;
-    border-bottom: 2px solid var(--haven-border);
+    border-bottom: 1px solid var(--haven-border);
     margin-bottom: 0;
     overflow-x: auto;
-    overflow-y: hidden;
-    max-width: 100%;
     scrollbar-width: thin;
+    scrollbar-color: var(--haven-border) transparent;
+    max-width: 100%;
+    flex-shrink: 0;
   }
 
   .tab {
@@ -541,15 +589,16 @@
     color: var(--haven-text-muted);
     cursor: pointer;
     border-bottom: 2px solid transparent;
-    margin-bottom: -2px;
     transition: color var(--haven-transition), border-color var(--haven-transition);
     display: inline-flex;
     align-items: center;
     gap: 0.5rem;
+    white-space: nowrap;
+    text-decoration: none;
   }
 
   .tab:hover {
-    color: var(--haven-text-secondary);
+    color: var(--haven-text);
     background: transparent;
   }
 
@@ -586,33 +635,34 @@
     gap: 1rem;
   }
 
-  /* Sub-tab segmented button group */
+  /* Sub-tab navigation */
   .sub-tab-group {
-    display: inline-flex;
-    border: 1.5px solid var(--haven-border);
-    border-radius: var(--haven-radius);
-    overflow: hidden;
+    display: flex;
+    gap: 0;
+    border-bottom: 2px solid var(--haven-border);
     margin-bottom: 1rem;
   }
 
   .sub-tab-btn {
     font-size: 15px;
     font-weight: 500;
-    padding: 8px 20px;
+    padding: 10px 20px;
     border: none;
-    background: var(--haven-bg);
-    color: var(--haven-text-secondary);
+    background: transparent;
+    color: var(--haven-text-muted);
     cursor: pointer;
-    transition: all var(--haven-transition);
+    border-bottom: 2px solid transparent;
+    margin-bottom: -2px;
+    transition: color var(--haven-transition), border-color var(--haven-transition);
   }
 
-  .sub-tab-btn:not(:last-child) {
-    border-right: 1.5px solid var(--haven-border);
+  .sub-tab-btn:hover {
+    color: var(--haven-text-secondary);
   }
 
   .sub-tab-btn.active {
-    background: var(--haven-primary-tint);
     color: var(--haven-primary);
+    border-bottom-color: var(--haven-primary);
     font-weight: 600;
   }
 
@@ -721,31 +771,78 @@
     display: flex;
     flex-wrap: wrap;
     gap: 12px;
+    flex: 1;
+    min-width: 0;
+  }
+
+  .summary-mode-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+
+  .mode-switcher {
+    flex-shrink: 0;
+  }
+
+  .mode-segment-group {
+    display: flex;
+    gap: 0;
+    border: 1.5px solid var(--haven-border);
+    border-radius: var(--haven-radius);
+    overflow: hidden;
+    background: var(--haven-bg);
+  }
+
+  .mode-segment-btn {
+    padding: 8px 16px;
+    border: none;
+    background: var(--haven-bg);
+    color: var(--haven-text-secondary);
+    font-size: var(--haven-font-body-sm);
+    font-weight: 500;
+    cursor: pointer;
+    transition: all var(--haven-transition);
+  }
+
+  .mode-segment-btn:not(:last-child) {
+    border-right: 1.5px solid var(--haven-border);
+  }
+
+  .mode-segment-btn.mode-segment-active {
+    background: var(--haven-primary-tint);
+    color: var(--haven-primary);
+    font-weight: 600;
+  }
+
+  .mode-segment-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
   }
 
   .stat-button {
     display: inline-flex;
     align-items: center;
-    gap: 0.5rem;
-    padding: 10px 14px;
-    border: 1px solid var(--haven-border);
-    border-radius: var(--haven-radius);
-    background: var(--haven-bg);
+    gap: 6px;
+    padding: 6px 14px;
+    border: 1px solid color-mix(in srgb, var(--stat-color, var(--haven-border)) 40%, transparent);
+    border-radius: var(--haven-radius-pill);
+    background: color-mix(in srgb, var(--stat-color, var(--haven-text-muted)) 10%, var(--haven-bg));
+    color: var(--stat-color, var(--haven-text));
     font-size: var(--haven-font-body-sm);
     font-weight: 600;
     cursor: pointer;
-    color: var(--haven-text);
+    transition: background var(--haven-transition);
+    white-space: nowrap;
   }
 
-  .stat-button span {
+  .stat-button:hover {
+    background: color-mix(in srgb, var(--stat-color, var(--haven-text-muted)) 18%, var(--haven-bg));
+  }
+
+  .stat-value {
     font-weight: 700;
   }
-
-  .stat-here { background: var(--haven-success-bg); border-color: var(--haven-success-border); color: var(--haven-success); }
-  .stat-late { background: var(--haven-warning-bg); border-color: var(--haven-warning-border); color: var(--haven-warning); }
-  .stat-left { background: var(--haven-danger-bg); border-color: var(--haven-danger-border); color: var(--haven-danger); }
-  .stat-returned { background: var(--haven-info-bg); border-color: var(--haven-info-border); color: var(--haven-info); }
-  .stat-missing { background: var(--haven-surface); border-color: var(--haven-border); color: var(--haven-text-secondary); }
-  .stat-ignored { background: var(--haven-surface); border-color: var(--haven-border); color: var(--haven-text-muted); }
-  .stat-total { background: var(--haven-primary-tint); border-color: var(--haven-primary); color: var(--haven-primary); }
 </style>

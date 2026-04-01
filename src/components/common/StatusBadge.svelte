@@ -13,9 +13,17 @@
   export let variant: BadgeVariant = 'neutral';
   export let dot: boolean = false;
   export let compact: boolean = false;
+  /** Optional CSS custom property name for custom status color (e.g. '--haven-status-present') */
+  export let colorVar: string = '';
 </script>
 
-<span class="status-badge {variant} {compact ? 'compact' : ''}" role="status" aria-label={label}>
+<span
+  class="status-badge {variant} {compact ? 'compact' : ''}"
+  class:custom-color={!!colorVar}
+  style={colorVar ? `--badge-color: var(${colorVar}); --badge-bg: var(${colorVar}-bg, color-mix(in srgb, var(${colorVar}) 12%, var(--haven-bg)))` : ''}
+  role="status"
+  aria-label={label}
+>
   {#if dot}
     <span class="dot" aria-hidden="true"></span>
   {/if}
@@ -86,5 +94,11 @@
     color: var(--haven-text-muted);
     background-color: var(--haven-surface);
     border-color: var(--haven-border);
+  }
+
+  .custom-color {
+    color: var(--badge-color);
+    background-color: var(--badge-bg);
+    border-color: color-mix(in srgb, var(--badge-color) 30%, transparent);
   }
 </style>

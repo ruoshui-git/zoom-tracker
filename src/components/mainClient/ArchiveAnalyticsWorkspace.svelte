@@ -355,7 +355,7 @@
         <span>{analytics.totals.totalRows}</span>
       </article>
       <article class="summary-card warn">
-        <strong>{t('缺席 + 迟到', 'Missing + Late')}</strong>
+        <strong>{t('缺席 + 迟到', 'Absent + Late')}</strong>
         <span>{analytics.totals.missingCount + analytics.totals.lateCount}</span>
       </article>
       <article class="summary-card warn">
@@ -426,7 +426,7 @@
         },
         {
           key: 'missingCount',
-          title: t('缺席', 'Missing'),
+          title: t('缺席', 'Absent'),
           filterable: false,
         },
         {
@@ -516,7 +516,7 @@
           },
           {
             key: 'missingCount',
-            title: t('缺席', 'Missing'),
+            title: t('缺席', 'Absent'),
             filterable: false,
           },
           {
@@ -570,7 +570,7 @@
               <span>{selectedParticipantSummary.sessionCount}</span>
             </article>
             <article class="summary-card">
-              <strong>{t('缺席 / 迟到', 'Missing / Late')}</strong>
+              <strong>{t('缺席 / 迟到', 'Absent / Late')}</strong>
               <span>
                 {selectedParticipantSummary.missingCount + selectedParticipantSummary.lateCount}
               </span>

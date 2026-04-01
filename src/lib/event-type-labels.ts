@@ -13,3 +13,46 @@ export const eventTypeLabels: Record<MeetingEventType, { zh: string; en: string 
   waitingRoomJoinedBefore: { zh: '启动时已在等候室', en: 'Already In Waiting Room At Startup' },
   waitingRoomLeave: { zh: '离开等候室', en: 'Left Waiting Room' },
 };
+
+/**
+ * Compact event display: action verb + optional location badge.
+ * Used in SessionEventsTab for compact event rendering.
+ */
+export interface CompactEventDisplay {
+  action: { zh: string; en: string };
+  location: { zh: string; en: string } | null;
+  suffix?: { zh: string; en: string };
+}
+
+export const compactEventTypeDisplay: Record<MeetingEventType, CompactEventDisplay> = {
+  joinedBefore: { 
+    action: { zh: '启动时在', en: 'In' }, 
+    location: { zh: '会议', en: 'Meeting' }, 
+    suffix: { zh: '中', en: 'At Startup' } 
+  },
+  join: { 
+    action: { zh: '加入', en: 'Joined' }, 
+    location: { zh: '会议', en: 'Meeting' } 
+  },
+  leave: { 
+    action: { zh: '离开', en: 'Left' }, 
+    location: { zh: '会议', en: 'Meeting' } 
+  },
+  waitingRoomJoinFromOutside: { 
+    action: { zh: '进入', en: 'Entered' }, 
+    location: { zh: '等候室', en: 'Waiting Room' } 
+  },
+  waitingRoomJoinFromMeeting: { 
+    action: { zh: '被移到', en: 'Moved to' }, 
+    location: { zh: '等候室', en: 'Waiting Room' } 
+  },
+  waitingRoomJoinedBefore: { 
+    action: { zh: '启动时在', en: 'In' }, 
+    location: { zh: '等候室', en: 'Waiting Room' }, 
+    suffix: { zh: '中', en: 'At Startup' } 
+  },
+  waitingRoomLeave: { 
+    action: { zh: '离开', en: 'Left' }, 
+    location: { zh: '等候室', en: 'Waiting Room' } 
+  },
+};

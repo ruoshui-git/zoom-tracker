@@ -93,6 +93,11 @@
         {#each sortedCaptures as capture}
           <details class="capture-card">
             <summary class="capture-summary">
+              <span class="expand-indicator">
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                  <path d="M6 4l4 4-4 4" />
+                </svg>
+              </span>
               <span>{DateTime.fromISO(capture.timestamp).toFormat('yyyy-LL-dd HH:mm:ss')}</span>
               <span>{capture.totalCount} {t('人举手', 'hands raised')}</span>
             </summary>
@@ -134,6 +139,10 @@
     font-size: 20px;
     overflow-wrap: anywhere;
     color: var(--haven-text);
+    cursor: pointer;
+  }
+
+  details > summary {
     cursor: pointer;
   }
 
@@ -196,15 +205,31 @@
   }
 
   .capture-summary {
+    cursor: pointer;
     display: flex;
-    justify-content: space-between;
     align-items: center;
     width: 100%;
     font-weight: 600;
     padding: 14px 16px;
-    gap: 0.5rem;
+    gap: 8px;
     color: var(--haven-text);
     font-size: var(--haven-font-body-sm);
+  }
+
+  .expand-indicator {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    color: var(--haven-text-muted);
+    transition: transform var(--haven-transition);
+    flex-shrink: 0;
+  }
+
+  /* Rotate chevron when details is open */
+  details[open] > .capture-summary > .expand-indicator {
+    transform: rotate(90deg);
   }
 
   .screen-name-pills {

@@ -1,7 +1,6 @@
 ﻿<script lang="ts">
   import { DateTime } from 'luxon';
   import ChipFilter, { type Chip } from '../../common/ChipFilter.svelte';
-  import StatusBadge from '../../common/StatusBadge.svelte';
   import Tooltip from '../../common/Tooltip.svelte';
   import type { MeetingEventType, MovementEvent, NameChangeEvent, SessionRecord } from '../../../lib/models';
   import { activeSessionQuery } from '../../../lib/repository';

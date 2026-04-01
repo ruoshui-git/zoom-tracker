@@ -107,27 +107,27 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 0.5rem;
-    padding: 10px 18px;
-    border: 1.5px solid var(--haven-border);
-    border-radius: var(--haven-radius);
-    background: var(--haven-bg);
+    gap: 6px;
+    font-family: inherit;
     font-size: var(--haven-font-body-sm);
     font-weight: 600;
+    line-height: 1;
+    padding: 10px 20px;
+    border-radius: var(--haven-radius);
+    border: 1.5px solid transparent;
     cursor: pointer;
-    transition: background var(--haven-transition), color var(--haven-transition), border-color var(--haven-transition);
+    transition: background var(--haven-transition), border-color var(--haven-transition), box-shadow var(--haven-transition);
+    white-space: nowrap;
   }
 
   .header-action-danger {
+    background: var(--haven-bg);
     color: var(--haven-danger);
-    border-color: var(--haven-danger-border);
-    background: var(--haven-danger-bg);
+    border-color: var(--haven-danger);
   }
 
   .header-action-danger:hover {
-    background: var(--haven-danger);
-    border-color: var(--haven-danger);
-    color: var(--haven-bg);
+    background: var(--haven-danger-bg);
   }
 
   .export-slot {

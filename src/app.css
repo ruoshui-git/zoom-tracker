@@ -30,6 +30,24 @@
   --haven-info-bg: #ecfeff;
   --haven-info-border: #67e8f9;
 
+  /* Status Colors */
+  --haven-status-present: #38A169;        /* Green — perfect attendance */
+  --haven-status-present-bg: #ecfdf5;
+  --haven-status-late: #ED8936;           /* Orange — arrived late */
+  --haven-status-late-bg: #fffbeb;
+  --haven-status-left-early: #D69E2E;     /* Amber/Yellow — less severe than late */
+  --haven-status-left-early-bg: #fefce8;
+  --haven-status-returned: #319795;       /* Teal — left and came back */
+  --haven-status-returned-bg: #e6fffa;
+  --haven-status-absent: #E53E3E;         /* Red — never showed up */
+  --haven-status-absent-bg: #fef2f2;
+  --haven-status-guest: #A0AEC0;          /* Gray — guest, not counted */
+  --haven-status-guest-bg: #f7fafc;
+  --haven-status-unmatched: #A0AEC0;      /* Gray — unmatched, not counted */
+  --haven-status-unmatched-bg: #f7fafc;
+  --haven-status-ignored: #A0AEC0;        /* Gray — ignored aggregate */
+  --haven-status-ignored-bg: #f7fafc;
+
   /* Radius */
   --haven-radius-sm: 6px;
   --haven-radius: 10px;

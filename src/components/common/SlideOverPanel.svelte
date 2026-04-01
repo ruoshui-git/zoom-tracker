@@ -16,7 +16,7 @@
   let {
     isOpen,
     title = '',
-    initialWidth = 900,
+    initialWidth = 1100,
     minWidth = 450,
     maxWidth = 1200,
     zIndex = 1000,
@@ -210,19 +210,16 @@
       transition:slideOverTransition
     >
       <div class="panel-header">
-        {#if title}
-          <h2>{title}</h2>
-        {/if}
         {#if onClose}
-          <button type="button" class="close-button" onclick={onClose} aria-label="Close">
-            <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor">
-              <path
-                fill-rule="evenodd"
-                d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z"
-                clip-rule="evenodd"
-              />
+          <button type="button" class="back-button" onclick={onClose} aria-label="Back">
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M15 10H5" />
+              <path d="M10 15l-5-5 5-5" />
             </svg>
           </button>
+        {/if}
+        {#if title}
+          <h2>{title}</h2>
         {/if}
       </div>
 
@@ -274,11 +271,10 @@
 
   .panel-header {
     display: flex;
-    justify-content: space-between;
     align-items: center;
-    padding: 20px 24px;
+    gap: 12px;
+    padding: 20px 28px;
     border-bottom: 1px solid var(--haven-border);
-    background: var(--haven-surface);
     flex-shrink: 0;
   }
 
@@ -287,38 +283,30 @@
     font-size: 20px;
     font-weight: 600;
     color: var(--haven-text);
+    flex: 1;
   }
 
-  .close-button > svg {
-    overflow: visible;
-  }
-
-  .close-button {
+  .back-button {
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 32px;
-    height: 32px;
-    border: 1px solid var(--haven-border);
-    border-radius: var(--haven-radius-pill);
-    background: var(--haven-surface);
-    color: var(--haven-text-muted);
+    width: 36px;
+    height: 36px;
+    border: none;
+    background: transparent;
+    color: var(--haven-text-secondary);
     cursor: pointer;
-    transition:
-      color var(--haven-transition),
-      background-color var(--haven-transition),
-      border-color var(--haven-transition),
-      box-shadow var(--haven-transition);
-    box-shadow: var(--haven-shadow-sm);
+    border-radius: var(--haven-radius);
+    transition: background var(--haven-transition), color var(--haven-transition);
     flex-shrink: 0;
   }
 
-  .close-button:hover {
-    background: var(--haven-border);
+  .back-button:hover {
+    background: var(--haven-surface);
     color: var(--haven-text);
   }
 
-  .close-button:focus-visible,
+  .back-button:focus-visible,
   .resize-handle:focus-visible {
     outline: 2px solid var(--haven-primary);
     outline-offset: 2px;
