@@ -174,6 +174,9 @@ export async function refreshLatestRosterAction() {
   const runtime = requireRuntime();
   const sessionId = requireSessionId();
 
+  zoomSdk.recordUserAction('refresh_latest_roster', {
+    sessionId,
+  });
   await runtime.flushPendingEvents();
   const participants = await runtime.getCurrentParticipants();
   await replaceLatestRoster(sessionId, participants);
@@ -188,6 +191,9 @@ export async function takeManualSnapshotAction() {
   const runtime = requireRuntime();
   const sessionId = requireSessionId();
 
+  zoomSdk.recordUserAction('take_manual_snapshot', {
+    sessionId,
+  });
   await runtime.flushPendingEvents();
   const participants = await runtime.getCurrentParticipants();
   const snapshot = await captureManualSnapshot(sessionId, participants);
@@ -203,6 +209,10 @@ export async function changeModeAction(mode: SessionMode) {
   const runtime = requireRuntime();
   const sessionId = requireSessionId();
 
+  zoomSdk.recordUserAction('change_session_mode', {
+    sessionId,
+    mode,
+  });
   if (mode === 'roster' && !runtime.hasRosterLoaded()) {
     throw new Error(t('当前尚未导入花名册，不能切换到花名册模式。', 'Roster not loaded yet, cannot switch to roster mode.'));
   }
@@ -215,6 +225,10 @@ export async function changeModeAction(mode: SessionMode) {
 
 export async function changeProfileAction(profileId: string) {
   const sessionId = requireSessionId();
+  zoomSdk.recordUserAction('change_session_profile', {
+    sessionId,
+    profileId,
+  });
   await setSessionProfile(sessionId, profileId || undefined);
   toast.success(profileId ? t('已更新会议配置。', 'Meeting profile updated.') : t('已清除会议配置。', 'Meeting profile cleared.'));
 }
@@ -504,6 +518,10 @@ export async function stopSessionAction() {
     throw new Error(t('会议记录已停止。', 'Session is not active.'));
   }
 
+  zoomSdk.recordUserAction('stop_session', {
+    sessionId,
+    originSessionKey: session.originSessionKey,
+  });
   // Flush any pending events before finalizing
   await runtime.flushPendingEvents();
 
@@ -566,6 +584,10 @@ export async function startSessionAction() {
           ''
       ) || undefined,
   };
+
+  zoomSdk.recordUserAction('start_session', {
+    metadata,
+  });
 
   // Get current participants
   const participants = await runtime.getCurrentParticipants();

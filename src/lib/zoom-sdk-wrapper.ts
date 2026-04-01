@@ -1,8 +1,11 @@
-// src/lib/zoom-sdk-wrapper.ts
 import zoomSdk, {
   type AppPopoutOptions,
   type ExpandAppOptions,
   type GenericEventHandler,
+  type GetMeetingContextResponse,
+  type GetMeetingParticipantsResponse,
+  type GetMeetingUUIDResponse,
+  type GetUserContextResponse,
   type GetWaitingRoomParticipantsResponse,
   type JSONObject,
   type OnAppPopoutEvent,
@@ -23,26 +26,118 @@ import zoomSdk, {
   type ToggleParticipantMediaVideoOptions,
 } from '@zoom/appssdk';
 import { Subject } from 'rxjs';
+import { createDebugLogger, toSerializableRecord } from './debug-log';
 
 export interface ZoomEvent {
   type: string;
   timestamp: number;
   data: any;
+  sequence?: number;
+}
+
+export type RecordingEntryCategory =
+  | 'startup'
+  | 'sdk_call'
+  | 'sdk_event'
+  | 'user_action'
+  | 'app_observation';
+
+export interface RecordingTimelineEntry {
+  sequence: number;
+  timestamp: number;
+  relativeMs: number;
+  category: RecordingEntryCategory;
+  type: string;
+  payload: unknown;
 }
 
 export interface RecordedSession {
+  schemaVersion?: 2;
   sessionId: string;
+  startedAt?: string;
   events: ZoomEvent[];
+  timeline?: RecordingTimelineEntry[];
   metadata: {
     meetingUUID?: string;
     meetingId?: string;
     meetingTopic?: string;
+    [key: string]: unknown;
   };
 }
 
-// Feature flag for recording functionality
+type MockMethodName =
+  | 'config'
+  | 'connect'
+  | 'getMeetingContext'
+  | 'getMeetingUUID'
+  | 'getUserContext'
+  | 'getMeetingParticipants'
+  | 'getWaitingRoomParticipants';
+
+export interface ZoomSdkMockResponses {
+  config: { runningContext: string };
+  connect: undefined;
+  getMeetingContext: Partial<GetMeetingContextResponse> & {
+    meetingID?: string;
+    meetingTopic?: string;
+  };
+  getMeetingUUID: Partial<GetMeetingUUIDResponse> & {
+    meetingUUID?: string;
+  };
+  getUserContext: Partial<GetUserContextResponse> & {
+    role?: string;
+    participantUUID?: string;
+  };
+  getMeetingParticipants: GetMeetingParticipantsResponse;
+  getWaitingRoomParticipants: GetWaitingRoomParticipantsResponse;
+}
+
+type MockResponseValue<T> =
+  | T
+  | T[]
+  | ((context: { callCount: number; method: MockMethodName }) => T | Promise<T>);
+
+export interface ZoomSdkMockConfig {
+  events?: ZoomEvent[];
+  responses?: Partial<{
+    [K in MockMethodName]: MockResponseValue<ZoomSdkMockResponses[K]>;
+  }>;
+}
+
+type PendingTimelineEntry = Omit<RecordingTimelineEntry, 'sequence' | 'relativeMs'>;
+
 const ENABLE_RECORDING =
   import.meta.env.DEV || import.meta.env.VITE_ENABLE_RECORDING === 'true';
+
+const log = createDebugLogger('zoom-sdk', {
+  defaultLevel: 'info',
+  enableDebug:
+    import.meta.env.DEV ||
+    import.meta.env.VITE_DEBUG_RECORDING === 'true' ||
+    import.meta.env.VITE_DEBUG_REPLAY === 'true',
+});
+
+const DEFAULT_MOCK_RESPONSES: ZoomSdkMockResponses = {
+  config: { runningContext: 'inMeeting' },
+  connect: undefined,
+  getMeetingContext: {
+    meetingID: 'test-session',
+    meetingTopic: 'Test Meeting',
+  },
+  getMeetingUUID: {
+    meetingUUID: 'test-uuid',
+  },
+  getUserContext: {
+    role: 'host',
+    participantUUID: 'host-uuid',
+  },
+  getMeetingParticipants: {
+    participants: [],
+  },
+  getWaitingRoomParticipants: {
+    participants: [],
+  },
+};
 
 class ZoomSdkWrapper {
   private isRecording = false;
@@ -52,55 +147,110 @@ class ZoomSdkWrapper {
   private mockMode = false;
   private mockEvents: ZoomEvent[] = [];
   private mockEventIndex = 0;
+  private mockResponses: Partial<{
+    [K in MockMethodName]: MockResponseValue<ZoomSdkMockResponses[K]>;
+  }> = {};
+  private mockCallCounts: Record<MockMethodName, number> = {
+    config: 0,
+    connect: 0,
+    getMeetingContext: 0,
+    getMeetingUUID: 0,
+    getUserContext: 0,
+    getMeetingParticipants: 0,
+    getWaitingRoomParticipants: 0,
+  };
+  private pendingTimelineEntries: PendingTimelineEntry[] = [];
+  private recordingStartTimestamp = 0;
+  private nextTimelineSequence = 1;
 
-  // Real SDK methods - check mock mode first
   async config(options: any) {
+    this.recordStartup('config_request', { options });
+
     if (this.mockMode) {
-      return { runningContext: 'inMeeting' };
+      const response = await this.resolveMockResponse('config');
+      this.recordStartup('config_response', { response });
+      this.recordSdkCall('config', { options }, response);
+      return response;
     }
-    return zoomSdk.config(options);
+
+    const response = await zoomSdk.config(options);
+    this.recordStartup('config_response', { response });
+    this.recordSdkCall('config', { options }, response);
+    return response;
   }
 
   async connect() {
     if (this.mockMode) {
-      return undefined;
+      const response = await this.resolveMockResponse('connect');
+      this.recordSdkCall('connect', undefined, response);
+      return response;
     }
-    return zoomSdk.connect();
+
+    const response = await zoomSdk.connect();
+    this.recordSdkCall('connect', undefined, response);
+    return response;
   }
 
   async getMeetingContext() {
     if (this.mockMode) {
-      return { meetingID: 'test-session', meetingTopic: 'Test Meeting' };
+      const response = await this.resolveMockResponse('getMeetingContext');
+      this.recordSdkCall('getMeetingContext', undefined, response);
+      return response;
     }
-    return zoomSdk.getMeetingContext();
+
+    const response = await zoomSdk.getMeetingContext();
+    this.recordSdkCall('getMeetingContext', undefined, response);
+    return response;
   }
 
   async getMeetingUUID() {
     if (this.mockMode) {
-      return { meetingUUID: 'test-uuid' };
+      const response = await this.resolveMockResponse('getMeetingUUID');
+      this.recordSdkCall('getMeetingUUID', undefined, response);
+      return response;
     }
-    return zoomSdk.getMeetingUUID();
+
+    const response = await zoomSdk.getMeetingUUID();
+    this.recordSdkCall('getMeetingUUID', undefined, response);
+    return response;
   }
 
   async getUserContext() {
     if (this.mockMode) {
-      return { role: 'host', participantUUID: 'host-uuid' };
+      const response = await this.resolveMockResponse('getUserContext');
+      this.recordSdkCall('getUserContext', undefined, response);
+      return response;
     }
-    return zoomSdk.getUserContext();
+
+    const response = await zoomSdk.getUserContext();
+    this.recordSdkCall('getUserContext', undefined, response);
+    return response;
   }
 
   async getMeetingParticipants() {
     if (this.mockMode) {
-      return { participants: [] };
+      const response = await this.resolveMockResponse('getMeetingParticipants');
+      this.recordSdkCall('getMeetingParticipants', undefined, response);
+      return response;
     }
-    return zoomSdk.getMeetingParticipants();
+
+    const response = await zoomSdk.getMeetingParticipants();
+    this.recordSdkCall('getMeetingParticipants', undefined, response);
+    return response;
   }
 
   async getWaitingRoomParticipants(): Promise<GetWaitingRoomParticipantsResponse> {
     if (this.mockMode) {
-      return { participants: [] };
+      const response = await this.resolveMockResponse(
+        'getWaitingRoomParticipants'
+      );
+      this.recordSdkCall('getWaitingRoomParticipants', undefined, response);
+      return response;
     }
-    return zoomSdk.getWaitingRoomParticipants();
+
+    const response = await zoomSdk.getWaitingRoomParticipants();
+    this.recordSdkCall('getWaitingRoomParticipants', undefined, response);
+    return response;
   }
 
   async expandApp(options: ExpandAppOptions) {
@@ -141,12 +291,11 @@ class ZoomSdkWrapper {
     return zoomSdk.removeParticipant(options);
   }
 
-  // Event registration with recording capability
   onMeeting(callback: GenericEventHandler<OnMeetingEvent>) {
     this.addListener('onMeeting', callback);
     if (!this.mockMode) {
       zoomSdk.onMeeting((event) => {
-        if (ENABLE_RECORDING) this.recordEvent('onMeeting', event);
+        this.recordEvent('onMeeting', event);
         callback(event);
       });
     }
@@ -156,7 +305,7 @@ class ZoomSdkWrapper {
     this.addListener('onParticipantChange', callback);
     if (!this.mockMode) {
       zoomSdk.onParticipantChange((event) => {
-        if (ENABLE_RECORDING) this.recordEvent('onParticipantChange', event);
+        this.recordEvent('onParticipantChange', event);
         callback(event);
       });
     }
@@ -168,8 +317,7 @@ class ZoomSdkWrapper {
     this.addListener('onWaitingRoomParticipantJoin', callback);
     if (!this.mockMode) {
       zoomSdk.onWaitingRoomParticipantJoin((event) => {
-        if (ENABLE_RECORDING)
-          this.recordEvent('onWaitingRoomParticipantJoin', event);
+        this.recordEvent('onWaitingRoomParticipantJoin', event);
         callback(event);
       });
     }
@@ -181,8 +329,7 @@ class ZoomSdkWrapper {
     this.addListener('onWaitingRoomParticipantLeave', callback);
     if (!this.mockMode) {
       zoomSdk.onWaitingRoomParticipantLeave((event) => {
-        if (ENABLE_RECORDING)
-          this.recordEvent('onWaitingRoomParticipantLeave', event);
+        this.recordEvent('onWaitingRoomParticipantLeave', event);
         callback(event);
       });
     }
@@ -192,7 +339,7 @@ class ZoomSdkWrapper {
     this.addListener('onFeedbackReaction', callback);
     if (!this.mockMode) {
       zoomSdk.onFeedbackReaction((event) => {
-        if (ENABLE_RECORDING) this.recordEvent('onFeedbackReaction', event);
+        this.recordEvent('onFeedbackReaction', event);
         callback(event);
       });
     }
@@ -204,8 +351,7 @@ class ZoomSdkWrapper {
     this.addListener('onRemoveFeedbackReaction', callback);
     if (!this.mockMode) {
       zoomSdk.onRemoveFeedbackReaction((event) => {
-        if (ENABLE_RECORDING)
-          this.recordEvent('onRemoveFeedbackReaction', event);
+        this.recordEvent('onRemoveFeedbackReaction', event);
         callback(event);
       });
     }
@@ -217,7 +363,7 @@ class ZoomSdkWrapper {
     this.addListener('onMyUserContextChange', callback);
     if (!this.mockMode) {
       zoomSdk.onMyUserContextChange((event) => {
-        if (ENABLE_RECORDING) this.recordEvent('onMyUserContextChange', event);
+        this.recordEvent('onMyUserContextChange', event);
         callback(event);
       });
     }
@@ -227,7 +373,7 @@ class ZoomSdkWrapper {
     this.addListener('onConnect', callback);
     if (!this.mockMode) {
       zoomSdk.onConnect((event) => {
-        if (ENABLE_RECORDING) this.recordEvent('onConnect', event);
+        this.recordEvent('onConnect', event);
         callback(event);
       });
     }
@@ -237,7 +383,7 @@ class ZoomSdkWrapper {
     this.addListener('onMessage', callback);
     if (!this.mockMode) {
       zoomSdk.onMessage((event) => {
-        if (ENABLE_RECORDING) this.recordEvent('onMessage', event);
+        this.recordEvent('onMessage', event);
         callback(event);
       });
     }
@@ -247,7 +393,7 @@ class ZoomSdkWrapper {
     this.addListener('onExpandApp', callback);
     if (!this.mockMode) {
       zoomSdk.onExpandApp((event) => {
-        if (ENABLE_RECORDING) this.recordEvent('onExpandApp', event);
+        this.recordEvent('onExpandApp', event);
         callback(event);
       });
     }
@@ -257,34 +403,24 @@ class ZoomSdkWrapper {
     this.addListener('onAppPopout', callback);
     if (!this.mockMode) {
       zoomSdk.onAppPopout((event) => {
-        if (ENABLE_RECORDING) this.recordEvent('onAppPopout', event);
+        this.recordEvent('onAppPopout', event);
         callback(event);
       });
     }
   }
 
-  private addListener(eventType: string, callback: Function) {
-    if (!this.eventListeners.has(eventType)) {
-      this.eventListeners.set(eventType, []);
-    }
-    this.eventListeners.get(eventType)!.push(callback);
+  recordStartup(type: string, payload: unknown) {
+    this.bufferOrRecordTimelineEntry('startup', type, payload);
   }
 
-  private recordEvent(type: string, data: any) {
-    if (!ENABLE_RECORDING || !this.isRecording || !this.currentRecording)
-      return;
-
-    const event: ZoomEvent = {
-      type,
-      timestamp: Date.now(),
-      data,
-    };
-
-    this.currentRecording.events.push(event);
-    this.eventSubject?.next(event); // Emit to RxJS stream if available
+  recordUserAction(type: string, payload: unknown) {
+    this.appendTimelineEntry('user_action', type, payload);
   }
 
-  // Recording control methods - only available in development or when explicitly enabled
+  recordObservation(type: string, payload: unknown) {
+    this.appendTimelineEntry('app_observation', type, payload);
+  }
+
   startRecording(
     sessionId: string,
     metadata: RecordedSession['metadata'] = {}
@@ -297,29 +433,51 @@ class ZoomSdkWrapper {
     }
 
     this.isRecording = true;
+    this.recordingStartTimestamp = Date.now();
+    this.nextTimelineSequence = 1;
     this.currentRecording = {
+      schemaVersion: 2,
       sessionId,
+      startedAt: new Date(this.recordingStartTimestamp).toISOString(),
       events: [],
-      metadata,
+      timeline: [],
+      metadata: toSerializableRecord(metadata) as RecordedSession['metadata'],
     };
-    console.log(`Started recording Zoom SDK events for session: ${sessionId}`);
+
+    for (const entry of this.pendingTimelineEntries) {
+      this.writeTimelineEntry(entry);
+    }
+    this.pendingTimelineEntries = [];
+    this.appendTimelineEntry('startup', 'recording_started', {
+      sessionId,
+      metadata,
+    });
+    log.info('Started recording Zoom SDK session', {
+      sessionId,
+      metadata,
+    });
   }
 
   stopRecording(): RecordedSession | null {
-    if (!ENABLE_RECORDING) return null;
+    if (!ENABLE_RECORDING) {
+      return null;
+    }
 
     this.isRecording = false;
     const recording = this.currentRecording;
     this.currentRecording = null;
+    this.recordingStartTimestamp = 0;
+    this.nextTimelineSequence = 1;
     if (recording) {
-      console.log(
-        `Stopped recording. Captured ${recording.events.length} events.`
-      );
+      log.info('Stopped recording Zoom SDK session', {
+        sessionId: recording.sessionId,
+        eventCount: recording.events.length,
+        timelineCount: recording.timeline?.length ?? 0,
+      });
     }
     return recording;
   }
 
-  // Recording state accessors
   getIsRecording(): boolean {
     return this.isRecording;
   }
@@ -332,61 +490,255 @@ class ZoomSdkWrapper {
     return this.currentRecording?.events.length ?? 0;
   }
 
-  // Mock mode methods (for testing)
-  // private mockMode = false;
-  // private mockEvents: ZoomEvent[] = [];
-  // private mockEventIndex = 0;
+  enableMockMode(configOrEvents: ZoomEvent[] | ZoomSdkMockConfig) {
+    const config = Array.isArray(configOrEvents)
+      ? { events: configOrEvents }
+      : configOrEvents;
 
-  enableMockMode(events: ZoomEvent[]) {
     this.mockMode = true;
-    this.mockEvents = [...events];
+    this.mockEvents = (config.events ?? []).map((event, index) => ({
+      ...event,
+      sequence: event.sequence ?? index + 1,
+    }));
     this.mockEventIndex = 0;
+    this.mockResponses = config.responses ?? {};
+    this.resetMockCallCounts();
+    log.debug('Enabled mock mode', {
+      eventCount: this.mockEvents.length,
+      responseOverrides: Object.keys(this.mockResponses),
+    });
+  }
+
+  setMockResponses(
+    responses: ZoomSdkMockConfig['responses']
+  ) {
+    this.mockResponses = responses ?? {};
+    this.resetMockCallCounts();
   }
 
   disableMockMode() {
     this.mockMode = false;
     this.mockEvents = [];
     this.mockEventIndex = 0;
+    this.mockResponses = {};
+    this.resetMockCallCounts();
   }
 
-  // Simulate firing next mock event
-  fireNextMockEvent() {
-    if (!this.mockMode || this.mockEventIndex >= this.mockEvents.length) return;
-
-    const event = this.mockEvents[this.mockEventIndex++];
-    this.fireEventToListeners(event);
+  getMockEventIndex() {
+    return this.mockEventIndex;
   }
 
-  // Fire a specific event (by reference or event object)
-  fireSpecificEvent(event: ZoomEvent) {
-    if (!this.mockMode) return;
-    this.fireEventToListeners(event);
-  }
-
-  // Helper to actually fire an event to registered listeners
-  private fireEventToListeners(event: ZoomEvent) {
-    const listeners = this.eventListeners.get(event.type) || [];
-
-    listeners.forEach((callback) => {
-      setTimeout(() => callback(event.data), 0); // Async to simulate real events
-    });
-
-    if (ENABLE_RECORDING) {
-      this.eventSubject?.next(event); // Also emit to RxJS stream if available
-    }
-  }
-
-  // Get all mock events for testing
   getMockEvents() {
     return [...this.mockEvents];
   }
 
-  // RxJS stream access for advanced testing - only available when recording is enabled
+  async playMockEvents(options: { count?: number } = {}) {
+    const count =
+      typeof options.count === 'number'
+        ? Math.max(0, options.count)
+        : this.mockEvents.length - this.mockEventIndex;
+
+    const played: ZoomEvent[] = [];
+    for (let index = 0; index < count; index += 1) {
+      const event = await this.fireNextMockEvent();
+      if (!event) {
+        break;
+      }
+      played.push(event);
+    }
+    return played;
+  }
+
+  async fireNextMockEvent() {
+    if (!this.mockMode || this.mockEventIndex >= this.mockEvents.length) {
+      return null;
+    }
+
+    const event = this.mockEvents[this.mockEventIndex++];
+    await this.fireEventToListeners(event);
+    return event;
+  }
+
+  async fireSpecificEvent(event: ZoomEvent) {
+    if (!this.mockMode) {
+      return;
+    }
+    await this.fireEventToListeners(event);
+  }
+
+  async waitForMockIdle() {
+    await Promise.resolve();
+    await Promise.resolve();
+  }
+
   getEventStream() {
     if (!ENABLE_RECORDING) {
       throw new Error('Event stream is not available in production builds');
     }
     return this.eventSubject?.asObservable() || null;
+  }
+
+  resetTestState() {
+    this.disableMockMode();
+    this.eventListeners.clear();
+    this.pendingTimelineEntries = [];
+    this.currentRecording = null;
+    this.isRecording = false;
+    this.recordingStartTimestamp = 0;
+    this.nextTimelineSequence = 1;
+  }
+
+  private addListener(eventType: string, callback: Function) {
+    if (!this.eventListeners.has(eventType)) {
+      this.eventListeners.set(eventType, []);
+    }
+    this.eventListeners.get(eventType)!.push(callback);
+  }
+
+  private recordEvent(type: string, data: any) {
+    const timestamp =
+      typeof data?.timestamp === 'number' ? data.timestamp * 1000 : Date.now();
+    const event: ZoomEvent = {
+      type,
+      timestamp,
+      data: toSerializableRecord(data),
+      sequence: (this.currentRecording?.events.length ?? 0) + 1,
+    };
+
+    if (this.isRecording && this.currentRecording) {
+      this.currentRecording.events.push(event);
+      this.appendTimelineEntry('sdk_event', type, event.data);
+    }
+    this.eventSubject?.next(event);
+  }
+
+  private recordSdkCall(
+    method: string,
+    request: unknown,
+    response: unknown
+  ) {
+    this.appendTimelineEntry('sdk_call', method, {
+      request: toSerializableRecord(request),
+      response: toSerializableRecord(response),
+    });
+  }
+
+  private bufferOrRecordTimelineEntry(
+    category: RecordingEntryCategory,
+    type: string,
+    payload: unknown
+  ) {
+    const entry: PendingTimelineEntry = {
+      category,
+      type,
+      payload: toSerializableRecord(payload),
+      timestamp: Date.now(),
+    };
+
+    if (!ENABLE_RECORDING) {
+      return;
+    }
+
+    if (this.isRecording && this.currentRecording) {
+      this.writeTimelineEntry(entry);
+      return;
+    }
+
+    this.pendingTimelineEntries.push(entry);
+  }
+
+  private appendTimelineEntry(
+    category: RecordingEntryCategory,
+    type: string,
+    payload: unknown
+  ) {
+    if (!ENABLE_RECORDING || !this.isRecording || !this.currentRecording) {
+      return;
+    }
+
+    this.writeTimelineEntry({
+      category,
+      type,
+      payload: toSerializableRecord(payload),
+      timestamp: Date.now(),
+    });
+  }
+
+  private writeTimelineEntry(entry: PendingTimelineEntry) {
+    if (!this.currentRecording) {
+      return;
+    }
+
+    const timelineEntry: RecordingTimelineEntry = {
+      sequence: this.nextTimelineSequence++,
+      timestamp: entry.timestamp,
+      relativeMs: this.recordingStartTimestamp
+        ? entry.timestamp - this.recordingStartTimestamp
+        : 0,
+      category: entry.category,
+      type: entry.type,
+      payload: entry.payload,
+    };
+
+    this.currentRecording.timeline ??= [];
+    this.currentRecording.timeline.push(timelineEntry);
+    log.debug('Recorded timeline entry', timelineEntry);
+  }
+
+  private async fireEventToListeners(event: ZoomEvent) {
+    const normalizedEvent = {
+      ...event,
+      data: toSerializableRecord(event.data),
+    };
+    const listeners = this.eventListeners.get(event.type) || [];
+
+    this.appendTimelineEntry('sdk_event', normalizedEvent.type, normalizedEvent.data);
+    this.eventSubject?.next(normalizedEvent);
+
+    for (const callback of listeners) {
+      await Promise.resolve(callback(normalizedEvent.data));
+    }
+  }
+
+  private async resolveMockResponse<K extends MockMethodName>(
+    method: K
+  ): Promise<ZoomSdkMockResponses[K]> {
+    const callCount = this.mockCallCounts[method];
+    this.mockCallCounts[method] += 1;
+
+    const configured = this.mockResponses[method];
+    if (configured === undefined) {
+      return toSerializableRecord(
+        DEFAULT_MOCK_RESPONSES[method]
+      ) as ZoomSdkMockResponses[K];
+    }
+
+    if (typeof configured === 'function') {
+      const resolved = await configured({ method, callCount });
+      return toSerializableRecord(resolved) as ZoomSdkMockResponses[K];
+    }
+
+    if (Array.isArray(configured)) {
+      const nextValue =
+        configured.length > callCount
+          ? configured[callCount]
+          : configured[configured.length - 1];
+      return toSerializableRecord(nextValue) as ZoomSdkMockResponses[K];
+    }
+
+    return toSerializableRecord(configured) as ZoomSdkMockResponses[K];
+  }
+
+  private resetMockCallCounts() {
+    this.mockCallCounts = {
+      config: 0,
+      connect: 0,
+      getMeetingContext: 0,
+      getMeetingUUID: 0,
+      getUserContext: 0,
+      getMeetingParticipants: 0,
+      getWaitingRoomParticipants: 0,
+    };
   }
 }
 

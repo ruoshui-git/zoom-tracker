@@ -167,65 +167,77 @@
       await ensureDefaultProfile();
 
       try {
+        const configCapabilities = [
+          // Download files
+          'openUrl',
+
+          // Get context info
+          'getRunningContext',
+          'onRunningContextChange',
+          'getMeetingContext',
+          'onMyUserContextChange',
+          'getUserContext',
+          'getMeetingUUID',
+
+          // Cross-context communication
+          'connect',
+          'postMessage',
+          'onConnect',
+          'onMessage',
+          'onMeeting',
+
+          // Participant info
+          'getMeetingParticipants',
+          'onParticipantChange',
+          'getWaitingRoomParticipants',
+          'onWaitingRoomParticipantJoin',
+          'onWaitingRoomParticipantLeave',
+
+          // Raise hand tracking
+          'onFeedbackReaction',
+          'onRemoveFeedbackReaction',
+          'removeAllFeedbackReaction',
+          'setFeedbackReaction',
+          'removeFeedbackReaction',
+
+          // Window management
+          'expandApp',
+          'onExpandApp',
+          'appPopout',
+          'onAppPopout',
+
+          // not used yet
+          'onIncomingParticipantAudioChange',
+          'getSupportedJsApis',
+          'onMyReaction',
+          'onReaction',
+          'toggleParticipantMediaAudio',
+          'toggleParticipantMediaVideo',
+          'getWaitingRoomState',
+          'setWaitingRoomState',
+          'putParticipantToWaitingRoom',
+          'admitParticipantFromWaitingRoom',
+          'removeParticipant',
+          'putParticipantToWaitingRoom',
+        ];
+        zoomSdk.recordStartup('app_bootstrap', {
+          requestedContext: 'zoom_sdk_config',
+          timestamp: new Date().toISOString(),
+        });
+        zoomSdk.recordStartup('config_request', {
+          size: { width: 480, height: 360 },
+          capabilities: configCapabilities,
+        });
         const configResponse = await zoomSdk.config({
           size: { width: 480, height: 360 },
-          capabilities: [
-            // Download files
-            'openUrl',
-
-            // Get context info
-            'getRunningContext',
-            'onRunningContextChange',
-            'getMeetingContext',
-            'onMyUserContextChange',
-            'getUserContext',
-            'getMeetingUUID',
-
-            // Cross-context communication
-            'connect',
-            'postMessage',
-            'onConnect',
-            'onMessage',
-            'onMeeting',
-
-            // Participant info
-            'getMeetingParticipants',
-            'onParticipantChange',
-            'getWaitingRoomParticipants',
-            'onWaitingRoomParticipantJoin',
-            'onWaitingRoomParticipantLeave',
-
-            // Raise hand tracking
-            'onFeedbackReaction',
-            'onRemoveFeedbackReaction',
-            'removeAllFeedbackReaction',
-            'setFeedbackReaction',
-            'removeFeedbackReaction',
-
-            // Window management
-            'expandApp',
-            'onExpandApp',
-            'appPopout',
-            'onAppPopout',
-
-            // not used yet
-            'onIncomingParticipantAudioChange',
-            'getSupportedJsApis',
-            'onMyReaction',
-            'onReaction',
-            'toggleParticipantMediaAudio',
-            'toggleParticipantMediaVideo',
-            'getWaitingRoomState',
-            'setWaitingRoomState',
-            'putParticipantToWaitingRoom',
-            'admitParticipantFromWaitingRoom',
-            'removeParticipant',
-            'putParticipantToWaitingRoom',
-          ],
+          capabilities: configCapabilities,
         });
         isZoom = true;
 
         context = configResponse.runningContext;
+        zoomSdk.recordStartup('config_context_resolved', {
+          runningContext: configResponse.runningContext,
+        });
         console.debug('Zoom JS SDK Configuration', configResponse);
 
         isMainClient = context === 'inMainClient';
@@ -241,17 +253,7 @@
             autoStarted: 'true',
             context: context ?? 'unknown',
             configTimestamp: new Date().toISOString(),
-            capabilitiesRequested: JSON.stringify([
-              'openUrl', 'getRunningContext', 'onRunningContextChange',
-              'getMeetingContext', 'onMyUserContextChange', 'getUserContext',
-              'getMeetingUUID', 'connect', 'postMessage', 'onConnect', 'onMessage',
-              'onMeeting', 'getMeetingParticipants', 'onParticipantChange',
-              'getWaitingRoomParticipants', 'onWaitingRoomParticipantJoin',
-              'onWaitingRoomParticipantLeave', 'onFeedbackReaction',
-              'onRemoveFeedbackReaction', 'removeAllFeedbackReaction',
-              'setFeedbackReaction', 'removeFeedbackReaction', 'expandApp',
-              'onExpandApp', 'appPopout', 'onAppPopout',
-            ]),
+            capabilitiesRequested: JSON.stringify(configCapabilities),
           };
           
           console.log('[App.svelte] Auto-starting recording (VITE_AUTO_START_RECORDING=true):', {
@@ -400,6 +402,10 @@
     );
     try {
       const action = isAppExpanded ? 'collapse' : 'expand';
+      zoomSdk.recordUserAction('toggle_app_expand', {
+        action,
+        isAppExpanded,
+      });
       await zoomSdk.expandApp({ action });
       // State will be updated by event handler
     } catch (error) {
@@ -414,6 +420,10 @@
 
     try {
       const action = isAppPoppedOut ? 'dock' : 'undock';
+      zoomSdk.recordUserAction('toggle_app_popout', {
+        action,
+        isAppPoppedOut,
+      });
       await zoomSdk.appPopout({ action });
       // State will be updated by event handler
     } catch (error) {
@@ -690,6 +700,10 @@
     isSyncing = true;
     lastSyncAt = new Date();
     syncStatus = { state: 'sending' };
+    zoomSdk.recordUserAction('trigger_sync', {
+      isMainClient,
+      effectiveConnection,
+    });
     console.log('[App.svelte] triggerSync() STARTED: sending SYNC_HELLO');
 
     try {
