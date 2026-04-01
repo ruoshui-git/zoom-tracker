@@ -48,6 +48,34 @@
   import Client from './components/mainClient/Client.svelte';
   import ExportTray from './components/common/ExportTray.svelte';
   import { APP_CONFIG } from './config/app-config';
+  import { downloadRecordedSession } from './lib/recording-export';
+
+  type RecordingAwareZoomSdk = typeof zoomSdk & {
+    recordStartup?: (type: string, payload: unknown) => void;
+    recordUserAction?: (type: string, payload: unknown) => void;
+    startRecording?: (
+      sessionId: string,
+      metadata?: Record<string, unknown>
+    ) => void;
+    stopRecording?: () => ReturnType<typeof zoomSdk.stopRecording>;
+  };
+
+  type RecordingConsoleController = {
+    start: (label?: string) => Promise<void>;
+    stop: () => Promise<ReturnType<typeof zoomSdk.stopRecording>>;
+    status: () => {
+      isRecording: boolean;
+      eventsCount: number;
+      context?: string;
+      isMainClient: boolean;
+    };
+  };
+
+  declare global {
+    interface Window {
+      zoomTrackerRecording?: RecordingConsoleController;
+    }
+  }
 
   let context = $state<string | undefined>(undefined);
   let isZoom = $state<boolean | undefined>(undefined);
@@ -128,6 +156,92 @@
   // Meeting is connected if it's sending heartbeats, Main Client is connected if it's receiving them
   // Using $state and manual updates for better reactivity control
   let effectiveConnection = $state(false);
+  const recordingZoomSdk = zoomSdk as RecordingAwareZoomSdk;
+
+  function safeRecordStartup(type: string, payload: unknown) {
+    if (typeof recordingZoomSdk.recordStartup === 'function') {
+      recordingZoomSdk.recordStartup(type, payload);
+      return;
+    }
+
+    console.warn('[App.svelte] zoomSdk.recordStartup is unavailable', {
+      type,
+    });
+  }
+
+  function safeRecordUserAction(type: string, payload: unknown) {
+    if (typeof recordingZoomSdk.recordUserAction === 'function') {
+      recordingZoomSdk.recordUserAction(type, payload);
+    }
+  }
+
+  async function startConsoleRecording(label?: string) {
+    if (typeof recordingZoomSdk.startRecording !== 'function') {
+      throw new Error('zoomSdk.startRecording is unavailable in this build/runtime');
+    }
+
+    const sessionId =
+      label && label.trim().length > 0
+        ? `recording-${label.trim().replace(/\s+/g, '-')}-${Date.now()}`
+        : `recording-${Date.now()}`;
+
+    const metadata: Record<string, string> = {
+      startedFrom: 'console',
+      context: context ?? 'unknown',
+      startedAt: new Date().toISOString(),
+    };
+
+    if (!isMainClient) {
+      try {
+        const [meetingContext, meetingUUID] = await Promise.allSettled([
+          zoomSdk.getMeetingContext(),
+          zoomSdk.getMeetingUUID(),
+        ]);
+        if (meetingContext.status === 'fulfilled') {
+          metadata.meetingId = String(
+            meetingContext.value.meetingID ??
+              meetingContext.value.meetingId ??
+              ''
+          );
+          metadata.meetingTopic = String(
+            meetingContext.value.meetingTopic ??
+              meetingContext.value.meetingName ??
+              ''
+          );
+        }
+        if (meetingUUID.status === 'fulfilled') {
+          metadata.meetingUUID = String(meetingUUID.value.meetingUUID ?? '');
+        }
+      } catch (error) {
+        console.warn('[App.svelte] Unable to enrich console recording metadata', error);
+      }
+    }
+
+    recordingZoomSdk.startRecording(sessionId, metadata);
+    console.info('[App.svelte] Recording started from console', {
+      sessionId,
+      metadata,
+    });
+  }
+
+  async function stopConsoleRecording() {
+    if (typeof recordingZoomSdk.stopRecording !== 'function') {
+      throw new Error('zoomSdk.stopRecording is unavailable in this build/runtime');
+    }
+
+    const recording = recordingZoomSdk.stopRecording();
+    if (!recording) {
+      console.warn('[App.svelte] No active recording to stop');
+      return recording;
+    }
+
+    await downloadRecordedSession(recording);
+    console.info('[App.svelte] Recording stopped and queued for download', {
+      sessionId: recording.sessionId,
+      eventCount: recording.events.length,
+    });
+    return recording;
+  }
 
   // Update connection status when dependencies change
   $effect(() => {
@@ -162,6 +276,19 @@
   });
 
   onMount(() => {
+    window.zoomTrackerRecording = {
+      start: async (label?: string) => {
+        await startConsoleRecording(label);
+      },
+      stop: async () => stopConsoleRecording(),
+      status: () => ({
+        isRecording: zoomSdk.getIsRecording(),
+        eventsCount: zoomSdk.getEventsCount(),
+        context,
+        isMainClient,
+      }),
+    };
+
     (async () => {
       // Ensure default profile exists before any operations
       await ensureDefaultProfile();
@@ -220,11 +347,11 @@
           'removeParticipant',
           'putParticipantToWaitingRoom',
         ];
-        zoomSdk.recordStartup('app_bootstrap', {
+        safeRecordStartup('app_bootstrap', {
           requestedContext: 'zoom_sdk_config',
           timestamp: new Date().toISOString(),
         });
-        zoomSdk.recordStartup('config_request', {
+        safeRecordStartup('config_request', {
           size: { width: 480, height: 360 },
           capabilities: configCapabilities,
         });
@@ -235,7 +362,7 @@
         isZoom = true;
 
         context = configResponse.runningContext;
-        zoomSdk.recordStartup('config_context_resolved', {
+        safeRecordStartup('config_context_resolved', {
           runningContext: configResponse.runningContext,
         });
         console.debug('Zoom JS SDK Configuration', configResponse);
@@ -262,12 +389,19 @@
             context,
           });
           
-          zoomSdk.startRecording(recordingSessionId, recordingMetadata);
+          if (typeof recordingZoomSdk.startRecording === 'function') {
+            recordingZoomSdk.startRecording(recordingSessionId, recordingMetadata);
+          } else {
+            console.warn('[App.svelte] autoStartRecording requested but startRecording is unavailable');
+          }
           
           // If in Main Client, abort recording immediately
           if (isMainClient) {
             console.log('[App.svelte] Aborting recording (in Main Client, not Meeting)');
-            const recording = zoomSdk.stopRecording();
+            const recording =
+              typeof recordingZoomSdk.stopRecording === 'function'
+                ? recordingZoomSdk.stopRecording()
+                : null;
             if (recording) {
               console.log('[App.svelte] Recording aborted, captured', recording.events.length, 'events');
             }
@@ -306,6 +440,8 @@
 
     // Cleanup on unmount
     return () => {
+      delete window.zoomTrackerRecording;
+
       if (heartbeatIntervalId) {
         clearInterval(heartbeatIntervalId);
         heartbeatIntervalId = null;
@@ -402,7 +538,7 @@
     );
     try {
       const action = isAppExpanded ? 'collapse' : 'expand';
-      zoomSdk.recordUserAction('toggle_app_expand', {
+      safeRecordUserAction('toggle_app_expand', {
         action,
         isAppExpanded,
       });
@@ -420,7 +556,7 @@
 
     try {
       const action = isAppPoppedOut ? 'dock' : 'undock';
-      zoomSdk.recordUserAction('toggle_app_popout', {
+      safeRecordUserAction('toggle_app_popout', {
         action,
         isAppPoppedOut,
       });
@@ -700,7 +836,7 @@
     isSyncing = true;
     lastSyncAt = new Date();
     syncStatus = { state: 'sending' };
-    zoomSdk.recordUserAction('trigger_sync', {
+    safeRecordUserAction('trigger_sync', {
       isMainClient,
       effectiveConnection,
     });

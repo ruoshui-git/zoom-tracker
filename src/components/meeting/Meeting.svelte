@@ -63,6 +63,7 @@
     startSessionAction,
   } from './meeting-runtime';
   import { runMeetingStartupSingleFlight } from './meeting-startup';
+  import { downloadRecordedSession } from '../../lib/recording-export';
 
   type MeetingContextLike = {
     meetingID?: string;
@@ -515,28 +516,7 @@
     recordingStartTime = null;
 
     try {
-      // Upload to Zoom download worker
-      const response = await fetch(
-        'https://zoom-download-worker.ruoshuim.workers.dev/upload',
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            content: JSON.stringify(recording, null, 2),
-            filename: `${recording.sessionId}.json`,
-            type: 'application/json',
-          }),
-        }
-      );
-
-      if (!response.ok) {
-        throw new Error(`Upload failed: ${response.status}`);
-      }
-
-      const { url } = await response.json();
-
-      // Open download URL in Zoom
-      await zoomSdk.openUrl({ url });
+      await downloadRecordedSession(recording);
 
       toast.success(
         t(
@@ -545,7 +525,7 @@
         )
       );
     } catch (error) {
-      console.error('Failed to upload recording:', error);
+      console.error('Failed to download recording:', error);
       toast.error(t('上传录制文件失败', 'Failed to upload recording'));
     }
   }
