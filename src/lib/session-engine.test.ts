@@ -643,4 +643,103 @@ describe('session-engine participant identity', () => {
     const none = getSplitSuggestionsForZoomName('王五', session, rosterPeople);
     expect(none).toEqual([]);
   });
+
+  it('preserves presence time when waiting-room leave and join share the same timestamp', () => {
+    const rosterPeople = [
+      makeRosterPerson(1, 'åˆ˜å¿—è¿œ'),
+      makeRosterPerson(2, 'èµµç¾ŽçŽ²'),
+    ];
+
+    const sessionParticipant: SessionParticipant = {
+      sessionParticipantId: 'p-shared',
+      currentParticipantUUID: 'uuid-shared',
+      participantUUIDs: ['uuid-shared'],
+      currentScreenName: 'åˆ˜å¿—è¿œ èµµç¾ŽçŽ²',
+      screenNames: ['åˆ˜å¿—è¿œ èµµç¾ŽçŽ²'],
+      role: 'participant',
+      firstSeenAt: '2026-03-27T10:00:00.000Z',
+      lastSeenAt: '2026-03-27T10:12:00.000Z',
+      identityResolution: 'uuid_direct',
+      hasAmbiguousName: false,
+    };
+
+    const session = makeSessionRecord({
+      mode: 'roster',
+      endedAt: '2026-03-27T10:12:00.000Z',
+      sessionParticipants: [sessionParticipant],
+      reconciliationDecisions: [
+        {
+          id: 'split-shared',
+          sessionParticipantId: 'p-shared',
+          zoomName: 'åˆ˜å¿—è¿œ èµµç¾ŽçŽ²',
+          zoomNameAtDecision: 'åˆ˜å¿—è¿œ èµµç¾ŽçŽ²',
+          action: 'split',
+          splitPersonIds: [1, 2],
+          createdAt: '2026-03-27T10:00:00.000Z',
+        },
+      ],
+      movementEvents: [
+        buildMovementEvent({
+          participant: makeParticipant('uuid-shared', 'åˆ˜å¿—è¿œ èµµç¾ŽçŽ²', 'waiting-room'),
+          type: 'waitingRoomJoinFromOutside',
+          timestamp: '2026-03-27T10:00:00.000Z',
+          sessionParticipantId: 'p-shared',
+        }),
+        buildMovementEvent({
+          participant: makeParticipant('uuid-shared', 'åˆ˜å¿—è¿œ èµµç¾ŽçŽ²', 'meeting'),
+          type: 'join',
+          timestamp: '2026-03-27T10:00:03.000Z',
+          sessionParticipantId: 'p-shared',
+        }),
+        buildMovementEvent({
+          participant: makeParticipant('uuid-shared', 'åˆ˜å¿—è¿œ èµµç¾ŽçŽ²', 'waiting-room'),
+          type: 'waitingRoomLeave',
+          timestamp: '2026-03-27T10:00:03.000Z',
+          sessionParticipantId: 'p-shared',
+        }),
+        buildMovementEvent({
+          participant: makeParticipant('uuid-shared', 'åˆ˜å¿—è¿œ èµµç¾ŽçŽ²', 'meeting'),
+          type: 'leave',
+          timestamp: '2026-03-27T10:05:00.000Z',
+          sessionParticipantId: 'p-shared',
+        }),
+        buildMovementEvent({
+          participant: makeParticipant('uuid-shared', 'åˆ˜å¿—è¿œ èµµç¾ŽçŽ²', 'waiting-room'),
+          type: 'waitingRoomJoinFromMeeting',
+          timestamp: '2026-03-27T10:05:00.000Z',
+          sessionParticipantId: 'p-shared',
+        }),
+        buildMovementEvent({
+          participant: makeParticipant('uuid-shared', 'åˆ˜å¿—è¿œ èµµç¾ŽçŽ²', 'meeting'),
+          type: 'join',
+          timestamp: '2026-03-27T10:05:10.000Z',
+          sessionParticipantId: 'p-shared',
+        }),
+        buildMovementEvent({
+          participant: makeParticipant('uuid-shared', 'åˆ˜å¿—è¿œ èµµç¾ŽçŽ²', 'waiting-room'),
+          type: 'waitingRoomLeave',
+          timestamp: '2026-03-27T10:05:10.000Z',
+          sessionParticipantId: 'p-shared',
+        }),
+        buildMovementEvent({
+          participant: makeParticipant('uuid-shared', 'åˆ˜å¿—è¿œ èµµç¾ŽçŽ²', 'meeting'),
+          type: 'leave',
+          timestamp: '2026-03-27T10:12:00.000Z',
+          sessionParticipantId: 'p-shared',
+        }),
+      ],
+    });
+
+    const rows = deriveAttendanceRows(
+      session,
+      rosterPeople,
+      [],
+      [makeProfile({ includedSubgroups: ['*'] })]
+    );
+
+    expect(rows).toHaveLength(2);
+    expect(rows.map((row) => row.matchStatus)).toEqual(['split', 'split']);
+    expect(rows.map((row) => row.totalPresenceMinutes)).toEqual([12, 12]);
+    expect(rows.map((row) => row.absenceCount)).toEqual([4, 4]);
+  });
 });

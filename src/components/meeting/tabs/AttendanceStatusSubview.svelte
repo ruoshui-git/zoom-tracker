@@ -149,11 +149,13 @@
     });
   });
 
-  let unmatchedCount = $derived.by(() => {
+  let ignoredPresentCount = $derived.by(() => {
     return (session?.derivedRows ?? []).filter((row) => {
-      return ['unmatched', 'guest'].includes(row.matchStatus);
+      return row.isCurrentlyPresent && ['unmatched', 'guest'].includes(row.matchStatus);
     }).length;
   });
+
+  let unmatchedCount = $derived(ignoredPresentCount);
 
   let hasUnexpectedRosterParticipants = $derived.by(() => {
     if (!isRosterMode) {
@@ -295,6 +297,52 @@
         zoomPinyin.includes(normalizedSearch) ||
         canonicalPinyin.includes(normalizedSearch)
       );
+    });
+  });
+
+  $effect(() => {
+    if (!session) {
+      return;
+    }
+
+    console.debug('[AttendanceStatusSubview.svelte] table rows recalculated', {
+      sessionId: session.sessionId,
+      originSessionKey: session.originSessionKey,
+      mode: session.mode,
+      matchedRowCount: matchedRows.length,
+      filteredRowCount: filteredRows.length,
+      ignoredPresentCount,
+      selectedStatuses,
+      statusFilterActive,
+      selectedGroups,
+      groupFilterActive,
+      selectedExpectationScopes,
+      expectationFilterActive,
+      rowsWithPresence: (session.derivedRows ?? []).map((row) => ({
+        entityId: row.entityId,
+        sessionParticipantId: row.sessionParticipantId,
+        participantUUID: row.participantUUID,
+        zoomName: row.zoomName,
+        canonicalName: row.canonicalName,
+        matchStatus: row.matchStatus,
+        currentStatus: row.currentStatus,
+        isCurrentlyPresent: row.isCurrentlyPresent,
+        firstJoinAt: row.firstJoinAt,
+        lastSeenAt: row.lastSeenAt,
+        totalPresenceMinutes: row.totalPresenceMinutes,
+        absenceCount: row.absenceCount,
+        currentLocation: row.currentLocation,
+      })),
+      displayedRows: filteredRows.map((row) => ({
+        entityId: row.entityId,
+        zoomName: row.zoomName,
+        canonicalName: row.canonicalName,
+        currentStatus: row.currentStatus,
+        matchStatus: row.matchStatus,
+        isCurrentlyPresent: row.isCurrentlyPresent,
+        totalPresenceMinutes: row.totalPresenceMinutes,
+        absenceCount: row.absenceCount,
+      })),
     });
   });
 

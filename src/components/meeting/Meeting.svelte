@@ -199,6 +199,53 @@
     };
   });
 
+  $effect(() => {
+    const session = $activeSession;
+    if (!session) {
+      return;
+    }
+
+    const ignoredRows = (session.derivedRows ?? []).filter(
+      (row) =>
+        row.isCurrentlyPresent &&
+        (row.matchStatus === 'unmatched' || row.matchStatus === 'guest')
+    );
+
+    console.debug('[Meeting.svelte] headerSummary recalculated', {
+      sessionId: session.sessionId,
+      originSessionKey: session.originSessionKey,
+      mode: session.mode,
+      totalDerivedRows: session.derivedRows?.length ?? 0,
+      headerSummary,
+      ignoredRows: ignoredRows.map((row) => ({
+        entityId: row.entityId,
+        sessionParticipantId: row.sessionParticipantId,
+        participantUUID: row.participantUUID,
+        zoomName: row.zoomName,
+        canonicalName: row.canonicalName,
+        matchStatus: row.matchStatus,
+        currentStatus: row.currentStatus,
+        isCurrentlyPresent: row.isCurrentlyPresent,
+        currentLocation: row.currentLocation,
+        totalPresenceMinutes: row.totalPresenceMinutes,
+      })),
+      presentMatchedRows: (session.derivedRows ?? [])
+        .filter(
+          (row) =>
+            row.isCurrentlyPresent &&
+            (row.matchStatus === 'matched' || row.matchStatus === 'split')
+        )
+        .map((row) => ({
+          entityId: row.entityId,
+          zoomName: row.zoomName,
+          canonicalName: row.canonicalName,
+          currentStatus: row.currentStatus,
+          matchStatus: row.matchStatus,
+          isCurrentlyPresent: row.isCurrentlyPresent,
+        })),
+    });
+  });
+
   function t(zh: string, en: string) {
     return pickText($uiLanguage, zh, en);
   }

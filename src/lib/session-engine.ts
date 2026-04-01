@@ -45,6 +45,39 @@ interface AttendanceState {
   currentLocation?: ZoomParticipantRecord['location'];
 }
 
+function logAttendanceDebug(message: string, details: Record<string, unknown>) {
+  console.debug(`[session-engine] ${message}`, details);
+}
+
+function formatMinutes(ms: number) {
+  return Math.round(ms / 60000);
+}
+
+const MOVEMENT_EVENT_PRIORITY: Record<MovementEvent['type'], number> = {
+  joinedBefore: 10,
+  waitingRoomJoinedBefore: 10,
+  waitingRoomJoinFromOutside: 10,
+  waitingRoomLeave: 20,
+  join: 30,
+  leave: 40,
+  waitingRoomJoinFromMeeting: 50,
+};
+
+function compareMovementEvents(left: MovementEvent, right: MovementEvent) {
+  const timestampCompare = left.timestamp.localeCompare(right.timestamp);
+  if (timestampCompare !== 0) {
+    return timestampCompare;
+  }
+
+  const leftPriority = MOVEMENT_EVENT_PRIORITY[left.type] ?? 999;
+  const rightPriority = MOVEMENT_EVENT_PRIORITY[right.type] ?? 999;
+  if (leftPriority !== rightPriority) {
+    return leftPriority - rightPriority;
+  }
+
+  return left.id.localeCompare(right.id);
+}
+
 interface ParticipantResolutionResult {
   participant: SessionParticipant;
   participants: SessionParticipant[];
@@ -607,6 +640,18 @@ function applyJoinLikeEvent(
   event: MovementEvent,
   returnWindowMinutes: number
 ) {
+  const before = {
+    isPresent: state.isPresent,
+    firstJoinAt: state.firstJoinAt,
+    lastSeenAt: state.lastSeenAt,
+    lastLeaveAt: state.lastLeaveAt,
+    currentPresenceStartedAt: state.currentPresenceStartedAt,
+    totalPresenceMs: state.totalPresenceMs,
+    totalPresenceMinutes: formatMinutes(state.totalPresenceMs),
+    absenceCount: state.absenceCount,
+    returnedAfterLongAbsence: state.returnedAfterLongAbsence,
+  };
+
   if (!state.firstJoinAt) {
     state.firstJoinAt = event.timestamp;
   }
@@ -627,9 +672,43 @@ function applyJoinLikeEvent(
   state.isPresent = true;
   state.lastSeenAt = event.timestamp;
   state.currentLocation = event.participant.location;
+
+  logAttendanceDebug('applyJoinLikeEvent', {
+    sessionParticipantId: state.participant.sessionParticipantId,
+    participantName: state.participant.currentScreenName,
+    eventType: event.type,
+    eventTimestamp: event.timestamp,
+    eventLocation: event.participant.location,
+    returnWindowMinutes,
+    before,
+    after: {
+      isPresent: state.isPresent,
+      firstJoinAt: state.firstJoinAt,
+      lastSeenAt: state.lastSeenAt,
+      lastLeaveAt: state.lastLeaveAt,
+      currentPresenceStartedAt: state.currentPresenceStartedAt,
+      totalPresenceMs: state.totalPresenceMs,
+      totalPresenceMinutes: formatMinutes(state.totalPresenceMs),
+      absenceCount: state.absenceCount,
+      returnedAfterLongAbsence: state.returnedAfterLongAbsence,
+      currentLocation: state.currentLocation,
+    },
+  });
 }
 
 function applyLeaveLikeEvent(state: AttendanceState, event: MovementEvent) {
+  const before = {
+    isPresent: state.isPresent,
+    firstJoinAt: state.firstJoinAt,
+    lastSeenAt: state.lastSeenAt,
+    lastLeaveAt: state.lastLeaveAt,
+    currentPresenceStartedAt: state.currentPresenceStartedAt,
+    totalPresenceMs: state.totalPresenceMs,
+    totalPresenceMinutes: formatMinutes(state.totalPresenceMs),
+    absenceCount: state.absenceCount,
+    returnedAfterLongAbsence: state.returnedAfterLongAbsence,
+  };
+
   state.lastSeenAt = event.timestamp;
 
   if (state.isPresent && state.currentPresenceStartedAt) {
@@ -644,12 +723,42 @@ function applyLeaveLikeEvent(state: AttendanceState, event: MovementEvent) {
   state.currentLocation = undefined;
   state.currentPresenceStartedAt = undefined;
   state.lastLeaveAt = event.timestamp;
+
+  logAttendanceDebug('applyLeaveLikeEvent', {
+    sessionParticipantId: state.participant.sessionParticipantId,
+    participantName: state.participant.currentScreenName,
+    eventType: event.type,
+    eventTimestamp: event.timestamp,
+    eventLocation: event.participant.location,
+    before,
+    after: {
+      isPresent: state.isPresent,
+      firstJoinAt: state.firstJoinAt,
+      lastSeenAt: state.lastSeenAt,
+      lastLeaveAt: state.lastLeaveAt,
+      currentPresenceStartedAt: state.currentPresenceStartedAt,
+      totalPresenceMs: state.totalPresenceMs,
+      totalPresenceMinutes: formatMinutes(state.totalPresenceMs),
+      absenceCount: state.absenceCount,
+      returnedAfterLongAbsence: state.returnedAfterLongAbsence,
+      currentLocation: state.currentLocation,
+    },
+  });
 }
 
 function buildAttendanceStates(
   session: SessionRecord,
   referenceTime: string
 ) {
+  logAttendanceDebug('buildAttendanceStates:start', {
+    sessionId: session.sessionId,
+    originSessionKey: session.originSessionKey,
+    referenceTime,
+    movementEventCount: session.movementEvents.length,
+    sessionParticipantCount: session.sessionParticipants.length,
+    latestRosterCount: session.latestRoster.length,
+  });
+
   const states = new Map<string, AttendanceState>();
 
   for (const participant of session.sessionParticipants) {
@@ -665,9 +774,7 @@ function buildAttendanceStates(
     });
   }
 
-  for (const event of [...session.movementEvents].sort((left, right) =>
-    left.timestamp.localeCompare(right.timestamp)
-  )) {
+  for (const event of [...session.movementEvents].sort(compareMovementEvents)) {
     if (!event.sessionParticipantId) {
       continue;
     }
@@ -718,6 +825,23 @@ function buildAttendanceStates(
 
       if (!state.currentPresenceStartedAt) {
         state.currentPresenceStartedAt = referenceTime;
+        logAttendanceDebug('buildAttendanceStates:rosterMarkedPresentWithoutOpenPresenceWindow', {
+          sessionId: session.sessionId,
+          originSessionKey: session.originSessionKey,
+          sessionParticipantId: state.participant.sessionParticipantId,
+          participantName: state.participant.currentScreenName,
+          participantUUID: state.participant.currentParticipantUUID,
+          referenceTime,
+          previousLastSeenAt,
+          latestRosterParticipantUUID: latestRecord.participantUUID,
+          movementEventsForParticipant: session.movementEvents
+            .filter((event) => event.sessionParticipantId === state.participant.sessionParticipantId)
+            .map((event) => ({
+              type: event.type,
+              timestamp: event.timestamp,
+              location: event.participant.location,
+            })),
+        });
       }
 
       rosterUpdates.push({
@@ -748,6 +872,28 @@ function buildAttendanceStates(
         DateTime.fromISO(state.currentPresenceStartedAt).toMillis();
     }
   }
+
+  logAttendanceDebug('buildAttendanceStates:complete', {
+    sessionId: session.sessionId,
+    originSessionKey: session.originSessionKey,
+    referenceTime,
+    rosterUpdates,
+    states: Array.from(states.values()).map((state) => ({
+      sessionParticipantId: state.participant.sessionParticipantId,
+      participantName: state.participant.currentScreenName,
+      participantUUID: state.participant.currentParticipantUUID,
+      isPresent: state.isPresent,
+      firstJoinAt: state.firstJoinAt,
+      lastSeenAt: state.lastSeenAt,
+      lastLeaveAt: state.lastLeaveAt,
+      currentPresenceStartedAt: state.currentPresenceStartedAt,
+      totalPresenceMs: state.totalPresenceMs,
+      totalPresenceMinutes: formatMinutes(state.totalPresenceMs),
+      absenceCount: state.absenceCount,
+      returnedAfterLongAbsence: state.returnedAfterLongAbsence,
+      currentLocation: state.currentLocation,
+    })),
+  });
 
   return states;
 }
@@ -997,11 +1143,37 @@ export function deriveAttendanceRows(
     }
   }
 
-  return [...rows.values()].sort((left, right) => {
+  const finalizedRows = [...rows.values()].sort((left, right) => {
     const leftLabel = left.canonicalName ?? left.zoomName;
     const rightLabel = right.canonicalName ?? right.zoomName;
     return leftLabel.localeCompare(rightLabel, 'zh-CN');
   });
+
+  logAttendanceDebug('deriveAttendanceRows:rowsBuilt', {
+    sessionId: session.sessionId,
+    originSessionKey: session.originSessionKey,
+    mode: session.mode,
+    rowCount: finalizedRows.length,
+    rows: finalizedRows.map((row) => ({
+      entityId: row.entityId,
+      sessionParticipantId: row.sessionParticipantId,
+      participantUUID: row.participantUUID,
+      zoomName: row.zoomName,
+      canonicalName: row.canonicalName,
+      matchStatus: row.matchStatus,
+      currentStatus: row.currentStatus,
+      isCurrentlyPresent: row.isCurrentlyPresent,
+      currentLocation: row.currentLocation,
+      firstJoinAt: row.firstJoinAt,
+      lastSeenAt: row.lastSeenAt,
+      totalPresenceMinutes: row.totalPresenceMinutes,
+      absenceCount: row.absenceCount,
+      wasLate: row.wasLate,
+      isExpected: row.isExpected,
+    })),
+  });
+
+  return finalizedRows;
 }
 
 export function buildRosterObservation(
