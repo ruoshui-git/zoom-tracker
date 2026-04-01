@@ -30,6 +30,15 @@ await window.zoomTrackerRecording.start()
 await window.zoomTrackerRecording.stop()
 ```
 
+It also provides saved-recording helpers:
+
+```js
+window.zoomTrackerRecording.listSaved()
+await window.zoomTrackerRecording.downloadSaved('saved-recording-id')
+window.zoomTrackerRecording.removeSaved('saved-recording-id')
+window.zoomTrackerRecording.clearSaved()
+```
+
 You can also give the recording a label:
 
 ```js
@@ -117,10 +126,60 @@ Stop and trigger download:
 await window.zoomTrackerRecording.stop()
 ```
 
+Stop and save locally instead of downloading:
+
+```js
+await window.zoomTrackerRecording.stop({ persist: true })
+```
+
+This is the recommended flow for meeting teardown cases where Zoom is already shutting down and `openUrl` may no longer work.
+
+## Meeting-End Recording Workflow
+
+For `meeting-end-with-active-participants`, use this pattern:
+
+1. Start recording:
+
+```js
+await window.zoomTrackerRecording.start('meeting-end-with-active-participants')
+```
+
+2. End the Zoom meeting while at least one participant is still present.
+3. During teardown, stop and save locally:
+
+```js
+await window.zoomTrackerRecording.stop({ persist: true })
+```
+
+4. Next time you open the app, inspect saved recordings:
+
+```js
+window.zoomTrackerRecording.listSaved()
+```
+
+5. Copy the `id` you want, then download it:
+
+```js
+await window.zoomTrackerRecording.downloadSaved('saved-recording-id')
+```
+
+6. After downloading it successfully, you can optionally remove it:
+
+```js
+window.zoomTrackerRecording.removeSaved('saved-recording-id')
+```
+
+Or clear all saved recordings:
+
+```js
+window.zoomTrackerRecording.clearSaved()
+```
+
 ## Notes
 
 - If `start()` throws, check the console for wrapper/runtime errors.
 - If `stop()` returns `null`, there was no active recording.
+- If you use `stop({ persist: true })`, the recording is saved to localStorage instead of being downloaded immediately.
 - If the export tray does not appear, check the console for download/upload errors.
 - If you hot-reloaded recently and the console API looks missing or stale, do a full reload of the webview.
 

@@ -48,7 +48,14 @@
   import Client from './components/mainClient/Client.svelte';
   import ExportTray from './components/common/ExportTray.svelte';
   import { APP_CONFIG } from './config/app-config';
-  import { downloadRecordedSession } from './lib/recording-export';
+  import {
+    clearSavedRecordedSessions,
+    downloadRecordedSession,
+    downloadSavedRecordedSession,
+    listSavedRecordedSessions,
+    persistRecordedSession,
+    removeSavedRecordedSession,
+  } from './lib/recording-export';
 
   type RecordingAwareZoomSdk = typeof zoomSdk & {
     recordStartup?: (type: string, payload: unknown) => void;
@@ -62,13 +69,21 @@
 
   type RecordingConsoleController = {
     start: (label?: string) => Promise<void>;
-    stop: () => Promise<ReturnType<typeof zoomSdk.stopRecording>>;
+    stop: (
+      options?: {
+        persist?: boolean;
+      }
+    ) => Promise<ReturnType<typeof zoomSdk.stopRecording>>;
     status: () => {
       isRecording: boolean;
       eventsCount: number;
       context?: string;
       isMainClient: boolean;
     };
+    listSaved: () => ReturnType<typeof listSavedRecordedSessions>;
+    downloadSaved: (id: string) => Promise<void>;
+    removeSaved: (id: string) => void;
+    clearSaved: () => void;
   };
 
   type RecordingWindow = Window & {
@@ -233,7 +248,7 @@
     });
   }
 
-  async function stopConsoleRecording() {
+  async function stopConsoleRecording(options?: { persist?: boolean }) {
     if (typeof recordingZoomSdk.stopRecording !== 'function') {
       throw new Error('zoomSdk.stopRecording is unavailable in this build/runtime');
     }
@@ -241,6 +256,16 @@
     const recording = recordingZoomSdk.stopRecording();
     if (!recording) {
       console.warn('[App.svelte] No active recording to stop');
+      return recording;
+    }
+
+    if (options?.persist) {
+      const savedEntry = persistRecordedSession(recording);
+      console.info('[App.svelte] Recording stopped and saved locally', {
+        id: savedEntry.id,
+        sessionId: recording.sessionId,
+        eventCount: recording.events.length,
+      });
       return recording;
     }
 
@@ -297,6 +322,21 @@
           context,
           isMainClient,
         }),
+        listSaved: () => listSavedRecordedSessions(),
+        downloadSaved: async (id: string) => {
+          await downloadSavedRecordedSession(id);
+          console.info('[App.svelte] Saved recording queued for download', {
+            id,
+          });
+        },
+        removeSaved: (id: string) => {
+          removeSavedRecordedSession(id);
+          console.info('[App.svelte] Removed saved recording', { id });
+        },
+        clearSaved: () => {
+          clearSavedRecordedSessions();
+          console.info('[App.svelte] Cleared all saved recordings');
+        },
       };
     }
 
