@@ -22,7 +22,7 @@ const ALL_TABLES = [
   db.appMeta,
 ] as const;
 
-type MountedMeeting = ReturnType<typeof mount<typeof Meeting>>;
+type MountedMeeting = ReturnType<typeof mount>;
 
 async function clearDatabase() {
   await Promise.all(ALL_TABLES.map((table) => table.clear()));
@@ -123,6 +123,7 @@ describe('Meeting replay integration', () => {
           {
             participants: [
               {
+                participantId: '1',
                 participantUUID: 'participant-mason',
                 screenName: 'Mason Lee',
                 role: 'attendee',
@@ -202,6 +203,7 @@ describe('Meeting replay integration', () => {
           {
             participants: [
               {
+                participantId: '2',
                 participantUUID: 'guest-other',
                 screenName: 'Another Guest',
                 role: 'attendee',

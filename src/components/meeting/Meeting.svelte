@@ -47,7 +47,6 @@
   import InsufficientPrivilege from './InsufficientPrivilege.svelte';
   import Loading from './Loading.svelte';
   import MeetingTabsRouter from './MeetingTabsRouter.svelte';
-  import RecordingControls from './RecordingControls.svelte';
   import StopSessionDialog from './StopSessionDialog.svelte';
   import SessionStoppedState from './SessionStoppedState.svelte';
   import Tooltip from '../common/Tooltip.svelte';
@@ -112,7 +111,7 @@
   let raiseHandSequence = $state(0);
   let isFinalizingFromMeeting = $state(false);
 
-  // Recording state
+  // Recording state is kept internal for dev-only console control.
   let isRecording = $state(false);
   let recordingStartTime = $state<Date | null>(null);
   let recordedEventsCount = $state(0);
@@ -1458,19 +1457,6 @@
   onConfirm={handleStopSessionConfirmed}
   onCancel={handleStopDialogCancel}
 />
-
-<!-- Recording Controls - only show in development or when explicitly enabled -->
-<!-- {#if import.meta.env.DEV || import.meta.env.VITE_ENABLE_RECORDING === 'true'}
-  <div class="recording-controls-container">
-    <RecordingControls
-      {isRecording}
-      {recordingStartTime}
-      {recordedEventsCount}
-      onStartRecording={startRecording}
-      onStopRecording={stopRecording}
-    />
-  </div>
-{/if} -->
 
 <style>
   .meeting-shell {

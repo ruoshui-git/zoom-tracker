@@ -71,11 +71,16 @@
     };
   };
 
-  declare global {
-    interface Window {
-      zoomTrackerRecording?: RecordingConsoleController;
-    }
-  }
+  type RecordingWindow = Window & {
+    zoomTrackerRecording?: RecordingConsoleController;
+  };
+
+  type MeetingContextForRecording = {
+    meetingID?: string;
+    meetingId?: string;
+    meetingTopic?: string;
+    meetingName?: string;
+  };
 
   let context = $state<string | undefined>(undefined);
   let isZoom = $state<boolean | undefined>(undefined);
@@ -157,6 +162,8 @@
   // Using $state and manual updates for better reactivity control
   let effectiveConnection = $state(false);
   const recordingZoomSdk = zoomSdk as RecordingAwareZoomSdk;
+  const recordingWindow =
+    typeof window === 'undefined' ? undefined : (window as RecordingWindow);
 
   function safeRecordStartup(type: string, payload: unknown) {
     if (typeof recordingZoomSdk.recordStartup === 'function') {
@@ -198,14 +205,16 @@
           zoomSdk.getMeetingUUID(),
         ]);
         if (meetingContext.status === 'fulfilled') {
+          const meetingContextValue =
+            meetingContext.value as MeetingContextForRecording;
           metadata.meetingId = String(
-            meetingContext.value.meetingID ??
-              meetingContext.value.meetingId ??
+            meetingContextValue.meetingID ??
+              meetingContextValue.meetingId ??
               ''
           );
           metadata.meetingTopic = String(
-            meetingContext.value.meetingTopic ??
-              meetingContext.value.meetingName ??
+            meetingContextValue.meetingTopic ??
+              meetingContextValue.meetingName ??
               ''
           );
         }
@@ -276,18 +285,20 @@
   });
 
   onMount(() => {
-    window.zoomTrackerRecording = {
-      start: async (label?: string) => {
-        await startConsoleRecording(label);
-      },
-      stop: async () => stopConsoleRecording(),
-      status: () => ({
-        isRecording: zoomSdk.getIsRecording(),
-        eventsCount: zoomSdk.getEventsCount(),
-        context,
-        isMainClient,
-      }),
-    };
+    if (recordingWindow) {
+      recordingWindow.zoomTrackerRecording = {
+        start: async (label?: string) => {
+          await startConsoleRecording(label);
+        },
+        stop: async () => stopConsoleRecording(),
+        status: () => ({
+          isRecording: zoomSdk.getIsRecording(),
+          eventsCount: zoomSdk.getEventsCount(),
+          context,
+          isMainClient,
+        }),
+      };
+    }
 
     (async () => {
       // Ensure default profile exists before any operations
@@ -429,7 +440,7 @@
           replace('/client');
         } else if (isZoom) {
           const userContextRes = await zoomSdk.getUserContext();
-          userRole.set(userContextRes.role);
+          userRole.set(userContextRes.role ?? '');
           replace('/tracker/status');
         }
       } catch (e) {
@@ -440,7 +451,9 @@
 
     // Cleanup on unmount
     return () => {
-      delete window.zoomTrackerRecording;
+      if (recordingWindow) {
+        delete recordingWindow.zoomTrackerRecording;
+      }
 
       if (heartbeatIntervalId) {
         clearInterval(heartbeatIntervalId);
