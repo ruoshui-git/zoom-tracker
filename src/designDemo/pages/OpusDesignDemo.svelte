@@ -593,11 +593,11 @@
 
     <h3>{t('编辑模式（含删除）', 'Edit Mode (with Delete)')}</h3>
     <div class="form-actions-demo">
-      <button class="btn btn-danger btn-sm">{t('删除', 'Delete')}</button>
       <div class="form-actions-right">
-        <button class="btn btn-secondary btn-sm">{t('取消', 'Cancel')}</button>
         <button class="btn btn-primary btn-sm">{t('保存', 'Save')}</button>
+        <button class="btn btn-secondary btn-sm">{t('取消', 'Cancel')}</button>
       </div>
+      <button class="btn btn-danger btn-sm">{t('删除', 'Delete')}</button>
     </div>
 
     <h3>{t('新增模式（无删除）', 'Add Mode (no Delete)')}</h3>
@@ -610,11 +610,11 @@
 
     <h3>{t('忙碌状态', 'Busy State')}</h3>
     <div class="form-actions-demo">
-      <button class="btn btn-danger btn-sm" disabled style="opacity: 0.45;">{t('删除', 'Delete')}</button>
       <div class="form-actions-right">
-        <button class="btn btn-secondary btn-sm" disabled style="opacity: 0.45;">{t('取消', 'Cancel')}</button>
         <button class="btn btn-primary btn-sm" disabled style="opacity: 0.45;">{t('保存中...', 'Saving...')}</button>
+        <button class="btn btn-secondary btn-sm" disabled style="opacity: 0.45;">{t('取消', 'Cancel')}</button>
       </div>
+      <button class="btn btn-danger btn-sm" disabled style="opacity: 0.45;">{t('删除', 'Delete')}</button>
     </div>
   </section>
 

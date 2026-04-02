@@ -195,11 +195,11 @@
       </label>
 
       <div class="actions">
-        <button type="button" class="danger-button" onclick={dismissSelected} disabled={busy}>
-          {t('忽略', 'Dismiss')}
-        </button>
         <button type="button" class="primary-button" onclick={approveSelected} disabled={busy}>
           {t('批准并写入', 'Approve and Save')}
+        </button>
+        <button type="button" class="danger-button" onclick={dismissSelected} disabled={busy}>
+          {t('忽略', 'Dismiss')}
         </button>
       </div>
     </div>

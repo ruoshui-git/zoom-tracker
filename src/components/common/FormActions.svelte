@@ -37,6 +37,24 @@
 </script>
 
 <div class="form-actions">
+  <div class="form-actions-right">
+    <button
+      type="button"
+      class="btn-primary"
+      onclick={onSave}
+      disabled={isBusy}
+    >
+      {t(saveLabel, saveLabelEn)}
+    </button>
+    <button
+      type="button"
+      class="btn-cancel"
+      onclick={onCancel}
+      disabled={isBusy}
+    >
+      {t(cancelLabel, cancelLabelEn)}
+    </button>
+  </div>
   <div class="form-actions-left">
     {#if showDelete && onDelete}
       <button
@@ -48,24 +66,6 @@
         {t(deleteLabel, deleteLabelEn)}
       </button>
     {/if}
-  </div>
-  <div class="form-actions-right">
-    <button
-      type="button"
-      class="btn-cancel"
-      onclick={onCancel}
-      disabled={isBusy}
-    >
-      {t(cancelLabel, cancelLabelEn)}
-    </button>
-    <button
-      type="button"
-      class="btn-primary"
-      onclick={onSave}
-      disabled={isBusy}
-    >
-      {t(saveLabel, saveLabelEn)}
-    </button>
   </div>
 </div>
 
@@ -83,12 +83,14 @@
   .form-actions-left {
     display: flex;
     gap: 0.5rem;
+    order: 1;
   }
 
   .form-actions-right {
     display: flex;
     gap: 0.5rem;
     margin-left: auto;
+    order: 2;
   }
 
   .btn-delete,

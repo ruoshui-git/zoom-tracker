@@ -251,11 +251,11 @@
       </label>
 
       <div class="form-actions">
-        <button type="button" class="btn btn-secondary" onclick={handleReset} disabled={isBusy || !hasChanges}>
-          {t('清除', 'Reset')}
-        </button>
         <button type="button" class="btn btn-primary" onclick={handleApply} disabled={isBusy || !hasChanges}>
           {t('应用设置', 'Apply')}
+        </button>
+        <button type="button" class="btn btn-secondary" onclick={handleReset} disabled={isBusy || !hasChanges}>
+          {t('清除', 'Reset')}
         </button>
       </div>
     </div>
