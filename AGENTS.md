@@ -1,10 +1,10 @@
-# Zoom Tracker Agent Contract
+# AttendFlow Agent Contract
 
 This file is the always-on instruction contract for coding agents in this repo.
 Keep this file concise and stable. Detailed product specs and historical notes are in `docs/agent-architecture-reference.md`.
 
 ## Purpose
-`zoom-tracker` is a Zoom App attendance workflow for Chinese and English-speaking host/co-host operators.
+`zoom-tracker` repository hosts AttendFlow, a Zoom App attendance workflow for Chinese and English-speaking host/co-host operators.
 
 Core goal:
 - Provide reliable live meeting operations plus exportable records for later reconciliation.

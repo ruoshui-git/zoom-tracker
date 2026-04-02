@@ -1,4 +1,4 @@
-# Zoom Tracker Architecture Reference (Detailed)
+# AttendFlow Architecture Reference (Detailed)
 
 This document contains detailed architecture and product notes moved out of `AGENTS.md`.
 Use this as a long-form reference. The compact, always-on agent contract remains in `AGENTS.md`.
@@ -9,7 +9,7 @@ Use this as a long-form reference. The compact, always-on agent contract remains
 - Keep architecture/history available without forcing every task to load it.
 
 ## Detailed Product Summary
-`zoom-tracker` is a Zoom App for meeting operators, with Chinese-first UX and export-first reliability.
+`zoom-tracker` repository hosts AttendFlow, a Zoom App for meeting operators, with Chinese-first UX and export-first reliability.
 
 Design intent:
 - Live meeting operations must stay focused and lightweight.

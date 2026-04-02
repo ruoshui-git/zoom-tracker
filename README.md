@@ -1,6 +1,6 @@
-# Zoom Tracker
+# AttendFlow
 
-Zoom Tracker is a Zoom App for live attendance operations and exportable meeting records.
+AttendFlow is a Zoom App for live attendance operations and exportable meeting records.
 
 It is built for host/co-host workflows and supports both roster-based attendance and generic ad-hoc tracking.
 
