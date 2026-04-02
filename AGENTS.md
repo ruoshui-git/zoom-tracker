@@ -337,7 +337,7 @@ The product should be organized around four surfaces:
 ### Status Values
 | Status | In Meeting? | Meaning |
 |--------|-------------|---------|
-| `present` | ✅ | Arrived on time, currently in meeting |
+| `present` | ✅/❌ | Seen at least once in this session (displayed as "Seen/到过") |
 | `late` | ✅ | Currently in meeting but arrived after late threshold |
 | `missing` | ❌ | Roster-expected, never joined (roster mode only) |
 | `leftEarly` | ❌ | Was here at some point, no longer present |
@@ -345,18 +345,23 @@ The product should be organized around four surfaces:
 | `guest` | ✅ | Explicitly marked as guest (not counted) |
 | `unmatched` | ✅ | Not matched to any roster person |
 
+Row tags include both a participation fact and quality flags:
+- `seen` (到过)
+- `full_present` (全程到场)
+- `late`, `returned`, `left_early`, `missing`, `guest`, `unmatched`
+
 ### Summary Bar Semantics (Meeting.svelte)
 The summary bar uses `isCurrentlyPresent`, `wasLate`, and `matchStatus` from `AttendanceRow` to derive cross-cutting counts:
 
 | Stat | Chinese | Meaning | Filter preset |
 |------|---------|---------|--------------|
-| **Here** | 到场 | All matched people currently in meeting (includes late + returned) | `present`, `late`, `returnedAfterLongAbsence` |
-| **Late** | 迟到 | Subset of Here who arrived late | `late` |
-| **Returned** | 返回 | Subset of Here who left and came back | `returnedAfterLongAbsence` |
-| **Missing** | 缺席 | Roster-expected, never seen (roster only) | `missing` |
-| **Left** | 早退 | Matched person no longer in meeting | `leftEarly` |
+| **Seen** | 到过 | All counted people observed at least once in session | `seen` |
+| **Late** | 迟到 | Seen rows that crossed late threshold | `late` |
+| **Returned** | 返回 | Seen rows that left and later returned | `returned` |
+| **Missing** | 缺席 | Roster-expected, never seen (roster only) | `absent` |
+| **Left** | 早退 | Seen rows currently not in meeting | `leftEarly` |
 | **Ignored** | 不计入 | Unmatched/guest currently present (roster only) | navigates to Name Matching subview |
-| **Total** | 总计 | All matched rows (seen + missing), excludes unmatched/guest | clears status filter |
+| **Total** | 总计 | Generic: seen rows; Roster: matched/split rows (includes missing) | clears status filter |
 
 **Important**: The status chip filter has been removed from the live table. Status filtering is now done via hidden presets triggered by summary bar clicks. Only group and expectation (roster scope) chip filters remain visible.
 

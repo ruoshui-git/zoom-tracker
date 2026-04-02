@@ -877,7 +877,7 @@
 
 | ZH | EN | Key |
 |----|----|----|
-| 出席 | Present | present |
+| 到过 | Seen | present |
 | 缺席 | Absent | missing |
 | 迟到 | Late | late |
 | 早退 | Left Early | leftEarly |
@@ -929,7 +929,7 @@
 
 | ZH (full) | EN (full) | ZH (compact) | EN (compact) | Key |
 |----|----|----|----|----|
-| 出席 | Present | 出席 | P | present |
+| 到过 | Seen | 到 | Se | seen |
 | 迟到 | Late | 迟 | Lt | late |
 | 返回 | Returned | 返 | R | returned |
 | 早退 | Left Early | 退 | LE | leftEarly |
@@ -955,7 +955,8 @@
 
 | ZH | EN | Key |
 |----|----|----|
-| 全程到场 | Present Full | present_full |
+| 到过 | Seen | seen |
+| 全程到场 | Full Present | full_present |
 | 迟到 | Late | late |
 | 早退 | Left Early | left_early |
 | 返回 | Returned | returned |

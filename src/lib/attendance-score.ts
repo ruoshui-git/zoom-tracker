@@ -1,4 +1,5 @@
 import type { AttendanceRow, SessionRecord } from './models';
+import { ATTENDANCE_TAGS, deriveAttendanceTags, type AttendanceTag } from './attendance-status';
 
 export type AttendanceGrade = 'excellent' | 'good' | 'moderate' | 'poor' | 'absent';
 
@@ -68,14 +69,7 @@ export function computeAttendanceScore(
   };
 }
 
-export type PostSessionTag =
-  | 'present_full'
-  | 'late'
-  | 'left_early'
-  | 'returned'
-  | 'missing'
-  | 'guest'
-  | 'unmatched';
+export type PostSessionTag = Exclude<AttendanceTag, 'ignored'>;
 
 export interface PostSessionTagInfo {
   id: PostSessionTag;
@@ -84,48 +78,23 @@ export interface PostSessionTagInfo {
   colorVar: string;
 }
 
-export const POST_SESSION_TAGS: PostSessionTagInfo[] = [
-  { id: 'present_full', zh: '全程到场', en: 'Present Full', colorVar: '--haven-status-present' },
-  { id: 'late', zh: '迟到', en: 'Late', colorVar: '--haven-status-late' },
-  { id: 'left_early', zh: '早退', en: 'Left Early', colorVar: '--haven-status-left-early' },
-  { id: 'returned', zh: '返回', en: 'Returned', colorVar: '--haven-status-returned' },
-  { id: 'missing', zh: '缺席', en: 'Absent', colorVar: '--haven-status-absent' },
-  { id: 'guest', zh: '来宾', en: 'Guest', colorVar: '--haven-status-ignored' },
-  { id: 'unmatched', zh: '未匹配', en: 'Unmatched', colorVar: '--haven-status-ignored' },
-];
+export const POST_SESSION_TAGS: PostSessionTagInfo[] = ATTENDANCE_TAGS
+  .filter((tag) => tag.id !== 'ignored')
+  .map((tag) => ({
+    id: tag.id as PostSessionTag,
+    zh: tag.zh,
+    en: tag.en,
+    colorVar: tag.colorVar,
+  }));
 
-export function derivePostSessionTags(row: AttendanceRow): PostSessionTag[] {
-  const tags: PostSessionTag[] = [];
-
-  if (row.hasBeenSeen && row.isCurrentlyPresent && !row.wasLate && row.absenceCount === 0) {
-    tags.push('present_full');
-  }
-
-  if (row.wasLate) {
-    tags.push('late');
-  }
-
-  if (row.hasBeenSeen && !row.isCurrentlyPresent) {
-    tags.push('left_early');
-  }
-
-  if (row.absenceCount > 0 && row.isCurrentlyPresent) {
-    tags.push('returned');
-  }
-
-  if (row.currentStatus === 'missing') {
-    tags.push('missing');
-  }
-
-  if (row.matchStatus === 'guest') {
-    tags.push('guest');
-  }
-
-  if (row.matchStatus === 'unmatched') {
-    tags.push('unmatched');
-  }
-
-  return tags;
+export function derivePostSessionTags(
+  row: AttendanceRow,
+  mode: 'generic' | 'roster' = 'roster'
+): PostSessionTag[] {
+  return deriveAttendanceTags(row, mode, {
+    includeIdentityTags: true,
+    includeIgnoredAggregate: false,
+  }).filter((tag): tag is PostSessionTag => tag !== 'ignored');
 }
 
 export function getSessionDurationMinutes(

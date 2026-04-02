@@ -5,11 +5,12 @@
  * - "returned" in UI and summary bars is shorthand for `returnedAfterLongAbsence` (the LiveStatus enum value).
  *   A participant is "returned" only if their absence gap exceeds the return window threshold,
  *   filtering out brief internet disconnects.
- * - "present" in summary context means PERFECT attendance: on time, stayed, no late/leftEarly/returned tags.
+ * - "seen" means participant was observed at least once during the session.
+ * - "full_present" is tracked as a row tag (not a summary key) meaning on time, stayed, no issue tags.
  * - "absent" is the display label for the internal `missing` LiveStatus (roster mode only).
  */
 
-export type SummaryStatKey = 'present' | 'late' | 'returned' | 'leftEarly' | 'absent' | 'ignored' | 'total';
+export type SummaryStatKey = 'seen' | 'late' | 'returned' | 'leftEarly' | 'absent' | 'ignored' | 'total';
 
 export interface SummaryStatConfig {
   key: SummaryStatKey;
@@ -32,12 +33,12 @@ export interface SummaryStatConfig {
  */
 export const summaryStatConfigs: SummaryStatConfig[] = [
   {
-    key: 'present',
-    zh: '出席',
-    en: 'Present',
-    zhCompact: '出席',
-    enCompact: 'P',
-    colorVar: '--haven-status-present',
+    key: 'seen',
+    zh: '到过',
+    en: 'Seen',
+    zhCompact: '到',
+    enCompact: 'Se',
+    colorVar: '--haven-status-seen',
     rosterOnly: false,
   },
   {
@@ -99,14 +100,14 @@ export const summaryStatConfigs: SummaryStatConfig[] = [
 /**
  * Compute attendance summary from AttendanceRow[].
  *
- * "present" = people with ZERO issue tags (not late, not leftEarly, not returned, not absent).
+ * "seen"    = people observed at least once during the session.
  * "absent"  = internal `missing` status (roster-expected, never seen).
  * "returned" = shorthand for returnedAfterLongAbsence.
  * "ignored" = unmatched + guest (excluded from total).
- * "total"   = all matched rows (present + late + returned + leftEarly + absent). Ignored excluded.
+ * "total"   = all counted rows (generic: seen rows, roster: matched+split rows including absent).
  */
 export interface SummaryStats {
-  present: number;
+  seen: number;
   late: number;
   returned: number;
   leftEarly: number;

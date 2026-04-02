@@ -902,14 +902,14 @@ function resolveCurrentStatus(
   baseStatus: LiveStatus,
   isExpected: boolean,
   wasLate: boolean,
-  isPresent: boolean,
+  isCurrentlyPresent: boolean,
   hasBeenSeen: boolean
 ): LiveStatus {
   if (isExpected && !hasBeenSeen) {
     return 'missing';
   }
 
-  if (!isPresent && hasBeenSeen && baseStatus !== 'guest') {
+  if (!isCurrentlyPresent && hasBeenSeen && baseStatus !== 'guest') {
     return 'leftEarly';
   }
 

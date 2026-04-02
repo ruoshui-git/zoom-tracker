@@ -306,7 +306,7 @@ export interface SessionRecord {
 }
 
 export interface SessionExportBundle {
-  version: 2;
+  version: 3;
   exportedAt: string;
   session: SessionRecord;
 }

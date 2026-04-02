@@ -217,7 +217,7 @@
       `${t('修订号', 'Revision')}: ${record.sessionRevision}`,
       `${t('参与者', 'Participants')}: ${record.participantCount}`,
       `${t('进出事件', 'Movement Events')}: ${record.movementEventCount}`,
-      `${t('手动考勤', 'Manual Snapshots')}: ${record.snapshotCount}`,
+      `${t('手动考勤', 'Manual Attendance Records')}: ${record.snapshotCount}`,
     ].join('\n');
   }
 

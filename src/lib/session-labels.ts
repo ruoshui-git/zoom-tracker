@@ -25,11 +25,11 @@ export type BadgeVariant =
  * - `missing` displays as "Absent" / "缺席" — roster-expected person who never joined.
  * - `returnedAfterLongAbsence` displays as "Returned" / "返回" — shorthand used in UI.
  *   "Returned" means the participant left and came back after the return window threshold.
- * - `present` displays as "Present" / "出席" — currently/was in meeting (may include late/returned).
- *   In summary bars, "Present" means PERFECT attendance (zero issue tags).
+ * - `present` displays as "Seen" / "到过" — participant was observed at least once in session.
+ *   Quality status like full attendance is represented by row tags, not this enum value.
  */
 const liveStatusLabels: Record<LiveStatus, { zh: string; en: string }> = {
-  present: { zh: '出席', en: 'Present' },
+  present: { zh: '到过', en: 'Seen' },
   missing: { zh: '缺席', en: 'Absent' },
   late: { zh: '迟到', en: 'Late' },
   leftEarly: { zh: '早退', en: 'Left Early' },
@@ -103,7 +103,7 @@ export function getSessionModeLabel(
 export function getLiveStatusVariant(status: LiveStatus): BadgeVariant {
   switch (status) {
     case 'present':
-      return 'success';
+      return 'info';
     case 'late':
       return 'warning';
     case 'leftEarly':

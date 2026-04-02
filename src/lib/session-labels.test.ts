@@ -11,7 +11,7 @@ import {
 
 describe('session-labels', () => {
   it('returns translated live status labels', () => {
-    expect(getLiveStatusLabel('present', 'zh-CN')).toBe('出席');
+    expect(getLiveStatusLabel('present', 'zh-CN')).toBe('到过');
     expect(getLiveStatusLabel('missing', 'zh-CN')).toBe('缺席');
     expect(getLiveStatusLabel('late', 'zh-CN')).toBe('迟到');
     expect(getLiveStatusLabel('leftEarly', 'zh-CN')).toBe('早退');
@@ -29,7 +29,7 @@ describe('session-labels', () => {
   });
 
   it('returns expected live status variants', () => {
-    expect(getLiveStatusVariant('present')).toBe('success');
+    expect(getLiveStatusVariant('present')).toBe('info');
     expect(getLiveStatusVariant('late')).toBe('warning');
     expect(getLiveStatusVariant('leftEarly')).toBe('warning');
     expect(getLiveStatusVariant('returnedAfterLongAbsence')).toBe('info');

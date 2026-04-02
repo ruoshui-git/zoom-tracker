@@ -7,7 +7,12 @@
     ZoomParticipantRecord,
   } from '../../lib/models';
   import { pickText, uiLanguage, toggleUiLanguage } from '../../lib/i18n';
-  import { summaryStatConfigs, type SummaryStats } from '../../lib/status-summary-config';
+  import {
+    summaryStatConfigs,
+    type SummaryStatKey,
+    type SummaryStats,
+  } from '../../lib/status-summary-config';
+  import { computeAttendanceSummary } from '../../lib/attendance-status';
   import {
     hasActiveRaisedHand,
     resolveRaiseHandParticipantName,
@@ -131,79 +136,14 @@
 
   // Summary data derived from active session for the compact header strip.
   //
-  // Status semantics (documented in models.ts LiveStatus):
-  //   present    – currently in meeting, arrived on time, never left (or left briefly)
-  //   late       – currently in meeting but arrived after the late threshold
-  //   missing    – roster-expected person who has never joined (roster mode only)
-  //   leftEarly  – was in meeting at some point but is NOT currently present
-  //   returnedAfterLongAbsence – was marked leftEarly, then came back
-  //   unmatched/guest – in meeting but not matched to any roster person
-  //
-  // Summary bar numbers (roster mode):
-  //   出席/Present    = matched, currently present, ZERO issue tags
-  //   迟到/Late       = subset of present who arrived late
-  //   缺席/Absent     = roster-expected, never seen
-  //   早退/Left Early = matched person no longer in meeting
-  //   返回/Returned   = matched person who left and came back
-  // "present" = matched, currently in meeting, with ZERO issue tags (not late, not leftEarly, not returned, not absent)
-  // "late" = currently in meeting & wasLate
-  // "returned" = currently in meeting & returnedAfterLongAbsence
-  // "leftEarly" = currentStatus === 'leftEarly'
-  // "absent" = currentStatus === 'missing' (roster mode only)
-  // "ignored" = unmatched/guest currently present (roster mode only)
-  // "total" = all matched rows
+  // Summary semantics:
+  // - seen: participant observed at least once in session
+  // - full_present: row-level quality tag (not a summary key)
+  // - late/returned/leftEarly/absent/ignored: issue slices
+  // - total: counted denominator (generic=seen rows, roster=matched+split rows)
   let headerSummary = $derived.by((): SummaryStats => {
     const rows = $activeSession?.derivedRows ?? [];
-    const isRosterMode = $activeSession?.mode === 'roster';
-    
-    // Helper: row is matched (not unmatched/guest)
-    const isMatched = (r: any) => r.matchStatus === 'matched' || r.matchStatus === 'split';
-    const isUnmatched = (r: any) => r.matchStatus === 'unmatched' || r.matchStatus === 'guest';
-    
-    // Present = matched, currently in meeting, zero issue tags
-    const present = isRosterMode
-      ? rows.filter((r) => r.isCurrentlyPresent && isMatched(r) && !r.wasLate && r.currentStatus !== 'returnedAfterLongAbsence' && r.currentStatus !== 'leftEarly').length
-      : rows.filter((r) => r.isCurrentlyPresent && !r.wasLate && r.currentStatus !== 'returnedAfterLongAbsence' && r.currentStatus !== 'leftEarly').length;
-    
-    // Late = currently in meeting & arrived late
-    const late = isRosterMode
-      ? rows.filter((r) => r.isCurrentlyPresent && isMatched(r) && r.wasLate).length
-      : rows.filter((r) => r.isCurrentlyPresent && r.wasLate).length;
-    
-    // Returned = currently in meeting & returnedAfterLongAbsence
-    const returned = isRosterMode
-      ? rows.filter((r) => r.isCurrentlyPresent && isMatched(r) && r.currentStatus === 'returnedAfterLongAbsence').length
-      : rows.filter((r) => r.isCurrentlyPresent && r.currentStatus === 'returnedAfterLongAbsence').length;
-    
-    // Absent = roster-expected, never joined (roster mode only)
-    const absent = isRosterMode
-      ? rows.filter((r) => r.currentStatus === 'missing' && isMatched(r)).length
-      : 0;
-    
-    // Left Early = matched person who was here but is no longer present
-    const leftEarly = isRosterMode
-      ? rows.filter((r) => r.currentStatus === 'leftEarly' && isMatched(r)).length
-      : rows.filter((r) => r.currentStatus === 'leftEarly').length;
-    
-    // Ignored = unmatched/guest currently present
-    const ignored = isRosterMode
-      ? rows.filter((r) => r.isCurrentlyPresent && isUnmatched(r)).length
-      : 0;
-    
-    // Total = all matched people (seen or roster-expected), excluding unmatched/guest
-    const total = isRosterMode
-      ? rows.filter((r) => isMatched(r)).length
-      : rows.length;
-    
-    return {
-      present,
-      late,
-      returned,
-      leftEarly,
-      absent,
-      ignored,
-      total,
-    };
+    return computeAttendanceSummary(rows, $activeSession?.mode ?? 'generic');
   });
 
   $effect(() => {
@@ -236,10 +176,10 @@
         currentLocation: row.currentLocation,
         totalPresenceMinutes: row.totalPresenceMinutes,
       })),
-      presentMatchedRows: (session.derivedRows ?? [])
+      seenCountedRows: (session.derivedRows ?? [])
         .filter(
           (row) =>
-            row.isCurrentlyPresent &&
+            row.hasBeenSeen &&
             (row.matchStatus === 'matched' || row.matchStatus === 'split')
         )
         .map((row) => ({
@@ -257,7 +197,7 @@
     return pickText($uiLanguage, zh, en);
   }
 
-  function handleStatClick(status: string) {
+  function handleStatClick(status: SummaryStatKey) {
     console.log('[Meeting.svelte] handleStatClick:', status);
     $appActions.setFilterPreset?.(status);
     $appActions.switchTab?.('/tracker/status');
@@ -1358,14 +1298,14 @@
             {#each visibleSummaryConfigs as config, idx}
               {@const value = headerSummary[config.key]}
               <Tooltip content={t(
-                config.key === 'present' ? '完美出席（准时、无迟到或早退）' : 
+                config.key === 'seen' ? '到过（本次会话中至少出现过一次）' : 
                 config.key === 'late' ? '迟到（当前在会场但到达超过规定时间）' : 
                 config.key === 'returned' ? '返回（早退后又返回会场）' : 
                 config.key === 'leftEarly' ? '早退（已加入但当前不在会场）' : 
                 config.key === 'absent' ? '缺席（花名册中应到但从未加入）' : 
                 config.key === 'ignored' ? '忽略（未匹配的成员）' : 
                 '总计（已匹配的所有人）',
-                config.key === 'present' ? 'Perfect (on time, no issues)' :
+                config.key === 'seen' ? 'Seen (observed at least once in this session)' :
                 config.key === 'late' ? 'Late (currently here but arrived late)' :
                 config.key === 'returned' ? 'Returned (left early and came back)' :
                 config.key === 'leftEarly' ? 'Left Early (joined but no longer here)' :

@@ -2848,7 +2848,7 @@ function buildSessionExportArtifacts(
   const lang = getExportLanguage();
   const isEn = lang === 'en';
   const exportBundle: SessionExportBundle = {
-    version: 2,
+    version: 3,
     exportedAt: new Date().toISOString(),
     session,
   };
@@ -2988,7 +2988,11 @@ function extractSessionsFromImportPayload(parsed: unknown): Partial<SessionRecor
   }
 
   if (parsed && typeof parsed === 'object' && 'session' in parsed) {
-    return [(parsed as { session: Partial<SessionRecord> }).session];
+    const bundle = parsed as { version?: unknown; session: Partial<SessionRecord> };
+    if (bundle.version !== 3) {
+      throw new Error('Unsupported session bundle version. Expected version 3.');
+    }
+    return [bundle.session];
   }
 
   return [parsed as Partial<SessionRecord>];
@@ -3109,7 +3113,20 @@ export async function previewSessionBundles(args: {
       continue;
     }
 
-    const sessions = extractSessionsFromImportPayload(parsed);
+    let sessions: Partial<SessionRecord>[];
+    try {
+      sessions = extractSessionsFromImportPayload(parsed);
+    } catch (error) {
+      rowIndex += 1;
+      changes.push({
+        rowIndex,
+        sourceLabel: input.name,
+        action: 'reject',
+        notes: [error instanceof Error ? error.message : String(error)],
+      });
+      continue;
+    }
+
     for (const session of sessions) {
       rowIndex += 1;
 

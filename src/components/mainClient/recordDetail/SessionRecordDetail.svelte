@@ -1,6 +1,6 @@
 <script lang="ts">
   import { DateTime } from 'luxon';
-  import type { SessionRecord, AttendanceRow } from '../../../lib/models';
+  import type { SessionRecord } from '../../../lib/models';
   import { pickText, uiLanguage } from '../../../lib/i18n';
   import { deleteSessionById, rosterPeopleQuery, meetingProfilesQuery } from '../../../lib/repository';
   import SessionAttendanceTable from './SessionAttendanceTable.svelte';
@@ -14,6 +14,7 @@
   import SessionDetailHeader from './SessionDetailHeader.svelte';
   import { summaryStatConfigs, type SummaryStatKey } from '../../../lib/status-summary-config';
   import Tooltip from '../../common/Tooltip.svelte';
+  import { computeAttendanceSummary } from '../../../lib/attendance-status';
 
   type SessionDetailTab = 'overview' | 'autoAttendance' | 'events' | 'raiseHand' | 'manualSnapshots';
   type AutoAttendanceSubTab = 'status' | 'matching' | 'settings' | 'nameChanges';
@@ -46,41 +47,9 @@
     mode = session.mode ?? 'generic';
   });
 
-  function isMatchedAttendanceRow(row: AttendanceRow) {
-    return row.matchStatus !== 'guest' && row.matchStatus !== 'unmatched';
-  }
-
-  function getEndedSessionReturnedParticipantIds(currentSession: SessionRecord) {
-    const returnedIds = new Set<string>();
-    const lastLeaveByParticipant = new Map<string, string>();
-
-    for (const event of [...(currentSession.movementEvents ?? [])].sort((left, right) =>
-      left.timestamp.localeCompare(right.timestamp)
-    )) {
-      if (!event.sessionParticipantId) continue;
-
-      if (event.type === 'leave' || event.type === 'waitingRoomLeave') {
-        lastLeaveByParticipant.set(event.sessionParticipantId, event.timestamp);
-        continue;
-      }
-
-      const lastLeaveAt = lastLeaveByParticipant.get(event.sessionParticipantId);
-      if (!lastLeaveAt) continue;
-
-      const gapMinutes = DateTime.fromISO(event.timestamp)
-        .diff(DateTime.fromISO(lastLeaveAt), 'minutes')
-        .minutes;
-      if (gapMinutes > currentSession.returnWindowMinutes) {
-        returnedIds.add(event.sessionParticipantId);
-      }
-    }
-
-    return returnedIds;
-  }
-
   let summary = $derived.by(() => ({
     totalRows: session.derivedRows.length,
-    present: session.derivedRows.filter((row) => row.currentStatus === 'present').length,
+    seen: session.derivedRows.filter((row) => row.hasBeenSeen).length,
     missing: session.derivedRows.filter((row) => row.currentStatus === 'missing').length,
     late: session.derivedRows.filter((row) => row.currentStatus === 'late').length,
     unresolved: session.derivedRows.filter((row) => ['unmatched'].includes(row.matchStatus)).length,
@@ -95,66 +64,7 @@
   let attendanceSummary = $derived.by(() => {
     const rows = session.derivedRows ?? [];
     const isEnded = !!session.endedAt && !session.isActive;
-    const endedReturnedParticipantIds = isEnded
-      ? getEndedSessionReturnedParticipantIds(session)
-      : new Set<string>();
-
-    // In generic mode, all participants are "counted" (no roster matching).
-    // In roster mode, only matched/split rows are counted.
-    const isCounted = (r: AttendanceRow) =>
-      mode === 'generic'
-        ? true
-        : r.matchStatus === 'matched' || r.matchStatus === 'split';
-
-    // Compute "returned" set
-    const isReturned = (r: AttendanceRow): boolean => {
-      if (isEnded) {
-        return isCounted(r) && !!r.sessionParticipantId && endedReturnedParticipantIds.has(r.sessionParticipantId);
-      }
-      return isCounted(r) && r.isCurrentlyPresent && r.currentStatus === 'returnedAfterLongAbsence';
-    };
-
-    // Compute per-row flags:
-    // late: wasLate flag AND (hasBeenSeen for ended, isCurrentlyPresent for live)
-    const isLate = (r: AttendanceRow): boolean => {
-      return isCounted(r) && r.wasLate && (isEnded ? r.hasBeenSeen : r.isCurrentlyPresent);
-    };
-
-    // leftEarly: currentStatus is leftEarly
-    const isLeftEarly = (r: AttendanceRow): boolean => {
-      return isCounted(r) && r.currentStatus === 'leftEarly';
-    };
-
-    // absent: currentStatus is missing (roster only)
-    const isAbsent = (r: AttendanceRow): boolean => {
-      return isCounted(r) && r.currentStatus === 'missing';
-    };
-
-    // "present" = counted, has been seen (or currently present), and has ZERO issue tags
-    const isPresent = (r: AttendanceRow): boolean => {
-      const seen = isEnded ? r.hasBeenSeen : r.isCurrentlyPresent;
-      if (!isCounted(r) || !seen) return false;
-      // Zero issue tags: not late, not leftEarly, not returned, not absent
-      return !isLate(r) && !isLeftEarly(r) && !isReturned(r) && !isAbsent(r);
-    };
-
-    const late = rows.filter(isLate).length;
-    const returned = rows.filter(isReturned).length;
-    const leftEarly = rows.filter(isLeftEarly).length;
-    const absent = rows.filter(isAbsent).length;
-    const present = rows.filter(isPresent).length;
-
-    // Ignored: uncounted rows that have been seen (roster mode only)
-    const ignored = mode === 'generic'
-      ? 0
-      : isEnded
-        ? rows.filter((r) => !isCounted(r) && r.hasBeenSeen).length
-        : rows.filter((r) => !isCounted(r) && r.isCurrentlyPresent).length;
-
-    // Total: all counted rows, excluding absent/missing in generic mode (since they are not really "absent" without a roster)
-    const total = rows.filter(r => isCounted(r) && (mode === 'generic' ? r.currentStatus !== 'missing' : true)).length;
-
-    return { present, late, returned, leftEarly, absent, ignored, total };
+    return computeAttendanceSummary(rows, mode, { isEnded });
   });
 
   // Resolve profile name from selectedProfileId or guessedProfileId

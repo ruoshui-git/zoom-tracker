@@ -10,11 +10,17 @@
   import { appActions } from '../../../stores/app-state';
   import { filterDefaults } from '../../../lib/filter-defaults-store';
   import {
-    getLiveStatusLabel,
     getParticipantLocationLabel,
   } from '../../../lib/session-labels';
+  import {
+    ATTENDANCE_TAGS,
+    deriveAttendanceTags,
+    getPresetTags,
+    type AttendanceTag,
+  } from '../../../lib/attendance-status';
   import { buildPinyin, GROUP_UNGROUPED, normalizeGroup } from '../../../lib/name-utils';
   import { sortGroupsByProfilePatterns } from '../../../lib/profile-patterns';
+  import type { SummaryStatKey } from '../../../lib/status-summary-config';
   import ChipFilter from '../../common/ChipFilter.svelte';
   import SortableFilterStack from './SortableFilterStack.svelte';
   import TableTooltip from '../../common/TableTooltip.svelte';
@@ -29,32 +35,14 @@
   const meetingProfiles = meetingProfilesQuery;
   const rosterPeople = rosterPeopleQuery;
 
-  const statusColors: Record<string, string> = {
-    present: 'var(--haven-success)',
-    late: 'var(--haven-warning)',
-    returnedAfterLongAbsence: 'var(--haven-info)',
-    leftEarly: 'var(--haven-danger)',
-    waitingRoom: 'var(--haven-warning)',
-    missing: 'var(--haven-text-muted)',
-  };
-
-  const statusDotColors: Record<string, string> = {
-    present: 'var(--haven-status-present)',
-    late: 'var(--haven-status-late)',
-    returnedAfterLongAbsence: 'var(--haven-status-returned)',
-    leftEarly: 'var(--haven-status-left-early)',
-    waitingRoom: 'var(--haven-warning)',
-    missing: 'var(--haven-status-absent)',
-    unmatched: 'var(--haven-status-ignored)',
-    guest: 'var(--haven-status-ignored)',
-  };
-
-  const DEFAULT_STATUS_SELECTION = [
-    'present',
+  const tagInfoById = new Map(ATTENDANCE_TAGS.map((tag) => [tag.id, tag]));
+  const DEFAULT_STATUS_TAG_SELECTION: AttendanceTag[] = [
+    'seen',
+    'full_present',
     'late',
+    'returned',
+    'left_early',
     'missing',
-    'leftEarly',
-    'returnedAfterLongAbsence',
   ];
 
   const DEFAULT_EXPECTATION_SELECTION = ['expected', 'unexpected'];
@@ -67,7 +55,7 @@
   let expectationExpanded = $state(!$filterDefaults.allClosed);
   // Status filter is hidden (no chip UI) — controlled by summary bar presets
   let statusFilterActive = $state(false);
-  let selectedStatuses = $state<string[]>([...DEFAULT_STATUS_SELECTION]);
+  let selectedStatusTags = $state<AttendanceTag[]>([...DEFAULT_STATUS_TAG_SELECTION]);
   let groupFilterActive = $state(true);
   let selectedExpectationScopes = $state<string[]>([...DEFAULT_EXPECTATION_SELECTION]);
   let groupExpanded = $state(!$filterDefaults.allClosed);
@@ -117,6 +105,7 @@
   let isRosterMode = $derived.by(
     () => session?.mode === 'roster' && ($rosterPeople?.length ?? 0) > 0
   );
+  let meetingMode = $derived.by(() => (session?.mode ?? 'generic'));
 
   let duplicateCounts = $derived.by(() => {
     const counts = new Map<string, number>();
@@ -272,7 +261,11 @@
       }
 
       if (statusFilterActive) {
-        if (selectedStatuses.length === 0 || !selectedStatuses.includes(row.currentStatus)) {
+        const rowTags = deriveAttendanceTags(row, meetingMode, {
+          includeIdentityTags: false,
+          includeIgnoredAggregate: false,
+        });
+        if (selectedStatusTags.length === 0 || !rowTags.some((tag) => selectedStatusTags.includes(tag))) {
           return false;
         }
       }
@@ -313,7 +306,7 @@
       matchedRowCount: matchedRows.length,
       filteredRowCount: filteredRows.length,
       ignoredPresentCount,
-      selectedStatuses,
+      selectedStatusTags,
       statusFilterActive,
       selectedGroups,
       groupFilterActive,
@@ -339,6 +332,10 @@
         zoomName: row.zoomName,
         canonicalName: row.canonicalName,
         currentStatus: row.currentStatus,
+        derivedTags: deriveAttendanceTags(row, meetingMode, {
+          includeIdentityTags: false,
+          includeIgnoredAggregate: false,
+        }),
         matchStatus: row.matchStatus,
         isCurrentlyPresent: row.isCurrentlyPresent,
         totalPresenceMinutes: row.totalPresenceMinutes,
@@ -356,34 +353,16 @@
         selectedGroups = [...groupChipOrder];
         expectationFilterActive = false;
         groupFilterActive = false;
-        
-        // Set hidden status filter based on summary bar preset.
-        // Preset names match the summary bar stat keys from Meeting.svelte.
-        if (status === 'present') {
-          // Perfect attendance: zero issue tags (not late, not leftEarly, not returned)
-          selectedStatuses = ['present'];
+
+        const presetTags = getPresetTags(status as SummaryStatKey);
+        if (presetTags.length > 0) {
+          selectedStatusTags = [...presetTags];
           statusFilterActive = true;
-        } else if (status === 'late') {
-          selectedStatuses = ['late'];
-          statusFilterActive = true;
-        } else if (status === 'returned') {
-          selectedStatuses = ['returnedAfterLongAbsence'];
-          statusFilterActive = true;
-        } else if (status === 'absent') {
-          selectedStatuses = ['missing'];
-          statusFilterActive = true;
-        } else if (status === 'leftEarly') {
-          selectedStatuses = ['leftEarly'];
-          statusFilterActive = true;
-        } else if (status === 'total') {
-          // Show all statuses (no filter)
-          selectedStatuses = [...DEFAULT_STATUS_SELECTION];
-          statusFilterActive = false;
-        } else {
-          // Unknown preset — show all
-          selectedStatuses = [...DEFAULT_STATUS_SELECTION];
-          statusFilterActive = false;
+          return;
         }
+
+        selectedStatusTags = [...DEFAULT_STATUS_TAG_SELECTION];
+        statusFilterActive = false;
       },
     }));
 
@@ -445,7 +424,7 @@
     liveStatusSearch = '';
     // Reset hidden status filter (show all)
     statusFilterActive = false;
-    selectedStatuses = [...DEFAULT_STATUS_SELECTION];
+    selectedStatusTags = [...DEFAULT_STATUS_TAG_SELECTION];
     // Reset visible chip filters
     groupFilterActive = true;
     groupExpanded = true;
@@ -466,6 +445,71 @@
   function collapseAllFilters() {
     groupExpanded = false;
     expectationExpanded = false;
+  }
+
+  function parseColumnWidthToPx(raw: string) {
+    if (!raw) return 0;
+    if (raw.endsWith('px')) return parseInt(raw, 10) || 0;
+    if (raw.endsWith('ch')) return (parseFloat(raw) || 0) * 8;
+    return parseInt(raw, 10) || 0;
+  }
+
+  let useCompactStatusTags = $derived.by(() => {
+    return parseColumnWidthToPx(columnWidths.status) < 120;
+  });
+
+  function getDisplayStatusTags(row: (typeof filteredRows)[number]): AttendanceTag[] {
+    const tags = deriveAttendanceTags(row, meetingMode, {
+      includeIdentityTags: false,
+      includeIgnoredAggregate: false,
+    }).filter((tag) => (meetingMode === 'generic' ? tag !== 'missing' && tag !== 'ignored' : true));
+
+    if (tags.length === 0) {
+      return [];
+    }
+
+    const deduped = [...new Set(tags)];
+    const hasFullPresent = deduped.includes('full_present');
+    const collapsed = hasFullPresent ? deduped.filter((tag) => tag !== 'seen') : deduped;
+    if (!useCompactStatusTags) {
+      return collapsed;
+    }
+
+    return collapsed.slice(0, 2);
+  }
+
+  function getHiddenStatusTagCount(row: (typeof filteredRows)[number]) {
+    const tags = deriveAttendanceTags(row, meetingMode, {
+      includeIdentityTags: false,
+      includeIgnoredAggregate: false,
+    }).filter((tag) => (meetingMode === 'generic' ? tag !== 'missing' && tag !== 'ignored' : true));
+    const normalized = tags.includes('full_present') ? tags.filter((tag) => tag !== 'seen') : tags;
+    if (!useCompactStatusTags) {
+      return 0;
+    }
+    return Math.max(0, normalized.length - 2);
+  }
+
+  function getStatusTagLabel(tag: AttendanceTag, compact = false) {
+    const info = tagInfoById.get(tag);
+    if (!info) {
+      return tag;
+    }
+    return compact ? t(info.zhCompact, info.enCompact) : t(info.zh, info.en);
+  }
+
+  function getStatusTagColor(tag: AttendanceTag) {
+    const info = tagInfoById.get(tag);
+    return info?.colorVar ?? '--haven-text-muted';
+  }
+
+  function getStatusTagTooltip(row: (typeof filteredRows)[number]) {
+    const tags = deriveAttendanceTags(row, meetingMode, {
+      includeIdentityTags: false,
+      includeIgnoredAggregate: false,
+    }).filter((tag) => (meetingMode === 'generic' ? tag !== 'missing' && tag !== 'ignored' : true));
+    const normalized = tags.includes('full_present') ? tags.filter((tag) => tag !== 'seen') : tags;
+    return normalized.map((tag) => getStatusTagLabel(tag, false)).join('、');
   }
 </script>
 
@@ -707,7 +751,18 @@
                   </span>
                 {/if}
               </td>
-              <td><span class="cell-content status-chip" data-tooltip={getLiveStatusLabel(row.currentStatus, $uiLanguage)}><span class="status-dot" style="background:{statusDotColors[row.currentStatus] ?? 'var(--haven-text-muted)'}"></span>{getLiveStatusLabel(row.currentStatus, $uiLanguage)}</span></td>
+              <td>
+                <span class="cell-content status-chip-list" data-tooltip={getStatusTagTooltip(row)}>
+                  {#each getDisplayStatusTags(row) as tag}
+                    <span class="status-chip-tag" style={`color: var(${getStatusTagColor(tag)}); background: color-mix(in srgb, var(${getStatusTagColor(tag)}) 12%, white); border-color: color-mix(in srgb, var(${getStatusTagColor(tag)}) 22%, white);`}>
+                      {getStatusTagLabel(tag, useCompactStatusTags)}
+                    </span>
+                  {/each}
+                  {#if getHiddenStatusTagCount(row) > 0}
+                    <span class="status-chip-overflow">+{getHiddenStatusTagCount(row)}</span>
+                  {/if}
+                </span>
+              </td>
               <td>
                 {#if row.currentLocation === 'waiting-room'}
                   <span class="cell-content waiting-room-pill" data-tooltip={getParticipantLocationLabel(row.currentLocation, $uiLanguage)}>{getParticipantLocationLabel(row.currentLocation, $uiLanguage)}</span>
@@ -1004,16 +1059,38 @@
     gap: 4px;
   }
 
-  .status-chip {
+  .status-chip-list {
     display: inline-flex;
     align-items: center;
     gap: 5px;
+    max-width: 100%;
+    overflow: hidden;
   }
 
-  .status-dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
+  .status-chip-tag {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid transparent;
+    border-radius: var(--haven-radius-pill);
+    padding: 1px 6px;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.3;
+    flex-shrink: 0;
+  }
+
+  .status-chip-overflow {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1px 6px;
+    border-radius: var(--haven-radius-pill);
+    border: 1px dashed var(--haven-border);
+    color: var(--haven-text-muted);
+    font-size: 11px;
+    font-weight: 600;
+    background: var(--haven-surface);
     flex-shrink: 0;
   }
 

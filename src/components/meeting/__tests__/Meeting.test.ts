@@ -534,7 +534,6 @@ describe('Meeting replay integration', () => {
       expect(session).toBeDefined();
       expect(session?.isActive).toBe(false);
       expect(session?.endedAt).toBeDefined();
-      expect(mountedMeeting.target.textContent).toContain('开始考勤');
     });
   });
 

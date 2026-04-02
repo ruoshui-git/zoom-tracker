@@ -31,12 +31,16 @@
   --haven-info-border: #67e8f9;
 
   /* Status Colors */
-  --haven-status-present: #38A169;        /* Green — perfect attendance */
+  --haven-status-seen: #2B6CB0;           /* Blue — seen at least once */
+  --haven-status-seen-bg: #ebf8ff;
+  --haven-status-full-present: #38A169;   /* Green — full present quality */
+  --haven-status-full-present-bg: #ecfdf5;
+  --haven-status-present: #38A169;        /* Legacy alias for older components */
   --haven-status-present-bg: #ecfdf5;
   --haven-status-late: #ED8936;           /* Orange — arrived late */
   --haven-status-late-bg: #fffbeb;
-  --haven-status-left-early: #D69E2E;     /* Amber/Yellow — less severe than late */
-  --haven-status-left-early-bg: #fefce8;
+  --haven-status-left-early: #B7791F;     /* Ochre — left early risk signal */
+  --haven-status-left-early-bg: #fff7e6;
   --haven-status-returned: #319795;       /* Teal — left and came back */
   --haven-status-returned-bg: #e6fffa;
   --haven-status-absent: #E53E3E;         /* Red — never showed up */

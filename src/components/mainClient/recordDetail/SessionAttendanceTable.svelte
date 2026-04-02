@@ -104,7 +104,7 @@
             firstJoinAt: derivedRow.firstJoinAt || firstJoin,
             absenceCount: derivedRow.absenceCount,
             matchStatus: 'not-applicable' as const,
-            postSessionTags: derivePostSessionTags(derivedRow),
+            postSessionTags: derivePostSessionTags(derivedRow, mode),
             isCurrentlyPresent: derivedRow.isCurrentlyPresent,
             scorePercentage: score.percentage,
             scoreColorVar,
@@ -130,7 +130,7 @@
           firstJoinAt: firstJoin,
           absenceCount: currentStatus === 'leftEarly' ? 1 : 0,
           matchStatus: 'not-applicable' as const,
-          postSessionTags: currentlyInMeeting ? ['present_full'] : currentStatus === 'leftEarly' ? ['left_early'] : [],
+          postSessionTags: currentlyInMeeting ? ['seen'] : currentStatus === 'leftEarly' ? ['seen', 'left_early'] : [],
           isCurrentlyPresent: currentlyInMeeting,
           scorePercentage: 0,
           scoreColorVar,
@@ -139,7 +139,7 @@
   });
 
   const tagPresetMap: Record<Exclude<FilterPreset, 'total' | null>, string[]> = {
-    present: ['present_full'],
+    seen: ['seen'],
     late: ['late'],
     leftEarly: ['left_early'],
     returned: ['returned'],
@@ -168,7 +168,7 @@
     }
     return session.derivedRows.map((row) => ({
       ...row,
-      postSessionTags: derivePostSessionTags(row),
+      postSessionTags: derivePostSessionTags(row, mode),
     }));
   });
 
@@ -313,9 +313,10 @@
     if (mode === 'generic') {
       const g = row as typeof genericRows[number];
       const colorVar = g.scoreColorVar;
+      const isSeen = g.postSessionTags.includes('seen');
       return {
-        label: g.currentStatus === 'present' ? '在场' : '早退',
-        labelEn: g.currentStatus === 'present' ? 'Present' : 'Left Early',
+        label: isSeen ? '到过' : '未到',
+        labelEn: isSeen ? 'Seen' : 'Not Seen',
         percentage: g.scorePercentage,
         colorVar,
       };

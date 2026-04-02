@@ -65,10 +65,10 @@ describe('derivePostSessionTags', () => {
     sharedName: false,
   };
 
-  it('includes present_full when conditions met', () => {
+  it('includes seen and full_present when conditions met', () => {
     const tags = derivePostSessionTags(baseRow);
-    expect(tags).toContain('present_full');
-    expect(tags.length).toBe(1);
+    expect(tags).toContain('seen');
+    expect(tags).toContain('full_present');
   });
 
   it('includes late when wasLate', () => {
@@ -103,12 +103,20 @@ describe('derivePostSessionTags', () => {
 
   it('supports multi-tag combinations', () => {
     const tags = derivePostSessionTags({ ...baseRow, wasLate: true, absenceCount: 1 });
-    expect(tags).toEqual(expect.arrayContaining(['late', 'returned']));
+    expect(tags).toEqual(expect.arrayContaining(['seen', 'late', 'returned']));
   });
 
-  it('does not include present_full when late flag set', () => {
+  it('does not include full_present when late flag set', () => {
     const tags = derivePostSessionTags({ ...baseRow, wasLate: true });
-    expect(tags).not.toContain('present_full');
+    expect(tags).not.toContain('full_present');
+  });
+
+  it('does not include missing in generic mode', () => {
+    const tags = derivePostSessionTags(
+      { ...baseRow, currentStatus: 'missing', hasBeenSeen: false, isCurrentlyPresent: false },
+      'generic'
+    );
+    expect(tags).not.toContain('missing');
   });
 });
 

@@ -228,6 +228,47 @@ describe('Import workflow repository flows', () => {
     expect(preview.changes.at(-1)?.action).toBe('reject');
   });
 
+  it('accepts session export bundle version 3', async () => {
+    const bundle = {
+      version: 3,
+      exportedAt: '2026-03-31T12:00:00.000Z',
+      session: makeSessionRecord({
+        id: undefined,
+        sessionId: 'session-v3-bundle',
+        originSessionKey: 'origin-v3-bundle',
+      }),
+    };
+
+    const preview = await previewSessionBundles({
+      rawText: JSON.stringify(bundle),
+    });
+
+    expect(preview.summary.addCount).toBe(1);
+    expect(preview.summary.rejectCount).toBe(0);
+    expect(preview.commitPlan?.sessions).toHaveLength(1);
+  });
+
+  it('rejects session export bundle version 2', async () => {
+    const bundle = {
+      version: 2,
+      exportedAt: '2026-03-31T12:00:00.000Z',
+      session: makeSessionRecord({
+        id: undefined,
+        sessionId: 'session-v2-bundle',
+        originSessionKey: 'origin-v2-bundle',
+      }),
+    };
+
+    const preview = await previewSessionBundles({
+      rawText: JSON.stringify(bundle),
+    });
+
+    expect(preview.summary.rejectCount).toBe(1);
+    expect(preview.summary.applicableCount).toBe(0);
+    expect(preview.changes[0]?.action).toBe('reject');
+    expect((preview.changes[0]?.notes ?? []).join(' ')).toContain('version 3');
+  });
+
   it('upserts imported profiles and leaves omitted profiles untouched', async () => {
     await db.meetingProfiles.bulkAdd([
       makeMeetingProfile({
