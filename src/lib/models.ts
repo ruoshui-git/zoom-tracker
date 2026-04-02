@@ -39,7 +39,7 @@ export type MatchStatus =
  *   late                     – currently in meeting but arrived after the late threshold
  *   missing                  – roster-expected person who has never joined (roster mode only)
  *   leftEarly                – was in meeting at some point but is NOT currently present
- *   returnedAfterLongAbsence – was marked leftEarly, then came back to the meeting
+ *   returnedAfterLongAbsence – currently present after at least one leave/return gap exceeded returnWindowMinutes
  *   guest                    – in meeting, explicitly marked as guest (not counted in attendance)
  *   unmatched                – in meeting, not matched to any roster person (roster mode only)
  *

@@ -81,8 +81,13 @@ describe('derivePostSessionTags', () => {
     expect(tags).toContain('left_early');
   });
 
-  it('includes returned when absenceCount > 0 && isCurrentlyPresent', () => {
-    const tags = derivePostSessionTags({ ...baseRow, absenceCount: 1 });
+  it('includes returned only when currentStatus is returnedAfterLongAbsence and currently present', () => {
+    const tags = derivePostSessionTags({
+      ...baseRow,
+      currentStatus: 'returnedAfterLongAbsence',
+      isCurrentlyPresent: true,
+      absenceCount: 1,
+    });
     expect(tags).toContain('returned');
   });
 
@@ -101,8 +106,14 @@ describe('derivePostSessionTags', () => {
     expect(tags).toContain('unmatched');
   });
 
-  it('supports multi-tag combinations', () => {
-    const tags = derivePostSessionTags({ ...baseRow, wasLate: true, absenceCount: 1 });
+  it('supports multi-tag combinations when returned state is explicit', () => {
+    const tags = derivePostSessionTags({
+      ...baseRow,
+      wasLate: true,
+      currentStatus: 'returnedAfterLongAbsence',
+      isCurrentlyPresent: true,
+      absenceCount: 1,
+    });
     expect(tags).toEqual(expect.arrayContaining(['seen', 'late', 'returned']));
   });
 

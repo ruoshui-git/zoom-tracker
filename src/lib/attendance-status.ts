@@ -106,6 +106,31 @@ export const ATTENDANCE_TAGS: AttendanceTagInfo[] = [
   },
 ];
 
+// Priority for rendering status chips in constrained space.
+// More problematic statuses appear first so compact views keep the most actionable tags.
+const STATUS_TAG_PRIORITY: AttendanceTag[] = [
+  'left_early',
+  'late',
+  'returned',
+  'full_present',
+  'seen',
+  'missing',
+  'ignored',
+  'guest',
+  'unmatched',
+];
+
+export function sortAttendanceTagsByPriority(tags: AttendanceTag[]): AttendanceTag[] {
+  const unique = [...new Set(tags)];
+  return unique.sort((left, right) => {
+    const leftIndex = STATUS_TAG_PRIORITY.indexOf(left);
+    const rightIndex = STATUS_TAG_PRIORITY.indexOf(right);
+    const normalizedLeft = leftIndex === -1 ? STATUS_TAG_PRIORITY.length : leftIndex;
+    const normalizedRight = rightIndex === -1 ? STATUS_TAG_PRIORITY.length : rightIndex;
+    return normalizedLeft - normalizedRight;
+  });
+}
+
 export function isCountedAttendanceRow(row: AttendanceRow, mode: SessionMode): boolean {
   if (mode === 'generic') {
     return true;
@@ -139,10 +164,17 @@ export function deriveAttendanceTags(
   }
 
   if (isCounted && row.hasBeenSeen && !row.isCurrentlyPresent) {
-    tags.push('left_early');
+    if (row.currentStatus === 'leftEarly') {
+      tags.push('left_early');
+    }
   }
 
-  if (isCounted && row.hasBeenSeen && row.absenceCount > 0) {
+  if (
+    isCounted &&
+    row.hasBeenSeen &&
+    row.currentStatus === 'returnedAfterLongAbsence' &&
+    row.isCurrentlyPresent
+  ) {
     tags.push('returned');
   }
 
@@ -162,7 +194,7 @@ export function deriveAttendanceTags(
     tags.push('unmatched');
   }
 
-  return tags;
+  return sortAttendanceTagsByPriority(tags);
 }
 
 export function computeAttendanceSummary(

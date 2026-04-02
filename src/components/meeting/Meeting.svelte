@@ -1301,7 +1301,7 @@
                 config.key === 'seen' ? '到过（本次考勤记录中至少出现过一次）' : 
                 config.key === 'fullPresent' ? '全程到场（按时到会且全程在场，未有早退）' : 
                 config.key === 'late' ? '迟到（当前在会场但到达超过规定时间）' : 
-                config.key === 'returned' ? '返回（早退后又返回会场）' : 
+                config.key === 'returned' ? '返回（离开后返回，且离开时长超过返回窗口）' : 
                 config.key === 'leftEarly' ? '早退（已加入但当前不在会场）' : 
                 config.key === 'absent' ? '缺席（花名册中应到但从未加入）' : 
                 config.key === 'ignored' ? '忽略（未匹配的成员）' : 
@@ -1309,7 +1309,7 @@
                 config.key === 'seen' ? 'Seen (observed at least once in this attendance record)' :
                 config.key === 'fullPresent' ? 'Full Present (on time, stayed throughout, no absences)' :
                 config.key === 'late' ? 'Late (currently here but arrived late)' :
-                config.key === 'returned' ? 'Returned (left early and came back)' :
+                config.key === 'returned' ? 'Returned (left and came back after exceeding the return window)' :
                 config.key === 'leftEarly' ? 'Left Early (joined but no longer here)' :
                 config.key === 'absent' ? 'Absent (roster-expected, never joined)' :
                 config.key === 'ignored' ? 'Ignored (not roster-matched)' :

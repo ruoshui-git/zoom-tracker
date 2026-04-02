@@ -16,6 +16,7 @@
     ATTENDANCE_TAGS,
     deriveAttendanceTags,
     getPresetTags,
+    sortAttendanceTagsByPriority,
     type AttendanceTag,
   } from '../../../lib/attendance-status';
   import { buildPinyin, GROUP_UNGROUPED, normalizeGroup } from '../../../lib/name-utils';
@@ -459,18 +460,17 @@
   });
 
   function getDisplayStatusTags(row: (typeof filteredRows)[number]): AttendanceTag[] {
-    const tags = deriveAttendanceTags(row, meetingMode, {
+    const tags = sortAttendanceTagsByPriority(deriveAttendanceTags(row, meetingMode, {
       includeIdentityTags: false,
       includeIgnoredAggregate: false,
-    }).filter((tag) => (meetingMode === 'generic' ? tag !== 'missing' && tag !== 'ignored' : true));
+    }).filter((tag) => (meetingMode === 'generic' ? tag !== 'missing' && tag !== 'ignored' : true)));
 
     if (tags.length === 0) {
       return [];
     }
 
-    const deduped = [...new Set(tags)];
-    const hasFullPresent = deduped.includes('full_present');
-    const collapsed = hasFullPresent ? deduped.filter((tag) => tag !== 'seen') : deduped;
+    const hasFullPresent = tags.includes('full_present');
+    const collapsed = hasFullPresent ? tags.filter((tag) => tag !== 'seen') : tags;
     if (!useCompactStatusTags) {
       return collapsed;
     }
@@ -479,10 +479,10 @@
   }
 
   function getHiddenStatusTagCount(row: (typeof filteredRows)[number]) {
-    const tags = deriveAttendanceTags(row, meetingMode, {
+    const tags = sortAttendanceTagsByPriority(deriveAttendanceTags(row, meetingMode, {
       includeIdentityTags: false,
       includeIgnoredAggregate: false,
-    }).filter((tag) => (meetingMode === 'generic' ? tag !== 'missing' && tag !== 'ignored' : true));
+    }).filter((tag) => (meetingMode === 'generic' ? tag !== 'missing' && tag !== 'ignored' : true)));
     const normalized = tags.includes('full_present') ? tags.filter((tag) => tag !== 'seen') : tags;
     if (!useCompactStatusTags) {
       return 0;
@@ -504,10 +504,10 @@
   }
 
   function getStatusTagTooltip(row: (typeof filteredRows)[number]) {
-    const tags = deriveAttendanceTags(row, meetingMode, {
+    const tags = sortAttendanceTagsByPriority(deriveAttendanceTags(row, meetingMode, {
       includeIdentityTags: false,
       includeIgnoredAggregate: false,
-    }).filter((tag) => (meetingMode === 'generic' ? tag !== 'missing' && tag !== 'ignored' : true));
+    }).filter((tag) => (meetingMode === 'generic' ? tag !== 'missing' && tag !== 'ignored' : true)));
     const normalized = tags.includes('full_present') ? tags.filter((tag) => tag !== 'seen') : tags;
     return normalized.map((tag) => getStatusTagLabel(tag, false)).join('、');
   }

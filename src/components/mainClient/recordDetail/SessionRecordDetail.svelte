@@ -385,7 +385,7 @@
                             config.key === 'seen' ? '到过（本次考勤记录中至少出现过一次）' :
                             config.key === 'fullPresent' ? '全程到场（按时到会且全程在场，未有早退）' :
                             config.key === 'late' ? '迟到（到达超过规定时间）' :
-                            config.key === 'returned' ? '返回（早退后又返回会场）' :
+                            config.key === 'returned' ? '返回（离开后返回，且离开时长超过返回窗口）' :
                             config.key === 'leftEarly' ? '早退（参加过但当前不在会场）' :
                             config.key === 'absent' ? '缺席（花名册中应到但从未加入）' :
                             config.key === 'ignored' ? '不计入（未匹配或来宾）' :

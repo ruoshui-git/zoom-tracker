@@ -734,7 +734,6 @@ describe('Export/Import Roundtrip', () => {
       expect(rows[1]?.['出勤等级']).toBe('良好');
       expect(rows[1]?.['状态标签']).toContain('到过');
       expect(rows[1]?.['状态标签']).toContain('迟到');
-      expect(rows[1]?.['状态标签']).toContain('返回');
       expect(rows[1]?.['状态标签']).toContain('早退');
     });
   });
