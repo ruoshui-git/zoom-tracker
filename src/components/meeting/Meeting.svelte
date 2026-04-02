@@ -111,6 +111,8 @@
   let rosterPollIntervalId: ReturnType<typeof setInterval> | null = null;
   let raiseHandSequence = $state(0);
   let isFinalizingFromMeeting = $state(false);
+  let raiseHandEntriesCache = $state<RaiseHandEntry[]>([]);
+  let raiseHandQueue = Promise.resolve();
 
   // Recording state is kept internal for dev-only console control.
   let isRecording = $state(false);
@@ -588,12 +590,26 @@
       return;
     }
 
+    if ($userRole !== 'host' && $userRole !== 'coHost') {
+      return;
+    }
+
     if (pendingEvents.length > 0) {
       await flushPendingParticipantEvents();
       return;
     }
 
-    const latestRoster = await getCurrentMeetingParticipants();
+    let latestRoster: ZoomParticipantRecord[];
+    try {
+      latestRoster = await getCurrentMeetingParticipants();
+    } catch (error) {
+      console.debug(
+        '[Meeting.svelte] refreshLatestRosterSnapshot skipped after privileged API failure',
+        error
+      );
+      return;
+    }
+
     if (
       areSameRosterSnapshots(latestRoster, $activeSession?.latestRoster ?? [])
     ) {
@@ -604,6 +620,10 @@
   }
 
   function schedulePendingFlush() {
+    if ($userRole !== 'host' && $userRole !== 'coHost') {
+      return;
+    }
+
     if (rosterRefreshTimeoutId) {
       clearTimeout(rosterRefreshTimeoutId);
     }
@@ -614,6 +634,21 @@
     rosterRefreshTimeoutId = setTimeout(() => {
       void flushPendingParticipantEvents();
     }, ROSTER_REFRESH_DEBOUNCE_MS);
+  }
+
+  function queueRaiseHandMutation(task: () => Promise<void>) {
+    raiseHandQueue = raiseHandQueue
+      .then(task)
+      .catch((error) => {
+        console.error('[RaiseHand] Failed to process queued mutation:', error);
+      });
+    return raiseHandQueue;
+  }
+
+  function getRaiseHandEntriesSource() {
+    return raiseHandEntriesCache.length > 0
+      ? raiseHandEntriesCache
+      : ($activeSession?.raiseHandEntries ?? []);
   }
 
   function registerListeners() {
@@ -760,13 +795,13 @@
     });
 
     zoomSdk.onFeedbackReaction((event) => {
-      void (async () => {
+      void queueRaiseHandMutation(async () => {
         try {
           if (!currentSessionId) {
             return;
           }
 
-          const currentEntries = $activeSession?.raiseHandEntries ?? [];
+          const currentEntries = getRaiseHandEntriesSource();
           const hasActiveHand = hasActiveRaisedHand(
             currentEntries,
             event.participantUUID
@@ -794,6 +829,7 @@
             };
 
             await appendRaiseHandEntry(currentSessionId, entry);
+            raiseHandEntriesCache = [...currentEntries, entry];
             return;
           }
 
@@ -813,23 +849,24 @@
           };
 
           await appendRaiseHandEntry(currentSessionId, entry);
+          raiseHandEntriesCache = [...currentEntries, entry];
         } catch (error) {
           console.error(
             '[RaiseHand] Failed to track feedback reaction:',
             error
           );
         }
-      })();
+      });
     });
 
     zoomSdk.onRemoveFeedbackReaction((event) => {
-      void (async () => {
+      void queueRaiseHandMutation(async () => {
         try {
           if (!currentSessionId) {
             return;
           }
 
-          const currentEntries = $activeSession?.raiseHandEntries ?? [];
+          const currentEntries = getRaiseHandEntriesSource();
           if (!hasActiveRaisedHand(currentEntries, event.participantUUID)) {
             return;
           }
@@ -850,13 +887,14 @@
           };
 
           await appendRaiseHandEntry(currentSessionId, entry);
+          raiseHandEntriesCache = [...currentEntries, entry];
         } catch (error) {
           console.error(
             '[RaiseHand] Failed to track remove feedback reaction:',
             error
           );
         }
-      })();
+      });
     });
 
     hasRegisteredListeners = true;
@@ -922,7 +960,7 @@
   }
 
   $effect(() => {
-    if (!currentSessionId) {
+    if (!currentSessionId || ($userRole !== 'host' && $userRole !== 'coHost')) {
       if (rosterPollIntervalId) {
         clearInterval(rosterPollIntervalId);
         rosterPollIntervalId = null;
@@ -952,6 +990,7 @@
       )
     );
     raiseHandSequence = maxSequence;
+    raiseHandEntriesCache = [...($activeSession?.raiseHandEntries ?? [])];
   });
 
   $effect(() => {
@@ -1004,7 +1043,6 @@
     // For host/cohost: Start capturing meeting data
     if (
       ($userRole === 'host' || $userRole === 'coHost') &&
-      !initDone &&
       !hasStartedSession &&
       !currentSessionId &&
       !isStarting
