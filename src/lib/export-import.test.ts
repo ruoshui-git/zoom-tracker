@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { parseCsvToObjects, serializeCsv } from './csv';
 import type { RosterPerson, AliasMapping, MeetingProfile, SessionRecord } from './models';
-import { getRosterExportColumns, getAliasExportColumns, setExportLanguage } from './i18n';
+import { getRosterExportColumns, getAliasExportColumns, setExportLanguage } from './i18n-core';
 import { previewRosterImport } from './roster-import';
 import { previewAliasImport } from './alias-import';
 import { buildSessionExportArtifactsForTest } from './repository';

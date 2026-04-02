@@ -8,7 +8,7 @@ import type {
   SessionRecordSource,
 } from './models';
 import { get, type Readable } from 'svelte/store';
-import { pickText, uiLanguage, type UiLanguage } from './i18n';
+import { pickText, uiLanguage, type UiLanguage } from './i18n-core';
 
 export type BadgeVariant =
   | 'success'

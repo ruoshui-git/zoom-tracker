@@ -3,7 +3,7 @@
   import type { MeetingProfile, SessionRecord } from '../../lib/models';
   import { updateSessionSettings, meetingProfilesQuery } from '../../lib/repository';
   import { toast } from '../../stores/toast';
-  import { pickText, uiLanguage } from '../../lib/i18n';
+  import { pickText, uiLanguage } from '../../lib/i18n-core';
 
   type MeetingSettingsPanelProps = {
     session: SessionRecord;

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { DateTime } from 'luxon';
-  import { pickText, uiLanguage } from '../../lib/i18n';
+  import { pickText, uiLanguage } from '../../lib/i18n-core';
   import type { MeetingProfile, ZoomParticipantRecord } from '../../lib/models';
 
   type SpecialParticipantsPanelProps = {

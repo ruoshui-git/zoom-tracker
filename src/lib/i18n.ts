@@ -1,73 +1,22 @@
-import { get, writable } from 'svelte/store';
+// Facade: re-exports all i18n-core functions + wires up Dexie persistence as a side effect.
+// Components should import from './i18n-core' directly to avoid pulling in the Dexie dependency.
+// App.svelte triggers a lazy import of this module at onMount to set up persistence.
+export * from './i18n-core';
 
+import { exportLanguage } from './i18n-core';
 import {
   getExportLanguageFromDexie,
   setExportLanguageInDexie,
 } from './export-language-store';
 
-export type UiLanguage = 'zh-CN' | 'en';
-export type ExportLanguage = 'zh-CN' | 'en';
-
-const UI_STORAGE_KEY = 'zoom-tracker.ui-language';
-
-function readInitialUiLanguage(): UiLanguage {
-  if (typeof localStorage === 'undefined') {
-    return 'zh-CN';
-  }
-
-  const saved = localStorage.getItem(UI_STORAGE_KEY);
-  return saved === 'en' ? 'en' : 'zh-CN';
-}
-
-export const uiLanguage = writable<UiLanguage>(readInitialUiLanguage());
-
-// Export language will be initialized from Dexie when app loads
-export const exportLanguage = writable<ExportLanguage>('zh-CN');
-
-// Initialize export language from Dexie
 if (typeof window !== 'undefined') {
-  // Initialize from Dexie when available
   getExportLanguageFromDexie().then((lang) => {
     exportLanguage.set(lang);
   });
-  
-  // Subscribe to changes and persist to Dexie
+
   exportLanguage.subscribe((value) => {
     void setExportLanguageInDexie(value);
   });
-}
-
-if (typeof window !== 'undefined') {
-  uiLanguage.subscribe((value) => {
-    window.localStorage.setItem(UI_STORAGE_KEY, value);
-  });
-}
-
-export function setUiLanguage(value: UiLanguage) {
-  uiLanguage.set(value);
-}
-
-export function setExportLanguage(value: ExportLanguage) {
-  exportLanguage.set(value);
-}
-
-export function toggleUiLanguage() {
-  uiLanguage.update((value) => (value === 'en' ? 'zh-CN' : 'en'));
-}
-
-export function pickText<T>(language: UiLanguage, zh: T, en: T) {
-  return language === 'en' ? en : zh;
-}
-
-export function translate<T>(zh: T, en: T) {
-  return pickText(get(uiLanguage), zh, en);
-}
-
-/**
- * Get the current export language synchronously
- */
-export function getExportLanguage(): ExportLanguage {
-  return get(exportLanguage);
 }
 
 /**

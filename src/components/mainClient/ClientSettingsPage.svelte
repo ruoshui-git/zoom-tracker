@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { pickText, uiLanguage, exportLanguage, setExportLanguage } from '../../lib/i18n';
+  import { pickText, uiLanguage, exportLanguage, setExportLanguage } from '../../lib/i18n-core';
   import { toast } from '../../stores/toast';
   import { meetingScale, type MeetingScale } from '../../stores/meeting-scale';
   import { clientScale, type ClientScale } from '../../stores/client-scale';

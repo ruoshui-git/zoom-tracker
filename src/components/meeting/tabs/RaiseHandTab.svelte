@@ -1,6 +1,6 @@
 <script lang="ts">
   import { activeSessionQuery } from '../../../lib/repository';
-  import { pickText, uiLanguage } from '../../../lib/i18n';
+  import { pickText, uiLanguage } from '../../../lib/i18n-core';
   import { toast } from '../../../stores/toast';
   import RaiseHandPanel from '../RaiseHandPanel.svelte';
   import { captureRaiseHandListAction } from '../meeting-runtime';

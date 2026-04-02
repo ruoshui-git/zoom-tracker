@@ -8,7 +8,7 @@
     dismissAliasMutationReview,
     rosterPeopleQuery,
   } from '../../lib/repository';
-  import { pickText, uiLanguage } from '../../lib/i18n';
+  import { pickText, uiLanguage } from '../../lib/i18n-core';
   import { toast } from '../../stores/toast';
   import DataTable from '../common/DataTable.svelte';
   import SlideOverPanel from '../common/SlideOverPanel.svelte';

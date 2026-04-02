@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { SessionRecord } from '../../../lib/models';
-  import { pickText, uiLanguage } from '../../../lib/i18n';
+  import { pickText, uiLanguage } from '../../../lib/i18n-core';
   import {
     getSessionModeLabel,
     getRecordSourceLabel,

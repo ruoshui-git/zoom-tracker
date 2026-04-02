@@ -4,7 +4,7 @@
   import StatusBadge from '../../common/StatusBadge.svelte';
   import Tooltip from '../../common/Tooltip.svelte';
   import type { MeetingEventType, MovementEvent, SessionRecord } from '../../../lib/models';
-  import { pickText, uiLanguage } from '../../../lib/i18n';
+  import { pickText, uiLanguage } from '../../../lib/i18n-core';
   import { buildPinyin } from '../../../lib/name-utils';
   import { eventTypeLabels, compactEventTypeDisplay } from '../../../lib/event-type-labels';
 

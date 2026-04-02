@@ -2,6 +2,7 @@
   import { zoomSdkWrapper as zoomSdk } from './lib/zoom-sdk-wrapper';
 
   import Router, { replace } from 'svelte-spa-router';
+  import { wrap } from 'svelte-spa-router/wrap';
 
   import { onMount } from 'svelte';
   import Toast from './components/common/Toast.svelte';
@@ -17,46 +18,10 @@
     isSyncing as isSyncingStore,
     appActions,
   } from './stores/app-state';
-  import { pickText, uiLanguage } from './lib/i18n';
-  import { db } from './database/db';
-  import {
-    parseSyncMessage,
-    sendAliasMutationResults,
-    sendAliasMutations,
-    sendCleanupEligible,
-    sendConfigSnapshot,
-    sendSessionAcks,
-    sendSessionUpserts,
-    sendSyncHello,
-  } from './lib/dexie-sync';
-  import {
-    applyAliasMutationResults,
-    applyAliasMutationSubmission,
-    applyConfigSnapshot,
-    applySessionAcks,
-    applySessionUpsertsFromMeeting,
-    closeActiveMeetingSessionsAsFallback,
-    ensureDefaultProfile,
-    getConfigSnapshot,
-    getPendingAliasMutationMessages,
-    getPendingMeetingSessionsForSync,
-    pruneCleanupEligibleSessions,
-    recomputeActiveSessionDerivedRows,
-  } from './lib/repository';
-  import Meeting from './components/meeting/Meeting.svelte';
-  import Install from './components/Install.svelte';
-  import Client from './components/mainClient/Client.svelte';
+  import { pickText, uiLanguage } from './lib/i18n-core';
   import ExportTray from './components/common/ExportTray.svelte';
   import { APP_CONFIG } from './config/app-config';
   import { clientScale } from './stores/client-scale';
-  import {
-    clearSavedRecordedSessions,
-    downloadRecordedSession,
-    downloadSavedRecordedSession,
-    listSavedRecordedSessions,
-    persistRecordedSession,
-    removeSavedRecordedSession,
-  } from './lib/recording-export';
 
   type RecordingAwareZoomSdk = typeof zoomSdk & {
     recordStartup?: (type: string, payload: unknown) => void;
@@ -81,10 +46,10 @@
       context?: string;
       isMainClient: boolean;
     };
-    listSaved: () => ReturnType<typeof listSavedRecordedSessions>;
+    listSaved: () => Promise<ReturnType<RecordingExportModule['listSavedRecordedSessions']>>;
     downloadSaved: (id: string) => Promise<void>;
-    removeSaved: (id: string) => void;
-    clearSaved: () => void;
+    removeSaved: (id: string) => Promise<void>;
+    clearSaved: () => Promise<void>;
   };
 
   type RecordingWindow = Window & {
@@ -97,6 +62,35 @@
     meetingTopic?: string;
     meetingName?: string;
   };
+
+  type DexieSyncModule = typeof import('./lib/dexie-sync');
+  type RepositoryModule = typeof import('./lib/repository');
+  type RecordingExportModule = typeof import('./lib/recording-export');
+
+  let dexieSyncModulePromise: Promise<DexieSyncModule> | null = null;
+  let repositoryModulePromise: Promise<RepositoryModule> | null = null;
+  let recordingExportModulePromise: Promise<RecordingExportModule> | null = null;
+
+  function getDexieSyncModule(): Promise<DexieSyncModule> {
+    if (!dexieSyncModulePromise) {
+      dexieSyncModulePromise = import('./lib/dexie-sync');
+    }
+    return dexieSyncModulePromise;
+  }
+
+  function getRepositoryModule(): Promise<RepositoryModule> {
+    if (!repositoryModulePromise) {
+      repositoryModulePromise = import('./lib/repository');
+    }
+    return repositoryModulePromise;
+  }
+
+  function getRecordingExportModule(): Promise<RecordingExportModule> {
+    if (!recordingExportModulePromise) {
+      recordingExportModulePromise = import('./lib/recording-export');
+    }
+    return recordingExportModulePromise;
+  }
 
   let context = $state<string | undefined>(undefined);
   let isZoom = $state<boolean | undefined>(undefined);
@@ -261,7 +255,8 @@
     }
 
     if (options?.persist) {
-      const savedEntry = persistRecordedSession(recording);
+      const recordingExport = await getRecordingExportModule();
+      const savedEntry = recordingExport.persistRecordedSession(recording);
       console.info('[App.svelte] Recording stopped and saved locally', {
         id: savedEntry.id,
         sessionId: recording.sessionId,
@@ -270,7 +265,8 @@
       return recording;
     }
 
-    await downloadRecordedSession(recording);
+    const recordingExport = await getRecordingExportModule();
+    await recordingExport.downloadRecordedSession(recording);
     console.info('[App.svelte] Recording stopped and queued for download', {
       sessionId: recording.sessionId,
       eventCount: recording.events.length,
@@ -311,6 +307,9 @@
   });
 
   onMount(() => {
+    // Load Dexie persistence for export language (side-effect-only import)
+    void import('./lib/i18n');
+
     if (recordingWindow) {
       recordingWindow.zoomTrackerRecording = {
         start: async (label?: string) => {
@@ -324,19 +323,25 @@
           context,
           isMainClient,
         }),
-        listSaved: () => listSavedRecordedSessions(),
+        listSaved: async () => {
+          const recordingExport = await getRecordingExportModule();
+          return recordingExport.listSavedRecordedSessions();
+        },
         downloadSaved: async (id: string) => {
-          await downloadSavedRecordedSession(id);
+          const recordingExport = await getRecordingExportModule();
+          await recordingExport.downloadSavedRecordedSession(id);
           console.info('[App.svelte] Saved recording queued for download', {
             id,
           });
         },
-        removeSaved: (id: string) => {
-          removeSavedRecordedSession(id);
+        removeSaved: async (id: string) => {
+          const recordingExport = await getRecordingExportModule();
+          recordingExport.removeSavedRecordedSession(id);
           console.info('[App.svelte] Removed saved recording', { id });
         },
-        clearSaved: () => {
-          clearSavedRecordedSessions();
+        clearSaved: async () => {
+          const recordingExport = await getRecordingExportModule();
+          recordingExport.clearSavedRecordedSessions();
           console.info('[App.svelte] Cleared all saved recordings');
         },
       };
@@ -344,7 +349,8 @@
 
     (async () => {
       // Ensure default profile exists before any operations
-      await ensureDefaultProfile();
+      const repository = await getRepositoryModule();
+      await repository.ensureDefaultProfile();
 
       try {
         const configCapabilities = [
@@ -572,12 +578,24 @@
     zoomSdk.onAppPopout(handleAppPopout);
   });
 
+  const trackerRoute = wrap({
+    asyncComponent: () => import('./components/meeting/Meeting.svelte'),
+  });
+
+  const clientRoute = wrap({
+    asyncComponent: () => import('./components/mainClient/Client.svelte'),
+  });
+
+  const installRoute = wrap({
+    asyncComponent: () => import('./components/Install.svelte'),
+  });
+
   const routes = {
-    '/tracker/': Meeting,
-    '/tracker/*': Meeting,
-    '/client/': Client,
-    '/client/*': Client,
-    '/*': Install,
+    '/tracker/': trackerRoute,
+    '/tracker/*': trackerRoute,
+    '/client/': clientRoute,
+    '/client/*': clientRoute,
+    '/*': installRoute,
   };
 
   function t(zh: string, en: string) {
@@ -730,7 +748,9 @@
                   // final SESSION_UPSERT never arrives.
                   fallbackSessionEndTimeoutId = setTimeout(() => {
                     fallbackSessionEndTimeoutId = null;
-                    void closeActiveMeetingSessionsAsFallback();
+                    void getRepositoryModule().then((repository) =>
+                      repository.closeActiveMeetingSessionsAsFallback()
+                    );
                   }, SESSION_END_FALLBACK_GRACE_MS);
                 }
               }
@@ -745,21 +765,29 @@
   }
 
   async function pushOwnedSyncData() {
+    const [dexieSync, repository] = await Promise.all([
+      getDexieSyncModule(),
+      getRepositoryModule(),
+    ]);
+
     if (isMainClient) {
-      await sendConfigSnapshot(await getConfigSnapshot(), 'client');
+      await dexieSync.sendConfigSnapshot(
+        await repository.getConfigSnapshot(),
+        'client'
+      );
       return;
     }
 
     const [sessions, aliasMutations] = await Promise.all([
-      getPendingMeetingSessionsForSync(),
-      getPendingAliasMutationMessages(),
+      repository.getPendingMeetingSessionsForSync(),
+      repository.getPendingAliasMutationMessages(),
     ]);
 
     if (sessions.length > 0) {
-      await sendSessionUpserts(sessions, 'meeting');
+      await dexieSync.sendSessionUpserts(sessions, 'meeting');
     }
     if (aliasMutations.length > 0) {
-      await sendAliasMutations(aliasMutations, 'meeting');
+      await dexieSync.sendAliasMutations(aliasMutations, 'meeting');
     }
   }
 
@@ -779,7 +807,11 @@
     );
 
     try {
-      const syncMessage = parseSyncMessage(message);
+      const [dexieSync, repository] = await Promise.all([
+        getDexieSyncModule(),
+        getRepositoryModule(),
+      ]);
+      const syncMessage = dexieSync.parseSyncMessage(message);
 
       if (!syncMessage) {
         console.warn('[App.svelte] handleSyncMessage() DROPPED: parseSyncMessage returned null');
@@ -795,13 +827,13 @@
         case 'CONFIG_SNAPSHOT':
           if (!isMainClient) {
             console.log('[App.svelte] Applying CONFIG_SNAPSHOT from Main');
-            const applied = await applyConfigSnapshot(syncMessage.payload as any);
+            const applied = await repository.applyConfigSnapshot(syncMessage.payload as any);
             console.log('[App.svelte] CONFIG_SNAPSHOT applied:', applied);
             
             // Refresh attendance table if config was updated and there's an active session
             if (applied) {
               console.log('[App.svelte] Recomputing attendance rows after config sync');
-              await recomputeActiveSessionDerivedRows();
+              await repository.recomputeActiveSessionDerivedRows();
             }
           } else {
             console.log('[App.svelte] CONFIG_SNAPSHOT ignored: isMainClient=true');
@@ -809,18 +841,21 @@
           break;
         case 'ALIAS_MUTATIONS_SUBMIT':
           if (isMainClient) {
-            const results = await applyAliasMutationSubmission(
+            const results = await repository.applyAliasMutationSubmission(
               syncMessage.payload as any
             );
-            await sendAliasMutationResults(results, 'client');
+            await dexieSync.sendAliasMutationResults(results, 'client');
             if (results.some((result) => result.status === 'committed')) {
-              await sendConfigSnapshot(await getConfigSnapshot(), 'client');
+              await dexieSync.sendConfigSnapshot(
+                await repository.getConfigSnapshot(),
+                'client'
+              );
             }
           }
           break;
         case 'ALIAS_MUTATIONS_RESULT':
           if (!isMainClient) {
-            await applyAliasMutationResults(syncMessage.payload as any);
+            await repository.applyAliasMutationResults(syncMessage.payload as any);
           }
           break;
         case 'SESSION_UPSERT':
@@ -830,9 +865,9 @@
             meetingHasLiveSession = sessions.some((s: any) => s.isActive);
             
             const { acked, cleanupEligible } =
-              await applySessionUpsertsFromMeeting(sessions);
+              await repository.applySessionUpsertsFromMeeting(sessions);
             if (acked.length > 0) {
-              await sendSessionAcks(
+              await dexieSync.sendSessionAcks(
                 acked.map((ack) => ({
                   originSessionKey: ack.originSessionKey,
                   ackedRevision: ack.ackedRevision,
@@ -841,18 +876,18 @@
               );
             }
             if (cleanupEligible.length > 0) {
-              await sendCleanupEligible(cleanupEligible, 'client');
+              await dexieSync.sendCleanupEligible(cleanupEligible, 'client');
             }
           }
           break;
         case 'SESSION_ACK':
           if (!isMainClient) {
-            await applySessionAcks(syncMessage.payload as any);
+            await repository.applySessionAcks(syncMessage.payload as any);
           }
           break;
         case 'SESSION_CLEANUP_ELIGIBLE':
           if (!isMainClient) {
-            await pruneCleanupEligibleSessions(syncMessage.payload as any);
+            await repository.pruneCleanupEligibleSessions(syncMessage.payload as any);
           }
           break;
       }
@@ -898,7 +933,8 @@
     console.log('[App.svelte] triggerSync() STARTED: sending SYNC_HELLO');
 
     try {
-      await sendSyncHello(isMainClient ? 'client' : 'meeting');
+      const dexieSync = await getDexieSyncModule();
+      await dexieSync.sendSyncHello(isMainClient ? 'client' : 'meeting');
       console.log('[App.svelte] triggerSync() sent SYNC_HELLO');
       await pushOwnedSyncData();
       console.log('[App.svelte] triggerSync() pushed owned sync data');

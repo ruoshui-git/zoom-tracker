@@ -1,4 +1,4 @@
-import type { UiLanguage } from './i18n';
+import type { UiLanguage } from './i18n-core';
 
 export type RejectionCode =
   | 'person_missing'

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { toggleUiLanguage, uiLanguage } from '../../lib/i18n';
+  import { toggleUiLanguage, uiLanguage } from '../../lib/i18n-core';
   import Tooltip from './Tooltip.svelte';
 
   let isEnglish = $derived($uiLanguage === 'en');

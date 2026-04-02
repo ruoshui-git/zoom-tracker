@@ -12,7 +12,7 @@
 <script lang="ts">
   import { onMount, getContext } from 'svelte';
   import { tick } from 'svelte';
-  import { pickText, uiLanguage } from '../../lib/i18n';
+  import { pickText, uiLanguage } from '../../lib/i18n-core';
 
   const getTooltipScale = getContext<(() => number) | undefined>('meetingTooltipScale');
   let tooltipScale = $derived(getTooltipScale ? getTooltipScale() : 1);

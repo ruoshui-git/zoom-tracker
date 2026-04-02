@@ -2,7 +2,7 @@
   import { onDestroy, onMount } from 'svelte';
   import { exportSessionArtifacts } from '../../../lib/repository';
   import { toast } from '../../../stores/toast';
-  import { pickText, uiLanguage } from '../../../lib/i18n';
+  import { pickText, uiLanguage } from '../../../lib/i18n-core';
 
   type Props = {
     sessionId: number;

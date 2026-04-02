@@ -10,7 +10,7 @@
   import {
     pickText,
     uiLanguage,
-  } from '../../lib/i18n';
+  } from '../../lib/i18n-core';
   import { EXAMPLE_PROFILE_EDITOR_PLACEHOLDERS } from '../../lib/example-config-data';
   import { readTextFile } from '../../lib/file-transfer';
   import { parseDelimitedEntries } from '../../lib/profile-patterns';

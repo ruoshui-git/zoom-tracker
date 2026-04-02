@@ -1,7 +1,7 @@
 <script lang="ts">
   import { DateTime } from 'luxon';
   import type { SessionRecord, RaiseHandEntry, RaiseHandCapture } from '../../../lib/models';
-  import { pickText, uiLanguage } from '../../../lib/i18n';
+  import { pickText, uiLanguage } from '../../../lib/i18n-core';
   import { resolveRaiseHandParticipantName } from '../../../lib/raise-hand-utils';
   import StatusBadge from '../../common/StatusBadge.svelte';
 

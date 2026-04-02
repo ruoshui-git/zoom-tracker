@@ -1,6 +1,6 @@
 import { db } from '../database/db';
 
-import type { ExportLanguage } from './i18n';
+import type { ExportLanguage } from './i18n-core';
 
 const META_EXPORT_LANGUAGE_KEY = 'exportLanguage';
 

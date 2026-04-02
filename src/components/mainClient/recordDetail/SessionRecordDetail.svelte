@@ -1,7 +1,7 @@
 <script lang="ts">
   import { DateTime } from 'luxon';
   import type { SessionRecord } from '../../../lib/models';
-  import { pickText, uiLanguage } from '../../../lib/i18n';
+  import { pickText, uiLanguage } from '../../../lib/i18n-core';
   import { deleteSessionById, rosterPeopleQuery, meetingProfilesQuery } from '../../../lib/repository';
   import SessionAttendanceTable from './SessionAttendanceTable.svelte';
   import SessionEventsTab from './SessionEventsTab.svelte';

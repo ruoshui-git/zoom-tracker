@@ -105,7 +105,7 @@
 </script>
 
 <script lang="ts">
-  import { pickText, uiLanguage } from '../../lib/i18n';
+  import { pickText, uiLanguage } from '../../lib/i18n-core';
 
   type Props<T> = DataTableProps<T> & {
     onRowClick?: (item: T, event: MouseEvent) => void;

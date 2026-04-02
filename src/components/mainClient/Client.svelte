@@ -8,7 +8,7 @@
     showExportTray,
     collapseExportTray,
   } from '../../lib/export-queue';
-  import { pickText, toggleUiLanguage, uiLanguage } from '../../lib/i18n';
+  import { pickText, toggleUiLanguage, uiLanguage } from '../../lib/i18n-core';
   import { cleanupOrphanedActiveSessions } from '../../lib/repository';
   import {
     appActions,

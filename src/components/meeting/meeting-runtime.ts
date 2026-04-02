@@ -5,7 +5,7 @@ import {
   enableProfileSpecialParticipants,
 } from '../../config/app-config';
 import { toast } from '../../stores/toast';
-import { pickText, uiLanguage } from '../../lib/i18n';
+import { pickText, uiLanguage } from '../../lib/i18n-core';
 import type {
   MeetingProfile,
   SessionEvent,

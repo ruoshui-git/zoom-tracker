@@ -1,6 +1,6 @@
 <script lang="ts">
   import { activeSessionQuery, aliasMappingsQuery, rosterPeopleQuery } from '../../../lib/repository';
-  import { pickText, uiLanguage } from '../../../lib/i18n';
+  import { pickText, uiLanguage } from '../../../lib/i18n-core';
   import { toast } from '../../../stores/toast';
   import SessionReconciliationPanel from '../../meeting/SessionReconciliationPanel.svelte';
   import {

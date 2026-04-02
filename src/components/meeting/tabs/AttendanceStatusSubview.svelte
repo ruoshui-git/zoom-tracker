@@ -5,7 +5,7 @@
     meetingProfilesQuery,
     rosterPeopleQuery,
   } from '../../../lib/repository';
-  import { pickText, uiLanguage } from '../../../lib/i18n';
+  import { pickText, uiLanguage } from '../../../lib/i18n-core';
   import { toast } from '../../../stores/toast';
   import { appActions } from '../../../stores/app-state';
   import { filterDefaults } from '../../../lib/filter-defaults-store';

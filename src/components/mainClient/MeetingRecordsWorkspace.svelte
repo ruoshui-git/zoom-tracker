@@ -1,7 +1,7 @@
 <script lang="ts">
   import { DateTime } from 'luxon';
   import { db } from '../../database/db';
-  import { pickText, uiLanguage } from '../../lib/i18n';
+  import { pickText, uiLanguage } from '../../lib/i18n-core';
   import { type AttendanceRow } from '../../lib/models';
   import {
     commitSessionImport,

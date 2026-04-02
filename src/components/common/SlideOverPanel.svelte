@@ -1,6 +1,6 @@
 <script lang="ts">
   import { getContext } from 'svelte';
-  import { pickText, uiLanguage } from '../../lib/i18n';
+  import { pickText, uiLanguage } from '../../lib/i18n-core';
   import type { Snippet } from 'svelte';
   import type { TransitionConfig } from 'svelte/transition';
 

@@ -32,9 +32,9 @@ export default defineConfig({
   },
   plugins: [svelte()],
   build: {
-    // The Meeting/Main client shell currently bundles into one large chunk by
-    // design. Use an explicit threshold so production builds stay warning-free
-    // while we defer broader route-level splitting work.
+    // The app now uses route-level lazy loading for Install/Settings/Meeting,
+    // but shared sync/storage logic can still produce sizable common chunks.
+    // Keep this threshold explicit to avoid noisy warnings during iteration.
     chunkSizeWarningLimit: 900,
   },
 })

@@ -6,7 +6,7 @@
     httpsCallable,
     type HttpsCallable,
   } from 'firebase/functions';
-  import { pickText, uiLanguage } from '../lib/i18n';
+  import { pickText, uiLanguage } from '../lib/i18n-core';
 
   const functions = getFunctions(getApp());
   const install: HttpsCallable<void, string> = httpsCallable(

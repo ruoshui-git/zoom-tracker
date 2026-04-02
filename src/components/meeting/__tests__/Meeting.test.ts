@@ -3,7 +3,7 @@ import { mount, unmount } from 'svelte';
 import Meeting from '../Meeting.svelte';
 import { db } from '../../../database/db';
 import { userRole } from '../../../stores/zoom';
-import { uiLanguage } from '../../../lib/i18n';
+import { uiLanguage } from '../../../lib/i18n-core';
 import { ensureDefaultProfile, setSessionMode } from '../../../lib/repository';
 import { ZoomSdkMock } from '../../../lib/__tests__/zoom-sdk-mock';
 import { createInlineRecording } from '../../../lib/__tests__/recording-fixture';

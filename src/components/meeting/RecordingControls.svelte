@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { pickText, uiLanguage } from '../../lib/i18n';
+  import { pickText, uiLanguage } from '../../lib/i18n-core';
   import Tooltip from '../common/Tooltip.svelte';
 
   interface Props {

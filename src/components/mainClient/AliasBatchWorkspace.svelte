@@ -14,7 +14,7 @@
     ConfigImportPreviewResult,
   } from '../../lib/repository';
   import type { AliasMapping } from '../../lib/models';
-  import { pickText, uiLanguage } from '../../lib/i18n';
+  import { pickText, uiLanguage } from '../../lib/i18n-core';
   import { readTextFile } from '../../lib/file-transfer';
   import { toast } from '../../stores/toast';
   import {

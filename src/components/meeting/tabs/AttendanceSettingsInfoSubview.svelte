@@ -1,7 +1,7 @@
 <script lang="ts">
   import { DateTime } from 'luxon';
   import { activeSessionQuery, meetingProfilesQuery, rosterPeopleQuery, updateSessionSettings, recomputeActiveSessionDerivedRows, getDefaultProfile } from '../../../lib/repository';
-  import { pickText, uiLanguage } from '../../../lib/i18n';
+  import { pickText, uiLanguage } from '../../../lib/i18n-core';
   import { toast } from '../../../stores/toast';
   import { getSessionModeLabel } from '../../../lib/session-labels';
   import { changeModeAction } from '../meeting-runtime';

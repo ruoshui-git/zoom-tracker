@@ -5,7 +5,7 @@
     RaiseHandEntry,
     ZoomParticipantRecord,
   } from '../../lib/models';
-  import { pickText, uiLanguage } from '../../lib/i18n';
+  import { pickText, uiLanguage } from '../../lib/i18n-core';
   import { buildPinyin } from '../../lib/name-utils';
   import { resolveRaiseHandParticipantName } from '../../lib/raise-hand-utils';
 

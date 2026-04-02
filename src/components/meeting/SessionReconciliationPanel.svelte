@@ -8,7 +8,7 @@
     SessionParticipant,
     SessionRecord,
   } from '../../lib/models';
-  import { pickText, uiLanguage } from '../../lib/i18n';
+  import { pickText, uiLanguage } from '../../lib/i18n-core';
   import { toast } from '../../stores/toast';
   import {
     matchSessionParticipantToRoster,

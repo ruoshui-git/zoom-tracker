@@ -16,7 +16,7 @@
   import {
     pickText,
     uiLanguage,
-  } from '../../lib/i18n';
+  } from '../../lib/i18n-core';
   import { buildPinyin, GROUP_UNGROUPED } from '../../lib/name-utils';
   import { readTextFile } from '../../lib/file-transfer';
   import { toast } from '../../stores/toast';

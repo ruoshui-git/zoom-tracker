@@ -4,7 +4,7 @@
 
 <script lang="ts">
   import { fade, slide } from 'svelte/transition';
-  import { pickText, uiLanguage } from '../../lib/i18n';
+  import { pickText, uiLanguage } from '../../lib/i18n-core';
   import { toast } from '../../stores/toast';
   import Tooltip from './Tooltip.svelte';
   import type { ToastMessage, ToastType } from './toast-types';

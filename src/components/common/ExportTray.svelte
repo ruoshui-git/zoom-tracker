@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onDestroy } from 'svelte';
-  import { pickText, uiLanguage } from '../../lib/i18n';
+  import { pickText, uiLanguage } from '../../lib/i18n-core';
   import { toast } from '../../stores/toast';
   import { openDownloadUrl } from '../../lib/file-transfer';
   import Tooltip from './Tooltip.svelte';

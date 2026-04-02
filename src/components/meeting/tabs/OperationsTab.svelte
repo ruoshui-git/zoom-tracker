@@ -8,7 +8,7 @@
   import {
     pickText,
     uiLanguage,
-  } from '../../../lib/i18n';
+  } from '../../../lib/i18n-core';
   import { getSessionModeLabel } from '../../../lib/session-labels';
   import SpecialParticipantsPanel from '../SpecialParticipantsPanel.svelte';
   import {

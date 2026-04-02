@@ -4,7 +4,7 @@
   import Tooltip from '../../common/Tooltip.svelte';
   import type { MeetingEventType, MovementEvent } from '../../../lib/models';
   import { activeSessionQuery } from '../../../lib/repository';
-  import { pickText, uiLanguage } from '../../../lib/i18n';
+  import { pickText, uiLanguage } from '../../../lib/i18n-core';
   import { filterDefaults } from '../../../lib/filter-defaults-store';
   import { buildPinyin } from '../../../lib/name-utils';
   import { eventTypeLabels, compactEventTypeDisplay } from '../../../lib/event-type-labels';

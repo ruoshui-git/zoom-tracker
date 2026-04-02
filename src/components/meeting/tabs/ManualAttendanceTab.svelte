@@ -2,7 +2,7 @@
   import { DateTime } from 'luxon';
   import type { MatchStatus, SnapshotParticipant } from '../../../lib/models';
   import { activeSessionQuery } from '../../../lib/repository';
-  import { pickText, uiLanguage } from '../../../lib/i18n';
+  import { pickText, uiLanguage } from '../../../lib/i18n-core';
   import { toast } from '../../../stores/toast';
   import {
     getMatchStatusLabel,

@@ -3,7 +3,7 @@
   import { push } from 'svelte-spa-router';
   import DataTable from '../common/DataTable.svelte';
   import type { ArchiveAnalyticsResult } from '../../lib/repository';
-  import { pickText, uiLanguage } from '../../lib/i18n';
+  import { pickText, uiLanguage } from '../../lib/i18n-core';
   import { normalizeName } from '../../lib/name-utils';
   import {
     computeArchiveAnalyticsSummary,

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { DateTime } from 'luxon';
   import type { NameChangeEvent, SessionRecord } from '../../../lib/models';
-  import { pickText, uiLanguage } from '../../../lib/i18n';
+  import { pickText, uiLanguage } from '../../../lib/i18n-core';
   import { buildPinyin } from '../../../lib/name-utils';
 
   let { session }: { session: SessionRecord } = $props();

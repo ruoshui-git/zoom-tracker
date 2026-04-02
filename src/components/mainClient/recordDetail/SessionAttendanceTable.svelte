@@ -14,7 +14,7 @@
   import StatusBadge from '../../common/StatusBadge.svelte';
   import Tooltip from '../../common/Tooltip.svelte';
   import ChipFilter from '../../common/ChipFilter.svelte';
-  import { pickText, uiLanguage } from '../../../lib/i18n';
+  import { pickText, uiLanguage } from '../../../lib/i18n-core';
   import { normalizeName } from '../../../lib/name-utils';
   import type { SummaryStatKey } from '../../../lib/status-summary-config';
 

@@ -12,7 +12,7 @@
 
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import { pickText, uiLanguage } from '../../lib/i18n';
+  import { pickText, uiLanguage } from '../../lib/i18n-core';
   import { DragDropProvider, DragOverlay } from '@dnd-kit/svelte';
   import { createSortable } from '@dnd-kit/svelte/sortable';
   import { move } from '@dnd-kit/helpers';

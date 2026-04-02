@@ -2,7 +2,7 @@
   import type { Snippet } from 'svelte';
   import { link } from 'svelte-spa-router';
   import active from 'svelte-spa-router/active';
-  import { pickText, uiLanguage } from '../../lib/i18n';
+  import { pickText, uiLanguage } from '../../lib/i18n-core';
   import type { ClientSectionTab } from './client-sections';
 
   let {

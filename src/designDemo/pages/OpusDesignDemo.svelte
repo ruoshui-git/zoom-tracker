@@ -17,7 +17,7 @@
 -->
 
 <script lang="ts">
-  import { pickText, uiLanguage } from '../../lib/i18n';
+  import { pickText, uiLanguage } from '../../lib/i18n-core';
   import Tooltip from '../../components/common/Tooltip.svelte';
 
   function t(zh: string, en: string) {

@@ -33,10 +33,10 @@ await window.zoomTrackerRecording.stop()
 It also provides saved-recording helpers:
 
 ```js
-window.zoomTrackerRecording.listSaved()
+await window.zoomTrackerRecording.listSaved()
 await window.zoomTrackerRecording.downloadSaved('saved-recording-id')
-window.zoomTrackerRecording.removeSaved('saved-recording-id')
-window.zoomTrackerRecording.clearSaved()
+await window.zoomTrackerRecording.removeSaved('saved-recording-id')
+await window.zoomTrackerRecording.clearSaved()
 ```
 
 You can also give the recording a label:
@@ -154,7 +154,7 @@ await window.zoomTrackerRecording.stop({ persist: true })
 4. Next time you open the app, inspect saved recordings:
 
 ```js
-window.zoomTrackerRecording.listSaved()
+await window.zoomTrackerRecording.listSaved()
 ```
 
 5. Copy the `id` you want, then download it:
@@ -166,13 +166,13 @@ await window.zoomTrackerRecording.downloadSaved('saved-recording-id')
 6. After downloading it successfully, you can optionally remove it:
 
 ```js
-window.zoomTrackerRecording.removeSaved('saved-recording-id')
+await window.zoomTrackerRecording.removeSaved('saved-recording-id')
 ```
 
 Or clear all saved recordings:
 
 ```js
-window.zoomTrackerRecording.clearSaved()
+await window.zoomTrackerRecording.clearSaved()
 ```
 
 ## Notes

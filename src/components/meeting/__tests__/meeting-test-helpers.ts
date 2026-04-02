@@ -2,7 +2,7 @@ import { mount, unmount } from 'svelte';
 import { expect } from 'vitest';
 import Meeting from '../Meeting.svelte';
 import { ensureDefaultProfile } from '../../../lib/repository';
-import { uiLanguage } from '../../../lib/i18n';
+import { uiLanguage } from '../../../lib/i18n-core';
 import { clearDatabase, seedRosterPeople } from '../../../lib/__tests__/recording-test-helpers';
 import { userRole } from '../../../stores/zoom';
 

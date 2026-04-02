@@ -14,7 +14,7 @@ import {
   findCanonicalNameConflict,
 } from './config-name-rules';
 import { downloadTextFile, readTextFile } from './file-transfer';
-import { translate } from './i18n';
+import { translate } from './i18n-core';
 import {
   sanitizeMeetingProfileForFeatureGate,
   sanitizeMeetingProfilesForFeatureGate,
@@ -106,7 +106,7 @@ import {
 } from './session-engine';
 import { ALIAS_EXPORT_COLUMNS, previewAliasImport } from './alias-import';
 import { previewRosterImport, ROSTER_EXPORT_COLUMNS } from './roster-import';
-import { getRosterExportColumns, getAliasExportColumns, getExportLanguage } from './i18n';
+import { getRosterExportColumns, getAliasExportColumns, getExportLanguage } from './i18n-core';
 
 const META_DIRTY_KEY = 'config-dirty-state';
 const META_NEXT_ROSTER_PERSON_ID_KEY = 'next-roster-person-id';

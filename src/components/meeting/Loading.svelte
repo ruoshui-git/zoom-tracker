@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { pickText, uiLanguage } from '../../lib/i18n';
+  import { pickText, uiLanguage } from '../../lib/i18n-core';
 
   function t(zh: string, en: string) {
     return pickText($uiLanguage, zh, en);

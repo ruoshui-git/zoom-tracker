@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { RosterPerson, SessionRecord, ReconciliationDecision } from '../../lib/models';
-  import { pickText, uiLanguage } from '../../lib/i18n';
+  import { pickText, uiLanguage } from '../../lib/i18n-core';
   import StatusBadge from './StatusBadge.svelte';
 
   type Props = {

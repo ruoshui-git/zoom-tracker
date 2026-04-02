@@ -6,7 +6,7 @@
     SessionEvent,
     ZoomParticipantRecord,
   } from '../../lib/models';
-  import { pickText, uiLanguage, toggleUiLanguage } from '../../lib/i18n';
+  import { pickText, uiLanguage, toggleUiLanguage } from '../../lib/i18n-core';
   import {
     summaryStatConfigs,
     type SummaryStatKey,

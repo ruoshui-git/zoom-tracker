@@ -1,7 +1,7 @@
 ﻿<script lang="ts">
   import {  router, replace } from 'svelte-spa-router';
   import { activeSessionQuery, rosterPeopleQuery } from '../../../lib/repository';
-  import { pickText, uiLanguage } from '../../../lib/i18n';
+  import { pickText, uiLanguage } from '../../../lib/i18n-core';
   import { getSessionModeLabel } from '../../../lib/session-labels';
   import Tooltip from '../../common/Tooltip.svelte';
   import AttendanceStatusSubview from './AttendanceStatusSubview.svelte';
