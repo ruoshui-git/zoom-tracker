@@ -104,7 +104,7 @@ export function getAliasExportColumns(): Array<{ key: string; label: string }> {
     return [
       { key: 'personId', label: 'personId' },
       { key: 'canonicalName', label: 'canonicalName' },
-      { key: 'zoomName', label: 'zoomName' },
+      { key: 'zoomName', label: 'nickname' },
       { key: 'delete', label: 'delete' },
       { key: 'lastUsedAt', label: 'lastUsedAt' },
     ];
@@ -112,7 +112,7 @@ export function getAliasExportColumns(): Array<{ key: string; label: string }> {
   return [
     { key: 'personId', label: '固定编号' },
     { key: 'canonicalName', label: '姓名' },
-    { key: 'zoomName', label: '用户名' },
+    { key: 'zoomName', label: '昵称' },
     { key: 'delete', label: '删除' },
     { key: 'lastUsedAt', label: '最后使用时间' },
   ];

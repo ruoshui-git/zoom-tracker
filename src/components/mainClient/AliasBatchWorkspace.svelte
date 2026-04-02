@@ -208,7 +208,7 @@
     // Validate required fields
     const errors: Record<string, string> = {};
     if (!aliasDraftZoomName.trim()) {
-      errors.zoomName = t('Zoom 用户名不能为空。', 'Zoom nickname cannot be empty.');
+      errors.zoomName = t('昵称不能为空。', 'Nickname cannot be empty.');
     }
 
     if (!aliasDraftPersonId) {
@@ -509,7 +509,7 @@
     }
 
     return [
-      `${t('用户名', 'Nickname')}: ${record.zoomName}`,
+      `${t('昵称', 'Nickname')}: ${record.zoomName}`,
       `ID ${record.personId}`,
       record.canonicalName
         ? `${t('姓名', 'Canonical Name')}: ${record.canonicalName}`
@@ -599,10 +599,10 @@
     columns={[
       {
         key: 'zoomName',
-        title: t('用户名', 'Nickname'),
+        title: t('昵称', 'Nickname'),
         bold: true,
         filterable: true,
-        filterPlaceholder: t('筛选用户名', 'Filter nickname'),
+        filterPlaceholder: t('筛选昵称', 'Filter nickname'),
       },
       {
         key: 'personId',
@@ -682,12 +682,12 @@
     <div class="form-grid">
       <div class="form-field full-width">
         <label>
-          <span class="field-label">{t('Zoom 用户名', 'Zoom Nickname')} *</span>
+          <span class="field-label">{t('昵称', 'Nickname')} *</span>
           <input
             bind:value={aliasDraftZoomName}
             type="text"
             disabled={isBusy}
-            placeholder={t('Zoom 用户名', 'Zoom nickname')}
+            placeholder={t('昵称', 'Nickname')}
             required
             class:error={aliasTriedToSave && aliasFieldErrors.zoomName}
           />
@@ -886,13 +886,13 @@
         {t('支持表头：', 'Supported headers: ')}
         <DataTerm>id</DataTerm>
         <DataTerm>canonicalName/姓名</DataTerm>
-        <DataTerm>nickname/用户名</DataTerm>
+        <DataTerm>nickname/昵称</DataTerm>
         <DataTerm>delete/删除</DataTerm>
         <DataTerm>lastUsed/最后使用时间</DataTerm>
       </li>
       <li>
         {t('新增或更新时，必须提供 ', 'Adds and updates require ')}
-        <DataTerm>nickname/用户名</DataTerm>
+        <DataTerm>nickname/昵称</DataTerm>
         {t('，并且带 ', ', plus either ')}
         <DataTerm>id</DataTerm>
         {t(' 或 ', ' or ')}
@@ -901,7 +901,7 @@
       </li>
       <li>
         {t('删除行只需要 ', 'Delete rows only need ')}
-        <DataTerm>nickname/用户名</DataTerm>
+        <DataTerm>nickname/昵称</DataTerm>
         {t('。预览会显示新增、更新、删除和拒绝。', '. The preview shows adds, updates, deletes, and rejects.')}
       </li>
     </ul>
@@ -921,7 +921,7 @@
             <tr>
               <th scope="col">{t('行', 'Row')}</th>
               <th scope="col">{t('操作', 'Action')}</th>
-              <th scope="col">{t('用户名', 'Nickname')}</th>
+              <th scope="col">{t('昵称', 'Nickname')}</th>
               <th scope="col">{t('当前数据', 'Current')}</th>
               <th scope="col">{t('导入后', 'After Import')}</th>
               <th scope="col">{t('备注', 'Notes')}</th>

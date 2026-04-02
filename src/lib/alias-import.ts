@@ -21,14 +21,20 @@ type AliasImportColumn =
   | 'lastUsedAt';
 
 const HEADER_ALIASES: Record<string, AliasImportColumn> = {
+  id: 'personId',
   固定编号: 'personId',
   personid: 'personId',
+  'canonicalname/姓名': 'canonicalName',
   canonicalname: 'canonicalName',
   姓名: 'canonicalName',
-  zoomname: 'nickname',
-  用户名: 'nickname',
+  nickname: 'nickname',
+  'nickname/昵称': 'nickname',
+  昵称: 'nickname',
+  'delete/删除': 'delete',
   delete: 'delete',
   删除: 'delete',
+  lastused: 'lastUsedAt',
+  'lastused/最后使用时间': 'lastUsedAt',
   lastusedat: 'lastUsedAt',
   最后使用时间: 'lastUsedAt',
 };
@@ -39,7 +45,7 @@ export const ALIAS_EXPORT_COLUMNS: Array<{
 }> = [
   { key: 'personId', label: 'personId' },
   { key: 'canonicalName', label: 'canonicalName' },
-  { key: 'zoomName', label: 'zoomName' },
+  { key: 'zoomName', label: 'nickname' },
   { key: 'delete', label: 'delete' },
   { key: 'lastUsedAt', label: 'lastUsedAt' },
 ];
@@ -183,7 +189,7 @@ export function previewAliasImport(args: {
         rowIndex,
         action: 'reject',
         personId: personId ?? undefined,
-        notes: ['nickname/用户名 is required.'],
+        notes: ['nickname/昵称 is required.'],
       });
       continue;
     }

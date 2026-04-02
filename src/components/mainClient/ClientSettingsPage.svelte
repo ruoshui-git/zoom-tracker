@@ -65,7 +65,7 @@
       case 'rosterPeople':
         return t('花名册中的人员主数据。', 'The people list used by the roster.');
       case 'aliasMappings':
-        return t('Zoom 昵称与花名册实名之间的匹配关系。', 'The matching rules between Zoom display names and roster names.');
+        return t('昵称与花名册实名之间的匹配关系。', 'The matching rules between nicknames and roster names.');
       case 'attendanceProfiles':
         return t('用于自动识别会议和控制显示范围的配置。', 'Profiles used to identify meetings and control attendance scope.');
       case 'aliasMutationReviewItems':

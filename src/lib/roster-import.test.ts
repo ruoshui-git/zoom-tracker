@@ -194,6 +194,24 @@ describe('previewRosterImport', () => {
     });
   });
 
+  it('accepts slash-style bilingual headers used in import review hints', () => {
+    const preview = previewRosterImport({
+      rawText: 'id,canonicalName/姓名,pinyin/拼音,group/分组,active/启用,delete/删除\n7,赵六,zhaoliu,二组,true,false',
+      existingRoster: [],
+      aliasMappings: [],
+      nextRosterPersonId: 1,
+    });
+
+    expect(preview.summary.addCount).toBe(1);
+    expect(preview.changes[0].after).toMatchObject({
+      personId: 7,
+      canonicalName: '赵六',
+      pinyin: 'zhaoliu',
+      group: '二组',
+      active: true,
+    });
+  });
+
   it('normalizes blank group to ungrouped sentinel', () => {
     const preview = previewRosterImport({
       rawText: 'canonicalName,group\n李四,\n',

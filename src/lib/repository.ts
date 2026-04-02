@@ -1174,7 +1174,7 @@ async function validateZoomNameForAlias(args: {
 }) {
   const zoomName = args.zoomName.trim();
   if (!zoomName) {
-    throw new Error(translate('Zoom 昵称不能为空。', 'Zoom nickname cannot be empty.'));
+    throw new Error(translate('昵称不能为空。', 'Nickname cannot be empty.'));
   }
 
   const [rosterPeople, aliasMappings] = await Promise.all([
@@ -1188,7 +1188,7 @@ async function validateZoomNameForAlias(args: {
   });
   if (conflictingPerson) {
     throw new Error(
-      translate('Zoom 昵称不能与花名册姓名相同。', 'Zoom nickname cannot match a canonical name.')
+      translate('昵称不能与花名册姓名相同。', 'Nickname cannot match a canonical name.')
     );
   }
 
@@ -1200,8 +1200,8 @@ async function validateZoomNameForAlias(args: {
   if (duplicateAlias) {
     throw new Error(
       translate(
-        'Zoom 昵称已被另一条昵称匹配使用。',
-        'Zoom nickname is already used by another name matching row.'
+        '昵称已被另一条昵称匹配使用。',
+        'Nickname is already used by another name matching row.'
       )
     );
   }
@@ -3429,7 +3429,7 @@ export async function previewAppDataRestore(args: {
       label: '名称匹配 / Name Matching',
       currentCount: currentTotals.aliasMappings,
       incomingCount: incomingTotals.aliasMappings,
-      changeHint: translate('恢复 Zoom 昵称与实名之间的匹配关系。', 'Restores Zoom name matching relationships.'),
+      changeHint: translate('恢复昵称与实名之间的匹配关系。', 'Restores Zoom name matching relationships.'),
     },
     {
       key: 'attendanceProfiles',

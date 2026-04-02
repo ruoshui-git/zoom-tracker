@@ -287,7 +287,7 @@
 
     if (isAliasPreviewRecord(record)) {
       return [
-        `${t('用户名', 'Nickname')}: ${record.zoomName}`,
+        `${t('昵称', 'Nickname')}: ${record.zoomName}`,
         `ID ${record.personId}`,
         record.canonicalName
           ? `${t('姓名', 'Canonical Name')}: ${record.canonicalName}`

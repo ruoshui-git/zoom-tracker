@@ -25,10 +25,10 @@ Current development can optimize for a clean-slate fresh install. The app is not
 
 **`zoom-name-matching.csv`** (alias mapping)
 - Chinese headers by default (bilingual support)
-- Supported headers: `id`, `canonicalName/姓名`, `nickname/用户名`, `delete/删除`, `lastUsed/最后使用时间`
-- Export columns: `id`, `canonicalName/姓名`, `nickname/用户名`, `delete/删除`, `lastUsed/最后使用时间`
+- Supported headers: `id`, `canonicalName/姓名`, `nickname/昵称`, `delete/删除`, `lastUsed/最后使用时间`
+- Export columns: `id`, `canonicalName/姓名`, `nickname/昵称`, `delete/删除`, `lastUsed/最后使用时间`
 - Import rules:
-  - `nickname/用户名`: Required, **must be unique across all aliases**, **cannot conflict with canonical names**
+  - `nickname/昵称`: Required, **must be unique across all aliases**, **cannot conflict with canonical names**
   - `id` or `canonicalName/姓名`: One required to resolve roster person
   - `delete/删除`: Boolean. If true, deletes the alias mapping
 - **Uniqueness constraints**: 

@@ -22,14 +22,19 @@ type RosterImportColumn =
 
 const HEADER_ALIASES: Record<string, RosterImportColumn> = {
   id: 'id',
+  'canonicalname/姓名': 'canonicalName',
   姓名: 'canonicalName',
   canonicalname: 'canonicalName',
+  'pinyin/拼音': 'pinyin',
   拼音: 'pinyin',
   pinyin: 'pinyin',
+  'group/分组': 'group',
   分组: 'group',
   group: 'group',
+  'active/启用': 'active',
   启用: 'active',
   active: 'active',
+  'delete/删除': 'delete',
   删除: 'delete',
   delete: 'delete',
 };

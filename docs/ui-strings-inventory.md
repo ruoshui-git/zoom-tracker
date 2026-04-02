@@ -135,7 +135,7 @@
 |----|----|----|
 | 改名记录 | Name Changes | Title |
 | 条记录 | records | Badge |
-| 记录参与者在会议中的 Zoom 名称变化。 | Track Zoom display name changes during the meeting. | Description |
+| 记录参与者在会议中的 Zoom 名称变化。 | Track nickname changes during the meeting. | Description |
 | 筛选与搜索 | Filters & Search | Filter toggle |
 | 搜索旧名、新名或拼音... | Search old/new name or pinyin... | Placeholder |
 | 时间 | Time | Table header |
@@ -393,7 +393,7 @@
 | 已保存的考勤记录，包括参与者、事件和手动记录。 | Saved attendance records, including participants, events, and manual snapshots. |
 | 控制哪些考勤记录被接受、抑制或视为主档。 | Rules that decide which attendance records are accepted, suppressed, or treated as the authoritative archive. |
 | 花名册中的人员主数据。 | The people list used by the roster. |
-| Zoom 昵称与花名册实名之间的匹配关系。 | The matching rules between Zoom display names and roster names. |
+| 昵称与花名册实名之间的匹配关系。 | The matching rules between nicknames and roster names. |
 | 用于自动识别会议和控制显示范围的配置。 | Profiles used to identify meetings and control attendance scope. |
 | 来自会议端的名称匹配请求，等待确认。 | Name matching requests from Meeting panel, awaiting confirmation. |
 | 已处理的名称匹配请求记录。 | Processed name matching request history. |
@@ -453,7 +453,7 @@
 |----|----|----|
 | 无 | None | Empty value |
 | 姓名 | Canonical Name | Field |
-| 用户名 | Nickname | Field |
+| 昵称 | Nickname | Field |
 | ID | ID | Field |
 | 备注 | Notes | Field |
 | 拼音 | Pinyin | Field |
@@ -510,7 +510,7 @@
 
 | ZH | EN |
 |----|----|
-| Zoom 用户名不能为空。 | Zoom nickname cannot be empty. |
+| 昵称不能为空。 | Nickname cannot be empty. |
 | 请选择对应人员。 | Please select a roster person. |
 
 ### Labels
@@ -774,10 +774,10 @@
 | 共 | Total | Count prefix |
 | 人 | participants | Count suffix |
 | 姓名 | Name | Table header |
-| Zoom 用户名显示在徽章中 | Zoom display name shown in badge | Tooltip |
+| 昵称显示在徽章中 | Nickname shown in badge | Tooltip |
 | 位置 | Location | Table header |
 | 姓名匹配 | Name Match | Table header |
-| Zoom 用户名 | Zoom Display Name | Tooltip |
+| 昵称 | Nickname | Tooltip |
 
 ---
 
@@ -819,7 +819,7 @@
 | 组别 | Groups | ChipFilter title |
 | 姓名 | Name | Table header (roster) |
 | Zoom名称 | Name | Table header (generic) |
-| Zoom 用户名显示在徽章中 | Zoom display name shown in badge | Tooltip |
+| 昵称显示在徽章中 | Nickname shown in badge | Tooltip |
 | 出勤率 | Score | Table header |
 | 出席时长占会议总时长的百分比 | Percentage of meeting duration the participant was present | Title tooltip |
 | 组别 | Group | Table header |
@@ -838,7 +838,7 @@
 |----|----|----|
 | 改名记录 | Name Changes | Title |
 | 条记录 | records | Badge |
-| 记录会议中参与者的 Zoom 名称变化。 | Track Zoom display name changes during the meeting. | Description |
+| 记录会议中参与者的 Zoom 名称变化。 | Track nickname changes during the meeting. | Description |
 | 筛选与搜索 | Filters & Search | Toggle |
 | 搜索 | Search | Label |
 | 搜索旧名、新名或拼音… | Old/new name or pinyin… | Placeholder |
@@ -991,12 +991,12 @@ Export headers:
 |----|----|----|
 | 固定编号 | personId | personId |
 | 姓名 | canonicalName | canonicalName |
-| 用户名 | zoomName | zoomName |
+| 昵称 | nickname | zoomName |
 | 删除 | delete | delete |
 | 最后使用时间 | lastUsedAt | lastUsedAt |
 
 Import accepts these aliases:
-`id`, `personId`, `姓名`, `canonicalName`, `canonicalName/姓名`, `用户名`, `nickname`, `nickname/用户名`, `zoomName`, `zoom名称`, `删除`, `delete`, `delete/删除`, `最后使用时间`, `lastUsed`, `lastUsedAt`, `lastUsed/最后使用时间`
+`id`, `personId`, `姓名`, `canonicalName`, `canonicalName/姓名`, `昵称`, `nickname`, `nickname/昵称`, `删除`, `delete`, `delete/删除`, `最后使用时间`, `lastUsed`, `lastUsedAt`, `lastUsed/最后使用时间`
 
 ### Session Summary CSV (repository.ts)
 
