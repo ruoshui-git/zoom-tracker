@@ -95,6 +95,7 @@ Hard constraints:
 - Use `--haven-*` tokens; avoid hardcoded colors in component styles.
 - Respect compact meeting viewport constraints.
 - Prefer existing shared components (`DataTable`, `SlideOverPanel`, `ConfirmDialog`, `Toast`, etc.).
+- Do not use `title` attr on html elements. Use existing `Tooltip` component. `title` will no render correctly in the current environment.
 
 ## Tooling Notes
 - Use `pnpm` for package/script workflows.
