@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { fade } from 'svelte/transition';
   import LanguageToggle from './LanguageToggle.svelte';
   import { APP_DISPLAY_NAME } from '../../config/app-config';
   import { pickText, uiLanguage } from '../../lib/i18n-core';
@@ -42,6 +43,7 @@
   class:surface-loader-compact={compact}
   class:surface-loader-install={tone === 'install'}
   class:surface-loader-meeting={tone === 'meeting'}
+  transition:fade={{ duration: 150 }}
   aria-live="polite"
 >
   <div class="surface-loader-panel">

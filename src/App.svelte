@@ -5,6 +5,7 @@
   import { wrap } from 'svelte-spa-router/wrap';
 
   import { onMount } from 'svelte';
+  import { fade } from 'svelte/transition';
   import SurfaceLoader from './components/common/SurfaceLoader.svelte';
   import Toast from './components/common/Toast.svelte';
   import { userRole } from './stores/zoom';
@@ -1073,7 +1074,7 @@
   {#if isZoom !== undefined}
     <Router {routes} {onRouteLoading} {onRouteLoaded} />
     {#if isRouteLoading}
-      <div class="route-loading-overlay">
+      <div class="route-loading-overlay" transition:fade={{ duration: 140 }}>
         <SurfaceLoader params={routeLoaderParams} />
       </div>
     {/if}
