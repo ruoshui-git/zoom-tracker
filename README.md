@@ -1,255 +1,186 @@
-# Zoom Info Tracker
+# Zoom Tracker
 
-Zoom App to track Meeting participant info.
+Zoom Tracker is a Zoom App for live attendance operations and exportable meeting records.
 
-Svelte + TypeScript + Firebase
+It is built for host/co-host workflows and supports both roster-based attendance and generic ad-hoc tracking.
 
-## Recommended IDE Setup
+## What This App Does
 
-[VS Code](https://code.visualstudio.com/) + [Svelte](https://marketplace.visualstudio.com/items?itemName=svelte.svelte-vscode).
+- Tracks meeting participants live inside Zoom.
+- Supports two attendance modes:
+  - Generic mode (no roster required)
+  - Roster mode (expected/missing/unmatched/guest semantics)
+- Maintains operator-managed configuration (roster, aliases, meeting profiles).
+- Captures session history with reconciliation data for later review.
+- Exports and re-imports durable artifacts (JSON/CSV) for reconciliation and reporting.
 
-## Technical considerations
+## Runtime Architecture
 
-**Why use this over SvelteKit?**
+The app has three runtime surfaces:
 
-- It brings its own routing solution which might not be preferable for some users.
-- It is first and foremost a framework that just happens to use Vite under the hood, not a Vite app.
+1. Install (web)
+2. Settings panel (`inMainClient`)
+3. Meeting panel (`inMeeting`)
 
-This template contains as little as possible to get started with Vite + TypeScript + Svelte, while taking into account the developer experience with regards to HMR and intellisense. It demonstrates capabilities on par with the other `create-vite` templates and is a good starting point for beginners dipping their toes into a Vite + Svelte project.
+Entry routing and runtime detection are in [src/App.svelte](src/App.svelte).
 
-Should you later need the extended capabilities and extensibility provided by SvelteKit, the template has been structured similarly to SvelteKit so that it is easy to migrate.
+### Ownership Model (Important)
 
-**Why `global.d.ts` instead of `compilerOptions.types` inside `jsconfig.json` or `tsconfig.json`?**
+- Settings panel owns durable config writes (`rosterPeople`, `aliasMappings`, `meetingProfiles`).
+- Meeting panel owns live session capture and session revision progression.
+- Settings panel owns archive policy decisions.
 
-Setting `compilerOptions.types` shuts out all other types not explicitly listed in the configuration. Using triple-slash references keeps the default TypeScript setting of accepting type information from the entire workspace, while also adding `svelte` and `vite/client` type information.
+Cross-panel sync invariants are documented in [AGENTS.md](AGENTS.md) and implemented in [src/lib/dexie-sync.ts](src/lib/dexie-sync.ts), [src/lib/sync-policy.ts](src/lib/sync-policy.ts), and [src/lib/repository.ts](src/lib/repository.ts).
 
-**Why include `.vscode/extensions.json`?**
+### Storage and Durability
 
-Other templates indirectly recommend extensions via the README, but this file allows VS Code to prompt the user to install the recommended extension upon opening the project.
+- Local operational storage uses Dexie/IndexedDB.
+- Long-term durability depends on stable export/import formats.
+- Canonical schema/types are in [src/lib/models.ts](src/lib/models.ts) and [src/database/db.ts](src/database/db.ts).
 
-**Why enable `allowJs` in the TS template?**
+## Tech Stack
 
-While `allowJs: false` would indeed prevent the use of `.js` files in the project, it does not prevent the use of JavaScript syntax in `.svelte` files. In addition, it would force `checkJs: false`, bringing the worst of both worlds: not being able to guarantee the entire codebase is TypeScript, and also having worse typechecking for the existing JavaScript. In addition, there are valid use cases in which a mixed codebase may be relevant.
-
-**Why is HMR not preserving my local component state?**
-
-HMR state preservation comes with a number of gotchas! It has been disabled by default in both `svelte-hmr` and `@sveltejs/vite-plugin-svelte` due to its often surprising behavior. You can read the details [here](https://github.com/rixo/svelte-hmr#svelte-hmr).
-
-If you have state that's important to retain within a component, consider creating an external store which would not be replaced by HMR.
-
-```ts
-// store.ts
-// An extremely simple external store
-import { writable } from 'svelte/store'
-export default writable(0)
-```
+- Svelte 5 + TypeScript + Vite
+- Zoom Apps SDK (`@zoom/appssdk`)
+- Dexie (IndexedDB)
+- Firebase Hosting / Cloud Functions
+- Vitest for tests
 
 ## Prerequisites
 
-1. [Node JS](https://nodejs.org/en/)
-1. [Ngrok](https://ngrok.com/docs/getting-started)
-1. [Firebase Account](https://firebase.google.com/)
-1. [Zoom Account](https://support.zoom.us/hc/en-us/articles/207278726-Plan-Types-)
-1. [Zoom App Credentials](#config:-app-credentials) (Instructions below)
-    1. Client ID
-    2. Client Secret
-    3. Redirect URI
+- Node.js 24 (recommended, matches Cloud Functions engine)
+- pnpm 10+
+- Firebase CLI
+- ngrok (for local Zoom app callback testing)
+- Zoom developer account and Zoom App credentials
 
-## Getting started
+## Quick Start
 
-Open your terminal:
+1. Install root dependencies:
 
 ```bash
-# navigate to the Cloud Functions folder
+pnpm install
+```
+
+2. Install Cloud Functions dependencies:
+
+```bash
 cd functions
-
-# install Cloud Function dependencies locally
 npm install
+cd ..
+```
 
-# start the ngrok instance
+3. Configure Firebase project values in [firebase.config.js](firebase.config.js).
+
+4. Start ngrok for local app access:
+
+```bash
 ngrok http 5173
 ```
 
-### Configuring Firebase
+5. Start local development:
 
-To use this codebase, make sure that you have created
-a [Firebase Project](https://firebase.google.com/docs/projects/learn-more) that
-has [hosting](https://firebase.google.com/docs/hosting), [firestore](https://firebase.google.com/docs/firestore), and
-[cloud functions](https://firebase.google.com/docs/functions) enabled.
-
-#### Firebase Config Object
-
-In order to set up the source code with your project, make sure to replace the `firebaseConfig` object found in
-the [firebase.config.js](firebase.config.js) file. You can find steps on obtaining the Firebase Config
-Object [here](https://support.google.com/firebase/answer/7015592#web&zippy=%2Cin-this-article).
-
-### Create your Zoom App
-
-In your web browser, navigate to [Zoom Developer Portal](https://developers.zoom.us/) and register/log into your
-developer account.
-
-Click the "Build App" button at the top and choose to "Zoom Apps" application.
-
-1. Name your app
-2. Choose whether to list your app on the marketplace or not
-3. Click "Create"
-
-For more information, you can follow [this guide](https://marketplace.zoom.us/docs/beta-docs/zoom-apps/createazoomapp)
-check out [this video series]() on how to create and configure these sample Zoom Apps.
-
-### Config: App Credentials
-
-In your terminal where you launched `ngrok`, find the `Forwarding` value and copy/paste that into the "Home URL" and
-"Redirect URL for OAuth" fields.
-
-When we're running this app in development mode, we'll be using local emulators that are accessed via a reverse-proxy
-through our development server. This provides instant and more detailed debugging logs without having to deploy our
-local changes.
-
-This means that your Ngrok URL will also point to the path for a Firebase Local Emulator. What this means is that when
-we start our local server, the emulator will indicate that your local functions emulator is
-running at the following location (for example):
-
-`http://locahost:5001/[project-id]/[region]/redirectURL`
-
-When we start Ngrok, that means that these emulators will be available from our Ngrok instance. For that reason, our
-OAuth redirect URL will be:
-
-`https://[subdomain].ngrok.com/[project-id]/[region]/redirectURL`
-
-Here's an example of what the Home and Redirect URLs would be. If you're unsure what the redirect URL should be you can
-confirm the Local Emulator URLs when the application is started.
-
-```
-Home URL:               https://xxxxx.ngrok.io
-Redirect URL for OAuth: https://xxxxx.ngrok.io/[project-id]/[region]/redirectURL
+```bash
+pnpm dev
 ```
 
-> NOTE: ngrok URLs under ngrok's Free plan are ephemeral, meaning they will only live for up to a couple hours at most,
-> and will change every time you reinitialize the application. This will require you to update these fields every time
-> you
-> restart your ngrok service.
+`pnpm dev` runs Firebase emulators and the Vite app together.
 
-#### Production
+## Zoom App Setup (Development)
 
-When it comes to running in production, the Home URL is set to the Firebase hosting URL that you have for your project.
-Similarly, the Redirect URL is the cloud function URL that is assigned to the `redirectURL` function when you deploy
-your app.
+In Zoom Marketplace:
 
-For this reason, when you deploy your app for the first time you will want to deploy the functions first so that you can
-configure the deployed cloud function Redirect URL with your Zoom App.
+- Set Home URL to your ngrok URL (for example, `https://xxxxx.ngrok-free.app`).
+- Set OAuth Redirect URL to the emulated function redirect URL behind ngrok:
+  - `https://<ngrok-host>/<project-id>/<region>/redirectURL`
+- Add OAuth allowlist entries for both ngrok and deployed function URLs.
 
-#### OAuth allow list
+Production deploy URLs come from Firebase Hosting and deployed Cloud Functions.
 
-- `https://xxxxx.ngrok.io/[project-id]/[region]/redirectURL`
-- `https://[region]-[project-id].cloudfunctions.net/redirectURL`
+## Environment Variables
 
-#### Domain allow list
+These are used in the app runtime:
 
-- `ngrok.io`
-- `fonts.googleapis.com`
-- `[region]-[project-id].cloudfunctions.net`
+| Variable | Purpose | Default |
+| --- | --- | --- |
+| `VITE_DISPLAY_DESIGN_DEMO` | Enables Design System route in Settings panel router | `false` |
+| `VITE_AUTO_START_RECORDING` | Auto-starts recording after Zoom SDK config (dev/testing workflow) | `false` |
+| `VITE_ENABLE_RECORDING` | Enables recording features outside dev mode | `false` |
+| `VITE_DEBUG_RECORDING` | Extra recording debug logs | `false` |
+| `VITE_DEBUG_REPLAY` | Extra replay debug logs | `false` |
+| `VITE_ZOOM_DOWNLOAD_WORKER_BASE_URL` | Overrides download worker base URL used by file transfer utilities | Built-in default |
 
-### Config: Information
+Configuration source examples:
+- [src/config/app-config.ts](src/config/app-config.ts)
+- [src/lib/zoom-sdk-wrapper.ts](src/lib/zoom-sdk-wrapper.ts)
+- [src/lib/file-transfer.ts](src/lib/file-transfer.ts)
 
-The following information is required to activate your application:
+## Available Scripts
 
-- Basic Information
-    - App name
-    - Short description
-    - Long description (entering a short message here is fine for now)
-- Developer Contact Information
-    - Name
-    - Email address
+From repo root:
 
-> NOTE: if you intend to publish your application on the Zoom Apps Marketplace, more information will be required in
-> this section before submitting.
+| Command | Description |
+| --- | --- |
+| `pnpm dev` | Run Firebase emulators + Vite dev server |
+| `pnpm firebase` | Run Firebase emulators only |
+| `pnpm svelte` | Run Vite dev server only |
+| `pnpm check` | Run `svelte-check` type checking |
+| `pnpm test` | Run Vitest in watch mode |
+| `pnpm test:run` | Run Vitest once |
+| `pnpm build` | Build production bundle |
+| `pnpm deploy` | Build and deploy to Firebase |
+| `pnpm preview` / `pnpm serve` | Preview built app |
 
-### Config: App Features
+From `functions/`:
 
-Under the Zoom App SDK section, click the `+ Add APIs` button and enable the following options from their respective
-sections:
+| Command | Description |
+| --- | --- |
+| `npm run build` | Compile Cloud Functions TypeScript |
+| `npm run serve` | Build and run emulators for functions/hosting/firestore |
+| `npm run deploy` | Deploy hosting + functions |
 
-#### APIs
+## Project Structure
 
-- `getMeetingUUID`
-- `getUserContext`
+- [src/App.svelte](src/App.svelte): runtime detection, top-level routing, cross-panel sync wiring
+- [src/components/meeting](src/components/meeting): Meeting panel UI and live operations
+- [src/components/mainClient](src/components/mainClient): Settings panel UI and configuration workflows
+- [src/lib](src/lib): session engine, sync protocol, imports/exports, business logic
+- [src/database/db.ts](src/database/db.ts): Dexie schema and table definitions
+- [src/config/app-config.ts](src/config/app-config.ts): feature flags and runtime config
+- [functions](functions): Firebase Cloud Functions backend
+- [docs](docs): architecture and workflow documentation
 
-### Scopes
+## Replay and Recording Testing
 
-Select the following OAuth scopes from the Scopes tab:
+Replay/simulation testing infra is available and actively used.
 
-- `zoomapp:inmeeting`
+Start with:
+- [agent-tasks/mocking-tests/00-Instructions.md](agent-tasks/mocking-tests/00-Instructions.md)
+- [docs/console-recording.md](docs/console-recording.md)
 
-### Config Environment
+Recordings and fixtures live under test fixture folders in [src/lib/__tests__](src/lib/__tests__).
 
-When you install dependencies in the [functions](functions) directory, three files are created: .env, .env.local and
-.secret.local
+## Design System
 
-The .env and .env.local files are for storing the Redirect URL that your application uses in production and development
-environments respectively.
+- Design token and component guidance: [src/designDemo/docs/Opus-DESIGN_SYSTEM_GUIDE.md](src/designDemo/docs/Opus-DESIGN_SYSTEM_GUIDE.md)
+- Design demo route is optional and only available when `VITE_DISPLAY_DESIGN_DEMO=true`.
+- Router-level gating is implemented in [src/components/mainClient/MainClientRouter.svelte](src/components/mainClient/MainClientRouter.svelte).
 
-When you first start the app, ensure these fields are populated with the Redirect URL that you use for each environment
+## Contribution Notes
 
-#### .secret.local
+Before opening a PR, run:
 
-The .secret.local file is used only for development and is meant to contain your Client ID and Client Secret for your
-Zoom App.
-
-When in production, you should be using the [Google Cloud Secret Manager](https://cloud.google.com/secret-manager) to set the secrets used by
-your project.
-
-#### Zoom for Government
-
-If you are a [Zoom for Government (ZfG)](https://www.zoomgov.com/) customer you can use the `ZM_HOST` variable to change
-the base URL used for Zoom. This will allow you to adjust to the different Marketplace and API Base URLs used by ZfG
-customers.
-
-**Marketplace URL:** marketplace.*zoomgov.com*
-
-**API Base URL:** api.*zoomgov.com*
-
-## Start the App
-
-### Development
-
-Run the `dev` npm script to start running the app in development mode
-
-```shell
-npm run dev
+```bash
+pnpm check
+pnpm test:run
+pnpm build
 ```
 
-### Production
-Running in production is as simple as deploying your changes to firebase and ensuring that your Zoom App is using the production firebase URLS:
+Use `pnpm` for root workflows. Keep architecture-level invariants aligned with [AGENTS.md](AGENTS.md).
 
-```shell
-npm run deploy
-```
+## Reference Docs
 
-## Usage
-
-To install the Zoom App, Navigate to the **Home Page URL** that you set in your browser and click the link to install.
-
-After you authorize the app, Zoom will automatically open the app within the client.
-
-## Contribution
-
-Please send pull requests and issues to this project for any problems or suggestions that you have!
-
-Make sure that you install packages locally to pass pre-commit git hooks.
-
-### Keeping secrets secret
-
-This application makes use of your Zoom App Client ID and Client Secret as well as a custom secret for signing session
-cookies. During development, the application will read from the .secret.local file.
-
-In order to align with security best practices, this application does not read from the .secret.local file in production mode.
-
-> :warning: **Never commit your .secret.local file to version control:** The file likely contains Zoom App Credentials and
-> Session Secrets
-
-### Code Style
-
-This project uses [prettier](https://prettier.io/) and [eslint](https://eslint.org/) to enforce style and protect
-against coding errors along with a pre-commit git hook(s) via [husky](https://typicode.github.io/husky/#/) to ensure
-files pass checks prior to commit.
+- Agent contract (stable invariants): [AGENTS.md](AGENTS.md)
+- Detailed architecture reference: [docs/agent-architecture-reference.md](docs/agent-architecture-reference.md)
+- Recording workflow: [docs/console-recording.md](docs/console-recording.md)
+- UI string inventory: [docs/ui-strings-inventory.md](docs/ui-strings-inventory.md)
