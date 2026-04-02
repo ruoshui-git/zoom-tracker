@@ -5,11 +5,11 @@
   let isEnglish = $derived($uiLanguage === 'en');
 </script>
 
-<Tooltip content={isEnglish ? 'Switch interface to Chinese' : 'Switch interface to English'}>
+<Tooltip content={isEnglish ? '切换语言' : 'Switch language'}>
   <button
     type="button"
     class="language-toggle"
-    aria-label={isEnglish ? 'Switch interface to Chinese' : 'Switch interface to English'}
+    aria-label={isEnglish ? '切换语言' : 'Switch language'}
     onclick={toggleUiLanguage}
   >
     <span class="toggle-label">
