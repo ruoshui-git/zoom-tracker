@@ -1,9 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { serializeCsv } from './csv';
+import { parseCsvToObjects, serializeCsv } from './csv';
 import type { RosterPerson, AliasMapping, MeetingProfile, SessionRecord } from './models';
 import { getRosterExportColumns, getAliasExportColumns, setExportLanguage } from './i18n';
 import { previewRosterImport } from './roster-import';
 import { previewAliasImport } from './alias-import';
+import { buildSessionExportArtifactsForTest } from './repository';
 
 // Test helpers
 function makeRosterPerson(overrides: Partial<RosterPerson> = {}): RosterPerson {
@@ -549,6 +550,192 @@ describe('Export/Import Roundtrip', () => {
       expect(Array.isArray(parsed)).toBe(false);
       expect(parsed.session).toBeUndefined();
       expect(parsed.sessionId).toBe('session-single');
+    });
+  });
+
+  describe('Session Summary CSV', () => {
+    it('uses the redesigned summary schema and removes legacy columns', () => {
+      setExportLanguage('en');
+      const session = makeSessionRecord({
+        derivedRows: [
+          {
+            entityId: 'row-1',
+            sessionParticipantId: 'sp-1',
+            matchStatus: 'matched',
+            isExpected: true,
+            hasBeenSeen: true,
+            currentStatus: 'present',
+            wasLate: false,
+            zoomName: 'Alice',
+            zoomNames: ['Alice'],
+            personId: 1,
+            canonicalName: 'Alice',
+            group: 'A',
+            isCurrentlyPresent: true,
+            currentLocation: 'meeting',
+            totalPresenceMinutes: 55,
+            absenceCount: 0,
+            sharedName: false,
+            firstJoinAt: '2026-03-26T10:00:00.000Z',
+            lastSeenAt: '2026-03-26T10:55:00.000Z',
+          },
+        ],
+      });
+
+      const [summaryArtifact] = buildSessionExportArtifactsForTest(session, {
+        includeJson: false,
+        includeSummaryCsv: true,
+        includeSnapshotCsv: false,
+      });
+      const headerLine = summaryArtifact.content.replace(/^\uFEFF/, '').split('\n')[0];
+
+      expect(headerLine).toContain('#');
+      expect(headerLine).toContain('zoomNameHistory');
+      expect(headerLine).toContain('statusTags');
+      expect(headerLine).toContain('attendanceScore');
+      expect(headerLine).toContain('attendanceGrade');
+      expect(headerLine).not.toContain('currentlyPresent');
+      expect(headerLine).not.toContain('expected');
+      expect(headerLine).not.toContain(',status,');
+    });
+
+    it('sorts by score desc, then group asc, then canonical name asc with localized values', () => {
+      setExportLanguage('zh-CN');
+      const session = makeSessionRecord({
+        mode: 'roster',
+        sessionParticipants: [
+          {
+            sessionParticipantId: 'sp-2',
+            currentParticipantUUID: 'uuid-2',
+            participantUUIDs: ['uuid-2'],
+            currentScreenName: '王五',
+            screenNames: ['王五'],
+            role: 'participant',
+            firstSeenAt: '2026-03-26T10:00:00.000Z',
+            identityResolution: 'uuid_direct',
+            hasAmbiguousName: false,
+          },
+          {
+            sessionParticipantId: 'sp-3',
+            currentParticipantUUID: 'uuid-3',
+            participantUUIDs: ['uuid-3'],
+            currentScreenName: '旧名3',
+            screenNames: ['旧名3', '新名3'],
+            role: 'participant',
+            firstSeenAt: '2026-03-26T10:00:00.000Z',
+            identityResolution: 'uuid_direct',
+            hasAmbiguousName: false,
+          },
+          {
+            sessionParticipantId: 'sp-4',
+            currentParticipantUUID: 'uuid-4',
+            participantUUIDs: ['uuid-4'],
+            currentScreenName: '旧名4',
+            screenNames: ['旧名4', '新名4'],
+            role: 'participant',
+            firstSeenAt: '2026-03-26T10:00:00.000Z',
+            identityResolution: 'uuid_direct',
+            hasAmbiguousName: false,
+          },
+        ],
+        nameChangeEvents: [
+          {
+            id: 'name-1',
+            timestamp: '2026-03-26T10:30:00.000Z',
+            sessionParticipantId: 'sp-3',
+            participantUUID: 'uuid-3',
+            previousScreenName: '旧名3',
+            nextScreenName: '新名3',
+            role: 'participant',
+            location: 'meeting',
+            source: 'roster_observation',
+          },
+        ],
+        derivedRows: [
+          {
+            entityId: 'row-2',
+            sessionParticipantId: 'sp-2',
+            matchStatus: 'matched',
+            isExpected: true,
+            hasBeenSeen: true,
+            currentStatus: 'present',
+            wasLate: false,
+            zoomName: ' 王五 ',
+            zoomNames: ['王五'],
+            personId: 2,
+            canonicalName: '王五',
+            group: 'A组',
+            isCurrentlyPresent: true,
+            currentLocation: 'meeting',
+            totalPresenceMinutes: 48,
+            absenceCount: 0,
+            sharedName: false,
+            firstJoinAt: '2026-03-26T10:00:00.000Z',
+            lastSeenAt: '2026-03-26T10:48:00.000Z',
+          },
+          {
+            entityId: 'row-3',
+            sessionParticipantId: 'sp-3',
+            matchStatus: 'matched',
+            isExpected: true,
+            hasBeenSeen: true,
+            currentStatus: 'leftEarly',
+            wasLate: true,
+            zoomName: '新名3',
+            zoomNames: ['旧名3', '新名3'],
+            personId: 3,
+            canonicalName: '陈一',
+            group: 'B组',
+            isCurrentlyPresent: false,
+            currentLocation: 'meeting',
+            totalPresenceMinutes: 48,
+            absenceCount: 1,
+            sharedName: false,
+            firstJoinAt: '2026-03-26T10:00:00.000Z',
+            lastSeenAt: '2026-03-26T10:40:00.000Z',
+          },
+          {
+            entityId: 'row-4',
+            sessionParticipantId: 'sp-4',
+            matchStatus: 'matched',
+            isExpected: true,
+            hasBeenSeen: true,
+            currentStatus: 'leftEarly',
+            wasLate: false,
+            zoomName: '新名4',
+            zoomNames: ['旧名4', '新名4'],
+            personId: 4,
+            canonicalName: '赵四',
+            group: 'A组',
+            isCurrentlyPresent: false,
+            currentLocation: 'meeting',
+            totalPresenceMinutes: 30,
+            absenceCount: 0,
+            sharedName: false,
+            firstJoinAt: '2026-03-26T10:00:00.000Z',
+            lastSeenAt: '2026-03-26T10:30:00.000Z',
+          },
+        ],
+      });
+
+      const [summaryArtifact] = buildSessionExportArtifactsForTest(session, {
+        includeJson: false,
+        includeSummaryCsv: true,
+        includeSnapshotCsv: false,
+      });
+      const rows = parseCsvToObjects<Record<string, string>>(summaryArtifact.content);
+
+      expect(rows.map((row) => row['姓名'])).toEqual(['王五', '陈一', '赵四']);
+      expect(rows.map((row) => row['#'])).toEqual(['1', '2', '3']);
+      expect(rows[0]?.['Zoom名称']).toBe('');
+      expect(rows[1]?.['改名历史']).toBe('旧名3 -> 新名3');
+      expect(rows[0]?.['出勤分数']).toBe('80');
+      expect(rows[2]?.['出勤分数']).toBe('50');
+      expect(rows[1]?.['出勤等级']).toBe('良好');
+      expect(rows[1]?.['状态标签']).toContain('到过');
+      expect(rows[1]?.['状态标签']).toContain('迟到');
+      expect(rows[1]?.['状态标签']).toContain('返回');
+      expect(rows[1]?.['状态标签']).toContain('早退');
     });
   });
 });

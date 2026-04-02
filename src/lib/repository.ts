@@ -71,10 +71,15 @@ import {
 } from './sync-policy';
 import {
   formatDateTimeForExport,
-  getLiveStatusLabel,
   getMatchStatusLabel,
   getParticipantLocationLabel,
 } from './session-labels';
+import {
+  computeAttendanceScore,
+  derivePostSessionTags,
+  getSessionDurationMinutes,
+  POST_SESSION_TAGS,
+} from './attendance-score';
 import {
   annotateSnapshotParticipants,
   applyRosterObservationToSessionParticipants,
@@ -2797,31 +2802,143 @@ export async function clearSessionReconciliation(args: {
   return saveSession(session);
 }
 
-function buildSessionSummaryRows(rows: AttendanceRow[], lang: 'zh-CN' | 'en') {
+function getLatestZoomName(row: AttendanceRow): string {
+  if (row.zoomName?.trim()) {
+    return row.zoomName;
+  }
+  return row.zoomNames[row.zoomNames.length - 1] ?? '';
+}
+
+function appendUniqueName(history: string[], value: string | undefined) {
+  if (!value) {
+    return;
+  }
+  const trimmed = value.trim();
+  if (!trimmed) {
+    return;
+  }
+  const last = history[history.length - 1];
+  if (last && normalizeName(last) === normalizeName(trimmed)) {
+    return;
+  }
+  history.push(trimmed);
+}
+
+function buildNameChangeHistory(row: AttendanceRow, session: SessionRecord): string {
+  const history: string[] = [];
+  const participant = row.sessionParticipantId
+    ? session.sessionParticipants.find(
+        (item) => item.sessionParticipantId === row.sessionParticipantId
+      )
+    : undefined;
+
+  if (participant?.screenNames?.length) {
+    for (const name of participant.screenNames) {
+      appendUniqueName(history, name);
+    }
+  }
+
+  if (!history.length && row.zoomNames.length) {
+    for (const name of row.zoomNames) {
+      appendUniqueName(history, name);
+    }
+  }
+
+  if (!history.length && row.zoomName) {
+    appendUniqueName(history, row.zoomName);
+  }
+
+  if (!history.length && row.sessionParticipantId) {
+    const participantEvents = session.nameChangeEvents
+      .filter((event) => event.sessionParticipantId === row.sessionParticipantId)
+      .sort((a, b) => a.timestamp.localeCompare(b.timestamp));
+
+    for (const event of participantEvents) {
+      appendUniqueName(history, event.previousScreenName);
+      appendUniqueName(history, event.nextScreenName);
+    }
+  }
+
+  if (history.length <= 1) {
+    return '';
+  }
+  return history.join(' -> ');
+}
+
+function compareSummaryRows(
+  a: {
+    attendanceScore: number;
+    group: string;
+    canonicalName: string;
+  },
+  b: {
+    attendanceScore: number;
+    group: string;
+    canonicalName: string;
+  }
+) {
+  if (a.attendanceScore !== b.attendanceScore) {
+    return b.attendanceScore - a.attendanceScore;
+  }
+  const groupResult = (a.group || '').localeCompare(b.group || '', 'zh-CN');
+  if (groupResult !== 0) {
+    return groupResult;
+  }
+  return (a.canonicalName || '').localeCompare(b.canonicalName || '', 'zh-CN');
+}
+
+function buildSessionSummaryRows(session: SessionRecord, lang: 'zh-CN' | 'en') {
   const yes = lang === 'en' ? 'Yes' : '是';
-  const no = lang === 'en' ? 'No' : '否';
   const uiLang = lang === 'en' ? 'en' : 'zh-CN';
-  return rows.map((row) => ({
-    id: row.personId ?? '',
-    canonicalName: row.canonicalName ?? (lang === 'en' ? 'Unmatched' : '未匹配'),
-    zoomName: row.zoomNames.join(' / ') || row.zoomName,
-    group: row.group ?? '',
-    role: row.role ?? '',
-    status: getLiveStatusLabel(row.currentStatus, uiLang),
-    location: getParticipantLocationLabel(row.currentLocation, uiLang),
-    expected: row.isExpected ? yes : no,
-    currentlyPresent: row.isCurrentlyPresent ? yes : no,
-    matchStatus: getMatchStatusLabel(row.matchStatus, uiLang),
-    firstJoinAt: formatDateTimeForExport(row.firstJoinAt),
-    lastSeenAt: formatDateTimeForExport(row.lastSeenAt),
-    totalPresenceMinutes: row.totalPresenceMinutes,
-    absenceCount: row.absenceCount,
-    sharedName: row.sharedName ? yes : no,
-    notes:
-      row.notes ??
-      (row.splitCanonicalNames?.length
-        ? `${lang === 'en' ? 'Split to: ' : '拆分到：'}${row.splitCanonicalNames.join(' / ')}`
-        : ''),
+  const sessionDurationMinutes = getSessionDurationMinutes(session);
+  const tagLabelMap = new Map(
+    POST_SESSION_TAGS.map((tag) => [tag.id, uiLang === 'en' ? tag.en : tag.zh])
+  );
+
+  const mappedRows = session.derivedRows.map((row) => {
+    const canonicalName = row.canonicalName ?? (lang === 'en' ? 'Unmatched' : '未匹配');
+    const latestZoomName = getLatestZoomName(row);
+    const shouldHideZoomName =
+      !!canonicalName &&
+      !!latestZoomName &&
+      normalizeName(canonicalName) === normalizeName(latestZoomName);
+    const attendanceScore = computeAttendanceScore(
+      row.totalPresenceMinutes,
+      sessionDurationMinutes
+    );
+    const statusTags = derivePostSessionTags(row, session.mode)
+      .map((tag) => tagLabelMap.get(tag) ?? tag)
+      .join(' | ');
+
+    return {
+      id: row.personId ?? '',
+      canonicalName,
+      zoomName: shouldHideZoomName ? '' : latestZoomName,
+      zoomNameHistory: buildNameChangeHistory(row, session),
+      group: row.group ?? '',
+      role: row.role ?? '',
+      statusTags,
+      location: getParticipantLocationLabel(row.currentLocation, uiLang),
+      matchStatus: getMatchStatusLabel(row.matchStatus, uiLang),
+      attendanceScore: attendanceScore.percentage,
+      attendanceGrade: uiLang === 'en' ? attendanceScore.labelEn : attendanceScore.label,
+      firstJoinAt: formatDateTimeForExport(row.firstJoinAt),
+      lastSeenAt: formatDateTimeForExport(row.lastSeenAt),
+      totalPresenceMinutes: row.totalPresenceMinutes,
+      absenceCount: row.absenceCount,
+      sharedName: row.sharedName ? yes : '',
+      notes:
+        row.notes ??
+        (row.splitCanonicalNames?.length
+          ? `${lang === 'en' ? 'Split to: ' : '拆分到：'}${row.splitCanonicalNames.join(' / ')}`
+          : ''),
+    };
+  });
+
+  const sortedRows = mappedRows.sort(compareSummaryRows);
+  return sortedRows.map((row, index) => ({
+    ...row,
+    rowNumber: String(index + 1),
   }));
 }
 
@@ -2865,17 +2982,19 @@ function buildSessionExportArtifacts(
   if (options.includeSummaryCsv) {
     artifacts.push({
       filename: `session-${timestamp}-${session.sessionId}.csv`,
-      content: serializeCsv(buildSessionSummaryRows(session.derivedRows, lang), [
+      content: serializeCsv(buildSessionSummaryRows(session, lang), [
+        { key: 'rowNumber', label: isEn ? '#' : '#' },
         { key: 'id', label: isEn ? 'id' : '固定编号' },
         { key: 'canonicalName', label: isEn ? 'canonicalName' : '姓名' },
         { key: 'zoomName', label: isEn ? 'zoomName' : 'Zoom名称' },
+        { key: 'zoomNameHistory', label: isEn ? 'zoomNameHistory' : '改名历史' },
         { key: 'group', label: isEn ? 'group' : '组别' },
         { key: 'role', label: isEn ? 'role' : '角色' },
-        { key: 'status', label: isEn ? 'status' : '当前状态' },
+        { key: 'statusTags', label: isEn ? 'statusTags' : '状态标签' },
         { key: 'location', label: isEn ? 'location' : '当前所在位置' },
-        { key: 'expected', label: isEn ? 'expected' : '是否应到' },
-        { key: 'currentlyPresent', label: isEn ? 'currentlyPresent' : '是否当前在会' },
         { key: 'matchStatus', label: isEn ? 'matchStatus' : '匹配状态' },
+        { key: 'attendanceScore', label: isEn ? 'attendanceScore' : '出勤分数' },
+        { key: 'attendanceGrade', label: isEn ? 'attendanceGrade' : '出勤等级' },
         { key: 'firstJoinAt', label: isEn ? 'firstJoinAt' : '首次进入时间' },
         { key: 'lastSeenAt', label: isEn ? 'lastSeenAt' : '最后出现时间' },
         { key: 'totalPresenceMinutes', label: isEn ? 'totalPresenceMinutes' : '累计在线分钟' },
@@ -2904,6 +3023,13 @@ function buildSessionExportArtifacts(
   }
 
   return artifacts;
+}
+
+export function buildSessionExportArtifactsForTest(
+  session: SessionRecord,
+  options: Required<SessionExportOptions>
+) {
+  return buildSessionExportArtifacts(session, options);
 }
 
 export async function exportSessionArtifacts(
