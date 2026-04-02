@@ -413,6 +413,10 @@
       return;
     }
 
+    if ($userRole !== 'host' && $userRole !== 'coHost') {
+      return;
+    }
+
     if (rosterRefreshTimeoutId) {
       clearTimeout(rosterRefreshTimeoutId);
       rosterRefreshTimeoutId = null;
@@ -423,16 +427,31 @@
     }
 
     const eventsToSave = [...pendingEvents];
-    pendingEvents = [];
+    let latestRoster: ZoomParticipantRecord[] | undefined;
+
+    if (!options?.skipRosterRefresh) {
+      try {
+        latestRoster = await getCurrentMeetingParticipants();
+      } catch (error) {
+        console.debug(
+          '[Meeting.svelte] flushPendingParticipantEvents deferred after privileged API failure',
+          error
+        );
+        return;
+      }
+    }
 
     try {
       await appendSessionEvents({
         sessionId: currentSessionId,
         events: eventsToSave,
-        latestRoster: options?.skipRosterRefresh
-          ? undefined
-          : await getCurrentMeetingParticipants(),
+        latestRoster,
       });
+
+      const consumedEventIds = new Set(eventsToSave.map((event) => event.id));
+      pendingEvents = pendingEvents.filter(
+        (event) => !consumedEventIds.has(event.id)
+      );
     } catch (error) {
       if (error instanceof Error && error.message === 'Session not found.') {
         console.debug(
