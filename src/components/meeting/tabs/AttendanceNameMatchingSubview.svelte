@@ -55,7 +55,7 @@
   />
 {:else}
   <div class="empty-state">
-    <strong>{t('当前没有正在进行的会议会话。', 'No active meeting session available.')}</strong>
+    <strong>{t('当前没有正在进行的考勤记录。', 'No active attendance record available.')}</strong>
   </div>
 {/if}
 

@@ -1053,7 +1053,7 @@
         toast.success(
           t(
             '考勤记录已停止并已同步。',
-            'Attendance session stopped and synced to settings panel.'
+            'Attendance record stopped and synced to settings panel.'
           )
         );
       } catch (syncError) {
@@ -1061,7 +1061,7 @@
         toast.warning(
           t(
             '考勤记录已停止，但同步失败。稍后可手动同步。',
-            'Attendance session stopped but sync failed. You can manually sync later.'
+            'Attendance record stopped but sync failed. You can manually sync later.'
           )
         );
       }
@@ -1073,7 +1073,7 @@
       toast.error(
         t(
           '停止考勤记录失败。',
-          'Failed to stop attendance session.'
+          'Failed to stop attendance record.'
         )
       );
     } finally {
@@ -1114,7 +1114,7 @@
       toast.success(
         t(
           '新的考勤记录已开始。',
-          'New attendance session started.'
+          'New attendance record started.'
         )
       );
     } catch (error) {
@@ -1122,7 +1122,7 @@
       toast.error(
         t(
           '启动考勤记录失败。',
-          'Failed to start attendance session.'
+          'Failed to start attendance record.'
         )
       );
     } finally {
@@ -1184,7 +1184,7 @@
     </div>
     <div class="mh-bar-right">
       {#if $activeSession?.isActive}
-        <Tooltip content={t('停止考勤记录', 'Stop Attendance Session')}>
+        <Tooltip content={t('停止考勤记录', 'Stop Attendance Record')}>
           <button
             class="mh-stop-btn"
             onclick={handleStopSessionClick}
@@ -1298,14 +1298,14 @@
             {#each visibleSummaryConfigs as config, idx}
               {@const value = headerSummary[config.key]}
               <Tooltip content={t(
-                config.key === 'seen' ? '到过（本次会话中至少出现过一次）' : 
+                config.key === 'seen' ? '到过（本次考勤记录中至少出现过一次）' : 
                 config.key === 'late' ? '迟到（当前在会场但到达超过规定时间）' : 
                 config.key === 'returned' ? '返回（早退后又返回会场）' : 
                 config.key === 'leftEarly' ? '早退（已加入但当前不在会场）' : 
                 config.key === 'absent' ? '缺席（花名册中应到但从未加入）' : 
                 config.key === 'ignored' ? '忽略（未匹配的成员）' : 
                 '总计（已匹配的所有人）',
-                config.key === 'seen' ? 'Seen (observed at least once in this session)' :
+                config.key === 'seen' ? 'Seen (observed at least once in this attendance record)' :
                 config.key === 'late' ? 'Late (currently here but arrived late)' :
                 config.key === 'returned' ? 'Returned (left early and came back)' :
                 config.key === 'leftEarly' ? 'Left Early (joined but no longer here)' :

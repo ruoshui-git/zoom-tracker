@@ -49,7 +49,7 @@
   <div class="stop-dialog-overlay" role="presentation" onmousedown={onCancel}>
     <div class="stop-dialog" role="alertdialog" aria-labelledby="stop-dialog-title" tabindex="-1" onmousedown={(e) => e.stopPropagation()}>
       <div class="stop-dialog-header">
-        <h2 id="stop-dialog-title" class="stop-dialog-title">{t('停止当前考勤记录？', 'Stop Attendance Session?')}</h2>
+        <h2 id="stop-dialog-title" class="stop-dialog-title">{t('停止当前考勤记录？', 'Stop Attendance Record?')}</h2>
       </div>
 
       <div class="stop-dialog-content">
@@ -80,7 +80,7 @@
         <p class="stop-dialog-note">
           {t(
             '随时可点击开始按钮新建考勤记录。',
-            'You can start a new recording anytime by clicking the start button.'
+            'You can start a new attendance record anytime by clicking the start button.'
           )}
         </p>
       </div>

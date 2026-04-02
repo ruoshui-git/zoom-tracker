@@ -237,8 +237,8 @@
 
     if (!sessionId) {
       toast.error(t(
-        '删除失败：会话 ID 无效',
-        'Delete failed: Invalid session ID'
+        '删除失败：考勤记录 ID 无效',
+        'Delete failed: Invalid attendance record ID'
       ));
       return;
     }

@@ -736,7 +736,7 @@
 | 导出 JSON | Export JSON | Menu item |
 | 导出汇总 CSV | Export Summary CSV | Menu item |
 | 导出手动考勤记录 CSV | Export Manual Attendance Records CSV | Menu item |
-| 导出失败：无效的会话 ID。 | Export failed: invalid session ID. | Error |
+| 导出失败：无效的考勤记录 ID。 | Export failed: invalid attendance record ID. | Error |
 | 导出成功。 | Export succeeded. | Toast |
 | 导出失败： | Export failed: | Error |
 

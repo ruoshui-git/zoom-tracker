@@ -43,7 +43,7 @@
 
   async function runExport(options: { includeJson?: boolean; includeSummaryCsv?: boolean; includeSnapshotCsv?: boolean }) {
     if (!sessionId || sessionId <= 0) {
-      toast.error(t('导出失败：无效的会话 ID。', 'Export failed: invalid session ID.'));
+      toast.error(t('导出失败：无效的考勤记录 ID。', 'Export failed: invalid attendance record ID.'));
       return;
     }
 

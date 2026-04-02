@@ -182,7 +182,7 @@
       toast.error(
         t(
           '会议端当前仍在记录考勤，请结束后再恢复备份。',
-          'Meeting panel is still capturing attendance. End the session before restoring a full backup.'
+          'Meeting panel is still capturing attendance. End the attendance record before restoring a full backup.'
         )
       );
       return;
@@ -304,7 +304,7 @@
       toast.success(
         t(
           `本地数据已清空。考勤记录 ${counts.sessions} 条，花名册 ${counts.rosterPeople} 条，名称匹配 ${counts.aliasMappings} 条，考勤配置 ${counts.attendanceProfiles} 条已重置。`,
-          `Local data cleared. Reset ${counts.sessions} sessions, ${counts.rosterPeople} roster entries, ${counts.aliasMappings} matching rows, and ${counts.attendanceProfiles} attendance profiles.`
+          `Local data cleared. Reset ${counts.sessions} attendance records, ${counts.rosterPeople} roster entries, ${counts.aliasMappings} matching rows, and ${counts.attendanceProfiles} attendance profiles.`
         )
       );
       isResetConfirmOpen = false;
@@ -325,7 +325,7 @@
       toast.error(
         t(
           '会议端当前仍在记录考勤，请结束后再清空本地数据。',
-          'Meeting panel is still capturing attendance. End the session before clearing local data.'
+          'Meeting panel is still capturing attendance. End the attendance record before clearing local data.'
         )
       );
       return;
@@ -374,7 +374,7 @@
       </div>
 
       {#if $isMeetingLiveSessionBlocking}
-        <Tooltip content={t('会议端当前正在记录考勤，无法恢复数据。请先结束考勤。', 'Meeting panel is still capturing attendance. End the session before restoring data.')}>
+        <Tooltip content={t('会议端当前正在记录考勤，无法恢复数据。请先结束考勤。', 'Meeting panel is still capturing attendance. End the attendance record before restoring data.')}>
           <button
             type="button"
             class="danger-button"
@@ -533,7 +533,7 @@
       </div>
 
       {#if $isMeetingLiveSessionBlocking}
-        <Tooltip content={t('会议端当前正在记录考勤，无法清空数据。请先结束考勤。', 'Meeting panel is still capturing attendance. End the session before clearing data.')}>
+        <Tooltip content={t('会议端当前正在记录考勤，无法清空数据。请先结束考勤。', 'Meeting panel is still capturing attendance. End the attendance record before clearing data.')}>
           <button
             type="button"
             class="danger-button"
