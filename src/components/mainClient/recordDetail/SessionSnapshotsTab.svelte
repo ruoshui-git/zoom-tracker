@@ -66,12 +66,11 @@
                         {participant.matchedCanonicalName ?? participant.screenName}
                       </span>
                       {#if participant.matchedCanonicalName && participant.screenName !== participant.matchedCanonicalName}
-                        <span
-                          class="name-zoom-badge"
-                          title={t('Zoom 用户名', 'Zoom Display Name')}
-                        >
-                          {participant.screenName}
-                        </span>
+                        <Tooltip content={t('Zoom 用户名', 'Zoom Display Name')}>
+                          <span class="name-zoom-badge">
+                            {participant.screenName}
+                          </span>
+                        </Tooltip>
                       {/if}
                     </td>
                     <td>

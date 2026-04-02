@@ -478,9 +478,11 @@
           </th>
             {/if}
           {#if mode === 'roster'}
-            <th class="sortable" title={t('出席时长占会议总时长的百分比', 'Percentage of meeting duration the participant was present')} onclick={() => toggleSort('score')}>
+            <th class="sortable" onclick={() => toggleSort('score')}>
               <span class="sort-label">
-                <span>{t('出勤率', 'Score')}</span>
+                <Tooltip content={t('出席时长占会议总时长的百分比', 'Percentage of meeting duration the participant was present')}>
+                  <span>{t('出勤率', 'Score')}</span>
+                </Tooltip>
                 <span class="sort-indicator" class:sort-indicator-active={sortKey === 'score'}>{getSortIndicator('score')}</span>
               </span>
             </th>
@@ -488,9 +490,11 @@
             <th>{t('组别', 'Group')}</th>
             <th>{t('姓名匹配', 'Name Match')}</th>
           {:else}
-            <th class="sortable" title={t('出席时长占会议总时长的百分比', 'Percentage of meeting duration the participant was present')} onclick={() => toggleSort('score')}>
+            <th class="sortable" onclick={() => toggleSort('score')}>
               <span class="sort-label">
-                <span>{t('出勤率', 'Score')}</span>
+                <Tooltip content={t('出席时长占会议总时长的百分比', 'Percentage of meeting duration the participant was present')}>
+                  <span>{t('出勤率', 'Score')}</span>
+                </Tooltip>
                 <span class="sort-indicator" class:sort-indicator-active={sortKey === 'score'}>{getSortIndicator('score')}</span>
               </span>
             </th>
@@ -522,13 +526,14 @@
             </td>
             {#if mode === 'roster'}
               <td>
-                <div
-                  class="score-pill"
-                  style={getScoreStyle(row)}
-                  title={`${getScoreInfo(row).label} (${getScoreInfo(row).labelEn})`}
-                >
-                  {getScoreInfo(row).percentage}%
-                </div>
+                <Tooltip content={`${getScoreInfo(row).label} (${getScoreInfo(row).labelEn})`}>
+                  <div
+                    class="score-pill"
+                    style={getScoreStyle(row)}
+                  >
+                    {getScoreInfo(row).percentage}%
+                  </div>
+                </Tooltip>
               </td>
               <td>
                 {#each row.postSessionTags as tag}
@@ -549,13 +554,14 @@
               </td>
             {:else}
               <td>
-                <div
-                  class="score-pill"
-                  style={getScoreStyle(row)}
-                  title={`${getScoreInfo(row).label} (${getScoreInfo(row).labelEn})`}
-                >
-                  {getScoreInfo(row).percentage}%
-                </div>
+                <Tooltip content={`${getScoreInfo(row).label} (${getScoreInfo(row).labelEn})`}>
+                  <div
+                    class="score-pill"
+                    style={getScoreStyle(row)}
+                  >
+                    {getScoreInfo(row).percentage}%
+                  </div>
+                </Tooltip>
               </td>
               <td>
                 {#each row.postSessionTags as tag}
