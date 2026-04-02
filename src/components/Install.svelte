@@ -20,7 +20,7 @@
     connectFunctionsEmulator(functions, 'localhost', 5001);
 
   // Files under /public are served from the site root in Vite builds.
-  const INSTALL_ICON_SRC = '/icon-dark.png';
+  const INSTALL_ICON_SRC = '/icon-light.png';
 
   let isLoading = false;
   let errorMessage = '';
@@ -87,7 +87,7 @@
         </div>
         <div class="install-point">
           <span class="install-point-index">03</span>
-          <span>{t('按需进行实时考勤、记录复盘与导出。', 'Track attendance in real time, review records, and export when needed.')}</span>
+          <span>{t('按需进行实时考勤、记录查看与导出。', 'Track attendance in real time, review records, and export when needed.')}</span>
         </div>
       </div>
     </div>
@@ -111,8 +111,6 @@
       <p class="install-card-note">
         {#if isLoading}
           {t('请稍候，正在打开 Zoom 安装流程。', 'Please wait while the Zoom installation flow opens.')}
-        {:else}
-          {t('安装完成后即可在 Zoom 中使用。', 'After installation, the app is ready to use inside Zoom.')}
         {/if}
       </p>
 
@@ -127,7 +125,7 @@
   .install-wrapper {
     display: flex;
     flex-direction: column;
-    min-height: 100vh;
+    /* min-height: 100vh; */
     gap: 2rem;
     max-width: 1100px;
     margin: 0 auto;

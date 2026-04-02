@@ -1,4 +1,5 @@
 <script lang="ts">
+  import LanguageToggle from './LanguageToggle.svelte';
   import { APP_DISPLAY_NAME } from '../../config/app-config';
   import { pickText, uiLanguage } from '../../lib/i18n-core';
 
@@ -11,6 +12,7 @@
     descriptionEn?: string;
     compact?: boolean;
     showAppName?: boolean;
+    showLanguageToggle?: boolean;
     tone?: 'default' | 'install' | 'meeting';
   };
 
@@ -22,6 +24,7 @@
 
   $: compact = params.compact ?? false;
   $: showAppName = params.showAppName ?? true;
+  $: showLanguageToggle = params.showLanguageToggle ?? false;
   $: tone = params.tone ?? 'default';
   $: badgeText = params.badgeZh && params.badgeEn ? t(params.badgeZh, params.badgeEn) : '';
   $: titleText = t(
@@ -56,6 +59,12 @@
 
     <h2 class="surface-loader-title">{titleText}</h2>
     <p class="surface-loader-description">{descriptionText}</p>
+
+    {#if showLanguageToggle}
+      <div class="surface-loader-language-toggle">
+        <LanguageToggle />
+      </div>
+    {/if}
   </div>
 </section>
 
@@ -152,6 +161,12 @@
     color: var(--haven-text-secondary);
     font-size: 1rem;
     line-height: 1.65;
+  }
+
+  .surface-loader-language-toggle {
+    margin-top: 1.1rem;
+    display: flex;
+    justify-content: center;
   }
 
   @keyframes surface-loader-spin {

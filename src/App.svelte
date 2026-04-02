@@ -67,6 +67,17 @@
   type DexieSyncModule = typeof import('./lib/dexie-sync');
   type RepositoryModule = typeof import('./lib/repository');
   type RecordingExportModule = typeof import('./lib/recording-export');
+  type RouteLoaderParams = {
+    badgeZh: string;
+    badgeEn: string;
+    titleZh: string;
+    titleEn: string;
+    descriptionZh: string;
+    descriptionEn: string;
+    tone?: 'default' | 'install' | 'meeting';
+    compact?: boolean;
+    showLanguageToggle?: boolean;
+  };
 
   let dexieSyncModulePromise: Promise<DexieSyncModule> | null = null;
   let repositoryModulePromise: Promise<RepositoryModule> | null = null;
@@ -100,6 +111,17 @@
   let peerContext = $state<string | undefined>(undefined);
   let syncStatus = $state<{ state: string; errorCode?: string }>({
     state: 'idle',
+  });
+  let isRouteLoading = $state(false);
+  let routeLoaderParams = $state<RouteLoaderParams>({
+    badgeZh: '载入中',
+    badgeEn: 'Loading',
+    titleZh: '正在载入页面',
+    titleEn: 'Loading page',
+    descriptionZh: '正在载入页面资源。',
+    descriptionEn: 'Loading page resources.',
+    compact: true,
+    showLanguageToggle: true,
   });
 
   // Expand/Popout state
@@ -579,6 +601,41 @@
     zoomSdk.onAppPopout(handleAppPopout);
   });
 
+  const trackerRouteLoaderParams: RouteLoaderParams = {
+    badgeZh: '载入中',
+    badgeEn: 'Loading',
+    titleZh: '正在载入会议页面',
+    titleEn: 'Loading meeting page',
+    descriptionZh: '正在载入会议页面资源。',
+    descriptionEn: 'Loading meeting page resources.',
+    tone: 'meeting',
+    compact: true,
+    showLanguageToggle: true,
+  };
+
+  const clientRouteLoaderParams: RouteLoaderParams = {
+    badgeZh: '载入中',
+    badgeEn: 'Loading',
+    titleZh: '正在载入应用页面',
+    titleEn: 'Loading app page',
+    descriptionZh: '正在载入应用页面资源。',
+    descriptionEn: 'Loading app page resources.',
+    compact: true,
+    showLanguageToggle: true,
+  };
+
+  const installRouteLoaderParams: RouteLoaderParams = {
+    badgeZh: '载入中',
+    badgeEn: 'Loading',
+    titleZh: '正在载入安装页面',
+    titleEn: 'Loading install page',
+    descriptionZh: '正在载入安装页面资源。',
+    descriptionEn: 'Loading install page resources.',
+    tone: 'install',
+    compact: true,
+    showLanguageToggle: true,
+  };
+
   const trackerRoute = wrap({
     asyncComponent: () => import('./components/meeting/Meeting.svelte'),
   });
@@ -590,6 +647,30 @@
   const installRoute = wrap({
     asyncComponent: () => import('./components/Install.svelte'),
   });
+
+  function getLoaderParamsForRoute(route: string | null | undefined): RouteLoaderParams {
+    if (!route) {
+      return installRouteLoaderParams;
+    }
+    if (route.startsWith('/tracker')) {
+      return trackerRouteLoaderParams;
+    }
+    if (route.startsWith('/client')) {
+      return clientRouteLoaderParams;
+    }
+    return installRouteLoaderParams;
+  }
+
+  function onRouteLoading(detail: any) {
+    isRouteLoading = true;
+    routeLoaderParams = getLoaderParamsForRoute(detail?.route);
+    console.debug('[App.svelte] onRouteLoading', JSON.stringify(detail, null, 2));
+  }
+
+  function onRouteLoaded(detail: any) {
+    isRouteLoading = false;
+    console.debug('[App.svelte] onRouteLoaded', JSON.stringify(detail, null, 2));
+  }
 
   const routes = {
     '/tracker/': trackerRoute,
@@ -990,7 +1071,12 @@
   {/if}
 
   {#if isZoom !== undefined}
-    <Router {routes} />
+    <Router {routes} {onRouteLoading} {onRouteLoaded} />
+    {#if isRouteLoading}
+      <div class="route-loading-overlay">
+        <SurfaceLoader params={routeLoaderParams} />
+      </div>
+    {/if}
   {:else}
     <SurfaceLoader
       params={{
@@ -1001,6 +1087,7 @@
         descriptionZh: '正在检测当前运行环境并载入对应页面。',
         descriptionEn:
           'Detecting the current runtime and loading the matching surface.',
+        showLanguageToggle: true,
       }}
     />
   {/if}
@@ -1008,11 +1095,23 @@
 
 <style>
   .app-shell {
+    position: relative;
     text-align: center;
     padding: 10px;
     box-sizing: border-box;
     min-height: 100vh;
     background: var(--haven-bg);
+  }
+
+  .route-loading-overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 10px;
+    background: var(--haven-bg);
+    z-index: 20;
   }
 
   .container-meeting {
