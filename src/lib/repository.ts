@@ -1,6 +1,11 @@
 import { liveQuery } from 'dexie';
 import { DateTime } from 'luxon';
 import { db } from '../database/db';
+
+// Repository is the authoritative business layer for durable state semantics:
+// - Main/Settings owns durable config writes and archive policy
+// - Meeting owns live session capture and sessionRevision progression
+// - Sync payload transport is delegated to dexie-sync; acceptance policy is in sync-policy
 import { serializeCsv } from './csv';
 import {
   findAliasCollisionWithCanonicalName,
@@ -14,6 +19,12 @@ import {
   sanitizeMeetingProfileForFeatureGate,
   sanitizeMeetingProfilesForFeatureGate,
 } from './meeting-profile-feature-gate';
+import {
+  DEFAULT_CLIENT_SCALE,
+  getClientScaleFromDexie,
+  META_CLIENT_SCALE_KEY,
+  normalizeClientScale,
+} from './client-scale-store';
 import {
   DEFAULT_MEETING_SCALE,
   getMeetingScaleFromDexie,
@@ -34,6 +45,7 @@ import {
   type AliasMutationMessage,
   type AliasMutationOutboxItem,
   type AliasMutationReviewItem,
+  type ClientScale,
   FACTORY_DEFAULT_PROFILE,
   DEFAULT_LATE_AFTER_MINUTES,
   DEFAULT_RETURN_WINDOW_MINUTES,
@@ -494,6 +506,24 @@ export async function setMeetingScalePreference(scale: MeetingScale): Promise<vo
   await db.transaction('rw', db.appMeta, async () => {
     await db.appMeta.put({
       key: META_MEETING_SCALE_KEY,
+      value: nextScale,
+      updatedAt: new Date().toISOString(),
+    });
+    await bumpConfigVersion();
+  });
+}
+
+export async function setClientScalePreference(scale: ClientScale): Promise<void> {
+  const nextScale = normalizeClientScale(scale);
+  const currentScale = await getClientScaleFromDexie();
+
+  if (currentScale === nextScale) {
+    return;
+  }
+
+  await db.transaction('rw', db.appMeta, async () => {
+    await db.appMeta.put({
+      key: META_CLIENT_SCALE_KEY,
       value: nextScale,
       updatedAt: new Date().toISOString(),
     });
@@ -3794,23 +3824,33 @@ export async function importAllAppData(json: string): Promise<{
 }
 
 export async function getConfigSnapshot() {
-  const [configVersion, rosterPeople, aliasMappings, meetingProfiles, meetingScale, filterDefaultsClosed] =
+  const [
+    configVersion,
+    rosterPeople,
+    aliasMappings,
+    meetingProfiles,
+    meetingScale,
+    clientScale,
+    filterDefaultsClosed,
+  ] =
     await Promise.all([
       getConfigVersion(),
       db.rosterPeople.orderBy('canonicalName').toArray(),
       db.aliasMappings.toArray(),
       db.meetingProfiles.toArray().then(sanitizeMeetingProfilesForFeatureGate),
       getMeetingScaleFromDexie(),
+      getClientScaleFromDexie(),
       getFilterDefaultsFromDexie(),
     ]);
 
   console.log(
-    '[getConfigSnapshot] Snapshot created: version=%d, roster=%d people, aliases=%d, profiles=%d, meetingScale=%s, filterDefaultsClosed=%s',
+    '[getConfigSnapshot] Snapshot created: version=%d, roster=%d people, aliases=%d, profiles=%d, meetingScale=%s, clientScale=%s, filterDefaultsClosed=%s',
     configVersion,
     rosterPeople.length,
     aliasMappings.length,
     meetingProfiles.length,
     meetingScale,
+    clientScale,
     filterDefaultsClosed
   );
 
@@ -3820,6 +3860,7 @@ export async function getConfigSnapshot() {
     aliasMappings: JSON.parse(JSON.stringify(aliasMappings)),
     meetingProfiles: JSON.parse(JSON.stringify(meetingProfiles)),
     meetingScale,
+    clientScale,
     filterDefaultsClosed,
   };
 }
@@ -3830,6 +3871,7 @@ export async function applyConfigSnapshot(snapshot: {
   aliasMappings: AliasMapping[];
   meetingProfiles: MeetingProfile[];
   meetingScale: MeetingScale;
+  clientScale: ClientScale;
   filterDefaultsClosed: boolean;
 }) {
   const currentVersion = await getConfigVersion();
@@ -3853,12 +3895,13 @@ export async function applyConfigSnapshot(snapshot: {
   }
 
   console.log(
-    '[applyConfigSnapshot] ACCEPTED: applying config with version=%d, roster=%d, aliases=%d, profiles=%d, meetingScale=%s, filterDefaultsClosed=%s',
+    '[applyConfigSnapshot] ACCEPTED: applying config with version=%d, roster=%d, aliases=%d, profiles=%d, meetingScale=%s, clientScale=%s, filterDefaultsClosed=%s',
     snapshot.configVersion,
     snapshot.rosterPeople.length,
     snapshot.aliasMappings.length,
     snapshot.meetingProfiles.length,
     snapshot.meetingScale,
+    snapshot.clientScale,
     snapshot.filterDefaultsClosed
   );
 
@@ -3907,6 +3950,11 @@ export async function applyConfigSnapshot(snapshot: {
       await db.appMeta.put({
         key: META_MEETING_SCALE_KEY,
         value: normalizeMeetingScale(snapshot.meetingScale ?? DEFAULT_MEETING_SCALE),
+        updatedAt: new Date().toISOString(),
+      });
+      await db.appMeta.put({
+        key: META_CLIENT_SCALE_KEY,
+        value: normalizeClientScale(snapshot.clientScale ?? DEFAULT_CLIENT_SCALE),
         updatedAt: new Date().toISOString(),
       });
       await db.appMeta.put({

@@ -1,5 +1,11 @@
 import { zoomSdkWrapper as zoomSdk } from '../lib/zoom-sdk-wrapper';
 
+// Transport-only sync envelope helpers.
+// Directional ownership rules are enforced by callers/repository:
+// - CONFIG_SNAPSHOT: client -> meeting
+// - SESSION_UPSERT + ALIAS_MUTATIONS_SUBMIT: meeting -> client
+// This module should not apply business policy on payload contents.
+
 import type {
   AliasMutationMessage,
   AliasMutationResultMessage,

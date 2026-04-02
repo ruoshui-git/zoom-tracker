@@ -7,6 +7,8 @@ export type MeetingScale =
   | 'xlarge'
   | 'xxlarge';
 
+export type ClientScale = MeetingScale;
+
 export type ParticipantLocation = 'meeting' | 'waiting-room';
 
 export type MeetingEventType =
@@ -366,6 +368,7 @@ export interface ConfigSnapshotMessage {
   aliasMappings: AliasMapping[];
   meetingProfiles: MeetingProfile[];
   meetingScale: MeetingScale;
+  clientScale: ClientScale;
   filterDefaultsClosed: boolean;
 }
 

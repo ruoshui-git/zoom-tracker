@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, tick, getContext } from 'svelte';
+  import { tick, getContext } from 'svelte';
 
   type TableTooltipProps = {
     targetTable: HTMLTableElement | null;
@@ -134,7 +134,11 @@
     }
   }
 
-  onMount(() => {
+  $effect(() => {
+    if (typeof window === 'undefined') {
+      return;
+    }
+
     const handleWindowResize = () => {
       if (!showTooltip) {
         return;
@@ -156,20 +160,14 @@
         targetTable.removeEventListener('mousemove', handleMouseMove, true);
         targetTable.removeEventListener('mouseleave', handleMouseLeave, true);
       }
+
       if (tooltipTimeoutId) {
         clearTimeout(tooltipTimeoutId);
+        tooltipTimeoutId = null;
       }
+
       window.removeEventListener('resize', handleWindowResize);
     };
-  });
-
-  $effect(() => {
-    // Re-attach listeners if table changes
-    if (targetTable) {
-      targetTable.addEventListener('mouseenter', handleMouseEnter, true);
-      targetTable.addEventListener('mousemove', handleMouseMove, true);
-      targetTable.addEventListener('mouseleave', handleMouseLeave, true);
-    }
   });
 
   $effect(() => {

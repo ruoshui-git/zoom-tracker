@@ -17,6 +17,7 @@
   const meetingProfiles = meetingProfilesQuery;
   const aliasMappings = aliasMappingsQuery;
   const reviewItems = aliasMutationReviewItemsQuery;
+  const showDesignSystem = import.meta.env.VITE_DISPLAY_DESIGN_DEMO === 'true';
 
   let pendingReviewCount = $derived(
     ($reviewItems ?? []).filter((item) => item.status === 'pending_review')
@@ -104,18 +105,20 @@
     </a>
   </div>
 
-  <a href="/client/design-system" class="home-card" use:link>
-    <div class="card-topline">
-      <span class="card-label">{t('设计系统', 'Design System')}</span>
-    </div>
-    <p>
-      {t(
-        'Haven 设计系统参考 — 沉稳权威风格的交互演示。',
-        'Haven Design System reference — interactive demo of the Calm Authority style.'
-      )}
-    </p>
-    <span class="card-link-indicator">{t('查看', 'View')} →</span>
-  </a>
+  {#if showDesignSystem}
+    <a href="/client/design-system" class="home-card" use:link>
+      <div class="card-topline">
+        <span class="card-label">{t('设计系统', 'Design System')}</span>
+      </div>
+      <p>
+        {t(
+          'Haven 设计系统参考 — 沉稳权威风格的交互演示。',
+          'Haven Design System reference — interactive demo of the Calm Authority style.'
+        )}
+      </p>
+      <span class="card-link-indicator">{t('查看', 'View')} →</span>
+    </a>
+  {/if}
 
   {#if pendingReviewCount > 0}
     <a href="/client/config/sync-review" class="review-alert" use:link>

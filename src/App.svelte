@@ -48,6 +48,7 @@
   import Client from './components/mainClient/Client.svelte';
   import ExportTray from './components/common/ExportTray.svelte';
   import { APP_CONFIG } from './config/app-config';
+  import { clientScale } from './stores/client-scale';
   import {
     clearSavedRecordedSessions,
     downloadRecordedSession,
@@ -942,6 +943,7 @@
   class="app-shell"
   class:container-meeting={isZoom === true && !isMainClient}
   class:container-client={isZoom === true && isMainClient}
+  class:container-client-scaled={isZoom === true && isMainClient && $clientScale !== 'compact'}
   class:container-install={isZoom !== true}
 >
   <Toast toasts={$toast} onDismiss={(id) => toast.dismiss(id)} />
@@ -979,6 +981,12 @@
     width: 90vw;
     max-width: 1080px;
     margin: 0 auto;
+  }
+
+  .container-client-scaled {
+    width: 100%;
+    max-width: none;
+    margin: 0;
   }
 
   .container-install {

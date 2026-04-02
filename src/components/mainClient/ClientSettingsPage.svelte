@@ -2,6 +2,7 @@
   import { pickText, uiLanguage, exportLanguage, setExportLanguage } from '../../lib/i18n';
   import { toast } from '../../stores/toast';
   import { meetingScale, type MeetingScale } from '../../stores/meeting-scale';
+  import { clientScale, type ClientScale } from '../../stores/client-scale';
   import {
     commitAppDataRestore,
     type BackupRestorePreviewResult,
@@ -9,6 +10,7 @@
     populateExampleConfig,
     previewAppDataRestore,
     resetAllLocalAppData,
+    setClientScalePreference,
     setMeetingScalePreference,
   } from '../../lib/repository';
   import { isMeetingLiveSessionBlocking } from '../../lib/meeting-sync-state';
@@ -104,6 +106,32 @@
     meetingScaleOptions[selectedMeetingScaleIndex] ?? meetingScaleOptions[0]
   );
 
+  const clientScaleOptions: Array<{
+    value: ClientScale;
+    zh: string;
+    en: string;
+  }> = [
+    { value: 'compact', zh: '紧凑', en: 'Compact' },
+    { value: 'medium', zh: '中等', en: 'Medium' },
+    { value: 'large', zh: '大号', en: 'Large' },
+    { value: 'xlarge', zh: '超大', en: 'Extra Large' },
+    { value: 'xxlarge', zh: '特大', en: 'Maximum' },
+  ];
+
+  let pendingClientScaleIndex = $state<number | null>(null);
+
+  let selectedClientScaleIndex = $derived(
+    pendingClientScaleIndex ??
+      Math.max(
+        0,
+        clientScaleOptions.findIndex((option) => option.value === $clientScale)
+      )
+  );
+
+  let selectedClientScaleOption = $derived(
+    clientScaleOptions[selectedClientScaleIndex] ?? clientScaleOptions[0]
+  );
+
   async function handleMeetingScaleSliderInput(value: string) {
     const parsedIndex = Number(value);
     if (!Number.isInteger(parsedIndex)) {
@@ -128,6 +156,36 @@
       console.error(error);
       toast.error(
         `${t('保存会议界面字号失败：', 'Failed to save Meeting UI size: ')}${
+          error instanceof Error ? error.message : String(error)
+        }`
+      );
+    }
+  }
+
+  async function handleClientScaleSliderInput(value: string) {
+    const parsedIndex = Number(value);
+    if (!Number.isInteger(parsedIndex)) {
+      return;
+    }
+
+    const option = clientScaleOptions[parsedIndex];
+    if (!option || option.value === $clientScale) {
+      return;
+    }
+
+    try {
+      await setClientScalePreference(option.value);
+      pendingClientScaleIndex = null;
+      toast.success(
+        t(
+          `设置端界面字号已设为${option.zh}。`,
+          `Settings panel UI size set to ${option.en}.`
+        )
+      );
+    } catch (error) {
+      console.error(error);
+      toast.error(
+        `${t('保存设置端界面字号失败：', 'Failed to save Settings panel UI size: ')}${
           error instanceof Error ? error.message : String(error)
         }`
       );
@@ -337,10 +395,183 @@
 <ClientSecondaryPage
   titleZh="其他设置"
   titleEn="Other Settings"
-  summaryZh="管理完整应用备份，并为后续设置项预留空间。"
-  summaryEn="Manage full app backups and leave room for future settings."
+  summaryZh="管理导出、界面偏好和本地数据操作。"
+  summaryEn="Manage export behavior, UI preferences, and local data operations."
 >
   <section class="settings-grid">
+    <article class="settings-card">
+      <div class="card-header">
+        <h3>{t('导出语言', 'Export Language')}</h3>
+        <p>
+          {t(
+            '选择导出 CSV 文件时使用的语言。导入时会自动识别中英文表头。',
+            'Select the language for CSV exports. Imports automatically detect both Chinese and English headers.'
+          )}
+        </p>
+      </div>
+
+      <div class="language-selector">
+        <label class="radio-label">
+          <input
+            type="radio"
+            name="export-language"
+            value="zh-CN"
+            checked={$exportLanguage === 'zh-CN'}
+            onchange={() => handleLanguageChange('zh-CN')}
+          />
+          <span>中文</span>
+        </label>
+        <label class="radio-label">
+          <input
+            type="radio"
+            name="export-language"
+            value="en"
+            checked={$exportLanguage === 'en'}
+            onchange={() => handleLanguageChange('en')}
+          />
+          <span>English</span>
+        </label>
+      </div>
+    </article>
+
+    <article class="settings-card">
+      <div class="card-header">
+        <h3>{t('会议界面字号', 'Meeting UI Size')}</h3>
+        <p>
+          {t(
+            '设置会议端界面的默认显示大小。会议中也可随时通过标题栏切换。',
+            'Set the default display size for the Meeting panel. You can also change it on the fly during a meeting.'
+          )}
+        </p>
+      </div>
+
+      <div class="scale-selector scale-slider-block">
+        <div class="scale-slider-label-row" aria-hidden="true">
+          <span class="scale-slider-end scale-slider-end-small">A-</span>
+          <span class="scale-slider-end scale-slider-end-large">A+</span>
+        </div>
+
+        <input
+          class="scale-slider"
+          type="range"
+          min="0"
+          max="4"
+          step="1"
+          value={selectedMeetingScaleIndex}
+          aria-label={t('会议界面字号', 'Meeting UI size')}
+          oninput={(event) => {
+            pendingMeetingScaleIndex = Number((event.currentTarget as HTMLInputElement).value);
+          }}
+          onchange={(event) => {
+            void handleMeetingScaleSliderInput((event.currentTarget as HTMLInputElement).value);
+          }}
+        />
+
+        <div class="scale-slider-ticks" aria-hidden="true">
+          {#each meetingScaleOptions as _, index}
+            <span
+              class="scale-slider-tick"
+              class:scale-slider-tick-active={index <= selectedMeetingScaleIndex}
+            ></span>
+          {/each}
+        </div>
+
+        <p class="scale-slider-selection">
+          {t('当前：', 'Current: ')}{t(selectedMeetingScaleOption.zh, selectedMeetingScaleOption.en)}
+        </p>
+      </div>
+    </article>
+
+    <article class="settings-card">
+      <div class="card-header">
+        <h3>{t('设置端界面字号', 'Settings Panel UI Size')}</h3>
+        <p>
+          {t(
+            '设置设置端界面的默认显示大小。',
+            'Set the default display size for the Settings panel.'
+          )}
+        </p>
+      </div>
+
+      <div class="scale-selector scale-slider-block">
+        <div class="scale-slider-label-row" aria-hidden="true">
+          <span class="scale-slider-end scale-slider-end-small">A-</span>
+          <span class="scale-slider-end scale-slider-end-large">A+</span>
+        </div>
+
+        <input
+          class="scale-slider"
+          type="range"
+          min="0"
+          max="4"
+          step="1"
+          value={selectedClientScaleIndex}
+          aria-label={t('设置端界面字号', 'Settings panel UI size')}
+          oninput={(event) => {
+            pendingClientScaleIndex = Number((event.currentTarget as HTMLInputElement).value);
+          }}
+          onchange={(event) => {
+            void handleClientScaleSliderInput((event.currentTarget as HTMLInputElement).value);
+          }}
+        />
+
+        <div class="scale-slider-ticks" aria-hidden="true">
+          {#each clientScaleOptions as _, index}
+            <span
+              class="scale-slider-tick"
+              class:scale-slider-tick-active={index <= selectedClientScaleIndex}
+            ></span>
+          {/each}
+        </div>
+
+        <p class="scale-slider-selection">
+          {t('当前：', 'Current: ')}{t(selectedClientScaleOption.zh, selectedClientScaleOption.en)}
+        </p>
+      </div>
+    </article>
+
+    <article class="settings-card">
+      <div class="card-header">
+        <h3>{t('会议筛选器默认', 'Meeting Filter Defaults')}</h3>
+        <p>
+          {t(
+            '在会议界面中，控制筛选容器（范围筛选、分组筛选等）是否默认处于展开状态。',
+            'In the Meeting panel, control whether filter containers (Roster Scope, Groups, etc.) are expanded by default.'
+          )}
+        </p>
+      </div>
+
+      <div class="filter-defaults-toggle">
+        <ToggleSwitch
+          checked={!$filterDefaults.allClosed}
+          onChange={handleFilterDefaultsToggle}
+          labelZh="筛选器默认打开"
+          labelEn="Filters start open"
+        />
+      </div>
+    </article>
+
+    <article class="settings-card">
+      <div class="card-header">
+        <h3>{t('示例数据', 'Example Data')}</h3>
+        <p>
+          {t(
+            '追加一套可立即体验的示例花名册、名称匹配和考勤配置。若与现有配置冲突，系统会停止写入并保留原数据。',
+            'Append a ready-to-use sample roster, Zoom name matching, and attendance profiles. If any conflicts are found, the app aborts without changing existing data.'
+          )}
+        </p>
+      </div>
+
+      <button
+        type="button"
+        class="primary-button"
+        onclick={() => { isExampleSeedOpen = true; }}
+        disabled={isBusy}
+      >
+        {t('导入示例数据', 'Load Example Data')}
+      </button>
+    </article>
+
     <article class="settings-card">
       <div class="card-header">
         <h3>{t('完整数据备份', 'Full Data Backup')}</h3>
@@ -394,131 +625,6 @@
           {t('打开恢复面板', 'Open Restore Panel')}
         </button>
       {/if}
-    </article>
-
-    <article class="settings-card">
-      <div class="card-header">
-        <h3>{t('导出语言', 'Export Language')}</h3>
-        <p>
-          {t(
-            '选择导出 CSV 文件时使用的语言。导入时会自动识别中英文表头。',
-            'Select the language for CSV exports. Imports automatically detect both Chinese and English headers.'
-          )}
-        </p>
-      </div>
-
-      <div class="language-selector">
-        <label class="radio-label">
-          <input
-            type="radio"
-            name="export-language"
-            value="zh-CN"
-            checked={$exportLanguage === 'zh-CN'}
-            onchange={() => handleLanguageChange('zh-CN')}
-          />
-          <span>中文</span>
-        </label>
-        <label class="radio-label">
-          <input
-            type="radio"
-            name="export-language"
-            value="en"
-            checked={$exportLanguage === 'en'}
-            onchange={() => handleLanguageChange('en')}
-          />
-          <span>English</span>
-        </label>
-      </div>
-    </article>
-
-    <article class="settings-card">
-      <div class="card-header">
-        <h3>{t('会议界面字号', 'Meeting UI Size')}</h3>
-        <p>
-          {t(
-            '设置 Meeting 界面的默认显示大小。会议中也可随时通过标题栏切换。',
-            'Set the default display size for the Meeting panel. You can also change it on the fly during a meeting.'
-          )}
-        </p>
-      </div>
-
-      <div class="scale-selector scale-slider-block">
-        <div class="scale-slider-label-row" aria-hidden="true">
-          <span class="scale-slider-end scale-slider-end-small">A-</span>
-          <span class="scale-slider-end scale-slider-end-large">A+</span>
-        </div>
-
-        <input
-          class="scale-slider"
-          type="range"
-          min="0"
-          max="4"
-          step="1"
-          value={selectedMeetingScaleIndex}
-          aria-label={t('会议界面字号', 'Meeting UI size')}
-          oninput={(event) => {
-            pendingMeetingScaleIndex = Number((event.currentTarget as HTMLInputElement).value);
-          }}
-          onchange={(event) => {
-            void handleMeetingScaleSliderInput((event.currentTarget as HTMLInputElement).value);
-          }}
-        />
-
-        <div class="scale-slider-ticks" aria-hidden="true">
-          {#each meetingScaleOptions as _, index}
-            <span
-              class="scale-slider-tick"
-              class:scale-slider-tick-active={index <= selectedMeetingScaleIndex}
-            ></span>
-          {/each}
-        </div>
-
-        <p class="scale-slider-selection">
-          {t('当前：', 'Current: ')}{t(selectedMeetingScaleOption.zh, selectedMeetingScaleOption.en)}
-        </p>
-      </div>
-    </article>
-
-    <article class="settings-card">
-      <div class="card-header">
-        <h3>{t('会议筛选器默认', 'Meeting Filter Defaults')}</h3>
-        <p>
-          {t(
-            '在会议界面中，控制筛选容器（范围筛选、分组筛选等）是否默认处于展开状态。',
-            'In the Meeting panel, control whether filter containers (Roster Scope, Groups, etc.) are expanded by default.'
-          )}
-        </p>
-      </div>
-
-      <div class="filter-defaults-toggle">
-        <ToggleSwitch
-          checked={!$filterDefaults.allClosed}
-          onChange={handleFilterDefaultsToggle}
-          labelZh="筛选器默认打开"
-          labelEn="Filters start open"
-        />
-      </div>
-    </article>
-
-    <article class="settings-card">
-      <div class="card-header">
-        <h3>{t('示例数据', 'Example Data')}</h3>
-        <p>
-          {t(
-            '追加一套可立即体验的示例花名册、名称匹配和考勤配置。若与现有配置冲突，系统会停止写入并保留原数据。',
-            'Append a ready-to-use sample roster, Zoom name matching, and attendance profiles. If any conflicts are found, the app aborts without changing existing data.'
-          )}
-        </p>
-      </div>
-
-      <button
-        type="button"
-        class="primary-button"
-        onclick={() => { isExampleSeedOpen = true; }}
-        disabled={isBusy}
-      >
-        {t('导入示例数据', 'Load Example Data')}
-      </button>
     </article>
 
     <article class="settings-card danger-zone">
@@ -853,9 +959,13 @@
   .language-selector,
   .scale-selector {
     display: flex;
-    gap: 24px;
+    gap: 4px;
     align-items: center;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
+  }
+
+  .language-selector {
+    overflow-x: auto;
   }
 
   .scale-selector {
@@ -887,8 +997,13 @@
     width: 20px;
     height: 20px;
     margin: 0;
+    flex-shrink: 0;
     cursor: pointer;
     accent-color: var(--haven-primary);
+  }
+
+  .radio-label span {
+    white-space: nowrap;
   }
 
   .scale-slider-block {
@@ -1109,6 +1224,16 @@
     .secondary-button {
       width: 100%;
       justify-content: center;
+    }
+
+    .language-selector {
+      gap: 12px;
+    }
+
+    .radio-label {
+      padding: 8px 12px;
+      gap: 8px;
+      font-size: 13px;
     }
   }
 </style>

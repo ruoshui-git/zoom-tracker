@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, setContext } from 'svelte';
   import { push } from 'svelte-spa-router';
   import {
     exportTrayAttentionCount,
@@ -16,6 +16,7 @@
     isSyncing,
     syncStatus,
   } from '../../stores/app-state';
+  import { clientScale, CLIENT_SCALE_ZOOM } from '../../stores/client-scale';
   import MainClientRouter from './MainClientRouter.svelte';
   import Tooltip from '../common/Tooltip.svelte';
   import SyncButton from '../common/SyncButton.svelte';
@@ -67,9 +68,16 @@
     void cleanupOrphanedActiveSessions();
   });
 
+  // Reuse the shared tooltip scale context so body-portaled tooltips match the client zoom.
+  setContext('meetingTooltipScale', () => CLIENT_SCALE_ZOOM[$clientScale]);
+  setContext('uiScale', () => CLIENT_SCALE_ZOOM[$clientScale]);
+
 </script>
 
-<section class="client-shell">
+<section
+  class="client-shell"
+  style={`--client-scale: ${CLIENT_SCALE_ZOOM[$clientScale]};`}
+>
   <header class="client-toolbar">
     <div class="client-toolbar-copy">
       <h1>
@@ -145,12 +153,15 @@
 
 <style>
   .client-shell {
+    --client-scale: 1;
     width: 100%;
+    min-height: 100vh;
     box-sizing: border-box;
     text-align: left;
     min-width: 0;
     color: var(--haven-text);
     background: var(--haven-bg);
+    zoom: var(--client-scale);
   }
 
   .client-toolbar {

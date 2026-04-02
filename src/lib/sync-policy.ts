@@ -9,6 +9,10 @@ import type {
 } from './models';
 import { normalizeName } from './name-utils';
 
+// Main-side acceptance policy for Meeting-owned session revisions.
+// imported_authoritative and suppressed sessions block future Meeting upserts
+// for the same originSessionKey to preserve Main archive authority.
+
 export function shouldApplySessionUpsert(args: {
   policy?: SessionPolicy;
   existingSession?: SessionRecord;

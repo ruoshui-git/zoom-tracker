@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { getContext } from 'svelte';
   import { pickText, uiLanguage } from '../../lib/i18n';
   import type { Snippet } from 'svelte';
   import type { TransitionConfig } from 'svelte/transition';
@@ -25,8 +26,11 @@
     children,
   }: SlideOverPanelProps = $props();
 
+  const getUiScale = getContext<(() => number) | undefined>('uiScale');
+  const scale = getUiScale ? Math.max(getUiScale(), 0.01) : 1;
+
   // svelte-ignore state_referenced_locally
-    let panelWidth = $state(initialWidth);
+  let panelWidth = $state(Math.round(initialWidth / scale));
   let isResizing = $state(false);
   let resizeStartX = 0;
   let resizeStartWidth = 0;
@@ -127,8 +131,16 @@
   function handleResize(event: MouseEvent) {
     if (!isResizing) return;
     const deltaX = resizeStartX - event.clientX;
-    const newWidth = Math.max(minWidth, Math.min(maxWidth, resizeStartWidth + deltaX));
+    const newWidth = clampPanelWidth(resizeStartWidth + deltaX);
     panelWidth = newWidth;
+  }
+
+  function clampPanelWidth(candidateWidth: number): number {
+    const scale = getUiScale ? Math.max(getUiScale(), 0.01) : 1;
+    const viewportBound = Math.max(320, Math.floor((window.innerWidth - 16) / scale));
+    const upperBound = Math.min(maxWidth, viewportBound);
+    const lowerBound = Math.min(minWidth, upperBound);
+    return Math.max(lowerBound, Math.min(upperBound, candidateWidth));
   }
 
   function handleResizeEnd() {
@@ -185,6 +197,18 @@
     if (isOpen) {
       document.addEventListener('keydown', handleEscapeKey);
       document.body.style.overflow = 'hidden';
+      panelWidth = clampPanelWidth(panelWidth);
+
+      const handleViewportResize = () => {
+        panelWidth = clampPanelWidth(panelWidth);
+      };
+      window.addEventListener('resize', handleViewportResize);
+
+      return () => {
+        document.removeEventListener('keydown', handleEscapeKey);
+        document.body.style.overflow = '';
+        window.removeEventListener('resize', handleViewportResize);
+      };
     } else {
       document.removeEventListener('keydown', handleEscapeKey);
       document.body.style.overflow = '';
@@ -264,8 +288,9 @@
     top: 0;
     right: 0;
     width: var(--panel-width, 450px);
-    max-width: 100vw;
-    height: 100vh;
+    max-width: calc((100vw - 8px) / var(--client-scale, 1));
+    height: calc(100vh / var(--client-scale, 1));
+    min-height: 0;
     background: var(--haven-bg);
     border-left: 1px solid var(--haven-border);
     box-shadow: -4px 0 16px rgba(26, 26, 46, 0.1);
@@ -319,6 +344,7 @@
 
   .panel-content {
     flex: 1;
+    min-height: 0;
     overflow-y: auto;
     padding: 20px 24px;
   }

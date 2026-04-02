@@ -46,7 +46,9 @@
   {/if}
 
   <div class="page-content">
-    {@render children?.()}
+    {#if children}
+      {@render children()}
+    {/if}
   </div>
 </section>
 
