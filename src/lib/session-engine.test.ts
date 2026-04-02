@@ -740,6 +740,360 @@ describe('session-engine participant identity', () => {
     expect(rows).toHaveLength(2);
     expect(rows.map((row) => row.matchStatus)).toEqual(['split', 'split']);
     expect(rows.map((row) => row.totalPresenceMinutes)).toEqual([12, 12]);
-    expect(rows.map((row) => row.absenceCount)).toEqual([4, 4]);
+    // Waiting-room leave during admission should not count as a true absence.
+    expect(rows.map((row) => row.absenceCount)).toEqual([2, 2]);
+  });
+
+  it('keeps absenceCount at zero for waiting-room admission transitions', () => {
+    const participant = makeParticipant('uuid-admit', 'Admission User', 'waiting-room');
+    const sessionParticipant: SessionParticipant = {
+      sessionParticipantId: 'p-admit',
+      currentParticipantUUID: 'uuid-admit',
+      participantUUIDs: ['uuid-admit'],
+      currentScreenName: 'Admission User',
+      screenNames: ['Admission User'],
+      role: 'participant',
+      firstSeenAt: '2026-04-02T19:37:34.000Z',
+      lastSeenAt: '2026-04-02T19:38:13.000Z',
+      identityResolution: 'uuid_direct',
+      hasAmbiguousName: false,
+    };
+
+    const latestRosterParticipant = makeParticipant(
+      'uuid-admit',
+      'Admission User',
+      'meeting'
+    );
+
+    const session = makeSessionRecord({
+      startedAt: '2026-04-02T19:34:17.441Z',
+      sessionParticipants: [sessionParticipant],
+      latestRoster: [latestRosterParticipant],
+      movementEvents: [
+        buildMovementEvent({
+          participant,
+          type: 'waitingRoomJoinFromOutside',
+          timestamp: '2026-04-02T19:37:34.000Z',
+          sessionParticipantId: 'p-admit',
+        }),
+        buildMovementEvent({
+          participant,
+          type: 'waitingRoomLeave',
+          timestamp: '2026-04-02T19:38:13.000Z',
+          sessionParticipantId: 'p-admit',
+        }),
+        buildMovementEvent({
+          participant: latestRosterParticipant,
+          type: 'join',
+          timestamp: '2026-04-02T19:38:13.000Z',
+          sessionParticipantId: 'p-admit',
+        }),
+      ],
+    });
+
+    const rows = deriveAttendanceRows(session, [], [], [makeProfile()]);
+
+    expect(rows).toHaveLength(1);
+    expect(rows[0].absenceCount).toBe(0);
+    expect(rows[0].isCurrentlyPresent).toBe(true);
+    expect(rows[0].currentStatus).toBe('present');
+  });
+
+  it('counts waitingRoomLeave as absence when user is not admitted', () => {
+    const sessionParticipant: SessionParticipant = {
+      sessionParticipantId: 'p-not-admitted',
+      currentParticipantUUID: 'uuid-not-admitted',
+      participantUUIDs: ['uuid-not-admitted'],
+      currentScreenName: 'Waiting Room User',
+      screenNames: ['Waiting Room User'],
+      role: 'participant',
+      firstSeenAt: '2026-04-02T19:37:34.000Z',
+      lastSeenAt: '2026-04-02T19:38:13.000Z',
+      identityResolution: 'uuid_direct',
+      hasAmbiguousName: false,
+    };
+
+    const waitingRoomParticipant = makeParticipant(
+      'uuid-not-admitted',
+      'Waiting Room User',
+      'waiting-room'
+    );
+
+    const session = makeSessionRecord({
+      startedAt: '2026-04-02T19:34:17.441Z',
+      endedAt: '2026-04-02T19:38:13.000Z',
+      isActive: false,
+      sessionParticipants: [sessionParticipant],
+      latestRoster: [],
+      movementEvents: [
+        buildMovementEvent({
+          participant: waitingRoomParticipant,
+          type: 'waitingRoomJoinFromOutside',
+          timestamp: '2026-04-02T19:37:34.000Z',
+          sessionParticipantId: 'p-not-admitted',
+        }),
+        buildMovementEvent({
+          participant: waitingRoomParticipant,
+          type: 'waitingRoomLeave',
+          timestamp: '2026-04-02T19:38:13.000Z',
+          sessionParticipantId: 'p-not-admitted',
+        }),
+      ],
+    });
+
+    const rows = deriveAttendanceRows(session, [], [], [makeProfile()]);
+
+    expect(rows).toHaveLength(1);
+    expect(rows[0].absenceCount).toBe(1);
+    expect(rows[0].isCurrentlyPresent).toBe(false);
+  });
+
+  it('tolerates delayed admission join within ±5 second window', () => {
+    const participant = makeParticipant('uuid-delayed', 'Delayed Admit User', 'waiting-room');
+    const sessionParticipant: SessionParticipant = {
+      sessionParticipantId: 'p-delayed',
+      currentParticipantUUID: 'uuid-delayed',
+      participantUUIDs: ['uuid-delayed'],
+      currentScreenName: 'Delayed Admit User',
+      screenNames: ['Delayed Admit User'],
+      role: 'participant',
+      firstSeenAt: '2026-04-02T19:37:34.000Z',
+      lastSeenAt: '2026-04-02T19:38:16.000Z',
+      identityResolution: 'uuid_direct',
+      hasAmbiguousName: false,
+    };
+
+    const meetingParticipant = makeParticipant(
+      'uuid-delayed',
+      'Delayed Admit User',
+      'meeting'
+    );
+
+    const session = makeSessionRecord({
+      startedAt: '2026-04-02T19:34:17.441Z',
+      sessionParticipants: [sessionParticipant],
+      latestRoster: [meetingParticipant],
+      movementEvents: [
+        buildMovementEvent({
+          participant,
+          type: 'waitingRoomJoinFromOutside',
+          timestamp: '2026-04-02T19:37:34.000Z',
+          sessionParticipantId: 'p-delayed',
+        }),
+        buildMovementEvent({
+          participant,
+          type: 'waitingRoomLeave',
+          timestamp: '2026-04-02T19:38:13.000Z',
+          sessionParticipantId: 'p-delayed',
+        }),
+        // Join fires 3 seconds later (within 5 second tolerance)
+        buildMovementEvent({
+          participant: meetingParticipant,
+          type: 'join',
+          timestamp: '2026-04-02T19:38:16.000Z',
+          sessionParticipantId: 'p-delayed',
+        }),
+      ],
+    });
+
+    const rows = deriveAttendanceRows(session, [], [], [makeProfile()]);
+
+    expect(rows).toHaveLength(1);
+    // Despite the timing gap, this is still an admission transition, so absenceCount stays 0
+    expect(rows[0].absenceCount).toBe(0);
+    expect(rows[0].isCurrentlyPresent).toBe(true);
+  });
+
+  it('counts join as true absence when delayed beyond tolerance window', () => {
+    const participant = makeParticipant('uuid-very-delayed', 'Very Delayed User', 'waiting-room');
+    const sessionParticipant: SessionParticipant = {
+      sessionParticipantId: 'p-very-delayed',
+      currentParticipantUUID: 'uuid-very-delayed',
+      participantUUIDs: ['uuid-very-delayed'],
+      currentScreenName: 'Very Delayed User',
+      screenNames: ['Very Delayed User'],
+      role: 'participant',
+      firstSeenAt: '2026-04-02T19:37:34.000Z',
+      lastSeenAt: '2026-04-02T19:38:45.000Z',
+      identityResolution: 'uuid_direct',
+      hasAmbiguousName: false,
+    };
+
+    const meetingParticipant = makeParticipant(
+      'uuid-very-delayed',
+      'Very Delayed User',
+      'meeting'
+    );
+
+    const session = makeSessionRecord({
+      startedAt: '2026-04-02T19:34:17.441Z',
+      sessionParticipants: [sessionParticipant],
+      latestRoster: [meetingParticipant],
+      movementEvents: [
+        buildMovementEvent({
+          participant,
+          type: 'waitingRoomJoinFromOutside',
+          timestamp: '2026-04-02T19:37:34.000Z',
+          sessionParticipantId: 'p-very-delayed',
+        }),
+        buildMovementEvent({
+          participant,
+          type: 'waitingRoomLeave',
+          timestamp: '2026-04-02T19:38:13.000Z',
+          sessionParticipantId: 'p-very-delayed',
+        }),
+        // Join fires 32 seconds later (outside 5 second tolerance)
+        buildMovementEvent({
+          participant: meetingParticipant,
+          type: 'join',
+          timestamp: '2026-04-02T19:38:45.000Z',
+          sessionParticipantId: 'p-very-delayed',
+        }),
+      ],
+    });
+
+    const rows = deriveAttendanceRows(session, [], [], [makeProfile()]);
+
+    expect(rows).toHaveLength(1);
+    // Beyond tolerance, treated as separate leave + new join, so absenceCount = 1
+    expect(rows[0].absenceCount).toBe(1);
+    expect(rows[0].isCurrentlyPresent).toBe(true);
+  });
+
+  it('pairs admission correctly when join precedes waitingRoomLeave in global sort', () => {
+    const participant = makeParticipant('uuid-order', 'Order Test User', 'waiting-room');
+    const sessionParticipant: SessionParticipant = {
+      sessionParticipantId: 'p-order',
+      currentParticipantUUID: 'uuid-order',
+      participantUUIDs: ['uuid-order'],
+      currentScreenName: 'Order Test User',
+      screenNames: ['Order Test User'],
+      role: 'participant',
+      firstSeenAt: '2026-04-02T19:37:34.000Z',
+      lastSeenAt: '2026-04-02T19:38:13.000Z',
+      identityResolution: 'uuid_direct',
+      hasAmbiguousName: false,
+    };
+
+    const meetingParticipant = makeParticipant(
+      'uuid-order',
+      'Order Test User',
+      'meeting'
+    );
+
+    const session = makeSessionRecord({
+      startedAt: '2026-04-02T19:34:17.441Z',
+      sessionParticipants: [sessionParticipant],
+      latestRoster: [meetingParticipant],
+      movementEvents: [
+        buildMovementEvent({
+          participant,
+          type: 'waitingRoomJoinFromOutside',
+          timestamp: '2026-04-02T19:37:34.000Z',
+          sessionParticipantId: 'p-order',
+        }),
+        // Insert join BEFORE waitingRoomLeave in the event array
+        buildMovementEvent({
+          participant: meetingParticipant,
+          type: 'join',
+          timestamp: '2026-04-02T19:38:13.000Z',
+          sessionParticipantId: 'p-order',
+        }),
+        buildMovementEvent({
+          participant,
+          type: 'waitingRoomLeave',
+          timestamp: '2026-04-02T19:38:13.000Z',
+          sessionParticipantId: 'p-order',
+        }),
+      ],
+    });
+
+    const rows = deriveAttendanceRows(session, [], [], [makeProfile()]);
+
+    expect(rows).toHaveLength(1);
+    // Despite join appearing before leave in input, pairing still succeeds
+    expect(rows[0].absenceCount).toBe(0);
+    expect(rows[0].isCurrentlyPresent).toBe(true);
+  });
+
+  it('pairs admission correctly with interleaved unrelated participant events', () => {
+    const participantA = makeParticipant('uuid-a', 'User A', 'waiting-room');
+    const participantB = makeParticipant('uuid-b', 'User B', 'meeting');
+    
+    const sessionParticipantA: SessionParticipant = {
+      sessionParticipantId: 'p-a',
+      currentParticipantUUID: 'uuid-a',
+      participantUUIDs: ['uuid-a'],
+      currentScreenName: 'User A',
+      screenNames: ['User A'],
+      role: 'participant',
+      firstSeenAt: '2026-04-02T19:37:34.000Z',
+      lastSeenAt: '2026-04-02T19:38:13.000Z',
+      identityResolution: 'uuid_direct',
+      hasAmbiguousName: false,
+    };
+
+    const sessionParticipantB: SessionParticipant = {
+      sessionParticipantId: 'p-b',
+      currentParticipantUUID: 'uuid-b',
+      participantUUIDs: ['uuid-b'],
+      currentScreenName: 'User B',
+      screenNames: ['User B'],
+      role: 'participant',
+      firstSeenAt: '2026-04-02T19:37:00.000Z',
+      lastSeenAt: '2026-04-02T19:38:14.000Z',
+      identityResolution: 'uuid_direct',
+      hasAmbiguousName: false,
+    };
+
+    const meetingA = makeParticipant('uuid-a', 'User A', 'meeting');
+
+    const session = makeSessionRecord({
+      startedAt: '2026-04-02T19:34:17.441Z',
+      sessionParticipants: [sessionParticipantA, sessionParticipantB],
+      latestRoster: [meetingA, participantB],
+      movementEvents: [
+        buildMovementEvent({
+          participant: participantA,
+          type: 'waitingRoomJoinFromOutside',
+          timestamp: '2026-04-02T19:37:34.000Z',
+          sessionParticipantId: 'p-a',
+        }),
+        buildMovementEvent({
+          participant: participantA,
+          type: 'waitingRoomLeave',
+          timestamp: '2026-04-02T19:38:13.000Z',
+          sessionParticipantId: 'p-a',
+        }),
+        // Unrelated participant B events interleaved
+        buildMovementEvent({
+          participant: participantB,
+          type: 'leave',
+          timestamp: '2026-04-02T19:38:13.500Z',
+          sessionParticipantId: 'p-b',
+        }),
+        buildMovementEvent({
+          participant: participantB,
+          type: 'join',
+          timestamp: '2026-04-02T19:38:14.000Z',
+          sessionParticipantId: 'p-b',
+        }),
+        // User A's join after other participant events
+        buildMovementEvent({
+          participant: meetingA,
+          type: 'join',
+          timestamp: '2026-04-02T19:38:13.000Z',
+          sessionParticipantId: 'p-a',
+        }),
+      ],
+    });
+
+    const rows = deriveAttendanceRows(session, [], [], [makeProfile()]);
+
+    expect(rows).toHaveLength(2);
+    // User A should still be correctly paired despite interleaving
+    const rowA = rows.find((r) => r.sessionParticipantId === 'p-a');
+    expect(rowA?.absenceCount).toBe(0);
+    expect(rowA?.isCurrentlyPresent).toBe(true);
   });
 });

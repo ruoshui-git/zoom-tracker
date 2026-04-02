@@ -101,6 +101,39 @@ describe('deriveAttendanceTags', () => {
     expect(fullPresent).toContain('full_present');
     expect(notFullPresent).not.toContain('full_present');
   });
+
+  it('marks full_present when user left and returned within window (not returned)', () => {
+    // User left and came back, but within the return window, so not marked as returned.
+    // Should still be full_present because absence was forgivable.
+    const tags = deriveAttendanceTags(
+      makeRow({
+        currentStatus: 'present',
+        isCurrentlyPresent: true,
+        wasLate: false,
+        absenceCount: 1, // Has absences, but...
+        // currentStatus is 'present' (not 'returnedAfterLongAbsence'), so full_present should apply
+      }),
+      'generic'
+    );
+
+    expect(tags).toContain('full_present');
+  });
+
+  it('does not mark full_present when user returned after long absence', () => {
+    // User was gone longer than the return window, so marked as returned.
+    const tags = deriveAttendanceTags(
+      makeRow({
+        currentStatus: 'returnedAfterLongAbsence',
+        isCurrentlyPresent: true,
+        wasLate: false,
+        absenceCount: 1,
+      }),
+      'generic'
+    );
+
+    expect(tags).not.toContain('full_present');
+    expect(tags).toContain('returned');
+  });
 });
 
 describe('computeAttendanceSummary', () => {

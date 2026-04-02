@@ -155,7 +155,7 @@ export function deriveAttendanceTags(
     tags.push('seen');
   }
 
-  if (isCounted && row.hasBeenSeen && row.isCurrentlyPresent && !row.wasLate && row.absenceCount === 0) {
+  if (isCounted && row.hasBeenSeen && row.isCurrentlyPresent && !row.wasLate && row.currentStatus !== 'returnedAfterLongAbsence') {
     tags.push('full_present');
   }
 

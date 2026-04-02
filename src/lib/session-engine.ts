@@ -78,6 +78,38 @@ function compareMovementEvents(left: MovementEvent, right: MovementEvent) {
   return left.id.localeCompare(right.id);
 }
 
+function isWaitingRoomLeavePairedWithJoin(
+  leaveEvent: MovementEvent,
+  sortedEvents: MovementEvent[],
+  leaveEventIndex: number
+): boolean {
+  const leaveTimestampMs = DateTime.fromISO(leaveEvent.timestamp).toMillis();
+  const toleranceMs = 5000; // ±5 seconds to account for network jitter
+
+  // Search through events to find a same-participant join within tolerance
+  for (let i = 0; i < sortedEvents.length; i += 1) {
+    const candidate = sortedEvents[i];
+
+    // Must match same participant and be a join event
+    if (
+      candidate.type !== 'join' ||
+      candidate.sessionParticipantId !== leaveEvent.sessionParticipantId
+    ) {
+      continue;
+    }
+
+    const joinTimestampMs = DateTime.fromISO(candidate.timestamp).toMillis();
+    const timeDiffMs = Math.abs(joinTimestampMs - leaveTimestampMs);
+
+    // Join must be within tolerance window and result in meeting location
+    if (timeDiffMs <= toleranceMs && candidate.participant.location === 'meeting') {
+      return true;
+    }
+  }
+
+  return false;
+}
+
 interface ParticipantResolutionResult {
   participant: SessionParticipant;
   participants: SessionParticipant[];
@@ -696,7 +728,11 @@ function applyJoinLikeEvent(
   });
 }
 
-function applyLeaveLikeEvent(state: AttendanceState, event: MovementEvent) {
+function applyLeaveLikeEvent(
+  state: AttendanceState,
+  event: MovementEvent,
+  options?: { countAsAbsence?: boolean }
+) {
   const before = {
     isPresent: state.isPresent,
     firstJoinAt: state.firstJoinAt,
@@ -710,13 +746,16 @@ function applyLeaveLikeEvent(state: AttendanceState, event: MovementEvent) {
   };
 
   state.lastSeenAt = event.timestamp;
+  const countAsAbsence = options?.countAsAbsence ?? true;
 
   if (state.isPresent && state.currentPresenceStartedAt) {
     const presenceMs =
       DateTime.fromISO(event.timestamp).toMillis() -
       DateTime.fromISO(state.currentPresenceStartedAt).toMillis();
     state.totalPresenceMs += presenceMs;
-    state.absenceCount += 1;
+    if (countAsAbsence) {
+      state.absenceCount += 1;
+    }
   }
 
   state.isPresent = false;
@@ -774,7 +813,9 @@ function buildAttendanceStates(
     });
   }
 
-  for (const event of [...session.movementEvents].sort(compareMovementEvents)) {
+  const sortedEvents = [...session.movementEvents].sort(compareMovementEvents);
+  for (let eventIndex = 0; eventIndex < sortedEvents.length; eventIndex += 1) {
+    const event = sortedEvents[eventIndex];
     if (!event.sessionParticipantId) {
       continue;
     }
@@ -791,8 +832,19 @@ function buildAttendanceStates(
         applyJoinLikeEvent(state, event, session.returnWindowMinutes);
         break;
       case 'leave':
-      case 'waitingRoomLeave':
         applyLeaveLikeEvent(state, event);
+        break;
+      case 'waitingRoomLeave':
+        // waitingRoomLeave is a location transition only when paired with a same-participant
+        // join within ±5 seconds (allows for network jitter in real deployments).
+        const isAdmissionTransition = isWaitingRoomLeavePairedWithJoin(
+          event,
+          sortedEvents,
+          eventIndex
+        );
+        applyLeaveLikeEvent(state, event, {
+          countAsAbsence: !isAdmissionTransition,
+        });
         break;
     }
   }
