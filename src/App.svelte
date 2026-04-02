@@ -1079,18 +1079,20 @@
       </div>
     {/if}
   {:else}
-    <SurfaceLoader
-      params={{
-        badgeZh: '启动中',
-        badgeEn: 'Starting',
-        titleZh: '正在获取 Zoom 环境信息',
-        titleEn: 'Loading Zoom runtime context',
-        descriptionZh: '正在检测当前运行环境并载入对应页面。',
-        descriptionEn:
-          'Detecting the current runtime and loading the matching surface.',
-        showLanguageToggle: true,
-      }}
-    />
+    <div class="route-loading-overlay" transition:fade={{ duration: 140 }}>
+      <SurfaceLoader
+        params={{
+          badgeZh: '启动中',
+          badgeEn: 'Starting',
+          titleZh: '正在获取 Zoom 环境信息',
+          titleEn: 'Loading Zoom runtime context',
+          descriptionZh: '正在检测当前运行环境并载入对应页面。',
+          descriptionEn:
+            'Detecting the current runtime and loading the matching surface.',
+          showLanguageToggle: true,
+        }}
+      />
+    </div>
   {/if}
 </main>
 

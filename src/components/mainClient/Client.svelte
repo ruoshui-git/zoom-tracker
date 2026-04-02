@@ -155,6 +155,8 @@
 <style>
   .client-shell {
     --client-scale: 1;
+    display: flex;
+    flex-direction: column;
     width: 100%;
     min-height: 100vh;
     box-sizing: border-box;
@@ -299,8 +301,11 @@
   }
 
   .router-shell {
+    flex: 1;
+    display: flex;
     width: 100%;
     min-width: 0;
+    min-height: 0;
   }
 
   @media (max-width: 720px) {

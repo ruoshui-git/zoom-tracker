@@ -133,7 +133,9 @@
 <style>
   .main-client-router {
     position: relative;
+    flex: 1;
     width: 100%;
+    min-height: 100%;
     min-width: 0;
     background: inherit;
   }
@@ -144,6 +146,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
+    padding: 0.5rem 0;
     background: var(--haven-bg);
     z-index: 5;
   }
