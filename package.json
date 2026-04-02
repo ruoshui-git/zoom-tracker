@@ -13,6 +13,7 @@
     "check": "svelte-check --tsconfig ./tsconfig.json",
     "test": "vitest",
     "test:run": "vitest run",
+    "export:listing-pdf": "node scripts/export-listing-pdfs.mjs",
     "deploy": "npm run build && firebase deploy",
     "preview": "vite preview"
   },
@@ -32,6 +33,7 @@
     "husky": "^8.0.3",
     "jsdom": "^29.0.1",
     "lint-staged": "^15.0.2",
+    "md-to-pdf": "^5.2.5",
     "nodemon": "^3.0.1",
     "prettier": "^3.0.3",
     "sinon": "^21.0.3",
