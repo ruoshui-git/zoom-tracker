@@ -5,6 +5,13 @@ export const APP_CONFIG = {
   displayDesignDemo: import.meta.env.VITE_DISPLAY_DESIGN_DEMO === 'true',
 } as const;
 
+export const APP_DISPLAY_NAME = {
+  zh: '出勤助手',
+  en: 'AttendFlow',
+  enShort: 'Attend',
+  zhShort: '出勤',
+} as const;
+
 export const isMvpMode = APP_CONFIG.featureSet === 'mvp';
 export const showDesignSystem = APP_CONFIG.displayDesignDemo;
 export const showArchiveAnalytics = !isMvpMode;

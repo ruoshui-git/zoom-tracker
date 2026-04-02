@@ -1,18 +1,17 @@
 <script lang="ts">
-  import { pickText, uiLanguage } from '../../lib/i18n-core';
-
-  function t(zh: string, en: string) {
-    return pickText($uiLanguage, zh, en);
-  }
+  import SurfaceLoader from '../common/SurfaceLoader.svelte';
 </script>
 
-<h2 class="loading">{t('正在获取当前用户权限。请稍等……', 'Checking current Zoom privileges. Please wait...')}</h2>
-
-<style>
-    .loading {
-        color: var(--haven-warning);
-        font-size: 1rem;
-        text-align: center;
-        padding: 2rem;
-    }
-</style>
+<SurfaceLoader
+  params={{
+    badgeZh: '会议端',
+    badgeEn: 'Meeting Panel',
+    titleZh: '正在检查当前权限',
+    titleEn: 'Checking current privileges',
+    descriptionZh: '正在确认您当前是否具备主持人或联合主持人权限。',
+    descriptionEn: 'Confirming whether you currently have host or co-host privileges.',
+    tone: 'meeting',
+    compact: true,
+    showAppName: false,
+  }}
+/>

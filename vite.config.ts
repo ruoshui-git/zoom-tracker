@@ -31,10 +31,4 @@ export default defineConfig({
     hmr: false,
   },
   plugins: [svelte()],
-  build: {
-    // The app now uses route-level lazy loading for Install/Settings/Meeting,
-    // but shared sync/storage logic can still produce sizable common chunks.
-    // Keep this threshold explicit to avoid noisy warnings during iteration.
-    chunkSizeWarningLimit: 900,
-  },
 })

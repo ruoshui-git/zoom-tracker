@@ -5,6 +5,7 @@
   import { wrap } from 'svelte-spa-router/wrap';
 
   import { onMount } from 'svelte';
+  import SurfaceLoader from './components/common/SurfaceLoader.svelte';
   import Toast from './components/common/Toast.svelte';
   import { userRole } from './stores/zoom';
   import { toast } from './stores/toast';
@@ -991,12 +992,17 @@
   {#if isZoom !== undefined}
     <Router {routes} />
   {:else}
-    <p>
-      {t(
-        '正在获取环境信息。请稍等……',
-        'Loading Zoom runtime context. Please wait...'
-      )}
-    </p>
+    <SurfaceLoader
+      params={{
+        badgeZh: '启动中',
+        badgeEn: 'Starting',
+        titleZh: '正在获取 Zoom 环境信息',
+        titleEn: 'Loading Zoom runtime context',
+        descriptionZh: '正在检测当前运行环境并载入对应页面。',
+        descriptionEn:
+          'Detecting the current runtime and loading the matching surface.',
+      }}
+    />
   {/if}
 </main>
 
@@ -1005,6 +1011,8 @@
     text-align: center;
     padding: 10px;
     box-sizing: border-box;
+    min-height: 100vh;
+    background: var(--haven-bg);
   }
 
   .container-meeting {
@@ -1027,7 +1035,7 @@
 
   .container-install {
     width: 100%;
-    max-width: 480px;
+    max-width: none;
     margin: 0 auto;
   }
 </style>

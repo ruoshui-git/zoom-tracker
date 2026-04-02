@@ -16,6 +16,7 @@
     isSyncing,
     syncStatus,
   } from '../../stores/app-state';
+  import { APP_DISPLAY_NAME } from '../../config/app-config';
   import { clientScale, CLIENT_SCALE_ZOOM } from '../../stores/client-scale';
   import MainClientRouter from './MainClientRouter.svelte';
   import Tooltip from '../common/Tooltip.svelte';
@@ -53,8 +54,8 @@
   let connectionTooltip = $derived.by(() => {
     if ($effectiveConnection) {
       return t(
-        '已连接会议端。可通过同步按钮手动同步配置和考勤数据。',
-        'Connected to Meeting panel. Use the sync button to sync config and attendance data.'
+        '连接正常。可在此页面继续查看与管理当前会话数据。',
+        'Connection is healthy. You can continue reviewing and managing session data here.'
       );
     }
     return t(
@@ -85,7 +86,7 @@
           type="button"
           class="client-title-link"
           onclick={() => push('/client/')}
-        >{t('Zoom 考勤追踪', 'Zoom Attendance Tracker')}</button>
+        >{t(APP_DISPLAY_NAME.zh, APP_DISPLAY_NAME.en)}</button>
       </h1>
     </div>
 

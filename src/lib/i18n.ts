@@ -3,7 +3,7 @@
 // App.svelte triggers a lazy import of this module at onMount to set up persistence.
 export * from './i18n-core';
 
-import { exportLanguage } from './i18n-core';
+import { exportLanguage, getExportLanguage } from './i18n-core';
 import {
   getExportLanguageFromDexie,
   setExportLanguageInDexie,

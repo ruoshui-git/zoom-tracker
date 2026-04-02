@@ -55,6 +55,7 @@
   import MeetingTabsRouter from './MeetingTabsRouter.svelte';
   import StopSessionDialog from './StopSessionDialog.svelte';
   import SessionStoppedState from './SessionStoppedState.svelte';
+  import SurfaceLoader from '../common/SurfaceLoader.svelte';
   import Tooltip from '../common/Tooltip.svelte';
   import SyncButton from '../common/SyncButton.svelte';
   import {
@@ -1029,6 +1030,7 @@
   });
 
   import { changeModeAction } from './meeting-runtime';
+  import { APP_DISPLAY_NAME } from '../../config/app-config';
 
   let isBusy = $state(false);
 
@@ -1166,7 +1168,7 @@
 
   <!-- Ultra-compact header bar (always visible) (28px) -->
   <div class="mh-bar">
-    <span class="mh-app-name">{t('考勤', 'Attend')}</span>
+    <span class="mh-app-name">{t(APP_DISPLAY_NAME.zhShort, APP_DISPLAY_NAME.enShort)}</span>
     <div class="mh-bar-center">
       <span
         class="mh-connection-dot"
@@ -1392,9 +1394,19 @@
         {/if}
       </div>
     {:else}
-      <p class="mh-loading">
-        {t('正在初始化会议数据…', 'Initializing meeting data...')}
-      </p>
+      <SurfaceLoader
+        params={{
+          badgeZh: '会议端',
+          badgeEn: 'Meeting Panel',
+          titleZh: '正在初始化会议数据',
+          titleEn: 'Initializing meeting data',
+          descriptionZh: '正在整理与会者、考勤状态以及当前会话信息。',
+          descriptionEn: 'Preparing participants, attendance status, and the current session state.',
+          tone: 'meeting',
+          compact: true,
+          showAppName: false,
+        }}
+      />
     {/if}
   {:else if $userRole === ''}
     <Loading />
@@ -1747,13 +1759,6 @@
     overflow-y: auto;
     min-height: 0;
     scrollbar-width: thin;
-  }
-
-  .mh-loading {
-    padding: 20px 8px;
-    color: var(--haven-text-muted);
-    font-size: var(--haven-font-body-sm);
-    text-align: center;
   }
 
   /* === Segmented button group (mode selector) === */
