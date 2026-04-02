@@ -21,22 +21,15 @@ type AliasImportColumn =
   | 'lastUsedAt';
 
 const HEADER_ALIASES: Record<string, AliasImportColumn> = {
-  id: 'personId',
+  固定编号: 'personId',
   personid: 'personId',
   canonicalname: 'canonicalName',
-  'canonicalname/姓名': 'canonicalName',
   姓名: 'canonicalName',
-  nickname: 'nickname',
-  'nickname/用户名': 'nickname',
-  用户名: 'nickname',
   zoomname: 'nickname',
-  'zoom名称': 'nickname',
+  用户名: 'nickname',
   delete: 'delete',
-  'delete/删除': 'delete',
   删除: 'delete',
-  lastused: 'lastUsedAt',
   lastusedat: 'lastUsedAt',
-  'lastused/最后使用时间': 'lastUsedAt',
   最后使用时间: 'lastUsedAt',
 };
 
@@ -44,11 +37,11 @@ export const ALIAS_EXPORT_COLUMNS: Array<{
   key: keyof (AliasMappingPreviewRecord & { delete: string });
   label: string;
 }> = [
-  { key: 'personId', label: 'id' },
-  { key: 'canonicalName', label: 'canonicalName/姓名' },
-  { key: 'zoomName', label: 'nickname/用户名' },
-  { key: 'delete', label: 'delete/删除' },
-  { key: 'lastUsedAt', label: 'lastUsed/最后使用时间' },
+  { key: 'personId', label: 'personId' },
+  { key: 'canonicalName', label: 'canonicalName' },
+  { key: 'zoomName', label: 'zoomName' },
+  { key: 'delete', label: 'delete' },
+  { key: 'lastUsedAt', label: 'lastUsedAt' },
 ];
 
 type ParsedAliasImportRow = Partial<Record<AliasImportColumn, string>>;

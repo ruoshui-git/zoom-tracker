@@ -67,7 +67,7 @@ describe('previewRosterImport', () => {
 
   it('creates a new row with the next generated integer id', () => {
     const preview = previewRosterImport({
-      rawText: 'canonicalName/姓名，active\n王五，',
+      rawText: 'canonicalName,active\n王五,',
       existingRoster: [],
       aliasMappings: [],
       nextRosterPersonId: 5,
@@ -246,7 +246,7 @@ describe('serializeCsv', () => {
     );
 
     expect(csv.trim()).toBe(
-      'id,canonicalName/姓名,pinyin/拼音,group/分组,active/启用,delete/删除'
+      'id,canonicalName,pinyin,group,active,delete'
     );
   });
 });

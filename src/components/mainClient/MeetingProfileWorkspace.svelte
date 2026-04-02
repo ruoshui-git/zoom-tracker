@@ -980,15 +980,15 @@
     '考勤配置导入会按配置 ID 执行新增或更新。未出现在导入文件中的现有配置会保留不变。',
     'Attendance profile import adds or updates by profile ID. Existing profiles that are not in the file stay unchanged.'
   )}
-  fileLabel="选择 meeting-profiles.json"
-  fileLabelEn="Choose meeting-profiles.json"
+  fileLabel="选择 attendance-profiles.json"
+  fileLabelEn="Choose attendance-profiles.json"
   fileAccept=".json,application/json"
   filenamePlaceholder="可选，用于记录导入来源"
   filenamePlaceholderEn="Optional, used to record import source"
   rawTextLabel="JSON 原始文本"
   rawTextLabelEn="Raw JSON Text"
-  rawTextPlaceholder="把 meeting-profiles.json 内容粘贴到这里，或从上方选择文件。"
-  rawTextPlaceholderEn="Paste meeting-profiles.json contents here, or choose a file above."
+  rawTextPlaceholder="把 attendance-profiles.json 内容粘贴到这里，或从上方选择文件。"
+  rawTextPlaceholderEn="Paste attendance-profiles.json contents here, or choose a file above."
   {isBusy}
   {errorMessage}
   {statusMessage}

@@ -29,7 +29,7 @@ function makeAlias(overrides: Partial<AliasMapping> = {}): AliasMapping {
 describe('previewAliasImport', () => {
   it('adds a new row by nickname', () => {
     const preview = previewAliasImport({
-      rawText: 'id,nickname\n1,new-name',
+      rawText: 'personId,zoomName\n1,new-name',
       existingAliases: [],
       existingRoster: [makePerson()],
     });
@@ -46,7 +46,7 @@ describe('previewAliasImport', () => {
 
   it('updates an existing row by nickname', () => {
     const preview = previewAliasImport({
-      rawText: 'id,nickname\n2,zs',
+      rawText: 'personId,zoomName\n2,zs',
       existingAliases: [makeAlias({ personId: 1 })],
       existingRoster: [
         makePerson({ personId: 1 }),
@@ -64,7 +64,7 @@ describe('previewAliasImport', () => {
 
   it('deletes by nickname', () => {
     const preview = previewAliasImport({
-      rawText: 'nickname,delete\nzs,true',
+      rawText: 'zoomName,delete\nzs,true',
       existingAliases: [makeAlias()],
       existingRoster: [makePerson()],
     });
@@ -78,7 +78,7 @@ describe('previewAliasImport', () => {
 
   it('rejects duplicate nicknames inside the same import', () => {
     const preview = previewAliasImport({
-      rawText: 'id,nickname\n1,dup\n1,dup',
+      rawText: 'personId,zoomName\n1,dup\n1,dup',
       existingAliases: [],
       existingRoster: [makePerson()],
     });
@@ -89,7 +89,7 @@ describe('previewAliasImport', () => {
 
   it('resolves canonical names directly when they are unique', () => {
     const preview = previewAliasImport({
-      rawText: 'canonicalName/姓名,nickname\n张三,dup',
+      rawText: 'canonicalName,zoomName\n张三,dup',
       existingAliases: [],
       existingRoster: [makePerson({ personId: 1 })],
     });
@@ -106,7 +106,7 @@ describe('previewAliasImport', () => {
 
   it('rejects mismatched id and canonical name', () => {
     const preview = previewAliasImport({
-      rawText: 'id,canonicalName/姓名,nickname\n1,李四,dup',
+      rawText: 'personId,canonicalName,zoomName\n1,李四,dup',
       existingAliases: [],
       existingRoster: [makePerson({ personId: 1, canonicalName: '张三' })],
     });
@@ -117,7 +117,7 @@ describe('previewAliasImport', () => {
 
   it('rejects nicknames that collide with canonical names', () => {
     const preview = previewAliasImport({
-      rawText: 'id,nickname\n1,张三',
+      rawText: 'personId,zoomName\n1,张三',
       existingAliases: [],
       existingRoster: [makePerson({ personId: 1, canonicalName: '张三' })],
     });
@@ -128,7 +128,7 @@ describe('previewAliasImport', () => {
 
   it('accepts lastUsed for round-trip safety', () => {
     const preview = previewAliasImport({
-      rawText: 'id,nickname,lastUsed/最后使用时间\n1,new-name,2026-03-22T10:00:00.000Z',
+      rawText: 'personId,zoomName,lastUsedAt\n1,new-name,2026-03-22T10:00:00.000Z',
       existingAliases: [],
       existingRoster: [makePerson()],
     });

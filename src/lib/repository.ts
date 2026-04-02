@@ -261,7 +261,7 @@ export interface BackupRestorePreviewSection {
     | 'sessionPolicies'
     | 'rosterPeople'
     | 'aliasMappings'
-    | 'meetingProfiles'
+    | 'attendanceProfiles'
     | 'aliasMutationReviewItems'
     | 'processedAliasMutations'
     | 'appMeta';
@@ -286,7 +286,7 @@ export interface BackupRestorePreviewResult {
     sessionPolicies: number;
     rosterPeople: number;
     aliasMappings: number;
-    meetingProfiles: number;
+    attendanceProfiles: number;
     aliasMutationReviewItems: number;
     processedAliasMutations: number;
     appMeta: number;
@@ -296,7 +296,7 @@ export interface BackupRestorePreviewResult {
     sessionPolicies: number;
     rosterPeople: number;
     aliasMappings: number;
-    meetingProfiles: number;
+    attendanceProfiles: number;
     aliasMutationReviewItems: number;
     processedAliasMutations: number;
     appMeta: number;
@@ -1038,7 +1038,7 @@ export async function exportProfilesJson() {
   const profiles = sanitizeMeetingProfilesForFeatureGate(
     await db.meetingProfiles.orderBy('name').toArray()
   );
-  const filename = `meeting-profiles-${DateTime.now().toFormat('yyyyLLdd-HHmmss')}.json`;
+  const filename = `attendance-profiles-${DateTime.now().toFormat('yyyyLLdd-HHmmss')}.json`;
   await downloadTextFile(
     filename,
     JSON.stringify(profiles, null, 2),
@@ -1057,7 +1057,7 @@ export async function exportSelectedProfilesJson(selectedIds: string[]) {
   );
   const selectedProfiles = profiles.filter((p) => selectedIds.includes(p.id));
   
-  const filename = `meeting-profiles-selected-${DateTime.now().toFormat('yyyyLLdd-HHmmss')}.json`;
+  const filename = `attendance-profiles-selected-${DateTime.now().toFormat('yyyyLLdd-HHmmss')}.json`;
   await downloadTextFile(
     filename,
     JSON.stringify(selectedProfiles, null, 2),
@@ -2802,22 +2802,22 @@ function buildSessionSummaryRows(rows: AttendanceRow[], lang: 'zh-CN' | 'en') {
   const no = lang === 'en' ? 'No' : '否';
   const uiLang = lang === 'en' ? 'en' : 'zh-CN';
   return rows.map((row) => ({
-    固定编号: row.personId ?? '',
-    姓名: row.canonicalName ?? (lang === 'en' ? 'Unmatched' : '未匹配'),
-    Zoom名称: row.zoomNames.join(' / ') || row.zoomName,
-    组别: row.group ?? '',
-    角色: row.role ?? '',
-    当前状态: getLiveStatusLabel(row.currentStatus, uiLang),
-    当前所在位置: getParticipantLocationLabel(row.currentLocation, uiLang),
-    是否应到: row.isExpected ? yes : no,
-    是否当前在会: row.isCurrentlyPresent ? yes : no,
-    匹配状态: getMatchStatusLabel(row.matchStatus, uiLang),
-    首次进入时间: formatDateTimeForExport(row.firstJoinAt),
-    最后出现时间: formatDateTimeForExport(row.lastSeenAt),
-    累计在线分钟: row.totalPresenceMinutes,
-    离开次数: row.absenceCount,
-    是否疑似共用名称: row.sharedName ? yes : no,
-    备注:
+    id: row.personId ?? '',
+    canonicalName: row.canonicalName ?? (lang === 'en' ? 'Unmatched' : '未匹配'),
+    zoomName: row.zoomNames.join(' / ') || row.zoomName,
+    group: row.group ?? '',
+    role: row.role ?? '',
+    status: getLiveStatusLabel(row.currentStatus, uiLang),
+    location: getParticipantLocationLabel(row.currentLocation, uiLang),
+    expected: row.isExpected ? yes : no,
+    currentlyPresent: row.isCurrentlyPresent ? yes : no,
+    matchStatus: getMatchStatusLabel(row.matchStatus, uiLang),
+    firstJoinAt: formatDateTimeForExport(row.firstJoinAt),
+    lastSeenAt: formatDateTimeForExport(row.lastSeenAt),
+    totalPresenceMinutes: row.totalPresenceMinutes,
+    absenceCount: row.absenceCount,
+    sharedName: row.sharedName ? yes : no,
+    notes:
       row.notes ??
       (row.splitCanonicalNames?.length
         ? `${lang === 'en' ? 'Split to: ' : '拆分到：'}${row.splitCanonicalNames.join(' / ')}`
@@ -2829,13 +2829,13 @@ function buildSnapshotRows(snapshots: ManualSnapshot[], lang: 'zh-CN' | 'en') {
   const uiLang = lang === 'en' ? 'en' : 'zh-CN';
   return snapshots.flatMap((snapshot) =>
     snapshot.participants.map((participant) => ({
-      手动考勤时间: formatDateTimeForExport(snapshot.timestamp),
-      Zoom名称: participant.screenName,
-      参与者标识: participant.participantUUID,
-      位置: getParticipantLocationLabel(participant.location, uiLang),
-      匹配固定编号: participant.matchedPersonId ?? '',
-      匹配姓名: participant.matchedCanonicalName ?? '',
-      匹配状态: getMatchStatusLabel(participant.matchStatus, uiLang),
+      manualAttendanceRecordedAt: formatDateTimeForExport(snapshot.timestamp),
+      zoomName: participant.screenName,
+      participantUUID: participant.participantUUID,
+      location: getParticipantLocationLabel(participant.location, uiLang),
+      matchedPersonId: participant.matchedPersonId ?? '',
+      matchedCanonicalName: participant.matchedCanonicalName ?? '',
+      matchStatus: getMatchStatusLabel(participant.matchStatus, uiLang),
     }))
   );
 }
@@ -2866,22 +2866,22 @@ function buildSessionExportArtifacts(
     artifacts.push({
       filename: `session-${timestamp}-${session.sessionId}.csv`,
       content: serializeCsv(buildSessionSummaryRows(session.derivedRows, lang), [
-        { key: '固定编号', label: isEn ? 'id' : '固定编号' },
-        { key: '姓名', label: isEn ? 'canonicalName' : '姓名' },
-        { key: 'Zoom名称', label: isEn ? 'zoomName' : 'Zoom名称' },
-        { key: '组别', label: isEn ? 'group' : '组别' },
-        { key: '角色', label: isEn ? 'role' : '角色' },
-        { key: '当前状态', label: isEn ? 'status' : '当前状态' },
-        { key: '当前所在位置', label: isEn ? 'location' : '当前所在位置' },
-        { key: '是否应到', label: isEn ? 'expected' : '是否应到' },
-        { key: '是否当前在会', label: isEn ? 'currentlyPresent' : '是否当前在会' },
-        { key: '匹配状态', label: isEn ? 'matchStatus' : '匹配状态' },
-        { key: '首次进入时间', label: isEn ? 'firstJoinAt' : '首次进入时间' },
-        { key: '最后出现时间', label: isEn ? 'lastSeenAt' : '最后出现时间' },
-        { key: '累计在线分钟', label: isEn ? 'totalPresenceMinutes' : '累计在线分钟' },
-        { key: '离开次数', label: isEn ? 'absenceCount' : '离开次数' },
-        { key: '是否疑似共用名称', label: isEn ? 'sharedName' : '是否疑似共用名称' },
-        { key: '备注', label: isEn ? 'notes' : '备注' },
+        { key: 'id', label: isEn ? 'id' : '固定编号' },
+        { key: 'canonicalName', label: isEn ? 'canonicalName' : '姓名' },
+        { key: 'zoomName', label: isEn ? 'zoomName' : 'Zoom名称' },
+        { key: 'group', label: isEn ? 'group' : '组别' },
+        { key: 'role', label: isEn ? 'role' : '角色' },
+        { key: 'status', label: isEn ? 'status' : '当前状态' },
+        { key: 'location', label: isEn ? 'location' : '当前所在位置' },
+        { key: 'expected', label: isEn ? 'expected' : '是否应到' },
+        { key: 'currentlyPresent', label: isEn ? 'currentlyPresent' : '是否当前在会' },
+        { key: 'matchStatus', label: isEn ? 'matchStatus' : '匹配状态' },
+        { key: 'firstJoinAt', label: isEn ? 'firstJoinAt' : '首次进入时间' },
+        { key: 'lastSeenAt', label: isEn ? 'lastSeenAt' : '最后出现时间' },
+        { key: 'totalPresenceMinutes', label: isEn ? 'totalPresenceMinutes' : '累计在线分钟' },
+        { key: 'absenceCount', label: isEn ? 'absenceCount' : '离开次数' },
+        { key: 'sharedName', label: isEn ? 'sharedName' : '是否疑似共用名称' },
+        { key: 'notes', label: isEn ? 'notes' : '备注' },
       ]),
       mimeType: 'text/csv;charset=utf-8',
     });
@@ -2889,15 +2889,15 @@ function buildSessionExportArtifacts(
 
   if (options.includeSnapshotCsv) {
     artifacts.push({
-      filename: `session-snapshots-${timestamp}-${session.sessionId}.csv`,
+      filename: `session-manual-attendance-records-${timestamp}-${session.sessionId}.csv`,
       content: serializeCsv(buildSnapshotRows(session.manualSnapshots, lang), [
-        { key: '手动考勤时间', label: isEn ? 'snapshotTime' : '手动考勤时间' },
-        { key: 'Zoom名称', label: isEn ? 'zoomName' : 'Zoom名称' },
-        { key: '参与者标识', label: isEn ? 'participantUUID' : '参与者标识' },
-        { key: '位置', label: isEn ? 'location' : '位置' },
-        { key: '匹配固定编号', label: isEn ? 'matchedPersonId' : '匹配固定编号' },
-        { key: '匹配姓名', label: isEn ? 'matchedName' : '匹配姓名' },
-        { key: '匹配状态', label: isEn ? 'matchStatus' : '匹配状态' },
+        { key: 'manualAttendanceRecordedAt', label: isEn ? 'manualAttendanceRecordedAt' : '手动考勤时间' },
+        { key: 'zoomName', label: isEn ? 'zoomName' : 'Zoom名称' },
+        { key: 'participantUUID', label: isEn ? 'participantUUID' : '参与者标识' },
+        { key: 'location', label: isEn ? 'location' : '位置' },
+        { key: 'matchedPersonId', label: isEn ? 'matchedPersonId' : '匹配固定编号' },
+        { key: 'matchedCanonicalName', label: isEn ? 'matchedCanonicalName' : '匹配姓名' },
+        { key: 'matchStatus', label: isEn ? 'matchStatus' : '匹配状态' },
       ]),
       mimeType: 'text/csv;charset=utf-8',
     });
@@ -3238,7 +3238,7 @@ export interface AppDataBackup {
   sessionPolicies: SessionPolicy[];
   rosterPeople: RosterPerson[];
   aliasMappings: AliasMapping[];
-  meetingProfiles: MeetingProfile[];
+  attendanceProfiles: MeetingProfile[];
   aliasMutationReviewItems: AliasMutationReviewItem[];
   processedAliasMutations: ProcessedAliasMutation[];
   appMeta: Array<{ key: string; value: unknown; updatedAt: string }>;
@@ -3250,8 +3250,8 @@ function normalizeParsedBackup(rawBackup: unknown): AppDataBackup {
   }
 
   const backup = rawBackup as Partial<AppDataBackup>;
-  if (typeof backup.version !== 'number' || ![1, 2].includes(backup.version)) {
-    throw new Error(`Unsupported backup version: ${backup.version}. Expected version 1 or 2.`);
+  if (backup.version !== 3) {
+    throw new Error(`Unsupported backup version: ${backup.version}. Expected version 3.`);
   }
   if (!backup.backedUpAt) {
     throw new Error('Missing backedUpAt field');
@@ -3268,8 +3268,8 @@ function normalizeParsedBackup(rawBackup: unknown): AppDataBackup {
   if (!Array.isArray(backup.aliasMappings)) {
     throw new Error('Missing or invalid aliasMappings array');
   }
-  if (!Array.isArray(backup.meetingProfiles)) {
-    throw new Error('Missing or invalid meetingProfiles array');
+  if (!Array.isArray(backup.attendanceProfiles)) {
+    throw new Error('Missing or invalid attendanceProfiles array');
   }
 
   return {
@@ -3279,7 +3279,7 @@ function normalizeParsedBackup(rawBackup: unknown): AppDataBackup {
     sessionPolicies: backup.sessionPolicies,
     rosterPeople: backup.rosterPeople,
     aliasMappings: backup.aliasMappings,
-    meetingProfiles: backup.meetingProfiles,
+    attendanceProfiles: backup.attendanceProfiles,
     aliasMutationReviewItems: Array.isArray(backup.aliasMutationReviewItems)
       ? backup.aliasMutationReviewItems
       : [],
@@ -3320,13 +3320,13 @@ export async function exportAllAppData(): Promise<string> {
     ]);
 
   const backup: AppDataBackup = {
-    version: 2,
+    version: 3,
     backedUpAt: new Date().toISOString(),
     sessions: JSON.parse(JSON.stringify(sessions)),
     sessionPolicies: JSON.parse(JSON.stringify(sessionPolicies)),
     rosterPeople: JSON.parse(JSON.stringify(rosterPeople)),
     aliasMappings: JSON.parse(JSON.stringify(aliasMappings)),
-    meetingProfiles: JSON.parse(JSON.stringify(meetingProfiles)),
+    attendanceProfiles: JSON.parse(JSON.stringify(meetingProfiles)),
     aliasMutationReviewItems: JSON.parse(JSON.stringify(aliasMutationReviewItems)),
     processedAliasMutations: JSON.parse(JSON.stringify(processedAliasMutations)),
     appMeta: JSON.parse(JSON.stringify(appMeta)),
@@ -3385,7 +3385,7 @@ export async function previewAppDataRestore(args: {
     sessionPolicies: currentPolicies,
     rosterPeople: currentRoster,
     aliasMappings: currentAliases,
-    meetingProfiles: currentProfiles,
+    attendanceProfiles: currentProfiles,
     aliasMutationReviewItems: currentReviews,
     processedAliasMutations: currentProcessedMutations,
     appMeta: currentAppMeta,
@@ -3396,7 +3396,7 @@ export async function previewAppDataRestore(args: {
     sessionPolicies: backup.sessionPolicies.length,
     rosterPeople: backup.rosterPeople.length,
     aliasMappings: backup.aliasMappings.length,
-    meetingProfiles: backup.meetingProfiles.length,
+    attendanceProfiles: backup.attendanceProfiles.length,
     aliasMutationReviewItems: backup.aliasMutationReviewItems.length,
     processedAliasMutations: backup.processedAliasMutations.length,
     appMeta: backup.appMeta.length,
@@ -3432,10 +3432,10 @@ export async function previewAppDataRestore(args: {
       changeHint: translate('恢复 Zoom 昵称与实名之间的匹配关系。', 'Restores Zoom name matching relationships.'),
     },
     {
-      key: 'meetingProfiles',
+      key: 'attendanceProfiles',
       label: '考勤配置 / Attendance Profiles',
-      currentCount: currentTotals.meetingProfiles,
-      incomingCount: incomingTotals.meetingProfiles,
+      currentCount: currentTotals.attendanceProfiles,
+      incomingCount: incomingTotals.attendanceProfiles,
       changeHint: translate('恢复用于自动识别和范围控制的考勤配置。', 'Restores attendance profiles used for auto-match and scoping.'),
     },
     {
@@ -3467,15 +3467,6 @@ export async function previewAppDataRestore(args: {
       'Restore will validate the backup, then replace current local state in one operation.'
     ),
   ];
-  if (backup.version === 1) {
-    warnings.push(
-      translate(
-        '这是较早版本的完整备份。系统会尽量兼容缺少的扩展字段。',
-        'This is an older full backup version. The system will attempt to tolerate missing fields.'
-      )
-    );
-  }
-
   return {
     metadata: {
       version: backup.version,
@@ -3494,7 +3485,7 @@ export async function previewAppDataRestore(args: {
 
 export async function downloadAllAppDataBackup(): Promise<string> {
   const json = await exportAllAppData();
-  const filename = `zoom-tracker-backup-${DateTime.now().toFormat('yyyyLLdd-HHmmss')}.json`;
+  const filename = `attendance-tracker-backup-${DateTime.now().toFormat('yyyyLLdd-HHmmss')}.json`;
   await downloadTextFile(filename, json, 'application/json;charset=utf-8');
   return filename;
 }
@@ -3518,7 +3509,7 @@ export async function resetAllLocalAppData(): Promise<{
   sessions: number;
   rosterPeople: number;
   aliasMappings: number;
-  meetingProfiles: number;
+  attendanceProfiles: number;
 }> {
   if (await hasBlockingLiveMeetingSession()) {
     throw new Error('会议端仍有正在进行的会议，当前不能清空本地数据。');
@@ -3538,7 +3529,7 @@ export async function resetAllLocalAppData(): Promise<{
     sessions,
     rosterPeople,
     aliasMappings,
-    meetingProfiles,
+    attendanceProfiles: meetingProfiles,
   };
 }
 
@@ -3547,7 +3538,7 @@ async function restoreAppDataBackup(backup: AppDataBackup): Promise<{
   sessionPolicies: number;
   rosterPeople: number;
   aliasMappings: number;
-  meetingProfiles: number;
+  attendanceProfiles: number;
   aliasMutationReviewItems: number;
   processedAliasMutations: number;
   appMeta: number;
@@ -3565,7 +3556,7 @@ async function restoreAppDataBackup(backup: AppDataBackup): Promise<{
       selectedIncludedSubgroups: session.selectedIncludedSubgroups ?? [],
       selectedGroupSortOrder: session.selectedGroupSortOrder,
     })),
-    meetingProfiles: sanitizeMeetingProfilesForFeatureGate(normalizedBackup.meetingProfiles),
+    attendanceProfiles: sanitizeMeetingProfilesForFeatureGate(normalizedBackup.attendanceProfiles),
   };
 
   const counts = {
@@ -3573,7 +3564,7 @@ async function restoreAppDataBackup(backup: AppDataBackup): Promise<{
     sessionPolicies: restorableBackup.sessionPolicies.length,
     rosterPeople: restorableBackup.rosterPeople.length,
     aliasMappings: restorableBackup.aliasMappings.length,
-    meetingProfiles: restorableBackup.meetingProfiles.length,
+    attendanceProfiles: restorableBackup.attendanceProfiles.length,
     aliasMutationReviewItems: restorableBackup.aliasMutationReviewItems.length,
     processedAliasMutations: restorableBackup.processedAliasMutations.length,
     appMeta: restorableBackup.appMeta.length,
@@ -3617,8 +3608,8 @@ async function restoreAppDataBackup(backup: AppDataBackup): Promise<{
       if (restorableBackup.aliasMappings.length > 0) {
         await db.aliasMappings.bulkAdd(restorableBackup.aliasMappings);
       }
-      if (restorableBackup.meetingProfiles.length > 0) {
-        await db.meetingProfiles.bulkAdd(restorableBackup.meetingProfiles);
+      if (restorableBackup.attendanceProfiles.length > 0) {
+        await db.meetingProfiles.bulkAdd(restorableBackup.attendanceProfiles);
       }
       if (restorableBackup.aliasMutationReviewItems.length > 0) {
         await db.aliasMutationReviewItems.bulkAdd(restorableBackup.aliasMutationReviewItems);
@@ -3632,7 +3623,7 @@ async function restoreAppDataBackup(backup: AppDataBackup): Promise<{
     }
   );
 
-  if (counts.rosterPeople > 0 || counts.aliasMappings > 0 || counts.meetingProfiles > 0) {
+  if (counts.rosterPeople > 0 || counts.aliasMappings > 0 || counts.attendanceProfiles > 0) {
     await setDirtyState({ roster: true, aliases: true, profiles: true });
   }
 
@@ -3644,7 +3635,7 @@ export async function importAllAppData(json: string): Promise<{
   sessionPolicies: number;
   rosterPeople: number;
   aliasMappings: number;
-  meetingProfiles: number;
+  attendanceProfiles: number;
   aliasMutationReviewItems: number;
   processedAliasMutations: number;
   appMeta: number;
@@ -4095,7 +4086,7 @@ export async function uploadAndImportAllAppData(file: File): Promise<{
   sessions: number;
   rosterPeople: number;
   aliasMappings: number;
-  meetingProfiles: number;
+  attendanceProfiles: number;
   appMeta: number;
 }> {
   const text = await readTextFile(file);
@@ -4109,7 +4100,7 @@ export async function commitAppDataRestore(
   sessionPolicies: number;
   rosterPeople: number;
   aliasMappings: number;
-  meetingProfiles: number;
+  attendanceProfiles: number;
   aliasMutationReviewItems: number;
   processedAliasMutations: number;
   appMeta: number;

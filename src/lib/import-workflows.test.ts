@@ -285,7 +285,7 @@ describe('Import workflow repository flows', () => {
     await db.aliasMappings.add(makeAliasMapping({ id: 10, zoomName: '原始别名', personId: 10 }));
 
     const backup: AppDataBackup = {
-      version: 2,
+      version: 3,
       backedUpAt: '2026-03-31T12:00:00.000Z',
       sessions: [
         makeSessionRecord({
@@ -306,7 +306,7 @@ describe('Import workflow repository flows', () => {
       ],
       rosterPeople: [makeRosterPerson({ personId: 20, canonicalName: '备份成员' })],
       aliasMappings: [makeAliasMapping({ id: 20, zoomName: '备份别名', personId: 20 })],
-      meetingProfiles: [makeMeetingProfile({ id: 'profile-restore', name: '恢复配置' })],
+      attendanceProfiles: [makeMeetingProfile({ id: 'profile-restore', name: '恢复配置' })],
       aliasMutationReviewItems: [],
       processedAliasMutations: [],
       appMeta: [{ key: 'test-meta', value: 'value', updatedAt: '2026-03-31T12:00:00.000Z' }],
@@ -343,6 +343,7 @@ describe('Import workflow repository flows', () => {
     expect(counts.sessions).toBe(1);
     expect(counts.rosterPeople).toBe(1);
     expect(counts.aliasMappings).toBe(1);
+    expect(counts.attendanceProfiles).toBe(1);
     expect(restoredRoster.map((person) => person.canonicalName)).toEqual(['备份成员']);
     expect(restoredAliases.map((alias) => alias.zoomName)).toEqual(['备份别名']);
     expect(restoredSession?.recordSource).toBe('main_restore');

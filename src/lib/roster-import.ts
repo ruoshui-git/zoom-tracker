@@ -24,19 +24,14 @@ const HEADER_ALIASES: Record<string, RosterImportColumn> = {
   id: 'id',
   姓名: 'canonicalName',
   canonicalname: 'canonicalName',
-  'canonicalname/姓名': 'canonicalName',
   拼音: 'pinyin',
   pinyin: 'pinyin',
-  'pinyin/拼音': 'pinyin',
   分组: 'group',
   group: 'group',
-  'group/分组': 'group',
   启用: 'active',
   active: 'active',
-  'active/启用': 'active',
   删除: 'delete',
   delete: 'delete',
-  'delete/删除': 'delete',
 };
 
 export const ROSTER_EXPORT_COLUMNS: Array<{
@@ -44,11 +39,11 @@ export const ROSTER_EXPORT_COLUMNS: Array<{
   label: string;
 }> = [
   { key: 'personId', label: 'id' },
-  { key: 'canonicalName', label: 'canonicalName/姓名' },
-  { key: 'pinyin', label: 'pinyin/拼音' },
-  { key: 'group', label: 'group/分组' },
-  { key: 'active', label: 'active/启用' },
-  { key: 'delete', label: 'delete/删除' },
+  { key: 'canonicalName', label: 'canonicalName' },
+  { key: 'pinyin', label: 'pinyin' },
+  { key: 'group', label: 'group' },
+  { key: 'active', label: 'active' },
+  { key: 'delete', label: 'delete' },
 ];
 
 type ParsedRosterImportRow = Partial<Record<RosterImportColumn, string>>;

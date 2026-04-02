@@ -45,7 +45,7 @@
         return t('花名册', 'Roster');
       case 'aliasMappings':
         return t('名称匹配', 'Name Matching');
-      case 'meetingProfiles':
+      case 'attendanceProfiles':
         return t('考勤配置', 'Attendance Profiles');
       case 'aliasMutationReviewItems':
         return t('同步复核项', 'Review Queue');
@@ -66,7 +66,7 @@
         return t('花名册中的人员主数据。', 'The people list used by the roster.');
       case 'aliasMappings':
         return t('Zoom 昵称与花名册实名之间的匹配关系。', 'The matching rules between Zoom display names and roster names.');
-      case 'meetingProfiles':
+      case 'attendanceProfiles':
         return t('用于自动识别会议和控制显示范围的配置。', 'Profiles used to identify meetings and control attendance scope.');
       case 'aliasMutationReviewItems':
         return t('来自会议端的名称匹配请求，等待确认。', 'Name matching requests from Meeting panel, awaiting confirmation.');
@@ -249,10 +249,15 @@
     isBusy = true;
 
     try {
-      const counts = await commitAppDataRestore(restorePreview.commitPlan);
+      const counts = (await commitAppDataRestore(restorePreview.commitPlan)) as {
+        sessions: number;
+        rosterPeople: number;
+        aliasMappings: number;
+        attendanceProfiles: number;
+      };
       toast.success(t(
-        `完整备份已恢复。考勤记录 ${counts.sessions} 条，花名册 ${counts.rosterPeople} 条，名称匹配 ${counts.aliasMappings} 条，考勤配置 ${counts.meetingProfiles} 条。`,
-        `Backup restored. Records: ${counts.sessions}, roster: ${counts.rosterPeople}, matching: ${counts.aliasMappings}, profiles: ${counts.meetingProfiles}.`
+        `完整备份已恢复。考勤记录 ${counts.sessions} 条，花名册 ${counts.rosterPeople} 条，名称匹配 ${counts.aliasMappings} 条，考勤配置 ${counts.attendanceProfiles} 条。`,
+        `Backup restored. Records: ${counts.sessions}, roster: ${counts.rosterPeople}, matching: ${counts.aliasMappings}, profiles: ${counts.attendanceProfiles}.`
       ));
       clearRestoreInput();
       isRestorePanelOpen = false;
@@ -298,8 +303,8 @@
       const counts = await resetAllLocalAppData();
       toast.success(
         t(
-          `本地数据已清空。考勤记录 ${counts.sessions} 条，花名册 ${counts.rosterPeople} 条，名称匹配 ${counts.aliasMappings} 条，考勤配置 ${counts.meetingProfiles} 条已重置。`,
-          `Local data cleared. Reset ${counts.sessions} sessions, ${counts.rosterPeople} roster entries, ${counts.aliasMappings} matching rows, and ${counts.meetingProfiles} meeting profiles.`
+          `本地数据已清空。考勤记录 ${counts.sessions} 条，花名册 ${counts.rosterPeople} 条，名称匹配 ${counts.aliasMappings} 条，考勤配置 ${counts.attendanceProfiles} 条已重置。`,
+          `Local data cleared. Reset ${counts.sessions} sessions, ${counts.rosterPeople} roster entries, ${counts.aliasMappings} matching rows, and ${counts.attendanceProfiles} attendance profiles.`
         )
       );
       isResetConfirmOpen = false;
