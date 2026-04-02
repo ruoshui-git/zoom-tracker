@@ -1,0 +1,113 @@
+{
+  "schemaVersion": 2,
+  "sessionId": "recording-many-participants-with-one-duplicate-name-1775084609281",
+  "startedAt": "2026-04-01T23:03:29.382Z",
+  "events": [],
+  "timeline": [
+    {
+      "sequence": 1,
+      "timestamp": 1775084609382,
+      "relativeMs": 0,
+      "category": "startup",
+      "type": "recording_started",
+      "payload": {
+        "sessionId": "recording-many-participants-with-one-duplicate-name-1775084609281",
+        "metadata": {
+          "startedFrom": "console",
+          "context": "inMeeting",
+          "startedAt": "2026-04-01T23:03:29.281Z",
+          "meetingId": "1234509876",
+          "meetingTopic": "Admin's Personal Meeting Room",
+          "meetingUUID": "ZHM2Fy7y6ha22WA8YbnxcQ=="
+        }
+      }
+    },
+    {
+      "sequence": 2,
+      "timestamp": 1775084618048,
+      "relativeMs": 8666,
+      "category": "sdk_call",
+      "type": "getMeetingParticipants",
+      "payload": {
+        "response": {
+          "participants": [
+            {
+              "participantId": "16789504",
+              "participantUUID": "6B881677-6B5A-CB73-6944-72D1A7D32946",
+              "role": "attendee",
+              "screenName": "Mason Lee"
+            },
+            {
+              "participantId": "16788480",
+              "participantUUID": "139C9320-7F7D-CAEF-EDA5-4F6E28B0F89F",
+              "role": "attendee",
+              "screenName": "Liam Bennett"
+            },
+            {
+              "participantId": "16787456",
+              "participantUUID": "4DACA76B-4770-363E-2A2A-329BFDD4A696",
+              "role": "attendee",
+              "screenName": "陈雨桐"
+            },
+            {
+              "participantId": "16786432",
+              "participantUUID": "9F893716-27FC-09B4-4729-5745EEAAFE3D",
+              "role": "attendee",
+              "screenName": "刘志远"
+            },
+            {
+              "participantId": "16783360",
+              "participantUUID": "8A662D55-4E32-11C9-BE47-67738596F064",
+              "role": "attendee",
+              "screenName": "赵一诺"
+            },
+            {
+              "participantId": "16785408",
+              "participantUUID": "F0A389F9-F65B-CC26-6AE2-E12A945B3A5A",
+              "role": "attendee",
+              "screenName": "赵美玲"
+            },
+            {
+              "participantId": "16782336",
+              "participantUUID": "9FAEBDC1-A675-CB41-4928-580A515A0577",
+              "role": "attendee",
+              "screenName": "Mason Lee"
+            },
+            {
+              "participantId": "16781312",
+              "participantUUID": "C8CE4055-B068-6F39-E5F2-5B6A091C547B",
+              "role": "attendee",
+              "screenName": "Ethan Miller"
+            },
+            {
+              "participantId": "16778240",
+              "participantUUID": "60B3BEDC-E0EC-0DEA-FC43-4D6E6054AA24",
+              "role": "host",
+              "screenName": "Admin"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "sequence": 3,
+      "timestamp": 1775084618048,
+      "relativeMs": 8666,
+      "category": "sdk_call",
+      "type": "getWaitingRoomParticipants",
+      "payload": {
+        "response": {
+          "participants": []
+        }
+      }
+    }
+  ],
+  "metadata": {
+    "startedFrom": "console",
+    "context": "inMeeting",
+    "startedAt": "2026-04-01T23:03:29.281Z",
+    "meetingId": "1234509876",
+    "meetingTopic": "Admin's Personal Meeting Room",
+    "meetingUUID": "ZHM2Fy7y6ha22WA8YbnxcQ=="
+  }
+}
