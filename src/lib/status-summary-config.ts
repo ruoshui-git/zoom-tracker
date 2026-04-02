@@ -6,11 +6,11 @@
  *   A participant is "returned" only if their absence gap exceeds the return window threshold,
  *   filtering out brief internet disconnects.
  * - "seen" means participant was observed at least once during the session.
- * - "full_present" is tracked as a row tag (not a summary key) meaning on time, stayed, no issue tags.
+ * - "full_present" / "fullPresent": on time, stayed throughout, never left — a quality subset of "seen".
  * - "absent" is the display label for the internal `missing` LiveStatus (roster mode only).
  */
 
-export type SummaryStatKey = 'seen' | 'late' | 'returned' | 'leftEarly' | 'absent' | 'ignored' | 'total';
+export type SummaryStatKey = 'seen' | 'fullPresent' | 'late' | 'returned' | 'leftEarly' | 'absent' | 'ignored' | 'total';
 
 export interface SummaryStatConfig {
   key: SummaryStatKey;
@@ -39,6 +39,15 @@ export const summaryStatConfigs: SummaryStatConfig[] = [
     zhCompact: '到',
     enCompact: 'Se',
     colorVar: '--haven-status-seen',
+    rosterOnly: false,
+  },
+  {
+    key: 'fullPresent',
+    zh: '全程',
+    en: 'Full Present',
+    zhCompact: '全',
+    enCompact: 'FP',
+    colorVar: '--haven-status-full-present',
     rosterOnly: false,
   },
   {
@@ -108,6 +117,7 @@ export const summaryStatConfigs: SummaryStatConfig[] = [
  */
 export interface SummaryStats {
   seen: number;
+  fullPresent: number;
   late: number;
   returned: number;
   leftEarly: number;

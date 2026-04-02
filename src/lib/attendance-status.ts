@@ -172,6 +172,7 @@ export function computeAttendanceSummary(
 ): SummaryStats {
   const isEnded = options?.isEnded ?? false;
   let seen = 0;
+  let fullPresent = 0;
   let late = 0;
   let returned = 0;
   let leftEarly = 0;
@@ -187,6 +188,7 @@ export function computeAttendanceSummary(
     });
 
     if (tags.includes('seen')) seen += 1;
+    if (tags.includes('full_present')) fullPresent += 1;
     if (tags.includes('late')) late += 1;
     if (tags.includes('returned')) returned += 1;
     if (tags.includes('left_early')) leftEarly += 1;
@@ -209,6 +211,7 @@ export function computeAttendanceSummary(
 
   return {
     seen,
+    fullPresent,
     late,
     returned,
     leftEarly,
@@ -220,6 +223,7 @@ export function computeAttendanceSummary(
 
 const PRESET_TAG_MAP: Record<Exclude<SummaryStatKey, 'total'>, AttendanceTag[]> = {
   seen: ['seen'],
+  fullPresent: ['full_present'],
   late: ['late'],
   returned: ['returned'],
   leftEarly: ['left_early'],

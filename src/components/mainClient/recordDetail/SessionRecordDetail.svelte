@@ -381,13 +381,32 @@
                       {#if !config.rosterOnly || mode === 'roster'}
                         {@const value = attendanceSummary[config.key]}
                         {#if value > 0 || config.key === 'total'}
-                          <button type="button"
-                            class="stat-button"
-                            style="--stat-color: var({config.colorVar})"
-                            onclick={() => (attendanceFilterPreset = config.key)}>
-                            {pickText($uiLanguage, config.zh, config.en)}
-                            <span class="stat-value">{value}</span>
-                          </button>
+                          <Tooltip content={t(
+                            config.key === 'seen' ? '到过（本次考勤记录中至少出现过一次）' :
+                            config.key === 'fullPresent' ? '全程到场（按时到会且全程在场，未有早退）' :
+                            config.key === 'late' ? '迟到（到达超过规定时间）' :
+                            config.key === 'returned' ? '返回（早退后又返回会场）' :
+                            config.key === 'leftEarly' ? '早退（参加过但当前不在会场）' :
+                            config.key === 'absent' ? '缺席（花名册中应到但从未加入）' :
+                            config.key === 'ignored' ? '不计入（未匹配或来宾）' :
+                            '总计（所有已计入的人）',
+                            config.key === 'seen' ? 'Seen (observed at least once in this session)' :
+                            config.key === 'fullPresent' ? 'Full Present (on time, stayed throughout, no absences)' :
+                            config.key === 'late' ? 'Late (arrived after the late threshold)' :
+                            config.key === 'returned' ? 'Returned (left and came back after the return window)' :
+                            config.key === 'leftEarly' ? 'Left Early (was here but is no longer present)' :
+                            config.key === 'absent' ? 'Absent (roster-expected, never joined)' :
+                            config.key === 'ignored' ? 'Ignored (unmatched or guest)' :
+                            'Total (all counted participants)'
+                          )}>
+                            <button type="button"
+                              class="stat-button"
+                              style="--stat-color: var({config.colorVar})"
+                              onclick={() => (attendanceFilterPreset = config.key)}>
+                              {pickText($uiLanguage, config.zh, config.en)}
+                              <span class="stat-value">{value}</span>
+                            </button>
+                          </Tooltip>
                         {/if}
                       {/if}
                     {/each}

@@ -1299,6 +1299,7 @@
               {@const value = headerSummary[config.key]}
               <Tooltip content={t(
                 config.key === 'seen' ? '到过（本次考勤记录中至少出现过一次）' : 
+                config.key === 'fullPresent' ? '全程到场（按时到会且全程在场，未有早退）' : 
                 config.key === 'late' ? '迟到（当前在会场但到达超过规定时间）' : 
                 config.key === 'returned' ? '返回（早退后又返回会场）' : 
                 config.key === 'leftEarly' ? '早退（已加入但当前不在会场）' : 
@@ -1306,6 +1307,7 @@
                 config.key === 'ignored' ? '忽略（未匹配的成员）' : 
                 '总计（已匹配的所有人）',
                 config.key === 'seen' ? 'Seen (observed at least once in this attendance record)' :
+                config.key === 'fullPresent' ? 'Full Present (on time, stayed throughout, no absences)' :
                 config.key === 'late' ? 'Late (currently here but arrived late)' :
                 config.key === 'returned' ? 'Returned (left early and came back)' :
                 config.key === 'leftEarly' ? 'Left Early (joined but no longer here)' :

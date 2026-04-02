@@ -140,6 +140,7 @@
 
   const tagPresetMap: Record<Exclude<FilterPreset, 'total' | null>, string[]> = {
     seen: ['seen'],
+    fullPresent: ['full_present'],
     late: ['late'],
     leftEarly: ['left_early'],
     returned: ['returned'],
