@@ -1,13 +1,13 @@
 {
-  "name": "functions",
+  "name": "@zoom-tracker/functions",
   "scripts": {
     "lint": "eslint --ext .js,.ts .",
     "build": "tsc",
     "build:watch": "tsc --watch",
-    "test": "npm run build && node lib/index.test.js",
-    "serve": "npm run build && firebase emulators:start --only hosting,firestore,functions",
-    "shell": "npm run build && firebase functions:shell",
-    "start": "npm run shell",
+    "test": "pnpm run build && node lib/index.test.js",
+    "serve": "pnpm run build && firebase emulators:start --only hosting,firestore,functions",
+    "shell": "pnpm run build && firebase functions:shell",
+    "start": "pnpm run shell",
     "deploy": "firebase deploy --only hosting,functions",
     "logs": "firebase functions:log",
     "postinstall": "node bin/postinstall.mjs"

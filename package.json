@@ -7,14 +7,19 @@
   "scripts": {
     "serve": "vite preview",
     "build": "vite build",
-    "dev": "concurrently -c inverse.yellow,inverse.green 'npm:firebase' 'npm:svelte'",
+    "dev": "concurrently -c inverse.yellow,inverse.green \"pnpm run firebase\" \"pnpm run svelte\"",
+    "dev:docs": "pnpm --filter @zoom-tracker/docs dev",
+    "dev:functions": "pnpm --filter @zoom-tracker/functions serve",
+    "dev:worker": "pnpm --filter @zoom-tracker/zoom-download-worker dev",
+    "build:all": "pnpm -r --workspace-concurrency=1 build",
+    "test:all": "pnpm -r test",
     "firebase": "firebase emulators:start --only hosting,functions,firestore",
     "svelte": "vite --debug",
     "check": "svelte-check --tsconfig ./tsconfig.json",
     "test": "vitest",
     "test:run": "vitest run",
     "export:listing-pdf": "node scripts/export-listing-pdfs.mjs",
-    "deploy": "npm run build && firebase deploy",
+    "deploy": "pnpm run build && firebase deploy",
     "preview": "vite preview"
   },
   "devDependencies": {

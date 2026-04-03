@@ -1,5 +1,5 @@
 {
-	"name": "zoom-download-worker",
+	"name": "@zoom-tracker/zoom-download-worker",
 	"version": "0.0.0",
 	"private": true,
 	"scripts": {
@@ -10,6 +10,8 @@
 		"cf-typegen": "wrangler types"
 	},
 	"devDependencies": {
+		"@vitest/runner": "~3.2.0",
+		"@vitest/snapshot": "~3.2.0",
 		"@cloudflare/vitest-pool-workers": "^0.12.4",
 		"@types/node": "^25.5.0",
 		"typescript": "^5.5.2",

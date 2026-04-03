@@ -1,3 +1,9 @@
+packages:
+  - '.'
+  - 'docs'
+  - 'functions'
+  - 'zoom-download-worker'
+
 allowBuilds:
   protobufjs: false
   svelte-preprocess: false
