@@ -1,4 +1,4 @@
-import type { Firestore } from 'firebase-admin/firestore';
+import type { Firestore } from 'firebase/firestore';
 import { writable, type Writable } from 'svelte/store';
 
 export const auth = writable({
