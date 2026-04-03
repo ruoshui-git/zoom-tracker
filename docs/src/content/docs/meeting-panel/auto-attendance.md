@@ -69,8 +69,8 @@ In roster mode, you can filter the table to show only certain statuses:
    - If an "Unmatched" person joins, verify:
      - Is this person on your roster? If yes, add a Name matching rule.
      - Is this a guest or external attendee? Confirm whether they should be expected.
-3. **Take snapshots** (if needed):
-   - Switch to Manual Attendance tab and take a checkpoint snapshot.
+3. **Capture attendance records** (if needed):
+   - Switch to Manual Attendance tab and capture a checkpoint attendance record.
 
 ### Near End of Meeting
 
@@ -134,10 +134,10 @@ In roster mode, you get richer statuses:
 
 ## Tips for Effective Monitoring
 
-- **Maximize the Meeting panel**: If text is too small, adjust the UI size in [Global Settings](/getting-started/global-settings/) before your next meeting.
+- **Maximize the Meeting Panel**: If text is too small, adjust the UI size in [Global Settings](/getting-started/global-settings/) before your next meeting.
 - **Keep Auto Attendance visible**: Minimize or close other apps so you can quickly scan the table.
 - **Use filter strategically**: Don't leave the filter on one status all meeting long; switch between Full view and targeted filters to keep awareness of the big picture.
-- **Take snapshots at key moments**: If the meeting has distinct phases (intro, breakout, Q&A), take a snapshot at each phase boundary. This creates a useful historical record.
+- **Capture attendance records at key moments**: If the meeting has distinct phases (intro, breakout, Q&A), capture one at each phase boundary. This creates a useful historical record.
 - **Don't get distracted**: You're monitoring; let Zoom handle technical issues. Focus on attendance data.
 
 ## Troubleshooting Auto Attendance
@@ -145,15 +145,15 @@ In roster mode, you get richer statuses:
 | Issue | Likely Cause | Solution |
 |-------|--------------|----------|
 | Participant not appearing | They haven't joined yet, or Zoom hasn't synced their data to the app. | Wait a few seconds; the list updates every few seconds. |
-| Status not updating | The app may have stalled or lost connection. | Refresh the Meeting panel by minimizing and re-opening it. |
+| Status not updating | The app may have stalled or lost connection. | Refresh the Meeting Panel by minimizing and re-opening it. |
 | Everyone shows "Unmatched" | Name matching rules weren't loaded, or the app is in generic mode. | Check [Settings Panel](/settings-panel/overview/) to verify Name matching rules are configured. |
 | Table is too small to read | UI size setting needs adjustment. | Go to [Global Settings](/getting-started/global-settings/) and increase Meeting UI Size. |
-| Filter button not visible | The Meeting panel may be too narrow. | Expand the Meeting panel side panel or adjust screen layout. |
+| Filter button not visible | The Meeting Panel may be too narrow. | Expand the Meeting Panel side panel or adjust screen layout. |
 
 ## Next Steps
 
-- **Want to take snapshots?** → [Manual Attendance Tab](/meeting-panel/manual-attendance/)
-- **Need exact join/leave times?** → [Entry/Exit Log Tab](/meeting-panel/entry-and-exit-log/)
+- **Want to take manual attendance records?** → [Manual Attendance Tab](/meeting-panel/manual-attendance/)
+- **Need exact join/leave times?** → [Entry/Exit Tab](/meeting-panel/entry-and-exit-log/)
 - **Tracking raised hands?** → [Raise Hand Tab](/meeting-panel/raise-hand/)
 - **After the meeting, export records** → [Attendance Records Export Workflow](/workflows/attendance-records-export-workflow/)
 
@@ -161,7 +161,7 @@ In roster mode, you get richer statuses:
 
 - [Meeting Panel Overview](/meeting-panel/overview/) – Understand all four tabs.
 - [Manual Attendance Tab](/meeting-panel/manual-attendance/) – Capture attendance checkpoints.
-- [Entry/Exit Log Tab](/meeting-panel/entry-and-exit-log/) – Review exact join/leave times.
+- [Entry/Exit Tab](/meeting-panel/entry-and-exit-log/) – Review exact join/leave times.
 - [Name Matching Workflow](/workflows/name-matching-workflow/) – Set up accurate name mappings.
 - [Global Settings](/getting-started/global-settings/) – Adjust UI size and language.
 - [Meeting Panel Troubleshooting](/meeting-panel/troubleshooting/) – Resolve issues.

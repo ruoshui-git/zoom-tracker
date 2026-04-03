@@ -6,12 +6,30 @@ export type ExportLanguage = 'zh-CN' | 'en';
 const UI_STORAGE_KEY = 'zoom-tracker.ui-language';
 
 function readInitialUiLanguage(): UiLanguage {
-  if (typeof localStorage === 'undefined') {
-    return 'zh-CN';
+  if (typeof localStorage !== 'undefined') {
+    const saved = localStorage.getItem(UI_STORAGE_KEY);
+    if (saved === 'en' || saved === 'zh-CN') {
+      return saved;
+    }
   }
 
-  const saved = localStorage.getItem(UI_STORAGE_KEY);
-  return saved === 'en' ? 'en' : 'zh-CN';
+  if (typeof navigator !== 'undefined') {
+    const preferredLanguages = Array.isArray(navigator.languages)
+      ? navigator.languages
+      : [navigator.language];
+    const normalized = preferredLanguages
+      .filter((value): value is string => typeof value === 'string')
+      .map((value) => value.toLowerCase());
+
+    if (normalized.some((value) => value.startsWith('zh'))) {
+      return 'zh-CN';
+    }
+    if (normalized.some((value) => value.startsWith('en'))) {
+      return 'en';
+    }
+  }
+
+  return 'en';
 }
 
 export const uiLanguage = writable<UiLanguage>(readInitialUiLanguage());

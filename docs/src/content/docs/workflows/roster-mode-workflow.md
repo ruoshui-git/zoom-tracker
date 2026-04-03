@@ -13,7 +13,7 @@ description: Run attendance tracking with roster and Name matching.
 
 1. Monitor unmatched names early.
 2. Confirm missing list near start and midpoint.
-3. Capture snapshots for checkpoints.
+3. Capture manual attendance records for checkpoints.
 
 ## After meeting
 

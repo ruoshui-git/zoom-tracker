@@ -31,7 +31,7 @@ export default defineConfig({
 						{ label: 'Overview', slug: 'meeting-panel/overview' },
 						{ label: 'Auto Attendance', slug: 'meeting-panel/auto-attendance' },
 						{ label: 'Manual Attendance', slug: 'meeting-panel/manual-attendance' },
-						{ label: 'Entry and Exit Log', slug: 'meeting-panel/entry-and-exit-log' },
+						{ label: 'Entry/Exit', slug: 'meeting-panel/entry-and-exit-log' },
 						{ label: 'Raise Hand', slug: 'meeting-panel/raise-hand' },
 						{ label: 'Troubleshooting', slug: 'meeting-panel/troubleshooting' },
 					],

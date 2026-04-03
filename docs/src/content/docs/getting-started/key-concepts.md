@@ -12,7 +12,7 @@ Attendance records are the permanent, exportable output of a meeting. They captu
 - **Who attended**: Full participant list with names and person IDs.
 - **Timeline**: When each person joined, left, and re-joined.
 - **Status outcomes**: Whether each person was present, late, missing, left early, returned, or marked as a guest.
-- **Manual snapshots** (optional): Hand-taken attendance checkpoints you capture during the meeting.
+- **Manual attendance records** (optional): Hand-taken attendance checkpoints you capture during the meeting.
 - **Metadata**: Meeting ID, start time, duration, mode (generic or roster), and reconciliation notes.
 
 After every meeting, you export Attendance records in JSON format (machine-readable, for import or archival) or CSV format (spreadsheet-ready, for reports).
@@ -133,7 +133,7 @@ Here's how these concepts work together:
 1. **You decide on a mode**: Generic (no roster) or Roster (with roster file).
 2. **If roster mode**: You upload a roster CSV and create Name matching rules so Zoom names map to roster names.
 3. **You create or select a Meeting profile**: This defines the attendance rules for this specific meeting (late threshold, return window, included groups).
-4. **During the meeting**: You monitor live statuses (Present, Late, Missing, etc.) and optionally take manual snapshots.
+4. **During the meeting**: You monitor live statuses (Present, Late, Missing, etc.) and optionally take manual attendance records.
 5. **After the meeting**: You export Attendance records, which capture the full timeline, final statuses, and metadata.
 6. **Later (optional)**: You import Attendance records into another system or archive for audit.
 

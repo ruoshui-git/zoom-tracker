@@ -1,9 +1,9 @@
 ---
 title: Overview
-description: Meeting panel structure and daily operating flow.
+description: Meeting Panel structure and daily operating flow.
 ---
 
-The **Meeting panel** is where you actively monitor and manage attendance during a live Zoom meeting. It's designed for quick visual scanning and real-time decisions as the meeting happens.
+The **Meeting Panel** is where you actively monitor and manage attendance during a live Zoom meeting. It's designed for quick visual scanning and real-time decisions as the meeting happens.
 
 ## When You Use the Meeting Panel
 
@@ -34,21 +34,21 @@ AttendFlow provides four tabs to give you different views of the same meeting da
 
 ### 2. Manual Attendance (Checkpoint Tab)
 
-**Purpose**: Capture attendance snapshots at specific moments (e.g., roll call, check-in time, discussion breakout).
+**Purpose**: Capture attendance manual attendance records at specific moments (e.g., roll call, check-in time, discussion breakout).
 
-- "Take Snapshot" button to capture the state of all participants at that instant.
-- Snapshots are time-stamped and saved to the Attendance record.
-- Multiple snapshots per meeting are allowed.
+- "Capture Attendance" button to capture the state of all participants at that instant.
+- Manual attendance records are time-stamped and saved to the Attendance record.
+- Multiple manual attendance records per meeting are allowed.
 
 **When to use**: During the meeting, at key moments:
-- Starting roll call: Take a snapshot to mark official attendance time.
+- Starting roll call: Take a manual attendance record to mark official attendance time.
 - During breakouts: Capture who's in each breakout at a specific moment.
-- After questions: Snapshot participation after a key discussion point.
+- After questions: Manual attendance record participation after a key discussion point.
 - Before break: Lock in attendance before an extended break.
 
 **Learn more**: [Manual Attendance Tab](/meeting-panel/manual-attendance/)
 
-### 3. Entry/Exit Log (Timeline Tab)
+### 3. Entry/Exit (Timeline Tab)
 
 **Purpose**: See the exact chronological sequence of when people joined and left.
 
@@ -60,7 +60,7 @@ AttendFlow provides four tabs to give you different views of the same meeting da
 - **During**: If you need to verify exact join times (e.g., "Did they arrive before or after 2:05pm?").
 - **After**: For follow-up or reconciliation (e.g., "When exactly did person X leave?").
 
-**Learn more**: [Entry/Exit Log Tab](/meeting-panel/entry-and-exit-log/)
+**Learn more**: [Entry/Exit Tab](/meeting-panel/entry-and-exit-log/)
 
 ### 4. Raise Hand (Participation Tab)
 
@@ -79,7 +79,7 @@ AttendFlow provides four tabs to give you different views of the same meeting da
 
 Here's how a typical meeting flows:
 
-1. **Before meeting**: Verify that your role is host or co-host. Do any needed roster or Meeting profile setup in Settings panel beforehand.
+1. **Before meeting**: Verify that your role is host or co-host. Do any needed roster or Meeting profile setup in Settings Panel beforehand.
 
 2. **At meeting start**:
    - Launch AttendFlow in the meeting (Apps > AttendFlow).
@@ -87,18 +87,18 @@ Here's how a typical meeting flows:
 
 3. **During meeting**:
    - **Keep Auto Attendance tab visible** for live monitoring. Watch for late arrivals (status = "Late"), missing attendees (status = "Missing"), or unmatched names (status = "Unmatched").
-   - **Take snapshots** if you have scheduled check-in times (e.g., at 2:00pm, at break time, etc.). Click Manual Attendance > Take Snapshot.
+   - **Capture attendance records** if you have scheduled check-in times (e.g., at 2:00pm, at break time, etc.). Click Manual Attendance > Capture Attendance.
    - **Monitor Raise Hand events** if you're tracking participation engagement. Glance at the Raise Hand tab occasionally.
-   - **Reference Entry/Exit Log** if you need to verify exact join/leave times (e.g., "Did they arrive on time?").
+   - **Reference Entry/Exit** if you need to verify exact join/leave times (e.g., "Did they arrive on time?").
 
 4. **Before meeting ends**:
    - Confirm all expected participants are accounted for. Check your Missing, Late, and Left Early counts.
-   - Take a final manual snapshot if you want to capture the true attendance-at-end state (optional but recommended).
+   - Take a final manual attendance record if you want to capture the true attendance-at-end state (optional but recommended).
 
 5. **After meeting**:
    - Close AttendFlow and the meeting.
-   - Open Settings panel > Attendance Records.
-   - Find your meeting record and export the records (JSON, CSV, and snapshots).
+   - Open Settings Panel > Records.
+   - Find your meeting record and export the records (JSON, CSV, and manual attendance records).
 
 ## Summary Metrics at a Glance
 
@@ -118,7 +118,7 @@ These summary counts help you decide whether to pause and wait for stragglers, s
 ✅ **Fully supported**:
 - Real-time participant status monitoring.
 - Auto Attendance summary table with filtering.
-- Manual attendance snapshots.
+- Manual attendance manual attendance records.
 - Entry/exit timeline with exact timestamps.
 - Raised hand event tracking.
 - Live status color-coding for visual scanning.
@@ -127,11 +127,11 @@ These summary counts help you decide whether to pause and wait for stragglers, s
 ❌ **Out of scope** (gated features):
 - Special participant roles or VIP handling.
 - Waiting room admission (use Zoom's native waiting room instead).
-- Operations panel or host-only quick actions (handled in Settings panel post-meeting).
+- Operations panel or host-only quick actions (handled in Settings Panel post-meeting).
 
 ## Troubleshooting Quick Links
 
-Having an issue in the Meeting panel? See:
+Having an issue in the Meeting Panel? See:
 - [Meeting Panel Troubleshooting](/meeting-panel/troubleshooting/) – Resolve common in-meeting issues.
 - [Role Requirements](/reference/role-requirements/) – Verify you have the right role.
 - [Global Settings](/getting-started/global-settings/) – Adjust UI size or language.
@@ -140,7 +140,7 @@ Having an issue in the Meeting panel? See:
 
 - [Auto Attendance Tab](/meeting-panel/auto-attendance/) – Monitor live statuses.
 - [Manual Attendance Tab](/meeting-panel/manual-attendance/) – Capture attendance checkpoints.
-- [Entry/Exit Log Tab](/meeting-panel/entry-and-exit-log/) – Review exact join/leave times.
+- [Entry/Exit Tab](/meeting-panel/entry-and-exit-log/) – Review exact join/leave times.
 - [Raise Hand Tab](/meeting-panel/raise-hand/) – Track participation.
 - [Meeting Panel Troubleshooting](/meeting-panel/troubleshooting/) – Resolve issues.
 - [Settings Panel Overview](/settings-panel/overview/) – Manage data before/after meetings.
@@ -148,6 +148,6 @@ Having an issue in the Meeting panel? See:
 
 ## Screenshots
 
-- IMAGE NEEDED: Meeting panel with all four tabs visible (Auto Attendance active).
+- IMAGE NEEDED: Meeting Panel with all four tabs visible (Auto Attendance active).
 - IMAGE NEEDED: Auto Attendance table showing participants with status colors.
-- IMAGE NEEDED: Summary counts (Present, Late, Missing, Left Early, Returned) at top of Meeting panel.
+- IMAGE NEEDED: Summary counts (Present, Late, Missing, Left Early, Returned) at top of Meeting Panel.

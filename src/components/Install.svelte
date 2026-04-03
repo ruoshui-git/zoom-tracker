@@ -117,6 +117,25 @@
       {#if errorMessage}
         <p class="error">{errorMessage}</p>
       {/if}
+
+      <div class="install-links" aria-label={t('相关链接', 'Related links')}>
+        <a
+          class="install-link"
+          href="https://docs.attendflow.org"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          {t('查看用户指南', 'Open User Guide')}
+        </a>
+        <a
+          class="install-link"
+          href="https://www.attendflow.org"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          {t('访问官网', 'Visit Website')}
+        </a>
+      </div>
     </div>
   </section>
 </div>
@@ -329,6 +348,24 @@
     border-radius: var(--haven-radius);
     font-size: 0.95rem;
     text-align: left;
+  }
+
+  .install-links {
+    display: flex;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    margin-top: 1rem;
+  }
+
+  .install-link {
+    color: var(--haven-primary);
+    font-size: 0.92rem;
+    font-weight: 600;
+    text-decoration: none;
+  }
+
+  .install-link:hover {
+    text-decoration: underline;
   }
 
   @keyframes install-spin {

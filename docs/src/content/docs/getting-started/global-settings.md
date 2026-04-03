@@ -12,7 +12,7 @@ The UI language setting controls all menus, labels, and button text throughout t
 - **Chinese**: Full Chinese interface for Chinese-speaking operators.
 - **English**: Full English interface for English-speaking operators.
 
-Access this setting in Settings panel > Global settings > UI Language.
+Access this setting in Settings Panel > Global settings > UI Language.
 
 **When to change**: Before your first meeting. You can also change it anytime if you switch to a different language preference.
 
@@ -27,7 +27,7 @@ See [Attendance Records CSV Columns](/technical-reference/attendance-records-csv
 
 **Example**: You might set UI Language to Chinese but Export Language to English, so you navigate the app comfortably in Chinese, but exported CSV files use English column names for your downstream reporting system.
 
-Access this setting in Settings panel > Global settings > Export Language.
+Access this setting in Settings Panel > Global settings > Export Language.
 
 ## Meeting UI Size (Default)
 
@@ -37,24 +37,24 @@ The Meeting UI Size controls the visual scale of tables, buttons, and text in li
 - **Medium**: Balanced default; readable without zooming.
 - **Large**: Expanded layout; easier to read from afar.
 
-This setting is a **default for the next meeting**. You can also adjust the Meeting panel UI size on-the-fly during a live meeting by clicking the Zoom icon in the Meeting panel header.
+This setting is a **default for the next meeting**. You can also adjust the Meeting Panel UI size on-the-fly during a live meeting by clicking the Zoom icon in the Meeting Panel header.
 
-Access this setting in Settings panel > Global settings > Meeting UI Size Default.
+Access this setting in Settings Panel > Global settings > Meeting UI Size Default.
 
 ## Filter Defaults
 
-Filter defaults control whether the Status filter in Meeting panel starts in the **open** or **closed** position.
+Filter defaults control whether the Status filter in Meeting Panel starts in the **open** or **closed** position.
 
 - **Open**: Shows all participant statuses (Present, Late, Missing, Left early, etc.) by default.
 - **Closed**: Hides the filter drawer, giving you more screen space for the table.
 
 **Recommended**: Set to Open if you frequently adjust status filters during meetings. Set to Closed if you prefer to start with all statuses visible and rarely collapse the filter.
 
-Access this setting in Settings panel > Global settings > Filter Default.
+Access this setting in Settings Panel > Global settings > Filter Default.
 
 ## First-time Setup Walkthrough
 
-1. Open Settings panel > Global settings.
+1. Open Settings Panel > Global settings.
 2. **Select UI Language**: Choose between Chinese or English based on your comfort.
 3. **Select Export Language**: Choose between Chinese or English for CSV exports.
 4. **Set Meeting UI Size Default**: Choose between Small, Medium, or Large based on your typical meeting setup.

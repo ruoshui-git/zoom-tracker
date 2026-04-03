@@ -5,7 +5,7 @@ description: Import Attendance records or full backups safely.
 
 ## Attendance records import
 
-1. Open import entry point in Settings panel.
+1. Open import entry point in Settings Panel.
 2. Choose Attendance records JSON.
 3. Validate preview results.
 4. Commit import.

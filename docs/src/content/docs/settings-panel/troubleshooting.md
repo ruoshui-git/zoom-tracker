@@ -1,6 +1,6 @@
 ---
 title: Troubleshooting
-description: Resolve common Settings panel issues.
+description: Resolve common Settings Panel issues.
 ---
 
 ## Roster import rejects rows

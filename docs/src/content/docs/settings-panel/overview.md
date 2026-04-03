@@ -1,9 +1,9 @@
 ---
 title: Overview
-description: Settings panel sections and daily operator responsibilities.
+description: Settings Panel sections and daily operator responsibilities.
 ---
 
-The **Settings panel** is your control center for all administrative tasks outside of live meetings. Here you manage rosters, configure Meeting profiles, set up Name matching, browse and export Attendance records, and adjust global preferences.
+The **Settings Panel** is your control center for all administrative tasks outside of live meetings. Here you manage rosters, configure Meeting profiles, set up Name matching, browse and export Attendance records, and adjust global preferences.
 
 ## When You Use the Settings Panel
 
@@ -72,10 +72,10 @@ Example: During your first meeting, you see "john wang" join but your roster has
 **Purpose**: Browse, review, and export past meeting Attendance records.
 
 - List all completed meetings with participants and statuses.
-- Click to view detailed record (timeline, statuses, metadata, snapshots).
+- Click to view detailed record (timeline, statuses, metadata, manual attendance records).
 - Filter by meeting date, meeting name, or other criteria.
 - Export as JSON (machine-readable) or CSV (spreadsheet).
-- Export manual snapshots as separate CSV if taken during the meeting.
+- Export manual attendance records as separate CSV if taken during the meeting.
 
 **When to use**:
 - *After every meeting*: Export records for compliance, reporting, or archive.
@@ -130,7 +130,7 @@ Example: During your first meeting, you see "john wang" join but your roster has
 | **Roster Management** | Upload and edit expected attendees | Before/during meetings; add/remove people |
 | **Meeting Profiles** | Define attendance rules (late threshold, return window, groups) | Setup for meeting series; before each meeting |
 | **Name Matching** | Map Zoom names to roster names | After first meeting; add new rules for unmatched |
-| **Attendance Records** | Browse and export past meeting data | After every meeting; compliance audits |
+| **Records** | Browse and export past Attendance records | After every meeting; compliance audits |
 | **Global Settings** | Configure language, UI size, and system defaults | First-time setup; rarely thereafter |
 | **Troubleshooting** | Resolve common issues | When something isn't working |
 
@@ -154,6 +154,6 @@ Example: During your first meeting, you see "john wang" join but your roster has
 
 ## Screenshots
 
-- IMAGE NEEDED: Settings panel home screen with five main section cards.
-- IMAGE NEEDED: Settings panel navigation menu (if sidebar-based).
+- IMAGE NEEDED: Settings Panel home screen with five main section cards.
+- IMAGE NEEDED: Settings Panel navigation menu (if sidebar-based).
 - IMAGE NEEDED: Typical workflow showing progression from Roster → Profiles → Name Matching → Export.

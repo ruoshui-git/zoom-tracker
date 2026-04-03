@@ -10,7 +10,7 @@ Use generic mode when roster data is not available.
 ## What you still get
 
 - Live attendance tracking.
-- Manual attendance snapshots.
+- Manual attendance manual attendance records.
 - Entry and exit timeline.
 - Raise Hand capture.
 - Attendance records export.

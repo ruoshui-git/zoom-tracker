@@ -1,6 +1,6 @@
 ---
 title: Troubleshooting
-description: Solve common Meeting panel issues quickly.
+description: Solve common Meeting Panel issues quickly.
 ---
 
 This page covers common problems you might encounter while using AttendFlow during live meetings.
@@ -51,7 +51,7 @@ This page covers common problems you might encounter while using AttendFlow duri
 1. **No roster loaded** — App is in generic mode; no expected/missing semantics.
 2. **Wrong Meeting profile selected** — Profile doesn't match your meeting.
 3. **Name matching rules missing** — Zoom names can't be matched to roster.
-4. **Sync lag** — App hasn't updated from Settings panel yet.
+4. **Sync lag** — App hasn't updated from Settings Panel yet.
 
 ### Solutions
 
@@ -59,35 +59,35 @@ This page covers common problems you might encounter while using AttendFlow duri
 1. During the meeting, look at the summary bar in Auto Attendance.
 2. If you see a "(Generic Mode)" tag → No roster is loaded.
 3. **How to fix**:
-   - Go to Settings panel > Roster Management and verify a roster file is uploaded.
+   - Go to Settings Panel > Roster Management and verify a roster file is uploaded.
    - If not, upload your roster CSV now (this won't affect current meeting; apply to next meeting).
    - For this meeting, you're stuck in generic mode.
 
 **Solution 2: Verify Meeting Profile**
-1. Check if the Meeting panel shows which profile is active (usually at the top or in settings).
+1. Check if the Meeting Panel shows which profile is active (usually at the top or in settings).
 2. If the wrong profile is selected (or no profile):
-   - Open Settings panel > Meeting Profiles.
+   - Open Settings Panel > Meeting Profiles.
    - Verify the profile you want is created.
    - Note its name and settings.
-3. In the Meeting panel, if there's a profile selector, choose the right one and refresh.
+3. In the Meeting Panel, if there's a profile selector, choose the right one and refresh.
 
 **Solution 3: Check Name Matching Rules**
-1. Open Settings panel > Name Matching.
+1. Open Settings Panel > Name Matching.
 2. Review your Name matching rules (mappings).
 3. If you see "many Unmatched" in Auto Attendance:
    - Check if Zoom display names match your mappings.
    - Example: If "李明" joined but you have no matching rule for that name, they'll be "Unmatched".
 4. **Quick fix**: If you see a pattern of unmatched names, you can:
-   - Add new Name matching rules in Settings panel (takes effect in next meeting).
+   - Add new Name matching rules in Settings Panel (takes effect in next meeting).
    - For this meeting, Unmatched people will stay unmatched.
 
 **Solution 4: Wait for Sync**
 1. Close and re-open AttendFlow.
-2. Give it 10 seconds to sync data from Settings panel.
+2. Give it 10 seconds to sync data from Settings Panel.
 3. Check statuses again.
 
 **If still incorrect**:
-- Check [Entry/Exit Log](/meeting-panel/entry-and-exit-log/) to verify exact join times against your Meeting profile late threshold.
+- Check [Entry/Exit](/meeting-panel/entry-and-exit-log/) to verify exact join times against your Meeting profile late threshold.
 - See [Name Matching Workflow](/workflows/name-matching-workflow/) to understand matching in detail.
 - Contact [Support](/reference/support/).
 
@@ -96,17 +96,17 @@ This page covers common problems you might encounter while using AttendFlow duri
 ### Symptoms
 - Auto Attendance table text is hard to read.
 - Buttons are tiny and hard to click.
-- Text overflows outside the Meeting panel.
+- Text overflows outside the Meeting Panel.
 
 ### Root Causes
 1. **UI zoom percentage is too low/high**.
-2. **Meeting panel is very narrow** (your Zoom window layout is cramped).
+2. **Meeting Panel is very narrow** (your Zoom window layout is cramped).
 3. **Device DPI/zoom is very high** (ultra-high-res monitor).
 
 ### Solutions
 
 **Solution 1: Adjust UI Size in Meeting Panel Header** (Immediate)
-1. Look at the top of the AttendFlow Meeting panel.
+1. Look at the top of the AttendFlow Meeting Panel.
 2. Find the zoom/size icon (usually looks like "±" or magnifying glass).
 3. Click it and adjust:
    - Click "-" to shrink (more data visible, smaller text).
@@ -115,14 +115,14 @@ This page covers common problems you might encounter while using AttendFlow duri
 
 **Solution 2: Set a Better Default** (For Future Meetings)
 1. Close the meeting.
-2. Open Settings panel > Global Settings.
+2. Open Settings Panel > Global Settings.
 3. Look for "Meeting UI Size Default".
 4. Select: Small, Medium, or Large.
 5. Next meeting, this default will apply automatically.
 
 **Solution 3: Expand the Meeting Panel** (UI Redesign)
 1. Look at your Zoom window layout.
-2. If the Meeting panel is squeezed to the right, expand it:
+2. If the Meeting Panel is squeezed to the right, expand it:
    - In some Zoom versions, drag the panel border to make it wider.
    - In others, close other side panels or use full-screen mode.
 3. More space often makes text more readable.
@@ -136,8 +136,8 @@ This page covers common problems you might encounter while using AttendFlow duri
 
 ### Symptoms
 - Some participants don't appear in the table.
-- Join/leave events are missing from Entry/Exit Log.
-- Manually took a snapshot but it didn't save.
+- Join/leave events are missing from Entry/Exit.
+- Manually took a manual attendance record but it didn't save.
 
 ### Root Causes
 1. **App was launched after they joined** — Earlier joins weren't logged.
@@ -147,7 +147,7 @@ This page covers common problems you might encounter while using AttendFlow duri
 ### Solutions
 
 **Solution 1: Be Aware of Launch Timing**
-- If you launch AttendFlow *after* someone has already joined, that person's join event won't appear in Entry/Exit Log.
+- If you launch AttendFlow *after* someone has already joined, that person's join event won't appear in Entry/Exit.
 - **Best practice**: Launch AttendFlow *before or at meeting start* to capture all events.
 
 **Solution 2: Try a Refresh**
@@ -157,7 +157,7 @@ This page covers common problems you might encounter while using AttendFlow duri
 4. Check if missing data reappears.
 
 **Solution 3: Check Local Data Integrity**
-1. Go to Settings panel > Global Settings.
+1. Go to Settings Panel > Global Settings.
 2. Look for "Clear Local Data" button.
 3. **Only use this if**:
    - Data is severely corrupted, OR
@@ -220,10 +220,10 @@ This page covers common problems you might encounter while using AttendFlow duri
 If none of these solutions work:
 1. **Document the issue**: Screenshot, note the exact error message, and time it occurred.
 2. **Visit [Support](/reference/support/)** – Submit a detailed report with the information above.
-3. **Workaround**: If the app is critical for your meeting, rely on manual Export after the meeting to export records once you exit the meeting and return to Settings panel.
+3. **Workaround**: If the app is critical for your meeting, rely on manual Export after the meeting to export records once you exit the meeting and return to Settings Panel.
 
 ## Screenshots
 
 - IMAGE NEEDED: Host/co-host role indicator in Zoom meeting.
-- IMAGE NEEDED: Meeting UI size selector/zoom control in Meeting panel header.
+- IMAGE NEEDED: Meeting UI size selector/zoom control in Meeting Panel header.
 - IMAGE NEEDED: Permission denied or error message example.

@@ -79,7 +79,7 @@ You're hosting a town hall with 150 attendees:
 - Works whether you're looking at the tab or not.
 
 **Manual tracking** (if needed):
-- If your Zoom meeting has hand raise disabled, you can use manual snapshots ([Manual Attendance](/meeting-panel/manual-attendance/)) to timestamp key moments.
+- If your Zoom meeting has hand raise disabled, you can use manual attendance records ([Manual Attendance](/meeting-panel/manual-attendance/)) to timestamp key moments.
 
 ## Using Raise Hand Events in Exports
 
@@ -108,13 +108,13 @@ You can then use this data for:
 - **Small meetings**: Less critical; you can manage verbally.
 - **Hybrid meetings**: Very useful (remote participants raise hands in Zoom; in-person people speak casually).
 - **Classrooms**: Great for tracking student engagement and understanding who's shy vs. outspoken.
-- **Combine with Manual Attendance**: If you also take snapshots, you can cross-reference "who was present at which segment" with "who asked questions".
+- **Combine with Manual Attendance**: If you also take manual attendance records, you can cross-reference "who was present at which segment" with "who asked questions".
 
 ## Related Links
 
 - [Meeting Panel Overview](/meeting-panel/overview/) – Understand all four tabs.
 - [Auto Attendance Tab](/meeting-panel/auto-attendance/) – Monitor presence alongside participation.
-- [Manual Attendance Tab](/meeting-panel/manual-attendance/) – Capture snapshot checkpoints.
+- [Manual Attendance Tab](/meeting-panel/manual-attendance/) – Capture manual attendance record checkpoints.
 - [Attendance Records Export](/settings-panel/attendance-records/) – Export participation data.
 - [FAQ](/reference/faq/) – Common questions about engagement tracking.
 

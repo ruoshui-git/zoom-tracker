@@ -32,8 +32,8 @@ Make sure you have:
 4. **Verify you can see the four tabs**:
    - At the top of the AttendFlow panel, you should see four tabs:
      1. **Auto Attendance** – Live participant status table.
-     2. **Manual Attendance** – Take snapshot checkpoints.
-     3. **Entry/Exit Log** – Chronological join/leave timeline.
+     2. **Manual Attendance** – Capture Attendance checkpoints.
+     3. **Entry/Exit** – Chronological join/leave timeline.
      4. **Raise Hand** – Raised hand events.
    - If you see fewer tabs or a warning, your role may not be host/co-host. Go to [Troubleshooting](/meeting-panel/troubleshooting/) for help.
 
@@ -56,17 +56,17 @@ Make sure you have:
    - **Missing**: Expected but never appeared (only visible in roster mode).
    - **Left Early**: Was in the meeting but has left.
 
-4. **Optionally, take a manual snapshot**:
+4. **Optionally, take a manual attendance record**:
    - Click the **Manual Attendance** tab.
-   - Click "Take Snapshot" at a specific moment (e.g., during a roll call or key segment of the meeting).
+   - Click "Capture Attendance" at a specific moment (e.g., during a roll call or key segment of the meeting).
    - The app captures the state of all participants at that exact time.
-   - You can take multiple snapshots throughout the meeting.
+   - You can take multiple manual attendance records throughout the meeting.
 
 ## Part 3: Explore Other Tabs
 
 While the meeting is still running:
 
-1. **Entry/Exit Log tab**:
+1. **Entry/Exit tab**:
    - Shows a chronological list of all joins and leaves.
    - Useful for seeing when people arrived (for verifying late arrivals) or left (for verifying early departures).
 
@@ -81,14 +81,14 @@ While the meeting is still running:
 
 Once the meeting ends and you're ready to save the attendance data:
 
-1. **Open the Settings panel**:
+1. **Open the Settings Panel**:
    - Exit the meeting.
    - Open the Zoom Main Client application (the desktop app, not a web browser).
    - Open AttendFlow from the main menu (or click the AttendFlow icon).
-   - You should see the Settings panel interface.
+   - You should see the Settings Panel interface.
 
-2. **Navigate to Attendance Records**:
-   - In the Settings panel, find and click "**Attendance Records**" (typically in the main menu or left sidebar).
+2. **Navigate to Records**:
+   - In the Settings Panel, find and click "**Records**" (Attendance records page, typically in the main menu or left sidebar).
    - You'll see a list of past meeting records, with the most recent one at the top.
 
 3. **Find your meeting record**:
@@ -104,7 +104,7 @@ Once the meeting ends and you're ready to save the attendance data:
    - Once selected, you'll see export buttons or actions. You can export in multiple formats:
      - **JSON**: Machine-readable, includes full timeline and metadata. Good for backup or import into other systems.
      - **CSV**: Spreadsheet-ready format. Good for sharing, compliance reports, or analysis.
-     - **Manual Snapshots** (if you took any): Separate CSV of snapshot timestamps and data.
+     - **Manual attendance records** (if you took any): Separate CSV of manual attendance record timestamps and data.
    - Click "**Export**" or the format you prefer.
 
 5. **Save the files**:
@@ -121,8 +121,8 @@ Once the meeting ends and you're ready to save the attendance data:
 |-------|----------|
 | App doesn't launch in the meeting | Make sure your role is host or co-host; guests and participants can't access the app. |
 | No participants visible | Make sure others have actually joined the meeting, or the status sync may be delayed. Refresh the app panel. |
-| Attendance records don't appear in Settings panel | Wait a few seconds after the meeting ends. The app syncs records in the background. |
-| Can't export; buttons are grayed out | Make sure you're in the Settings panel (not the Meeting panel). You export after the meeting ends. |
+| Attendance records don't appear in Settings Panel | Wait a few seconds after the meeting ends. The app syncs records in the background. |
+| Can't export; buttons are grayed out | Make sure you're in the Settings Panel (not the Meeting Panel). You export after the meeting ends. |
 | CSV file is empty or has wrong data | Verify the correct record is selected before exporting. Try exporting again. |
 
 ## Next Steps
@@ -138,7 +138,7 @@ Congratulations on running your first meeting with AttendFlow! 🎉
 
 - [Install and Launch](/getting-started/install-and-launch/) – Reinstall or troubleshoot startup.
 - [Global Settings](/getting-started/global-settings/) – Adjust language, UI size, or export format.
-- [Meeting Panel Overview](/meeting-panel/overview/) – Learn all four Meeting panel tabs in detail.
+- [Meeting Panel Overview](/meeting-panel/overview/) – Learn all four Meeting Panel tabs in detail.
 - [Attendance Records Export Workflow](/workflows/attendance-records-export-workflow/) – Advanced export techniques.
 - [Troubleshooting](/meeting-panel/troubleshooting/) – Resolve common issues.
 - [Settings Panel Overview](/settings-panel/overview/) – Explore all settings sections.
@@ -146,8 +146,8 @@ Congratulations on running your first meeting with AttendFlow! 🎉
 ## Screenshots
 
 - IMAGE NEEDED: Apps panel in Zoom meeting toolbar with AttendFlow highlighted.
-- IMAGE NEEDED: Four Meeting panel tabs (Auto Attendance, Manual Attendance, Entry/Exit Log, Raise Hand).
+- IMAGE NEEDED: Four Meeting Panel tabs (Auto Attendance, Manual Attendance, Entry/Exit, Raise Hand).
 - IMAGE NEEDED: Auto Attendance table showing live participant statuses.
-- IMAGE NEEDED: Manual Attendance tab with "Take Snapshot" button.
-- IMAGE NEEDED: Attendance Records list in Settings panel.
-- IMAGE NEEDED: Export dialog with JSON, CSV, and snapshot options.
+- IMAGE NEEDED: Manual Attendance tab with "Capture Attendance" button.
+- IMAGE NEEDED: Attendance Records list in Settings Panel.
+- IMAGE NEEDED: Export dialog with JSON, CSV, and manual attendance record options.

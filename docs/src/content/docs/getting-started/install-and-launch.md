@@ -27,7 +27,7 @@ The app is now installed in your Zoom workspace. All users in your workspace wil
 
 ## Step 2: Launch in a Meeting (Meeting Panel)
 
-The **Meeting panel** is where you monitor attendance during a live meeting.
+The **Meeting Panel** is where you monitor attendance during a live meeting.
 
 1. **Start or join a Zoom meeting** as a host or co-host.
    - If you're a participant or guest, you won't see AttendFlow controls.
@@ -42,11 +42,11 @@ The **Meeting panel** is where you monitor attendance during a live meeting.
    - Click **AttendFlow** to launch it.
    - The app will open in a side panel on the right side of your Zoom window.
 
-4. **Explore the Meeting panel tabs**:
+4. **Explore the Meeting Panel tabs**:
    - You should see several tabs at the top of the AttendFlow panel:
      - **Auto Attendance**: Live participant status table.
-     - **Manual Attendance**: Take manual attendance snapshots.
-     - **Entry/Exit Log**: Chronological timeline of joins and leaves.
+     - **Manual Attendance**: Take manual attendance manual attendance records.
+     - **Entry/Exit**: Chronological timeline of joins and leaves.
      - **Raise Hand**: Track raised hand events.
    - Click through each tab to get familiar with the layout.
 
@@ -54,7 +54,7 @@ The **Meeting panel** is where you monitor attendance during a live meeting.
 
 ## Step 3: Launch in Settings Panel (Main Client)
 
-The **Settings panel** is where you configure rosters, profiles, Name matching, and export data. You access it from the Zoom Main Client app (outside of a meeting).
+The **Settings Panel** is where you configure rosters, profiles, Name matching, and export data. You access it from the Zoom Main Client app (outside of a meeting).
 
 1. **Open the Zoom Main Client app** on your desktop (not during a meeting).
    - This is the main Zoom application window, not the web browser.
@@ -62,13 +62,13 @@ The **Settings panel** is where you configure rosters, profiles, Name matching, 
 2. **Click the AttendFlow icon or menu**:
    - In the Zoom Main Client, look for AttendFlow in the app menu or dock.
    - Depending on your version, it may appear as an icon, in the left sidebar, or in a dropdown menu.
-   - Click it to open the Settings panel.
+   - Click it to open the Settings Panel.
 
-3. **Explore the Settings panel sections**:
+3. **Explore the Settings Panel sections**:
    - **Roster Management**: Upload and manage your roster CSV.
    - **Meeting Profiles**: Create profiles with attendance rules (late threshold, return window).
    - **Name Matching**: Map Zoom display names to roster names.
-   - **Attendance Records**: Browse and export past meeting records.
+   - **Records**: Browse and export past Attendance records.
    - **Global Settings**: Configure language, export format, UI size, and other defaults.
    - **Sync Review** (if applicable): Review pending synced data from meetings.
 
@@ -78,12 +78,12 @@ AttendFlow requires specific roles to access all features.
 
 ### Required Role
 
-- **Host or co-host**: Full access to all Meeting panel tabs and export functions.
+- **Host or co-host**: Full access to all Meeting Panel tabs and export functions.
 - **Participant or guest**: Limited access; may not see all controls.
 
 ### What to check
 
-1. In the Meeting panel, look for any warning messages about role restrictions.
+1. In the Meeting Panel, look for any warning messages about role restrictions.
 2. Try clicking through the tabs. If some are grayed out or show "Permission denied", verify your role:
    - Ask a meeting organizer to promote you to co-host, or
    - Start your own meeting where you're the host.
@@ -112,7 +112,7 @@ These settings are one-time configurations that apply to all future meetings.
 
 - **Solution**: Make sure your Zoom account role is host or co-host, not participant or guest.
 
-### Settings panel doesn't open from Main Client
+### Settings Panel doesn't open from Main Client
 
 - **Solution**: Make sure you're using the desktop Zoom application, not the web app. Desktop app access is required.
 
@@ -141,5 +141,5 @@ Once installation and launch are verified:
 - IMAGE NEEDED: AttendFlow listing and "Add" button in marketplace.
 - IMAGE NEEDED: Permission approval dialog.
 - IMAGE NEEDED: Zoom meeting toolbar with Apps icon highlighted.
-- IMAGE NEEDED: AttendFlow Meeting panel after first launch (showing Auto Attendance tab).
-- IMAGE NEEDED: Zoom Main Client with AttendFlow Settings panel open.
+- IMAGE NEEDED: AttendFlow Meeting Panel after first launch (showing Auto Attendance tab).
+- IMAGE NEEDED: Zoom Main Client with AttendFlow Settings Panel open.

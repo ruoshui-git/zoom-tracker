@@ -7,7 +7,7 @@ description: Export Attendance records JSON and CSV artifacts.
 
 - JSON bundle
 - Summary CSV
-- Manual attendance snapshots CSV
+- Manual attendance manual attendance records CSV
 
 ## File naming patterns
 
@@ -24,7 +24,7 @@ description: Export Attendance records JSON and CSV artifacts.
 
 1. Export JSON for full fidelity.
 2. Export summary CSV for reporting.
-3. Export manual snapshots CSV when checkpoints were used.
+3. Export manual attendance records CSV when checkpoints were used.
 
 ## Screenshot placeholders
 

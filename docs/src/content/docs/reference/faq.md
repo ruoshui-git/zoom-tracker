@@ -13,11 +13,11 @@ The display name did not match roster Name matching rules.
 
 ## Where do I change CSV export language?
 
-In Settings panel Global settings > Export Language.
+In Settings Panel Global settings > Export Language.
 
 ## Can I export one Attendance record in multiple formats?
 
-Yes. JSON, summary CSV, and manual attendance snapshots CSV are supported.
+Yes. JSON, summary CSV, and manual attendance manual attendance records CSV are supported.
 
 ## Why is full backup restore blocked?
 

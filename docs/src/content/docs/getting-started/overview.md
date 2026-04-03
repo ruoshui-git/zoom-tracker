@@ -10,7 +10,7 @@ AttendFlow is a Zoom app for hosts and co-hosts. It helps you track who attended
 **Key capabilities:**
 
 - Monitor attendance in real-time during a meeting (live status updates).
-- Manually snapshot attendance at check-in moments (for hybrid meetings or custom workflows).
+- Manually manual attendance record attendance at check-in moments (for hybrid meetings or custom workflows).
 - Add roster data to distinguish expected attendees from guests.
 - Map Zoom display names to canonical names via Name matching.
 - Export comprehensive Attendance records in JSON or CSV format.
@@ -27,10 +27,10 @@ AttendFlow is a Zoom app for hosts and co-hosts. It helps you track who attended
 This guide is organized by **where you work**:
 
 ### Meeting Panel
-When you're **in a live meeting**, you work in the **Meeting panel**. This is where you see live participant statuses, take snapshots, and track entries/exits in real time. See [Meeting Panel Overview](/meeting-panel/overview/) to learn the four main tabs that help you monitor attendance.
+When you're **in a live meeting**, you work in the **Meeting Panel**. This is where you see live participant statuses, take manual attendance records, and track entries/exits in real time. See [Meeting Panel Overview](/meeting-panel/overview/) to learn the four main tabs that help you monitor attendance.
 
 ### Settings Panel
-Before or after meetings, you work in the **Settings panel** (the app's main interface outside of meetings). This is where you:
+Before or after meetings, you work in the **Settings Panel** (the app's main interface outside of meetings). This is where you:
 - Upload and manage your roster.
 - Create Meeting profiles (late threshold, expected groups, etc.).
 - Set up Name matching to map Zoom names to roster names.
@@ -42,15 +42,15 @@ See [Settings Panel Overview](/settings-panel/overview/) to learn the five main 
 
 ## Runtime naming note
 
-- **Meeting panel** = Zoom Meeting runtime (the interface active during a live meeting).
-- **Settings panel** = Zoom Main Client runtime (the app main interface outside of meetings).
+- **Meeting Panel** = Zoom Meeting runtime (the interface active during a live meeting).
+- **Settings Panel** = Zoom Main Client runtime (the app main interface outside of meetings).
 
 This distinction helps explain which interface you use for each task.
 
 ## Everything you see in this guide
 
 - **Getting Started** (pages 1-5): Install, launch, configure global settings, learn key concepts, then complete your first meeting.
-- **Meeting Panel** (pages 6-11): Operate during live meetings—read statuses, take snapshots, track entry/exit, handle raised hands, troubleshoot.
+- **Meeting Panel** (pages 6-11): Operate during live meetings—read statuses, take manual attendance records, track entry/exit, handle raised hands, troubleshoot.
 - **Settings Panel** (pages 12-20): Manage rosters, profiles, Name matching, export/import Attendance records, adjust settings, troubleshoot.
 - **Workflows** (pages 21-27): Step-by-step task guides (first-time setup, generic vs. roster mode, name matching, export/import cycles, cleanup).
 - **Reference** (pages 28-32): Glossary, FAQ, feature matrix, role requirements, support contact.
@@ -72,5 +72,5 @@ This distinction helps explain which interface you use for each task.
 
 ## Screenshots
 
-- IMAGE NEEDED: Home view highlighting Meeting panel and Settings panel entry points.
+- IMAGE NEEDED: Home view highlighting Meeting Panel and Settings Panel entry points.
 - IMAGE NEEDED: Zoom App marketplace listing page for AttendFlow.

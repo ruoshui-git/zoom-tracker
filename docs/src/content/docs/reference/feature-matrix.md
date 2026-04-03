@@ -7,7 +7,7 @@ description: Feature availability by mode.
 |---|---|---|
 | Auto Attendance | Yes | Yes |
 | Manual Attendance | Yes | Yes |
-| Entry and Exit Log | Yes | Yes |
+| Entry/Exit | Yes | Yes |
 | Raise Hand | Yes | Yes |
 | Expected and missing semantics | No | Yes |
 | Name matching influence | No | Yes |
