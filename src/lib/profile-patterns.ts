@@ -1,7 +1,3 @@
-function escapeRegex(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
 export function parseDelimitedEntries(value: string): string[] {
   return value
     .split(/[\n,]+/)
@@ -24,11 +20,45 @@ export function matchesSimpleWildcardPattern(
     return true;
   }
 
-  const regexSource = trimmedPattern
-    .split('*')
-    .map((segment) => escapeRegex(segment))
-    .join('.*');
-  return new RegExp(`^${regexSource}$`).test(trimmedValue);
+  const segments = trimmedPattern.split('*');
+
+  if (segments.every((segment) => segment.length === 0)) {
+    return true;
+  }
+
+  const startsWithWildcard = trimmedPattern.startsWith('*');
+  const endsWithWildcard = trimmedPattern.endsWith('*');
+  let searchIndex = 0;
+
+  for (let index = 0; index < segments.length; index += 1) {
+    const segment = segments[index];
+
+    if (!segment) {
+      continue;
+    }
+
+    if (index === 0 && !startsWithWildcard) {
+      if (!trimmedValue.startsWith(segment)) {
+        return false;
+      }
+
+      searchIndex = segment.length;
+      continue;
+    }
+
+    const matchIndex = trimmedValue.indexOf(segment, searchIndex);
+    if (matchIndex < 0) {
+      return false;
+    }
+
+    searchIndex = matchIndex + segment.length;
+
+    if (index === segments.length - 1 && !endsWithWildcard) {
+      return searchIndex === trimmedValue.length;
+    }
+  }
+
+  return endsWithWildcard || searchIndex === trimmedValue.length;
 }
 
 export function profileIncludesGroup(

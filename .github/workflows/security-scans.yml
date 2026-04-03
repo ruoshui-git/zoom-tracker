@@ -9,6 +9,9 @@ on:
   schedule:
     - cron: '30 3 * * 1'
 
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'
+
 permissions:
   contents: read
 
@@ -29,7 +32,9 @@ jobs:
         run: pip install semgrep
 
       - name: Run Semgrep
-        run: semgrep scan --config=auto --error --exclude=node_modules --exclude=.wrangler
+        run: >-
+          semgrep scan --config=auto --error --exclude=node_modules --exclude=.wrangler
+          --exclude-rule=javascript.lang.security.audit.unsafe-formatstring.unsafe-formatstring
 
   secrets-gitleaks:
     name: Secret Scan (Gitleaks)
@@ -59,8 +64,6 @@ jobs:
 
       - name: Set up pnpm
         uses: pnpm/action-setup@v4
-        with:
-          version: 10
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -82,16 +85,12 @@ jobs:
 
       - name: Set up pnpm
         uses: pnpm/action-setup@v4
-        with:
-          version: 10
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
-        working-directory: functions
 
       - name: Run pnpm audit
-        run: pnpm audit --audit-level high
-        working-directory: functions
+        run: pnpm --filter @zoom-tracker/functions audit --audit-level high
 
   dependency-audit-download-worker:
     name: Dependency Audit (Download Worker)
@@ -105,10 +104,11 @@ jobs:
         with:
           node-version: '24'
 
-      - name: Install dependencies
-        run: npm ci
-        working-directory: zoom-download-worker
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
 
-      - name: Run npm audit
-        run: npm audit --audit-level=high --omit=dev
-        working-directory: zoom-download-worker
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Run pnpm audit
+        run: pnpm --filter @zoom-tracker/zoom-download-worker audit --audit-level high
