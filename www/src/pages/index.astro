@@ -1,5 +1,8 @@
 ---
+import { Image } from 'astro:assets';
 import SiteLayout from '../layouts/SiteLayout.astro';
+import galleryImg1 from "../img/app-gallery/1-status-refined.png";
+
 ---
 
 <SiteLayout
@@ -8,38 +11,47 @@ import SiteLayout from '../layouts/SiteLayout.astro';
 >
   <h1>Zoom attendance ops that stay reliable under pressure</h1>
   <p class="lead">
-    AttendFlow gives host and co-host teams a practical in-meeting workflow for attendance tracking,
-    reconciliation, and export-ready records.
+    AttendFlow gives host and co-host teams a practical in-meeting workflow for
+    attendance tracking, reconciliation, and export-ready records.
   </p>
+
+  <Image
+    src={galleryImg1}
+    alt="Illustration of AttendFlow workflow in Zoom meetings"
+    layout='constrained'
+    style="width: 100%; height: auto"
+  />
 
   <div class="button-row">
     <a class="button primary" href="https://app.attendflow.org">Launch App</a>
-    <a class="button secondary" href="https://docs.attendflow.org/zoom/install-use-remove">Install Guide</a>
+    <a
+      class="button secondary"
+      href="https://docs.attendflow.org/zoom/install-use-remove"
+      >Install Guide</a
+    >
   </div>
 
   <div class="card-grid" role="list" aria-label="Core capabilities">
     <article class="card" role="listitem">
       <h2>Live meeting capture</h2>
-      <p>Track attendance in real time during active meetings without switching tools.</p>
+      <p>
+        Track attendance in real time during active meetings without switching
+        tools.
+      </p>
     </article>
     <article class="card" role="listitem">
       <h2>Roster and generic modes</h2>
-      <p>Use expected and missing logic with rosters, or run ad-hoc generic tracking when no roster exists.</p>
+      <p>
+        Use expected and missing logic with rosters, or run ad-hoc generic
+        tracking when no roster exists.
+      </p>
     </article>
     <article class="card" role="listitem">
       <h2>Exportable durable records</h2>
-      <p>Create artifacts your team can reconcile later with stable formats for audit and reporting.</p>
+      <p>
+        Create artifacts your team can reconcile later with stable formats for
+        audit and reporting.
+      </p>
     </article>
   </div>
-
-  <section class="section">
-    <h2>Need listing and setup details?</h2>
-    <p>
-      Visit the Zoom-specific guide with step-by-step instructions for adding, using, and removing AttendFlow.
-      This is the guide URL intended for Marketplace review.
-    </p>
-    <p>
-      <a href="https://docs.attendflow.org/zoom/install-use-remove">https://docs.attendflow.org/zoom/install-use-remove</a>
-    </p>
-  </section>
 </SiteLayout>

@@ -6,15 +6,16 @@
     "zoom-tracker-backend": {
       "hosting": {
         "app": [
-          "zoom-tracker-backend"
+          "attendflow-app"
         ],
         "www": [
-          "attendflow-www"
+          "attendflow-main"
         ],
         "docs": [
           "attendflow-docs"
         ]
       }
     }
-  }
+  },
+  "etags": {}
 }

@@ -13,7 +13,6 @@ export default defineConfig({
 				dark: './src/assets/icon-dark.png',
 				// alt: 'AttendFlow Logo',
 			},
-			social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/ruoshui/zoom-tracker' }],
 			sidebar: [
 				{
 					label: 'Zoom Guide',
