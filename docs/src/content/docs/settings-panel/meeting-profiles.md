@@ -1,0 +1,27 @@
+---
+title: Meeting Profiles
+description: Configure attendance policy and profile matching behavior.
+---
+
+Meeting profiles define attendance logic used by the tracker.
+
+## Core profile fields
+
+- Name and description
+- Included subgroups
+- Late after minutes
+- Return window minutes
+- Meeting IDs
+- Topic keywords
+- Active state
+
+## How profiles affect results
+
+- Late threshold changes who is marked late.
+- Return window affects returned vs left early semantics.
+- Included subgroups change expected vs out-of-scope counting.
+
+## Screenshot placeholders
+
+- IMAGE NEEDED: Meeting profile list.
+- IMAGE NEEDED: Meeting profile editor form.

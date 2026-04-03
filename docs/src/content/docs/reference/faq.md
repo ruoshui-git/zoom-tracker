@@ -1,0 +1,28 @@
+---
+title: FAQ
+description: Common operator questions.
+---
+
+## Can I use AttendFlow without roster data?
+
+Yes. Use generic mode.
+
+## Why do I see unmatched rows?
+
+The display name did not match roster Name matching rules.
+
+## Where do I change CSV export language?
+
+In settings panel Global settings > Export Language.
+
+## Can I export one Attendance record in multiple formats?
+
+Yes. JSON, summary CSV, and manual attendance snapshots CSV are supported.
+
+## Why is full backup restore blocked?
+
+A live meeting Attendance record is active. End live tracking first.
+
+## Do I need host or co-host role?
+
+Yes, for full operational control.
