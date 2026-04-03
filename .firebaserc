@@ -5,6 +5,9 @@
   "targets": {
     "zoom-tracker-backend": {
       "hosting": {
+        "install-api": [
+          "install-api"
+        ],
         "app": [
           "attendflow-app"
         ],

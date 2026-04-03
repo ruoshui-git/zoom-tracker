@@ -10,7 +10,7 @@
   import LanguageToggle from './common/LanguageToggle.svelte';
   import { pickText, uiLanguage } from '../lib/i18n-core';
 
-  const functions = getFunctions(getApp());
+  const functions = getFunctions(getApp(), 'https://install-api.attendflow.org');
   const install: HttpsCallable<void, string> = httpsCallable(
     functions,
     'install'

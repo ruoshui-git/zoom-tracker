@@ -18,6 +18,20 @@
   ],
   "hosting": [
     {
+      "target": "install-api",
+      "public": "public",
+      "rewrites": [
+        {
+          "source": "/install",
+          "function": "install"
+        },
+        {
+          "source": "/redirectURL",
+          "function": "redirectURL"
+        }
+      ]
+    },
+    {
       "target": "app",
       "public": "dist",
       "headers": [
@@ -30,7 +44,7 @@
             },
             {
               "key": "Content-Security-Policy",
-              "value": "default-src 'self' unsafe-inline; img-src http://localhost https://*; child-src 'none'; style-src 'self' 'unsafe-inline' https://fonts.gstatic.com https://fonts.googleapis.com; connect-src https://*.googleapis.com https://us-central1-zoom-tracker-backend.cloudfunctions.net https://zoom-tracker-backend.web.app https://api.attendflow.org; font-src 'self' https://fonts.gstatic.com"
+              "value": "default-src 'self' unsafe-inline; img-src http://localhost https://*; child-src 'none'; style-src 'self' 'unsafe-inline' https://fonts.gstatic.com https://fonts.googleapis.com; connect-src https://*.googleapis.com https://install-api.attendflow.org https://zoom-tracker-backend.web.app https://api.attendflow.org; font-src 'self' https://fonts.gstatic.com"
             },
             {
               "key": "Referrer-Policy",
