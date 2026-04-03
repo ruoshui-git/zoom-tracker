@@ -7,19 +7,24 @@ import galleryImg1 from "../img/app-gallery/1-status-refined.png";
 
 <SiteLayout
   title="AttendFlow | Zoom Attendance Workflow"
-  description="AttendFlow helps hosts and co-hosts run reliable attendance workflows in Zoom and export durable records."
+  description="AttendFlow is a local-first Zoom attendance app for hosts and co-hosts, with exportable records for reporting and review."
 >
   <h1>Zoom attendance ops that stay reliable under pressure</h1>
   <p class="lead">
-    AttendFlow gives host and co-host teams a practical in-meeting workflow for
-    attendance tracking, reconciliation, and export-ready records.
+    AttendFlow is a free Zoom app for host and co-host teams who need reliable
+    live attendance tracking and durable records for post-meeting reconciliation.
+  </p>
+  <p>
+    The app runs on the client and keeps operational records under operator
+    control. You can run roster-based or generic workflows, then export stable
+    artifacts for reporting, auditing, and follow-up.
   </p>
 
   <Image
     src={galleryImg1}
     alt="Illustration of AttendFlow workflow in Zoom meetings"
     layout='constrained'
-    style="width: 100%; height: auto"
+    class="gallery-image"
   />
 
   <div class="button-row">
@@ -35,23 +40,30 @@ import galleryImg1 from "../img/app-gallery/1-status-refined.png";
     <article class="card" role="listitem">
       <h2>Live meeting capture</h2>
       <p>
-        Track attendance in real time during active meetings without switching
-        tools.
+        Monitor participant join, leave, and return events in real time while
+        staying inside the Zoom meeting workflow.
       </p>
     </article>
     <article class="card" role="listitem">
       <h2>Roster and generic modes</h2>
       <p>
-        Use expected and missing logic with rosters, or run ad-hoc generic
-        tracking when no roster exists.
+        Use expected and missing logic with roster imports, or run flexible
+        generic tracking when no predefined list is available.
       </p>
     </article>
     <article class="card" role="listitem">
       <h2>Exportable durable records</h2>
       <p>
-        Create artifacts your team can reconcile later with stable formats for
-        audit and reporting.
+        Export attendance artifacts in stable formats your team can archive,
+        reconcile, and re-import when needed.
       </p>
     </article>
   </div>
 </SiteLayout>
+
+<style>
+  .gallery-image {
+    width: 100%;
+    height: auto;
+  }
+</style>

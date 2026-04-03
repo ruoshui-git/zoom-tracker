@@ -1,0 +1,60 @@
+---
+import { Image } from 'astro:assets';
+import SiteLayout from '../../layouts/SiteLayout.astro';
+import galleryImg1 from '../../img/app-gallery/1-status-refined.png';
+---
+
+<SiteLayout
+  lang="zh"
+  title="AttendFlow | Zoom 会议考勤工作流"
+  description="AttendFlow 是一个本地优先的 Zoom 考勤应用，支持实时考勤与可导出的持久记录。"
+>
+  <h1>在压力场景下依然稳定的 Zoom 考勤流程</h1>
+  <p class="lead">
+    AttendFlow 面向主持人与联席主持人，提供会议中实时考勤与会后核对所需的完整工作流。
+  </p>
+  <p>
+    应用主要在客户端运行，运行数据由操作员掌控。你可以使用花名册模式或通用模式，
+    并导出稳定格式的记录用于报表、审计与后续复盘。
+  </p>
+
+  <Image
+    src={galleryImg1}
+    alt="AttendFlow 在 Zoom 会议中的考勤工作流示意图"
+    layout="constrained"
+    class="gallery-image"
+  />
+
+  <div class="button-row">
+    <a class="button primary" href="https://app.attendflow.org">打开应用</a>
+    <a class="button secondary" href="https://docs.attendflow.org/zh/zoom/install-use-remove/">安装指南</a>
+  </div>
+
+  <div class="card-grid" role="list" aria-label="核心能力">
+    <article class="card" role="listitem">
+      <h2>实时会议捕获</h2>
+      <p>
+        在 Zoom 会议中实时跟踪参会者加入、离开与返回状态，无需切换到其他工具。
+      </p>
+    </article>
+    <article class="card" role="listitem">
+      <h2>花名册与通用模式</h2>
+      <p>
+        可基于花名册执行应到/缺席逻辑，也可在无预设名单时使用通用模式灵活跟踪。
+      </p>
+    </article>
+    <article class="card" role="listitem">
+      <h2>可导出的持久记录</h2>
+      <p>
+        支持导出稳定格式的考勤记录，便于归档、核对，并可在需要时重新导入继续处理。
+      </p>
+    </article>
+  </div>
+</SiteLayout>
+
+<style>
+  .gallery-image {
+    width: 100%;
+    height: auto;
+  }
+</style>

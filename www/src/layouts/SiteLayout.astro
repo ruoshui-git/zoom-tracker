@@ -4,16 +4,30 @@ import '../styles/global.css';
 interface Props {
   title: string;
   description?: string;
+  lang?: 'en' | 'zh';
 }
 
 const {
   title,
   description = 'AttendFlow helps hosts and co-hosts run reliable attendance operations in Zoom meetings.',
+  lang = 'en'
 } = Astro.props;
+
+const isZh = lang === 'zh';
+const localPath = (path: string) => {
+  const clean = path.startsWith('/') ? path : `/${path}`;
+  if (!isZh) {
+    return clean;
+  }
+  if (clean === '/') {
+    return '/zh/';
+  }
+  return `/zh${clean}`;
+};
 ---
 
 <!doctype html>
-<html lang="en">
+<html lang={isZh ? 'zh-CN' : 'en'}>
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/x-icon" href="/favicon.ico" />
@@ -24,21 +38,26 @@ const {
   <body>
     <div class="site-wrap">
       <header>
-        <a class="brand" href="/">AttendFlow</a>
+        <a class="brand" href={localPath('/')}>AttendFlow</a>
         <nav aria-label="Main">
-          <a href="/">Home</a>
-          <a href="/privacy">Privacy</a>
-          <a href="/terms">Terms</a>
-          <a href="/support">Support</a>
-          <a href="https://docs.attendflow.org">Docs</a>
-          <a href="https://app.attendflow.org">Open App</a>
+          <a href={localPath('/')}>{isZh ? '首页' : 'Home'}</a>
+          <a href={localPath('/privacy')}>{isZh ? '隐私' : 'Privacy'}</a>
+          <a href={localPath('/terms')}>{isZh ? '条款' : 'Terms'}</a>
+          <a href={localPath('/support')}>{isZh ? '支持' : 'Support'}</a>
+          <a href={isZh ? 'https://docs.attendflow.org/zh/' : 'https://docs.attendflow.org'}>{isZh ? '文档' : 'Docs'}</a>
+          <a href="https://app.attendflow.org">{isZh ? '打开应用' : 'Open App'}</a>
+          <a href={isZh ? '/' : '/zh/'}>{isZh ? 'English' : '中文'}</a>
         </nav>
       </header>
       <main>
         <slot />
       </main>
       <footer>
-        AttendFlow supports Chinese and English host workflows for Zoom attendance operations.
+        {
+          isZh
+            ? 'AttendFlow 支持中文和英文会议运营流程，并提供可导出的考勤记录。'
+            : 'AttendFlow supports English and Chinese host workflows for Zoom attendance operations.'
+        }
       </footer>
     </div>
   </body>

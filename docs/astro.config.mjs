@@ -8,6 +8,16 @@ export default defineConfig({
 	integrations: [
 		starlight({
 			title: 'AttendFlow Docs',
+			locales: {
+				root: {
+					label: 'English',
+					lang: 'en'
+				},
+				zh: {
+					label: '中文',
+					lang: 'zh-CN'
+				}
+			},
 			logo: {
 				light: './src/assets/icon-light.png',
 				dark: './src/assets/icon-dark.png',
@@ -22,8 +32,13 @@ export default defineConfig({
 					],
 				},
 				{
-					label: 'Product Notes',
-					items: [{ label: 'Data and Privacy Summary', slug: 'product/data-and-privacy' }],
+					label: 'Reference',
+					items: [
+						{ label: 'Live Statuses', slug: 'reference/live-statuses' },
+						{ label: 'Meeting Surface Features', slug: 'reference/meeting-features' },
+						{ label: 'Client Surface Features', slug: 'reference/client-features' },
+						{ label: 'Export and Import Formats', slug: 'reference/export-import' },
+					],
 				},
 			],
 		}),

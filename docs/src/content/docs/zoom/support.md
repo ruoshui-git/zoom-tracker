@@ -1,6 +1,6 @@
 ---
 title: Support
-description: AttendFlow support channels and response expectations.
+description: AttendFlow support channels and practical ticket guidance.
 ---
 
 ## Contact
@@ -16,8 +16,10 @@ description: AttendFlow support channels and response expectations.
 - Short issue description
 - Screenshots and export files if available
 
-## Response targets
+## Response expectations
 
-- Critical blocking issue: first response within 1 business day
-- General product issue: first response within 2 business days
-- Compliance and listing questions: first response within 2 business days
+Support is provided on a best-effort basis by the app maintainer.
+
+- A response is usually sent within a few business days.
+- Timing may vary based on issue complexity and current workload.
+- For time-sensitive meetings, include schedule and impact details for triage context.
