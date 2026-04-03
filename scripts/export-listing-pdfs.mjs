@@ -6,23 +6,13 @@ import { mdToPdf } from 'md-to-pdf';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const repoRoot = path.resolve(__dirname, '..');
-const listingDir = path.join(repoRoot, 'dev-docs', 'zoom-listing');
+const listingDir = path.join(repoRoot, 'dev-docs', 'zoom-listing', 'tech-design');
 const outputDir = path.join(listingDir, 'pdf');
 const stylesheetPath = path.join(listingDir, 'pdf-style.css');
+const requestedDocs = process.argv.slice(2).filter((arg) => arg !== '--');
 
-const docs = [
-//   'tech-design.md',
-  'sast-dast-evidence.md',
-  'ssdlc-lite.md',
-  'security-policy.md',
-  'security-public.md',
-  'privacy-policy-public.md',
-  'data-retention-and-protection-policy.md',
-  'incident-response-policy.md',
-  'vulnerability-management-policy.md',
-  'infrastructure-and-dependency-management-policy.md',
-  'review-evidence-matrix.md',
-];
+const defaultDocs = ['security-policy.md'];
+const docs = requestedDocs.length > 0 ? requestedDocs : defaultDocs;
 
 async function ensureInputDocsExist() {
   for (const doc of docs) {

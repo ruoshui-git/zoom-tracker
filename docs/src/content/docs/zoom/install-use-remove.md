@@ -3,8 +3,6 @@ title: Install, Use, and Remove AttendFlow
 description: Zoom-specific guide for adding, using, and removing AttendFlow.
 ---
 
-This page is the Zoom-specific operator guide for Marketplace listing review.
-
 ## Add and Install
 
 1. Sign in to Zoom Marketplace with an account that can install Zoom apps.
