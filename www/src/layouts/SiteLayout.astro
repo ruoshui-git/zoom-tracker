@@ -44,8 +44,8 @@ const localPath = (path: string) => {
           <a href={localPath('/privacy')}>{isZh ? '隐私' : 'Privacy'}</a>
           <a href={localPath('/terms')}>{isZh ? '条款' : 'Terms'}</a>
           <a href={localPath('/support')}>{isZh ? '支持' : 'Support'}</a>
-          <a href={isZh ? 'https://docs.attendflow.org/zh/' : 'https://docs.attendflow.org'}>{isZh ? '文档' : 'Docs'}</a>
-          <a href="https://app.attendflow.org">{isZh ? '打开应用' : 'Open App'}</a>
+          <a href={isZh ? 'https://docs.attendflow.org/zh/' : 'https://docs.attendflow.org'}>{isZh ? '用户指南' : 'User Guide'}</a>
+          <a href="https://app.attendflow.org">{isZh ? '安装应用' : 'Install App'}</a>
           <a href={isZh ? '/' : '/zh/'}>{isZh ? 'English' : '中文'}</a>
         </nav>
       </header>
@@ -53,11 +53,7 @@ const localPath = (path: string) => {
         <slot />
       </main>
       <footer>
-        {
-          isZh
-            ? 'AttendFlow 支持中文和英文会议运营流程，并提供可导出的考勤记录。'
-            : 'AttendFlow supports English and Chinese host workflows for Zoom attendance operations.'
-        }
+          All rights reserved. | Made with ❤️ by AttendFlow Team
       </footer>
     </div>
   </body>

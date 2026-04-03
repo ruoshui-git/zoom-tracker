@@ -1,61 +1,59 @@
 ---
 import { Image } from 'astro:assets';
 import SiteLayout from '../layouts/SiteLayout.astro';
-import galleryImg1 from "../img/app-gallery/1-status-refined.png";
-
+import galleryImg1 from '../img/app-gallery/1-status-refined.png';
 ---
 
 <SiteLayout
   title="AttendFlow | Zoom Attendance Workflow"
   description="AttendFlow is a local-first Zoom attendance app for hosts and co-hosts, with exportable records for reporting and review."
 >
-  <h1>Zoom attendance ops that stay reliable under pressure</h1>
+  <h1>Your Zoom Attendance. 100% Local. 100% Free.</h1>
   <p class="lead">
-    AttendFlow is a free Zoom app for host and co-host teams who need reliable
-    live attendance tracking and durable records for post-meeting reconciliation.
+    All your data stays on your computer. No accounts, no uploads, no tracking.
   </p>
   <p>
-    The app runs on the client and keeps operational records under operator
-    control. You can run roster-based or generic workflows, then export stable
-    artifacts for reporting, auditing, and follow-up.
+    AttendFlow is a free, local-first Zoom app that tracks attendance in real
+    time while you host or co-host meetings. Import a roster to see who is
+    missing, or use it without a roster to track participant status as the
+    meeting happens.
   </p>
-
   <Image
     src={galleryImg1}
     alt="Illustration of AttendFlow workflow in Zoom meetings"
-    layout='constrained'
+    layout="constrained"
     class="gallery-image"
   />
 
   <div class="button-row">
-    <a class="button primary" href="https://app.attendflow.org">Launch App</a>
+    <a class="button primary" href="https://app.attendflow.org">Install App</a>
     <a
       class="button secondary"
       href="https://docs.attendflow.org/zoom/install-use-remove"
-      >Install Guide</a
+      >Installation Guide</a
     >
   </div>
 
   <div class="card-grid" role="list" aria-label="Core capabilities">
     <article class="card" role="listitem">
-      <h2>Live meeting capture</h2>
+      <h2>Live attendance capture</h2>
       <p>
-        Monitor participant join, leave, and return events in real time while
-        staying inside the Zoom meeting workflow.
+        Monitor joins, leaves, returns, and current attendance in real time.
+        Sort, filter, copy, or capture a snapshot with one click.
       </p>
     </article>
     <article class="card" role="listitem">
       <h2>Roster and generic modes</h2>
       <p>
-        Use expected and missing logic with roster imports, or run flexible
-        generic tracking when no predefined list is available.
+        Use a roster to track expected attendees, or run without one for simple
+        live attendance tracking.
       </p>
     </article>
     <article class="card" role="listitem">
-      <h2>Exportable durable records</h2>
+      <h2>Exportable records</h2>
       <p>
-        Export attendance artifacts in stable formats your team can archive,
-        reconcile, and re-import when needed.
+        Keep attendance records locally and export them to CSV or JSON for
+        reporting and review.
       </p>
     </article>
   </div>
