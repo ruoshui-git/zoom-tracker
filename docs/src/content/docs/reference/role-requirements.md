@@ -16,4 +16,4 @@ Host or co-host is required for complete attendance operations.
 
 1. Confirm role before meeting starts.
 2. Confirm tab access in Meeting panel.
-3. Confirm export access in settings panel.
+3. Confirm export access in Settings panel.

@@ -6,7 +6,7 @@ description: Keep Name matching accurate over time.
 ## Fast loop
 
 1. Detect unmatched names in Meeting panel.
-2. Open settings panel Name matching page.
+2. Open Settings panel Name matching page.
 3. Add or correct mapping rows.
 4. Re-run meeting and verify unmatched count drops.
 

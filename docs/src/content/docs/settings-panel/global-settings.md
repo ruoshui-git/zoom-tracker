@@ -1,6 +1,6 @@
 ---
 title: Global Settings
-description: settings panel defaults for language, zoom/size, and local data tools.
+description: Settings panel defaults for language, zoom/size, and local data tools.
 ---
 
 ## Available settings

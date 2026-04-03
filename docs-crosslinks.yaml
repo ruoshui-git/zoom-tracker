@@ -1,0 +1,218 @@
+# AttendFlow Documentation Cross-Link Map
+# 39 pages across 6 sections with 3-5 most relevant related links per page
+
+# Getting Started (5 pages)
+getting-started/overview:
+  - getting-started/install-and-launch
+  - getting-started/first-meeting-quick-run
+  - meeting-panel/overview
+  - reference/glossary
+
+getting-started/install-and-launch:
+  - getting-started/overview
+  - getting-started/first-meeting-quick-run
+  - settings-panel/overview
+  - reference/support
+
+getting-started/global-settings:
+  - settings-panel/global-settings
+  - getting-started/key-concepts
+  - meeting-panel/overview
+
+getting-started/key-concepts:
+  - getting-started/overview
+  - reference/glossary
+  - settings-panel/name-matching
+  - workflows/first-time-setup
+
+getting-started/first-meeting-quick-run:
+  - getting-started/install-and-launch
+  - meeting-panel/overview
+  - workflows/first-time-setup
+  - reference/faq
+
+# Meeting Panel (6 pages)
+meeting-panel/overview:
+  - meeting-panel/auto-attendance
+  - meeting-panel/manual-attendance
+  - meeting-panel/entry-and-exit-log
+  - getting-started/first-meeting-quick-run
+
+meeting-panel/auto-attendance:
+  - meeting-panel/entry-and-exit-log
+  - settings-panel/name-matching
+  - meeting-panel/troubleshooting
+  - reference/faq
+
+meeting-panel/manual-attendance:
+  - meeting-panel/auto-attendance
+  - meeting-panel/entry-and-exit-log
+  - workflows/generic-mode-workflow
+  - meeting-panel/troubleshooting
+
+meeting-panel/entry-and-exit-log:
+  - meeting-panel/overview
+  - meeting-panel/auto-attendance
+  - settings-panel/attendance-records
+  - workflows/attendance-records-export-workflow
+
+meeting-panel/raise-hand:
+  - meeting-panel/overview
+  - settings-panel/attendance-records
+  - reference/feature-matrix
+
+meeting-panel/troubleshooting:
+  - meeting-panel/overview
+  - reference/faq
+  - reference/support
+  - reference/role-requirements
+
+# Settings Panel (9 pages)
+settings-panel/overview:
+  - settings-panel/roster-management
+  - settings-panel/meeting-profiles
+  - settings-panel/name-matching
+  - getting-started/global-settings
+
+settings-panel/roster-management:
+  - settings-panel/overview
+  - settings-panel/name-matching
+  - workflows/roster-mode-workflow
+  - technical-reference/roster-import-fields
+
+settings-panel/meeting-profiles:
+  - settings-panel/overview
+  - settings-panel/name-matching
+  - workflows/first-time-setup
+
+settings-panel/name-matching:
+  - settings-panel/roster-management
+  - settings-panel/meeting-profiles
+  - workflows/name-matching-workflow
+  - technical-reference/name-matching-import-fields
+
+settings-panel/attendance-records:
+  - settings-panel/import-attendance-records
+  - settings-panel/export-attendance-records
+  - workflows/attendance-records-export-workflow
+  - technical-reference/attendance-records-csv-columns
+
+settings-panel/import-attendance-records:
+  - settings-panel/attendance-records
+  - workflows/attendance-records-import-workflow
+  - technical-reference/import-and-export-behavior
+  - reference/faq
+
+settings-panel/export-attendance-records:
+  - settings-panel/attendance-records
+  - workflows/attendance-records-export-workflow
+  - technical-reference/attendance-records-json-fields
+  - technical-reference/attendance-records-csv-columns
+
+settings-panel/global-settings:
+  - getting-started/global-settings
+  - settings-panel/overview
+  - reference/role-requirements
+
+settings-panel/troubleshooting:
+  - settings-panel/overview
+  - reference/faq
+  - reference/support
+  - meeting-panel/troubleshooting
+
+# Workflows (7 pages)
+workflows/first-time-setup:
+  - getting-started/first-meeting-quick-run
+  - settings-panel/roster-management
+  - settings-panel/meeting-profiles
+  - workflows/roster-mode-workflow
+
+workflows/generic-mode-workflow:
+  - workflows/first-time-setup
+  - meeting-panel/manual-attendance
+  - workflows/attendance-records-export-workflow
+  - reference/feature-matrix
+
+workflows/roster-mode-workflow:
+  - workflows/first-time-setup
+  - settings-panel/roster-management
+  - workflows/name-matching-workflow
+  - meeting-panel/auto-attendance
+
+workflows/name-matching-workflow:
+  - settings-panel/name-matching
+  - workflows/roster-mode-workflow
+  - technical-reference/name-matching-import-fields
+  - reference/glossary
+
+workflows/attendance-records-export-workflow:
+  - settings-panel/export-attendance-records
+  - meeting-panel/entry-and-exit-log
+  - technical-reference/attendance-records-csv-columns
+  - technical-reference/attendance-records-json-fields
+
+workflows/attendance-records-import-workflow:
+  - settings-panel/import-attendance-records
+  - workflows/attendance-records-export-workflow
+  - technical-reference/import-and-export-behavior
+  - reference/faq
+
+workflows/bulk-cleanup-workflow:
+  - settings-panel/attendance-records
+  - workflows/first-time-setup
+  - reference/support
+
+# Reference (5 pages)
+reference/glossary:
+  - getting-started/key-concepts
+  - reference/faq
+
+reference/faq:
+  - reference/glossary
+  - reference/support
+  - meeting-panel/troubleshooting
+  - settings-panel/troubleshooting
+
+reference/feature-matrix:
+  - reference/role-requirements
+  - getting-started/key-concepts
+  - workflows/generic-mode-workflow
+  - workflows/roster-mode-workflow
+
+reference/role-requirements:
+  - reference/feature-matrix
+  - settings-panel/global-settings
+  - reference/support
+
+reference/support:
+  - reference/faq
+  - reference/glossary
+  - meeting-panel/troubleshooting
+  - settings-panel/troubleshooting
+
+# Technical Reference (5 pages)
+technical-reference/attendance-records-json-fields:
+  - settings-panel/export-attendance-records
+  - technical-reference/attendance-records-csv-columns
+  - workflows/attendance-records-export-workflow
+
+technical-reference/attendance-records-csv-columns:
+  - settings-panel/export-attendance-records
+  - technical-reference/attendance-records-json-fields
+  - workflows/attendance-records-export-workflow
+
+technical-reference/roster-import-fields:
+  - settings-panel/roster-management
+  - technical-reference/import-and-export-behavior
+  - workflows/roster-mode-workflow
+
+technical-reference/name-matching-import-fields:
+  - settings-panel/name-matching
+  - technical-reference/import-and-export-behavior
+  - workflows/name-matching-workflow
+
+technical-reference/import-and-export-behavior:
+  - settings-panel/import-attendance-records
+  - settings-panel/export-attendance-records
+  - workflows/attendance-records-import-workflow
+  - workflows/attendance-records-export-workflow

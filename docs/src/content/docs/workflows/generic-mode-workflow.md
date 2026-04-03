@@ -20,6 +20,14 @@ Use generic mode when roster data is not available.
 - No expected vs missing calculations.
 - No Name matching against roster identities.
 
+## Related Links
+
+- [Key Concepts](/getting-started/key-concepts/) – Understand generic vs. roster modes.
+- [Roster Mode Workflow](/workflows/roster-mode-workflow/) – Compare with roster-based tracking.
+- [Meeting Panel Overview](/meeting-panel/overview/) – See what tabs are available.
+- [Attendance Records Export](/workflows/attendance-records-export-workflow/) – Export after meeting.
+- [Feature Matrix](/reference/feature-matrix/) – See all features in generic mode.
+
 ## Screenshot placeholder
 
 - IMAGE NEEDED: Generic mode status list.

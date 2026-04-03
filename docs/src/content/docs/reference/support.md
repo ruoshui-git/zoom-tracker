@@ -6,7 +6,7 @@ description: How to report issues with enough detail for diagnosis.
 When reporting issues, include:
 
 - Approximate time and timezone.
-- Whether issue happened in Meeting panel or settings panel.
+- Whether issue happened in Meeting panel or Settings panel.
 - Whether roster mode or generic mode was active.
 - Import or export file type involved (JSON or CSV).
 - Exact error message text.

@@ -13,7 +13,7 @@ The display name did not match roster Name matching rules.
 
 ## Where do I change CSV export language?
 
-In settings panel Global settings > Export Language.
+In Settings panel Global settings > Export Language.
 
 ## Can I export one Attendance record in multiple formats?
 

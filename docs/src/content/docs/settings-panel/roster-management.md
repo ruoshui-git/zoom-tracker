@@ -20,6 +20,14 @@ description: Import, edit, validate, and export roster data.
 
 Deleting a roster row can remove linked Name matching rows for that person.
 
+## Related Links
+
+- [Settings Panel Overview](/settings-panel/overview/) – Understand all five settings sections.
+- [Meeting Profiles](/settings-panel/meeting-profiles/) – Configure attendance rules for your roster.
+- [Name Matching](/settings-panel/name-matching/) – Map Zoom names to canonical roster names.
+- [First-Time Setup Workflow](/workflows/first-time-setup/) – Complete setup including roster import.
+- [Technical Reference: Roster Import Fields](/technical-reference/roster-import-fields/) – Exact CSV column and field requirements.
+
 ## Screenshot placeholders
 
 - IMAGE NEEDED: Roster table and import action.

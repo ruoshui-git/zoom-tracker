@@ -5,7 +5,7 @@ description: Export complete Attendance records package for reporting and backup
 
 ## Export sequence
 
-1. Open settings panel > Attendance records.
+1. Open Settings panel > Attendance records.
 2. Select target record.
 3. Export JSON + summary CSV + manual attendance snapshots CSV.
 4. Confirm files open correctly.
