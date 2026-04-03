@@ -4,21 +4,27 @@ import starlight from '@astrojs/starlight';
 
 // https://astro.build/config
 export default defineConfig({
+	site: 'https://docs.attendflow.org',
 	integrations: [
 		starlight({
-			title: 'My Docs',
-			social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/withastro/starlight' }],
+			title: 'AttendFlow Docs',
+			logo: {
+				light: './src/assets/icon-light.png',
+				dark: './src/assets/icon-dark.png',
+				// alt: 'AttendFlow Logo',
+			},
+			social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/ruoshui/zoom-tracker' }],
 			sidebar: [
 				{
-					label: 'Guides',
+					label: 'Zoom Guide',
 					items: [
-						// Each item here is one entry in the navigation menu.
-						{ label: 'Example Guide', slug: 'guides/example' },
+						{ label: 'Install, Use, and Remove', slug: 'zoom/install-use-remove' },
+						{ label: 'Support', slug: 'zoom/support' },
 					],
 				},
 				{
-					label: 'Reference',
-					autogenerate: { directory: 'reference' },
+					label: 'Product Notes',
+					items: [{ label: 'Data and Privacy Summary', slug: 'product/data-and-privacy' }],
 				},
 			],
 		}),

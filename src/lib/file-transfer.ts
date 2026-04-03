@@ -8,7 +8,7 @@ import {
 } from './export-queue';
 
 const DEFAULT_DOWNLOAD_WORKER_BASE_URL =
-  'https://zoom-download-worker.ruoshuim.workers.dev';
+  'https://api.attendflow.org/download';
 const DOWNLOAD_WORKER_BASE_URL =
   import.meta.env.VITE_ZOOM_DOWNLOAD_WORKER_BASE_URL ?? DEFAULT_DOWNLOAD_WORKER_BASE_URL;
 

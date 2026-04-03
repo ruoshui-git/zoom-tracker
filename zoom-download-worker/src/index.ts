@@ -19,6 +19,7 @@
 
 export interface Env {
 	FILE_KV: KVNamespace;
+	ALLOWED_ORIGINS?: string;
 }
 
 type FileItem = {
@@ -44,13 +45,12 @@ type StoredPayload = {
 export default {
 	async fetch(request: Request, env: Env): Promise<Response> {
 		const url = new URL(request.url);
+		const origin = request.headers.get('Origin');
+		const corsHeaders = buildCorsHeaders(origin, env.ALLOWED_ORIGINS);
 
-		const corsHeaders = {
-			'Access-Control-Allow-Origin': '*',
-			'Access-Control-Allow-Methods': 'GET,POST,OPTIONS',
-			'Access-Control-Allow-Headers': 'Content-Type',
-			'Access-Control-Max-Age': '86400',
-		};
+		if (origin && !corsHeaders['Access-Control-Allow-Origin']) {
+			return jsonResponse({ error: 'Origin not allowed' }, 403);
+		}
 
 		// Handle CORS preflight
 		if (request.method === 'OPTIONS') {
@@ -145,4 +145,26 @@ function jsonResponse(data: unknown, status = 200, additionalHeaders: Record<str
 			...additionalHeaders,
 		},
 	});
+}
+
+function buildCorsHeaders(origin: string | null, allowedOriginsRaw?: string): Record<string, string> {
+	const allowedOrigins = (allowedOriginsRaw ?? '')
+		.split(',')
+		.map((item) => item.trim())
+		.filter(Boolean);
+
+	const allowOrigin = origin && allowedOrigins.includes(origin) ? origin : '';
+
+	const headers: Record<string, string> = {
+		'Access-Control-Allow-Methods': 'GET,POST,OPTIONS',
+		'Access-Control-Allow-Headers': 'Content-Type',
+		'Access-Control-Max-Age': '86400',
+		Vary: 'Origin',
+	};
+
+	if (allowOrigin) {
+		headers['Access-Control-Allow-Origin'] = allowOrigin;
+	}
+
+	return headers;
 }

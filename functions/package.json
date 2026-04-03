@@ -8,7 +8,7 @@
     "serve": "pnpm run build && firebase emulators:start --only hosting,firestore,functions",
     "shell": "pnpm run build && firebase functions:shell",
     "start": "pnpm run shell",
-    "deploy": "firebase deploy --only hosting,functions",
+    "deploy": "firebase deploy --only functions",
     "logs": "firebase functions:log",
     "postinstall": "node bin/postinstall.mjs"
   },

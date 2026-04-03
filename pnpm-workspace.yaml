@@ -1,5 +1,6 @@
 packages:
   - '.'
+  - 'www'
   - 'docs'
   - 'functions'
   - 'zoom-download-worker'

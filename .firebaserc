@@ -1,5 +1,20 @@
 {
   "projects": {
     "default": "zoom-tracker-backend"
+  },
+  "targets": {
+    "zoom-tracker-backend": {
+      "hosting": {
+        "app": [
+          "zoom-tracker-backend"
+        ],
+        "www": [
+          "attendflow-www"
+        ],
+        "docs": [
+          "attendflow-docs"
+        ]
+      }
+    }
   }
 }

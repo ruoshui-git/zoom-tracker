@@ -1,0 +1,44 @@
+---
+import '../styles/global.css';
+
+interface Props {
+  title: string;
+  description?: string;
+}
+
+const {
+  title,
+  description = 'AttendFlow helps hosts and co-hosts run reliable attendance operations in Zoom meetings.',
+} = Astro.props;
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+  </head>
+  <body>
+    <div class="site-wrap">
+      <header>
+        <a class="brand" href="/">AttendFlow</a>
+        <nav aria-label="Main">
+          <a href="/">Home</a>
+          <a href="/privacy">Privacy</a>
+          <a href="/terms">Terms</a>
+          <a href="/support">Support</a>
+          <a href="https://docs.attendflow.org">Docs</a>
+          <a href="https://app.attendflow.org">Open App</a>
+        </nav>
+      </header>
+      <main>
+        <slot />
+      </main>
+      <footer>
+        AttendFlow supports Chinese and English host workflows for Zoom attendance operations.
+      </footer>
+    </div>
+  </body>
+</html>

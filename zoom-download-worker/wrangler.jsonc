@@ -7,6 +7,12 @@
 	"name": "zoom-download-worker",
 	"main": "src/index.ts",
 	"compatibility_date": "2026-03-10",
+	"routes": [
+		{
+			"pattern": "api.attendflow.org/download/*",
+			"zone_name": "attendflow.org"
+		}
+	],
 	"observability": {
 		"enabled": true
 	},
@@ -18,7 +24,10 @@
 			"binding": "FILE_KV",
 			"id": "3556311c8efe485e85adf7a1a0ba99dd"
 		}
-	]
+	],
+	"vars": {
+		"ALLOWED_ORIGINS": "https://app.attendflow.org,https://www.attendflow.org,https://docs.attendflow.org,http://localhost:5173,http://localhost:8081"
+	}
 	/**
 	 * Smart Placement
 	 * https://developers.cloudflare.com/workers/configuration/smart-placement/#smart-placement

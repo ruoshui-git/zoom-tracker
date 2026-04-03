@@ -41,6 +41,7 @@ Cross-panel sync invariants are documented in [AGENTS.md](AGENTS.md) and impleme
 ## Tech Stack
 
 - Svelte 5 + TypeScript + Vite
+- Astro (public website and docs)
 - Zoom Apps SDK (`@zoom/appssdk`)
 - Dexie (IndexedDB)
 - Firebase Hosting / Cloud Functions
@@ -97,6 +98,13 @@ In Zoom Marketplace:
 
 Production deploy URLs come from Firebase Hosting and deployed Cloud Functions.
 
+## Production Domain Layout
+
+- Website: https://www.attendflow.org
+- App runtime: https://app.attendflow.org
+- Documentation: https://docs.attendflow.org
+- Download API: https://api.attendflow.org/download
+
 ## Environment Variables
 
 These are used in the app runtime:
@@ -122,6 +130,7 @@ From repo root:
 | Command | Description |
 | --- | --- |
 | `pnpm dev` | Run Firebase emulators + Vite dev server |
+| `pnpm dev:www` | Run Astro dev server for website package |
 | `pnpm firebase` | Run Firebase emulators only |
 | `pnpm svelte` | Run Vite dev server only |
 | `pnpm check` | Run `svelte-check` type checking |
@@ -129,6 +138,10 @@ From repo root:
 | `pnpm test:run` | Run Vitest once |
 | `pnpm build` | Build production bundle |
 | `pnpm deploy` | Build and deploy to Firebase |
+| `pnpm deploy:app` | Build app and deploy app hosting target |
+| `pnpm deploy:www` | Build website and deploy website hosting target |
+| `pnpm deploy:docs` | Build docs and deploy docs hosting target |
+| `pnpm deploy:sites` | Build app, website, docs and deploy all hosting targets |
 | `pnpm preview` / `pnpm serve` | Preview built app |
 
 From `functions/`:
@@ -148,6 +161,7 @@ From `functions/`:
 - [src/database/db.ts](src/database/db.ts): Dexie schema and table definitions
 - [src/config/app-config.ts](src/config/app-config.ts): feature flags and runtime config
 - [functions](functions): Firebase Cloud Functions backend
+- [www](www): Astro public website (home/privacy/terms/support)
 - [docs](docs): architecture and workflow documentation
 
 ## Replay and Recording Testing
