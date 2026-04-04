@@ -35,6 +35,7 @@
     sendSessionUpserts,
     sendSyncHello,
   } from '../../lib/dexie-sync';
+  import { createAppDebugLogger } from '../../lib/debug-log';
   import { userRole } from '../../stores/zoom';
   import { toast } from '../../stores/toast';
   import {
@@ -70,6 +71,8 @@
   } from './meeting-runtime';
   import { runMeetingStartupSingleFlight } from './meeting-startup';
   import { downloadRecordedSession } from '../../lib/recording-export';
+
+  const log = createAppDebugLogger('meeting-view');
 
   type MeetingContextLike = {
     meetingID?: string;
@@ -159,7 +162,7 @@
         (row.matchStatus === 'unmatched' || row.matchStatus === 'guest')
     );
 
-    console.debug('[Meeting.svelte] headerSummary recalculated', {
+    log.debug('[Meeting.svelte] headerSummary recalculated', {
       sessionId: session.sessionId,
       originSessionKey: session.originSessionKey,
       mode: session.mode,
@@ -199,7 +202,7 @@
   }
 
   function handleStatClick(status: SummaryStatKey) {
-    console.log('[Meeting.svelte] handleStatClick:', status);
+    log.debug('[Meeting.svelte] handleStatClick:', status);
     $appActions.setFilterPreset?.(status);
     $appActions.switchTab?.('/tracker/status');
   }
@@ -207,7 +210,7 @@
   function handleUnmatchedClick() {
     // Navigate to name matching subview without applying a filter preset
     // This lets the user see all unmatched participants in context
-    console.log('[Meeting.svelte] handleUnmatchedClick');
+    log.debug('[Meeting.svelte] handleUnmatchedClick');
     $appActions.switchTab?.('/tracker/status/matching');
   }
 
@@ -347,7 +350,7 @@
   }
 
   async function bootstrapNewSession() {
-    console.log('[Meeting.svelte] bootstrapNewSession() called:', {
+    log.debug('[Meeting.svelte] bootstrapNewSession() called:', {
       currentSessionId,
       hasStartedSession,
       timestamp: new Date().toISOString(),
@@ -357,7 +360,7 @@
     const participants = await getCurrentMeetingParticipants();
     const session = await startNewSession(metadata);
 
-    console.log('[Meeting.svelte] New session created:', {
+    log.debug('[Meeting.svelte] New session created:', {
       sessionId: session.id,
       sessionDbId: session.id,
       originSessionKey: session.originSessionKey,
@@ -387,7 +390,7 @@
       await replaceLatestRoster(Number(session.id), participants);
     }
 
-    console.log('[Meeting.svelte] bootstrapNewSession() completed:', {
+    log.debug('[Meeting.svelte] bootstrapNewSession() completed:', {
       currentSessionId,
       initialEventsCount: initialEvents.length,
     });
@@ -434,7 +437,7 @@
       try {
         latestRoster = await getCurrentMeetingParticipants();
       } catch (error) {
-        console.debug(
+        log.debug(
           '[Meeting.svelte] flushPendingParticipantEvents deferred after privileged API failure',
           error
         );
@@ -455,7 +458,7 @@
       );
     } catch (error) {
       if (error instanceof Error && error.message === 'Session not found.') {
-        console.debug(
+        log.debug(
           '[Meeting.svelte] flushPendingParticipantEvents skipped after session disappeared',
           {
             currentSessionId,
@@ -563,7 +566,7 @@
     try {
       latestRoster = await getCurrentMeetingParticipants();
     } catch (error) {
-      console.debug(
+      log.debug(
         '[Meeting.svelte] refreshLatestRosterSnapshot skipped after privileged API failure',
         error
       );
@@ -861,7 +864,7 @@
   }
 
   async function startTracking() {
-    console.log('[Meeting.svelte] startTracking() called:', {
+    log.debug('[Meeting.svelte] startTracking() called:', {
       hasStartedSession,
       currentSessionId,
       userRole: $userRole,
@@ -869,7 +872,7 @@
     });
 
     if ($userRole !== 'host' && $userRole !== 'coHost') {
-      console.log(
+      log.debug(
         '[Meeting.svelte] startTracking() waiting for host/coHost role:',
         {
           userRole: $userRole,
@@ -892,7 +895,7 @@
       hasStartedSession = true;
       registerListeners();
       toast.success(t('考勤记录已开始。', 'Attendance record started.'));
-      console.log('[Meeting.svelte] startTracking() completed successfully:', {
+      log.debug('[Meeting.svelte] startTracking() completed successfully:', {
         currentSessionId,
       });
     } catch (error) {
@@ -910,7 +913,7 @@
   }
 
   function handleSessionEnded() {
-    console.log('[Meeting.svelte] Session ended handler called:', {
+    log.debug('[Meeting.svelte] Session ended handler called:', {
       currentSessionId,
       hasStartedSession,
       timestamp: new Date().toISOString(),
@@ -977,14 +980,14 @@
       isRecording = true;
       recordingStartTime = new Date();
       recordedEventsCount = zoomSdk.getEventsCount();
-      console.log(
+      log.debug(
         '[Meeting.svelte] Recording state synced from wrapper (auto-started)'
       );
     } else if (isRecording && !zoomSdk.getIsRecording()) {
       // Recording was stopped externally
       isRecording = false;
       recordingStartTime = null;
-      console.log(
+      log.debug(
         '[Meeting.svelte] Recording state synced from wrapper (stopped)'
       );
     }
@@ -1016,7 +1019,7 @@
       $userRole !== '' &&
       !initDone
     ) {
-      console.log(
+      log.debug(
         '[Meeting.svelte] Non-host user detected, enabling limited UI mode with sync available:'
       );
       initDone = true;

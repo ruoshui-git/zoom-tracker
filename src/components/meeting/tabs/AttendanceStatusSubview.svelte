@@ -5,6 +5,7 @@
     meetingProfilesQuery,
     rosterPeopleQuery,
   } from '../../../lib/repository';
+  import { createAppDebugLogger } from '../../../lib/debug-log';
   import { pickText, uiLanguage } from '../../../lib/i18n-core';
   import { toast } from '../../../stores/toast';
   import { appActions } from '../../../stores/app-state';
@@ -31,6 +32,8 @@
     getCurrentProfileForSession,
     refreshLatestRosterAction,
   } from '../meeting-runtime';
+
+  const log = createAppDebugLogger('attendance-status-subview');
 
   const activeSession = activeSessionQuery;
   const meetingProfiles = meetingProfilesQuery;
@@ -300,7 +303,7 @@
       return;
     }
 
-    console.debug('[AttendanceStatusSubview.svelte] table rows recalculated', {
+    log.debug('[AttendanceStatusSubview.svelte] table rows recalculated', {
       sessionId: session.sessionId,
       originSessionKey: session.originSessionKey,
       mode: session.mode,

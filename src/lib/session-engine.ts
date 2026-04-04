@@ -25,6 +25,9 @@ import {
   parseSharedNameTokens,
 } from './name-utils';
 import { profileIncludesGroup } from './profile-patterns';
+import { createAppDebugLogger } from './debug-log';
+
+const log = createAppDebugLogger('session-engine');
 
 export interface NameMatchResult {
   matchStatus: MatchStatus;
@@ -46,7 +49,7 @@ interface AttendanceState {
 }
 
 function logAttendanceDebug(message: string, details: Record<string, unknown>) {
-  console.debug(`[session-engine] ${message}`, details);
+  log.debug(`[session-engine] ${message}`, details);
 }
 
 function formatMinutes(ms: number) {

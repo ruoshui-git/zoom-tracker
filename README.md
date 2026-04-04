@@ -123,6 +123,35 @@ Configuration source examples:
 - [src/lib/zoom-sdk-wrapper.ts](src/lib/zoom-sdk-wrapper.ts)
 - [src/lib/file-transfer.ts](src/lib/file-transfer.ts)
 
+## Logging Behavior
+
+The app uses a leveled custom logger from [src/lib/debug-log.ts](src/lib/debug-log.ts) instead of direct `console.log`/`console.debug` in runtime paths.
+
+- Default behavior: quiet by default in production-oriented runtime (`defaultLevel: 'warn'` for app loggers).
+- Verbose behavior: enabled when either dev mode is active or debug flags are set.
+- Safety: payloads are serialized to avoid circular-reference crashes and to normalize `Error` objects.
+
+### Verbosity Controls
+
+- `import.meta.env.DEV`: enables debug-level logs automatically.
+- `VITE_DEBUG_RECORDING=true`: enables debug-level logs for recording-related diagnostics.
+- `VITE_DEBUG_REPLAY=true`: enables debug-level logs for replay diagnostics.
+
+Example:
+
+```bash
+VITE_DEBUG_RECORDING=true pnpm svelte
+```
+
+### Logger Usage Guidelines
+
+- Use `createAppDebugLogger('category')` for app/runtime modules.
+- Use `debug` for high-frequency traces and sync flow diagnostics.
+- Use `info` for significant lifecycle milestones that are still non-error.
+- Use `warn` for recoverable issues or degraded behavior.
+- Use `error` (or explicit `console.error` where needed) for true failures that need operator/developer attention.
+- Avoid new direct `console.log`/`console.debug` calls in production paths.
+
 ## Available Scripts
 
 From repo root:

@@ -1,4 +1,5 @@
 import { zoomSdkWrapper as zoomSdk } from '../lib/zoom-sdk-wrapper';
+import { createAppDebugLogger } from './debug-log';
 import {
   markExportArtifactFailed,
   markExportArtifactOpened,
@@ -11,6 +12,8 @@ const DEFAULT_DOWNLOAD_WORKER_BASE_URL =
   'https://api.attendflow.org/download';
 const DOWNLOAD_WORKER_BASE_URL =
   import.meta.env.VITE_ZOOM_DOWNLOAD_WORKER_BASE_URL ?? DEFAULT_DOWNLOAD_WORKER_BASE_URL;
+
+const log = createAppDebugLogger('file-transfer');
 
 function buildWorkerUrl(path: string) {
   return new URL(path, `${DOWNLOAD_WORKER_BASE_URL}/`).toString();
@@ -49,7 +52,7 @@ export async function openDownloadUrl(url: string) {
     await zoomSdk.openUrl({ url });
     return;
   } catch (error) {
-    console.warn('Unable to open export URL via Zoom SDK, falling back to browser open.', error);
+    log.debug('Unable to open export URL via Zoom SDK, falling back to browser open.', error);
   }
 
   if (typeof window !== 'undefined' && typeof window.open === 'function') {
@@ -72,7 +75,7 @@ export async function readTextFile(file: File): Promise<string> {
     try {
       return new TextDecoder(encoding).decode(buffer);
     } catch (error) {
-      console.warn(`Unable to decode ${file.name} using ${encoding}`, error);
+      log.debug(`Unable to decode ${file.name} using ${encoding}`, error);
     }
   }
 

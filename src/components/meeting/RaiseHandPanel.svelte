@@ -5,6 +5,7 @@
     RaiseHandEntry,
     ZoomParticipantRecord,
   } from '../../lib/models';
+  import { createAppDebugLogger } from '../../lib/debug-log';
   import { pickText, uiLanguage } from '../../lib/i18n-core';
   import { buildPinyin } from '../../lib/name-utils';
   import { resolveRaiseHandParticipantName } from '../../lib/raise-hand-utils';
@@ -45,7 +46,7 @@
       // New capture detected - open panel and expand the latest capture
       isCapturesOpen = true;
       expandedCaptureId = latestCaptureId;
-      console.log(
+      createAppDebugLogger('raise-hand-panel').debug(
         '[RaiseHandPanel] Auto-expanded latest capture:',
         latestCaptureId
       );

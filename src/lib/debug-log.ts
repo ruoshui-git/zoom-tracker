@@ -1,9 +1,26 @@
 export type DebugLogLevel = 'debug' | 'info' | 'warn' | 'error';
 
-type LoggerOptions = {
+export type LoggerOptions = {
   defaultLevel?: DebugLogLevel;
   enableDebug?: boolean;
 };
+
+export type LogPayloadFactory = () => unknown;
+export type LogPayload = unknown | LogPayloadFactory;
+
+export const APP_DEBUG_ENABLED =
+  import.meta.env.DEV ||
+  import.meta.env.VITE_DEBUG_RECORDING === 'true' ||
+  import.meta.env.VITE_DEBUG_REPLAY === 'true';
+
+export function getAppLoggerOptions(
+  options: LoggerOptions = {}
+): LoggerOptions {
+  return {
+    defaultLevel: options.defaultLevel ?? 'warn',
+    enableDebug: options.enableDebug ?? APP_DEBUG_ENABLED,
+  };
+}
 
 type ConsoleLike = Pick<Console, 'debug' | 'info' | 'warn' | 'error'>;
 
@@ -47,6 +64,14 @@ export function toSerializableRecord(
     return value.toISOString();
   }
 
+  if (value instanceof Error) {
+    return {
+      name: value.name,
+      message: value.message,
+      stack: value.stack,
+    };
+  }
+
   if (Array.isArray(value)) {
     return value.map((entry) => toSerializableRecord(entry, seen));
   }
@@ -80,33 +105,67 @@ export function createDebugLogger(
     return LEVEL_RANK[level] >= LEVEL_RANK[minimumLevel];
   }
 
-  function emit(level: DebugLogLevel, message: string, payload?: unknown) {
+  function resolvePayload(payload?: LogPayload) {
+    if (typeof payload === 'function') {
+      return (payload as LogPayloadFactory)();
+    }
+    return payload;
+  }
+
+  function emit(
+    level: DebugLogLevel,
+    message: string,
+    ...payloads: LogPayload[]
+  ) {
     if (!shouldEmit(level)) {
       return;
     }
 
     const prefix = `[${category}] ${message}`;
     const method = LOG_METHODS[level];
-    if (payload === undefined) {
+
+    if (payloads.length === 0) {
       console[method](prefix);
       return;
     }
 
-    console[method](prefix, toSerializableRecord(payload));
+    if (payloads.length === 1) {
+      const nextPayload = resolvePayload(payloads[0]);
+      if (nextPayload === undefined) {
+        console[method](prefix);
+        return;
+      }
+
+      console[method](prefix, toSerializableRecord(nextPayload));
+      return;
+    }
+
+    const serializedPayloads = payloads.map((payload) =>
+      toSerializableRecord(resolvePayload(payload))
+    );
+
+    console[method](prefix, ...serializedPayloads);
   }
 
   return {
-    debug(message: string, payload?: unknown) {
-      emit('debug', message, payload);
+    debug(message: string, ...payloads: LogPayload[]) {
+      emit('debug', message, ...payloads);
     },
-    info(message: string, payload?: unknown) {
-      emit('info', message, payload);
+    info(message: string, ...payloads: LogPayload[]) {
+      emit('info', message, ...payloads);
     },
-    warn(message: string, payload?: unknown) {
-      emit('warn', message, payload);
+    warn(message: string, ...payloads: LogPayload[]) {
+      emit('warn', message, ...payloads);
     },
-    error(message: string, payload?: unknown) {
-      emit('error', message, payload);
+    error(message: string, ...payloads: LogPayload[]) {
+      emit('error', message, ...payloads);
     },
   };
+}
+
+export function createAppDebugLogger(
+  category: string,
+  options: LoggerOptions = {}
+) {
+  return createDebugLogger(category, getAppLoggerOptions(options));
 }

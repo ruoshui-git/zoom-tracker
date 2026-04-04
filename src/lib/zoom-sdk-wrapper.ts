@@ -166,17 +166,18 @@ class ZoomSdkWrapper {
   async config(options: any) {
     this.recordStartup('config_request', { options });
 
-    if (this.mockMode) {
-      const response = await this.resolveMockResponse('config');
+    try {
+      const response = this.mockMode
+        ? await this.resolveMockResponse('config')
+        : await zoomSdk.config(options);
       this.recordStartup('config_response', { response });
       this.recordSdkCall('config', { options }, response);
       return response;
+    } catch (error) {
+      this.recordStartup('config_error', { error, options });
+      log.warn('zoomSdk.config failed', { error, options });
+      throw error;
     }
-
-    const response = await zoomSdk.config(options);
-    this.recordStartup('config_response', { response });
-    this.recordSdkCall('config', { options }, response);
-    return response;
   }
 
   async connect() {
@@ -426,7 +427,7 @@ class ZoomSdkWrapper {
     metadata: RecordedSession['metadata'] = {}
   ) {
     if (!ENABLE_RECORDING) {
-      console.warn(
+      log.warn(
         'Recording is disabled in production. Set VITE_ENABLE_RECORDING=true to enable.'
       );
       return;

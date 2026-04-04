@@ -8,13 +8,16 @@ import { initializeApp } from "firebase/app";
 import { getAuth, signInAnonymously } from "firebase/auth";
 
 import { auth as authStore } from './stores/firebase.js';
+import { createAppDebugLogger } from './lib/debug-log';
 import firebaseConfig from '../firebase.config.js';
+
+const log = createAppDebugLogger('main');
 
 const firebaseApp = initializeApp(firebaseConfig);
 
 const fbAuth = getAuth(firebaseApp);
 
-console.debug(`fbAuth: ${JSON.stringify(fbAuth, null, 4)}`);
+log.debug(`fbAuth: ${JSON.stringify(fbAuth, null, 4)}`);
 
 signInAnonymously(fbAuth).then((credential) => {
   let currentStore = get(authStore);

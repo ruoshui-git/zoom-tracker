@@ -101,7 +101,6 @@ export async function seedRosterPeople(
           pinyin: person.pinyin ?? buildPinyin(person.canonicalName),
           group: person.group ?? '测试组',
           active: person.active ?? true,
-          provisional: person.provisional,
           createdAt: timestamp,
           updatedAt: timestamp,
         }) satisfies RosterPerson

@@ -29,6 +29,9 @@ import {
   startNewSession,
 } from '../../lib/repository';
 import { DateTime } from 'luxon';
+import { createAppDebugLogger } from '../../lib/debug-log';
+
+const log = createAppDebugLogger('meeting-runtime');
 
 type MeetingRuntimeContext = {
   getCurrentSessionId: () => number | null;
@@ -528,7 +531,7 @@ export async function stopSessionAction() {
   // Finalize the session
   const finalized = await finalizeSession(sessionId);
 
-  console.log('[meeting-runtime] Session stopped:', {
+  log.debug('[meeting-runtime] Session stopped:', {
     sessionId,
     originSessionKey: finalized.originSessionKey,
     endedAt: finalized.endedAt,
@@ -595,7 +598,7 @@ export async function startSessionAction() {
   // Start new session
   const session = await startNewSession(metadata);
 
-  console.log('[meeting-runtime] New session started:', {
+  log.debug('[meeting-runtime] New session started:', {
     sessionId: session.id,
     originSessionKey: session.originSessionKey,
   });

@@ -21,6 +21,7 @@
     appActions,
   } from './stores/app-state';
   import { pickText, uiLanguage } from './lib/i18n-core';
+  import { APP_DEBUG_ENABLED, createDebugLogger } from './lib/debug-log';
   import ExportTray from './components/common/ExportTray.svelte';
   import { APP_CONFIG } from './config/app-config';
   import { clientScale } from './stores/client-scale';
@@ -144,7 +145,7 @@
       triggerSync,
       toggleAppExpand,
       switchTab: (tabPath: string) => {
-        console.log('[App.svelte] switchTab called with:', tabPath);
+        log.debug('[App.svelte] switchTab called with:', tabPath);
         replace(tabPath);
       },
     });
@@ -195,6 +196,10 @@
   // Meeting is connected if it's sending heartbeats, Main Client is connected if it's receiving them
   // Using $state and manual updates for better reactivity control
   let effectiveConnection = $state(false);
+  const log = createDebugLogger('app', {
+    defaultLevel: 'warn',
+    enableDebug: APP_DEBUG_ENABLED,
+  });
   const recordingZoomSdk = zoomSdk as RecordingAwareZoomSdk;
   const recordingWindow =
     typeof window === 'undefined' ? undefined : (window as RecordingWindow);
@@ -205,7 +210,7 @@
       return;
     }
 
-    console.warn('[App.svelte] zoomSdk.recordStartup is unavailable', {
+    log.debug('[App.svelte] zoomSdk.recordStartup is unavailable', {
       type,
     });
   }
@@ -256,7 +261,7 @@
           metadata.meetingUUID = String(meetingUUID.value.meetingUUID ?? '');
         }
       } catch (error) {
-        console.warn('[App.svelte] Unable to enrich console recording metadata', error);
+        log.debug('[App.svelte] Unable to enrich console recording metadata', error);
       }
     }
 
@@ -274,7 +279,7 @@
 
     const recording = recordingZoomSdk.stopRecording();
     if (!recording) {
-      console.warn('[App.svelte] No active recording to stop');
+      log.debug('[App.svelte] No active recording to stop');
       return recording;
     }
 
@@ -306,7 +311,7 @@
         ? Date.now() - lastHeartbeatAt.getTime() < HEARTBEAT_TIMEOUT_MS
         : false;
 
-      console.debug('[App.svelte] Main Client connection check:', {
+      log.debug('[App.svelte] Main Client connection check:', {
         lastHeartbeatAgo: lastHeartbeatAt
           ? Math.round((Date.now() - lastHeartbeatAt.getTime()) / 1000) + 's'
           : 'never',
@@ -320,7 +325,7 @@
 
   // Log connection state changes
   $effect(() => {
-    console.debug('[App.svelte] Connection state changed:', {
+    log.debug('[App.svelte] Connection state changed:', {
       isMainClient,
       hasHeartbeat: !!lastHeartbeatAt,
       effectiveConnection,
@@ -438,17 +443,28 @@
           size: { width: 480, height: 360 },
           capabilities: configCapabilities,
         });
-        const configResponse = await zoomSdk.config({
-          size: { width: 480, height: 360 },
-          capabilities: configCapabilities,
-        });
+        let configResponse: { runningContext: string };
+        try {
+          configResponse = await zoomSdk.config({
+            size: { width: 480, height: 360 },
+            capabilities: configCapabilities,
+          });
+        } catch (configError) {
+          safeRecordStartup('config_error', {
+            error: configError,
+          });
+          log.warn('zoomSdk.config failed during bootstrap', {
+            error: configError,
+          });
+          throw configError;
+        }
         isZoom = true;
 
         context = configResponse.runningContext;
         safeRecordStartup('config_context_resolved', {
           runningContext: configResponse.runningContext,
         });
-        console.debug('Zoom JS SDK Configuration', configResponse);
+        log.debug('Zoom JS SDK Configuration', configResponse);
 
         isMainClient = context === 'inMainClient';
 
@@ -466,7 +482,7 @@
             capabilitiesRequested: JSON.stringify(configCapabilities),
           };
           
-          console.log('[App.svelte] Auto-starting recording (VITE_AUTO_START_RECORDING=true):', {
+          log.debug('[App.svelte] Auto-starting recording (VITE_AUTO_START_RECORDING=true):', {
             sessionId: recordingSessionId,
             isMainClient,
             context,
@@ -475,21 +491,21 @@
           if (typeof recordingZoomSdk.startRecording === 'function') {
             recordingZoomSdk.startRecording(recordingSessionId, recordingMetadata);
           } else {
-            console.warn('[App.svelte] autoStartRecording requested but startRecording is unavailable');
+            log.debug('[App.svelte] autoStartRecording requested but startRecording is unavailable');
           }
           
           // If in Main Client, abort recording immediately
           if (isMainClient) {
-            console.log('[App.svelte] Aborting recording (in Main Client, not Meeting)');
+            log.debug('[App.svelte] Aborting recording (in Main Client, not Meeting)');
             const recording =
               typeof recordingZoomSdk.stopRecording === 'function'
                 ? recordingZoomSdk.stopRecording()
                 : null;
             if (recording) {
-              console.log('[App.svelte] Recording aborted, captured', recording.events.length, 'events');
+              log.debug('[App.svelte] Recording aborted, captured', recording.events.length, 'events');
             }
           } else {
-            console.log('[App.svelte] Recording started in Meeting client');
+            log.debug('[App.svelte] Recording started in Meeting client');
           }
         }
 
@@ -498,9 +514,9 @@
           try {
             await zoomSdk.connect();
             isConnected = true;
-            console.log('[App.svelte] Connected successfully');
+            log.debug('[App.svelte] Connected successfully');
           } catch (connectError) {
-            console.warn(
+            log.debug(
               '[App.svelte] Connect failed (expected in Main Client):',
               connectError
             );
@@ -517,7 +533,9 @@
         }
       } catch (e) {
         isZoom = false;
-        console.error(e);
+        log.warn('App bootstrap failed', {
+          error: e,
+        });
       }
     })();
 
@@ -533,7 +551,7 @@
         // Mark as disconnected
         if (!isMainClient) {
           effectiveConnection = false;
-          console.log(
+          log.debug(
             '[App.svelte] Meeting heartbeat stopped, marked as disconnected'
           );
         }
@@ -557,12 +575,12 @@
       action: 'success' | 'failure';
       timestamp: number;
     }) => {
-      console.log('[App.svelte] onConnect fired:', event);
+      log.debug('[App.svelte] onConnect fired:', event);
       peerContext = 'connected';
 
       // Start heartbeat when in Meeting client (onConnect only fires in Meeting)
       if (!isMainClient) {
-        console.log('[App.svelte] Meeting connected, starting heartbeat...');
+        log.debug('[App.svelte] Meeting connected, starting heartbeat...');
         startHeartbeat();
       }
     };
@@ -579,13 +597,13 @@
 
     // Expand/Collapse event handler
     const handleExpandApp = (event: any) => {
-      console.log('[App.svelte] App expand/collapse event:', event);
+      log.debug('[App.svelte] App expand/collapse event:', event);
       isAppExpanded = event.action === 'expand';
     };
 
     // Popout/Dock event handler
     const handleAppPopout = (event: any) => {
-      console.log('[App.svelte] App popout event:', event);
+      log.debug('[App.svelte] App popout event:', event);
       isAppPoppedOut = event.action === 'undock';
     };
 
@@ -665,12 +683,12 @@
   function onRouteLoading(detail: any) {
     isRouteLoading = true;
     routeLoaderParams = getLoaderParamsForRoute(detail?.route);
-    console.debug('[App.svelte] onRouteLoading', JSON.stringify(detail, null, 2));
+    log.debug('[App.svelte] onRouteLoading', JSON.stringify(detail, null, 2));
   }
 
   function onRouteLoaded(detail: any) {
     isRouteLoading = false;
-    console.debug('[App.svelte] onRouteLoaded', JSON.stringify(detail, null, 2));
+    log.debug('[App.svelte] onRouteLoaded', JSON.stringify(detail, null, 2));
   }
 
   const routes = {
@@ -688,7 +706,7 @@
   // Toggle app expand/collapse
   async function toggleAppExpand() {
     if (!isZoom || isMainClient) return;
-    console.log(
+    log.debug(
       '[App.svelte] Toggling app expand, currently expanded:',
       isAppExpanded
     );
@@ -743,7 +761,7 @@
       if (errorMsg.includes('Failed to post message to connected app')) {
         errorCode = 'post_message_failed';
       }
-      console.warn('[App.svelte] Heartbeat failed:', errorCode);
+      log.debug('[App.svelte] Heartbeat failed:', errorCode);
     }
   }
 
@@ -756,11 +774,11 @@
       heartbeatIntervalId = setInterval(() => {
         void sendHeartbeat();
       }, HEARTBEAT_INTERVAL_MS);
-      console.log('[App.svelte] Heartbeat started (Meeting client)');
+      log.debug('[App.svelte] Heartbeat started (Meeting client)');
 
       // Explicitly update connection status
       effectiveConnection = true;
-      console.log(
+      log.debug(
         '[App.svelte] Meeting connection status updated to connected'
       );
 
@@ -791,14 +809,14 @@
         const wasConnected = lastHeartbeatAt !== undefined;
         lastHeartbeatAt = new Date();
         peerContext = 'inMeeting';
-        console.debug(
+        log.debug(
           '[App.svelte] Heartbeat received from Meeting, wasDisconnected:',
           wasDisconnected
         );
 
         // Auto-sync on first connection
         if (wasDisconnected) {
-          console.log(
+          log.debug(
             '[App.svelte] First connection detected, auto-syncing...'
           );
           setTimeout(() => {
@@ -808,7 +826,7 @@
 
         // If connection was lost and now restored, check if we need to reopen session
         if (wasConnected && wasDisconnected) {
-          console.log('[App.svelte] Connection restored after timeout');
+          log.debug('[App.svelte] Connection restored after timeout');
           // Session may have been auto-ended, will be reopened if Meeting sends data
         }
 
@@ -822,7 +840,7 @@
               // Check if heartbeat has stopped and auto-end session if needed
               const heartbeatAge = Date.now() - lastHeartbeatAt.getTime();
               if (heartbeatAge > HEARTBEAT_TIMEOUT_MS) {
-                console.log(
+                log.debug(
                   '[App.svelte] Heartbeat timeout detected, scheduling fallback session cleanup in MainClient...'
                 );
                 if (!fallbackSessionEndTimeoutId) {
@@ -839,7 +857,7 @@
               }
             }
           }, 5000);
-          console.debug('[App.svelte] Started connection check interval');
+          log.debug('[App.svelte] Started connection check interval');
         }
       }
     } catch {
@@ -883,7 +901,7 @@
   }
 
   async function handleSyncMessage(message: string) {
-    console.log(
+    log.debug(
       '[App.svelte] handleSyncMessage() called, outboundSyncActive=%s, messageLength=%d',
       isSyncing,
       message.length
@@ -897,29 +915,29 @@
       const syncMessage = dexieSync.parseSyncMessage(message);
 
       if (!syncMessage) {
-        console.warn('[App.svelte] handleSyncMessage() DROPPED: parseSyncMessage returned null');
+        log.debug('[App.svelte] handleSyncMessage() DROPPED: parseSyncMessage returned null');
         return;
       }
 
-      console.log('[App.svelte] handleSyncMessage() parsed: type=%s, isMainClient=%s', syncMessage.type, isMainClient);
+      log.debug('[App.svelte] handleSyncMessage() parsed: type=%s, isMainClient=%s', syncMessage.type, isMainClient);
       switch (syncMessage.type) {
         case 'SYNC_HELLO':
-          console.log('[App.svelte] Received SYNC_HELLO:', syncMessage);
+          log.debug('[App.svelte] Received SYNC_HELLO:', syncMessage);
           await pushOwnedSyncData();
           break;
         case 'CONFIG_SNAPSHOT':
           if (!isMainClient) {
-            console.log('[App.svelte] Applying CONFIG_SNAPSHOT from Main');
+            log.debug('[App.svelte] Applying CONFIG_SNAPSHOT from Main');
             const applied = await repository.applyConfigSnapshot(syncMessage.payload as any);
-            console.log('[App.svelte] CONFIG_SNAPSHOT applied:', applied);
+            log.debug('[App.svelte] CONFIG_SNAPSHOT applied:', applied);
             
             // Refresh attendance table if config was updated and there's an active session
             if (applied) {
-              console.log('[App.svelte] Recomputing attendance rows after config sync');
+              log.debug('[App.svelte] Recomputing attendance rows after config sync');
               await repository.recomputeActiveSessionDerivedRows();
             }
           } else {
-            console.log('[App.svelte] CONFIG_SNAPSHOT ignored: isMainClient=true');
+            log.debug('[App.svelte] CONFIG_SNAPSHOT ignored: isMainClient=true');
           }
           break;
         case 'ALIAS_MUTATIONS_SUBMIT':
@@ -986,19 +1004,19 @@
   }
 
   async function triggerSync() {
-    console.log('[App.svelte] triggerSync() called, isSyncing=%s, isMainClient=%s', isSyncing, isMainClient);
+    log.debug('[App.svelte] triggerSync() called, isSyncing=%s, isMainClient=%s', isSyncing, isMainClient);
     if (isSyncing) {
-      console.log('[App.svelte] triggerSync() SKIPPED: already syncing');
+      log.debug('[App.svelte] triggerSync() SKIPPED: already syncing');
       return;
     }
 
     if (lastSyncAt && Date.now() - lastSyncAt.getTime() < SYNC_DEBOUNCE_MS) {
-      console.log('[App.svelte] triggerSync() SKIPPED: debounce active');
+      log.debug('[App.svelte] triggerSync() SKIPPED: debounce active');
       return;
     }
 
     if (!isZoom || !effectiveConnection) {
-      console.log('[App.svelte] triggerSync() SKIPPED: not connected (isZoom=%s, effectiveConnection=%s)', isZoom, effectiveConnection);
+      log.debug('[App.svelte] triggerSync() SKIPPED: not connected (isZoom=%s, effectiveConnection=%s)', isZoom, effectiveConnection);
       syncStatus = {
         state: 'error',
         errorCode: 'not_connected',
@@ -1013,14 +1031,14 @@
       isMainClient,
       effectiveConnection,
     });
-    console.log('[App.svelte] triggerSync() STARTED: sending SYNC_HELLO');
+    log.debug('[App.svelte] triggerSync() STARTED: sending SYNC_HELLO');
 
     try {
       const dexieSync = await getDexieSyncModule();
       await dexieSync.sendSyncHello(isMainClient ? 'client' : 'meeting');
-      console.log('[App.svelte] triggerSync() sent SYNC_HELLO');
+      log.debug('[App.svelte] triggerSync() sent SYNC_HELLO');
       await pushOwnedSyncData();
-      console.log('[App.svelte] triggerSync() pushed owned sync data');
+      log.debug('[App.svelte] triggerSync() pushed owned sync data');
 
       syncStatus = { state: 'sent' };
       toast.success(t('已同步', 'Synced'));

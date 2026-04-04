@@ -7,6 +7,7 @@ import { db } from '../database/db';
 // - Meeting owns live session capture and sessionRevision progression
 // - Sync payload transport is delegated to dexie-sync; acceptance policy is in sync-policy
 import { serializeCsv } from './csv';
+import { createAppDebugLogger } from './debug-log';
 import {
   findAliasCollisionWithCanonicalName,
   findAliasCollisionWithRoster,
@@ -108,6 +109,7 @@ import { ALIAS_EXPORT_COLUMNS, previewAliasImport } from './alias-import';
 import { previewRosterImport, ROSTER_EXPORT_COLUMNS } from './roster-import';
 import { getRosterExportColumns, getAliasExportColumns, getExportLanguage } from './i18n-core';
 
+const log = createAppDebugLogger('repository');
 const META_DIRTY_KEY = 'config-dirty-state';
 const META_NEXT_ROSTER_PERSON_ID_KEY = 'next-roster-person-id';
 const META_EXPORT_LANGUAGE_KEY = 'exportLanguage';
@@ -546,7 +548,7 @@ async function setConfigVersion(value: number): Promise<void> {
 
 export async function bumpConfigVersion(): Promise<number> {
   const nextVersion = (await getConfigVersion()) + 1;
-  console.log('[repository] bumpConfigVersion: %d -> %d', nextVersion - 1, nextVersion);
+  log.debug('[repository] bumpConfigVersion: %d -> %d', nextVersion - 1, nextVersion);
   await setConfigVersion(nextVersion);
   return nextVersion;
 }
@@ -2056,7 +2058,7 @@ export async function startNewSession(args: {
   }
 
   const startPromise = (async () => {
-    console.log('[repository] startNewSession() called:', {
+    log.debug('[repository] startNewSession() called:', {
       args,
       timestamp: new Date().toISOString(),
     });
@@ -2066,7 +2068,7 @@ export async function startNewSession(args: {
       (session) => session.isActive && session.recordSource === 'meeting_live'
     );
 
-    console.log('[repository] Found active sessions:', {
+    log.debug('[repository] Found active sessions:', {
       count: activeSessions.length,
       activeSessionIds: activeSessions.map((s) => ({
         id: s.id,
@@ -2079,7 +2081,7 @@ export async function startNewSession(args: {
     // prior live session here preserves the old partial record instead of
     // trying to resume a context we can no longer trust.
     for (const session of activeSessions) {
-      console.warn('[repository] Closing unfinished active session before starting a fresh one:', {
+      log.debug('[repository] Closing unfinished active session before starting a fresh one:', {
         id: session.id,
         sessionId: session.sessionId,
         originSessionKey: session.originSessionKey,
@@ -2158,7 +2160,7 @@ export async function startNewSession(args: {
       throw new Error('Unable to create session.');
     }
 
-    console.log('[repository] startNewSession() completed:', {
+    log.debug('[repository] startNewSession() completed:', {
       newSessionId: created.id,
       newSessionSessionId: created.sessionId,
       newSessionOriginKey: created.originSessionKey,
@@ -2203,7 +2205,7 @@ export async function cleanupOrphanedActiveSessions(): Promise<number> {
     return 0;
   }
   
-  console.log('[repository] Cleaning up', orphaned.length, 'orphaned active session(s), keeping:', mostRecent.sessionId);
+  log.debug('[repository] Cleaning up', orphaned.length, 'orphaned active session(s), keeping:', mostRecent.sessionId);
   
   for (const session of orphaned) {
     session.isActive = false;
@@ -3843,7 +3845,7 @@ export async function getConfigSnapshot() {
       getFilterDefaultsFromDexie(),
     ]);
 
-  console.log(
+  log.debug(
     '[getConfigSnapshot] Snapshot created: version=%d, roster=%d people, aliases=%d, profiles=%d, meetingScale=%s, clientScale=%s, filterDefaultsClosed=%s',
     configVersion,
     rosterPeople.length,
@@ -3875,7 +3877,7 @@ export async function applyConfigSnapshot(snapshot: {
   filterDefaultsClosed: boolean;
 }) {
   const currentVersion = await getConfigVersion();
-  console.log(
+  log.debug(
     '[applyConfigSnapshot] Comparing versions: incoming=%d, current=%d',
     snapshot.configVersion,
     currentVersion
@@ -3886,7 +3888,7 @@ export async function applyConfigSnapshot(snapshot: {
   // of version comparison. If the version is lower, it indicates Main's local counter is lower,
   // and we sync to that value (not a backwards-in-time update, just a synchronization point).
   if (snapshot.configVersion < currentVersion) {
-    console.warn(
+    log.warn(
       '[applyConfigSnapshot] Version mismatch: incoming=%d is lower than current=%d. ' +
       'Accepting snapshot anyway (Main is authoritative). Version will be synchronized.',
       snapshot.configVersion,
@@ -3894,7 +3896,7 @@ export async function applyConfigSnapshot(snapshot: {
     );
   }
 
-  console.log(
+  log.debug(
     '[applyConfigSnapshot] ACCEPTED: applying config with version=%d, roster=%d, aliases=%d, profiles=%d, meetingScale=%s, clientScale=%s, filterDefaultsClosed=%s',
     snapshot.configVersion,
     snapshot.rosterPeople.length,
@@ -3917,7 +3919,7 @@ export async function applyConfigSnapshot(snapshot: {
     const activeSessions = allSessions.filter(s => s.isActive);
     const orphanedSessions = activeSessions.filter(s => deletedProfileIds.includes(s.selectedProfileId ?? ''));
     if (orphanedSessions.length > 0) {
-      console.warn(
+      log.warn(
         '[applyConfigSnapshot] %d profile(s) deleted: %s. %d active session(s) will be affected. Settings preserved, profile will show as deleted.',
         deletedProfileIds.length,
         deletedProfileIds.join(', '),
@@ -3963,11 +3965,11 @@ export async function applyConfigSnapshot(snapshot: {
         updatedAt: new Date().toISOString(),
       });
       await setConfigVersion(snapshot.configVersion);
-      console.log('[applyConfigSnapshot] Transaction completed, version synchronized to %d', snapshot.configVersion);
+      log.debug('[applyConfigSnapshot] Transaction completed, version synchronized to %d', snapshot.configVersion);
     }
   );
 
-  console.log('[applyConfigSnapshot] Config snapshot applied successfully');
+  log.debug('[applyConfigSnapshot] Config snapshot applied successfully');
   return true;
 }
 

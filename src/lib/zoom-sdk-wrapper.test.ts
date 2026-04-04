@@ -27,4 +27,25 @@ describe('zoomSdkWrapper recording schema', () => {
     ]);
     expect(recording?.metadata.meetingTopic).toBe('Wrapper Test');
   });
+
+  it('records config_error and rethrows when config rejects', async () => {
+    zoomSdkWrapper.enableMockMode({
+      responses: {
+        config: async () => {
+          throw new Error('config rejected');
+        },
+      },
+    });
+
+    zoomSdkWrapper.startRecording('wrapper-config-error-test');
+
+    await expect(
+      zoomSdkWrapper.config({ capabilities: ['getMeetingParticipants'] })
+    ).rejects.toThrow('config rejected');
+
+    const recording = zoomSdkWrapper.stopRecording();
+    expect(recording?.timeline?.map((entry) => `${entry.category}:${entry.type}`)).toContain(
+      'startup:config_error'
+    );
+  });
 });
