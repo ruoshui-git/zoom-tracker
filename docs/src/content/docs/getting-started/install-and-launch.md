@@ -35,27 +35,38 @@ The **Meeting Panel** is where you monitor attendance during a live meeting.
    - Look for the **Apps** icon in the Zoom meeting toolbar (usually looks like a puzzle piece or grid).
    - Click it to open the apps panel.
 
+![Zoom Apps Panel Location](../../../assets/getting-started/meeting-apps-location.png)
+*Zoom meeting toolbar with Apps icon highlighted*
+
 3. **Find and launch AttendFlow**:
    - Scroll through the apps list or search for "AttendFlow".
    - Click **AttendFlow** to launch it.
    - The app will open in a side panel on the right side of your Zoom window.
 
+![AttendFlow location](../../../assets/getting-started/attendflow-location.png)
+*AttendFlow in Zoom meeting side panel*
+
 4. **Explore the Meeting Panel tabs**:
    - You should see several tabs at the top of the AttendFlow panel:
-     - **Auto Attendance**: Live participant status table.
-   - **Manual Attendance**: Take manual attendance records.
-     - **Entry/Exit**: Chronological timeline of joins and leaves.
-     - **Raise Hand**: Track raised hand events.
+       - **Auto Attendance**: Live participant status table.
+       - **Manual Attendance**: Take manual attendance records.
+       - **Entry/Exit**: Chronological timeline of joins and leaves.
+       - **Raise Hand**: Track raised hand events.
    - Click through each tab to get familiar with the layout.
+
 
 ![Meeting Panel](../../../assets/getting-started/meeting-client.png)
 *Meeting Panel (Zoom Meeting runtime)*
+
 
 5. **Close the app** by clicking the X or closing the side panel when you're done exploring.
 
 ## Step 3: Launch in Settings Panel (Main Client)
 
 The **Settings Panel** is where you configure rosters, profiles, Name Matching, and export data. You access it from the Zoom Main Client app (outside of a meeting).
+![Settings Panel (Zoom Main Client)](../../../assets/getting-started/main-client.png)
+*Settings Panel (Zoom Main Client runtime)*
+
 
 1. **Open the Zoom Main Client app** on your desktop (not during a meeting).
    - This is the main Zoom application window, not the web browser.
@@ -65,13 +76,18 @@ The **Settings Panel** is where you configure rosters, profiles, Name Matching, 
    - Depending on your version, it may appear as an icon, in the left sidebar, or in a dropdown menu.
    - Click it to open the Settings Panel.
 
+![AttendFlow location in Settings Panel](../../../assets/getting-started/client-app-location.png)
+*AttendFlow in Zoom Main Client (Settings Panel)*
+
+
 3. **Explore the Settings Panel sections**:
    - **Attendance Records**: Browse and export past attendance records.
-   - **Roster Management**: Import and manage your roster.
-   - **Attendance Profiles**: Create profiles with attendance rules (late threshold, return window).
-   - **Name Matching**: Map Zoom display names to roster names.
-   - **Global Settings**: Configure language, export format, UI size, and other defaults.
-   - **Sync Review** (if applicable): Review pending synced data from meetings.
+   - **Attendance Configuration**
+     - **Roster Management**: Import and manage your roster.
+     - **Attendance Profiles**: Create profiles with attendance rules (late threshold, return window).
+     - **Name Matching**: Map Zoom display names to roster names.
+     - **Sync Review** (if applicable): Review pending synced data from meetings.
+   - **Other Settings**: Configure language, export format, UI size, filter defaults, backups, and other defaults.
 
 ## Step 4: Verify Your Role and Permissions
 
@@ -80,7 +96,7 @@ AttendFlow requires specific roles to access all features.
 ### Required Role
 
 - **Host or co-host**: Full access to all Meeting Panel tabs and export functions.
-- **Participant or guest**: No access to features. Only useful if you have a Meeting ended, but data did not sync from Meeting Panel to Settings Panel. You can sync past attendance data even if you are not the host/co-host.
+- **Participant or guest**: No access to live Meeting Panel controls. You can still open the Settings Panel later to review or export records that already synced.
 
 ## Step 5: Adjust Settings (Optional)
 
@@ -96,7 +112,7 @@ Alternatively, adjust Meeting Panel UI language and UI size directly on the top 
 ![Adjust UI language/size directly in Meeting Panel](../../../assets/getting-started/ui-quick-settings.png)
 *Quick settings for UI language and size in Meeting Panel*
 
-Settings Panel language can also be changed from top right corner. Sizing needs to be changed from Global Settings page.
+Settings Panel language can also be changed from top right corner. Settings Panel sizing still needs to be changed in **Other Settings**.
 
 ## Troubleshooting Installation
 
@@ -106,6 +122,9 @@ Settings Panel language can also be changed from top right corner. Sizing needs 
 - **Solution 2**: Verify that the app is installed in your workspace (check the Zoom Marketplace "My Apps" section).
 
 ### Permission denied messages
+
+![Limited Mode (no host or co-host permission)](../../../assets/getting-started/limited-mode(perm-denied).png)
+*Limited Mode when user is not host or co-host*
 
 - **Solution**: Make sure your Zoom account role is host or co-host, not participant or guest.
 

@@ -13,10 +13,19 @@ Attendance Records store completed and in-progress data captured by Meeting Pane
 - Open a record detail view.
 - Filter records by start date.
 - Export one record to JSON and/or CSV.
-  - Export manual attendance records within a record to CSV.
+- Export manual attendance records within a record to CSV.
 - Export selected records to JSON.
 - Export all visible records to JSON.
 - Import past records from JSON files.
+
+## Export after a meeting
+
+For most meetings, this is the page you return to first after the meeting ends.
+
+- Open the new record and confirm the meeting title, time range, and attendance mode.
+- If you need a durable archive or later re-import, export **JSON**.
+- If you need a spreadsheet-ready report, export **CSV**.
+- If you captured checkpoints during the meeting, export **manual attendance records CSV** as well.
 
 
 ## Record state notes
@@ -24,7 +33,7 @@ Attendance Records store completed and in-progress data captured by Meeting Pane
 - Export marks records as exported.
 
 :::tip
-If a record does not stop from "In Progress" after the meeting ends, open a new Zoom Meeting (it can be a personal meeting room, or one that you're not the host), and wait for the sync to complete, or manually use the sync button on the top right. The app cannot sync the records without both the Meeting Panel and the Settings Panel running. This is a known limitation.
+If a record does not change from **In Progress** after the meeting ends, keep the Settings Panel open and either use the sync button or open a new Zoom meeting briefly so the Meeting Panel can finish syncing. AttendFlow cannot complete that sync unless both the Meeting Panel and the Settings Panel are running.
 :::
 
 ## Attendance Score and Grade
@@ -46,3 +55,9 @@ Information here is largely the same as those in the Meeting Panel. However:
 1. You cannot edit or adjust any data here. This is a read-only historical view.
 2. Full participant statuses will be shown, instead of any status hiding rules that may be applied in the Meeting Panel. (Such as hiding "Seen" status if "Full Present" also applies.)
 3. Profile and related settings will be shown as they were at the end of the meeting.
+
+## Related Links
+
+- [Import and Export Attendance Records](/settings-panel/import-export-attendance-records/) - Format options and file naming.
+- [Attendance Records JSON Fields](/technical-reference/attendance-records-json-fields/) - Field-level reference.
+- [Attendance Records CSV Columns](/technical-reference/attendance-records-csv-columns/) - Exact CSV columns.

@@ -25,6 +25,10 @@ At the very top, you'll see color-coded summary counts:
 - Empty statuses (e.g., 0 Left Early) will not show in the summary bar to keep it clean.
 :::
 
+:::tip
+Click on any status count in the summary bar to filter the participant table to just those participants. For example, click "Late" to see who is currently late. You can combine this with group filters for more specific views (e.g., "Show me just the Absent people in Team A").
+:::
+
 ## Status Reference
 
 ### Generic Mode (No Roster)
@@ -57,19 +61,23 @@ Status tab is the main view showing all participants and their current statuses.
 
 #### Filter, Sort, and Search
 
+![Filter and sort options above the participant table](../../../assets/meeting-panel/auto-attend-filter-sort.png)
+*Filter and sort options above the participant table*
+
 In Roster Mode, you can filter, sort, and search the participant table to focus on specific groups or people:
 
-1. Click the **Filters & Sort** bar above the participant table.
-2. Click on a group chip to filter the table to just that group.
-3. Drag the chips to reorder them. The order of the chips determines the order of the groups in the participant table.
-4. Use the search bar to search by name or pinyin. This filters the table to just matching participants.
-5. Click the A->Z button to toggle sorting by name (alphabetical) within each group.
-6. Use the summary counts at the top to filter by status (e.g., click "Absent" count to show just absent participants). Status filters can be combined with group filters for more specific views (e.g., "Show me just the Absent people in Team A").
+1. You can filter by:
+   1. Group (if roster groups exist)
+   2. Roster Scope (if unexpected participant from the roster joined)
+   3. Status (by clicking the summary counts at the top)
+   4. Search by name or pinyin
+2. You can sort alphabetically by name within each group.
+3. Filters can be combined, or individually bypassed.
 
 :::note
 
 - The filter and sort settings are temporary and only affect your current view. They do not affect the underlying data or what other users see.
-- Empty groups will not show in the filter panel.
+- Empty groups will not show in the filter panel or the summary counts.
 :::
 
 #### Participant Table (Main Area)
@@ -95,6 +103,9 @@ If you don't see the Durations updating, click the refresh button above the tabl
 :::note
 This tab only appears in Roster Mode.
 :::
+
+![Name Matching sub-tab showing unmatched participants](../../../assets/meeting-panel/name-matching.png)
+*Name Matching sub-tab showing unmatched participants*
 
 When you have a roster loaded, the Name Matching sub-tab shows you any unmatched participants (those in the meeting but not matched to a roster entry) so you can take actions.
 
@@ -124,36 +135,42 @@ Matching a participant to a roster entry will update their status from "Unmatche
 
 #### Status and persistence behavior of Name Matching actions:
 
-| Action               | Adds to participant table? | Adds a Name Matching rule? |
+| Action               | Adds to participant Auto Attendance table? | Adds a Name Matching rule? |
 | -------------------- | -------------------------- | -------------------------- |
 | Mark Guest           | No                         | No                         |
 | Manual Match         | Yes                        | Yes                        |
-| Confirm Name Change  | No                         | No                         |
+| Confirm Name Change  | Yes (if previously or now unmatched) | No                         |
 | Split Shared Account | No                         | No                         |
 
 ### Name Changes
+
+![Name Changes subtab](../../../assets/meeting-panel/name-changes.png)
+*Name Changes sub-tab showing detected name changes*
 
 This section shows any participants that have changed their name during the meeting. It shows their original name, new name, and the time of the change. This helps you understand if a name change caused a participant to become unmatched or matched.
 
 ### Settings & Info
 
+![Settings & Info Tab](../../../assets/meeting-panel/settings-and-info.png)
+*Settings & Info sub-tab showing meeting information and settings*
+
 This section shows information about the current meeting and attendance record, including the current Attendance Profile applied to the meeting, along with key settings like late threshold and return window. You can also change the Attendance Profile and other settings from this tab if needed.
 
 #### Information Displayed
 
-- Record ID: Unique identifier for this meeting's attendance record.
-- Started: When the meeting started.
-- Current Mode: Generic or Roster.
-- Attendance Profile: The name of the currently applied Attendance Profile (if any).
-- Included Groups: Which roster groups are expected for this meeting (Roster Mode only).
-- Late Threshold: How many minutes after meeting start before someone is marked "Late".
-- Return Window: How long someone can be away before re-joining is marked "Returned".
+- **Record ID**: Unique identifier for this meeting's attendance record.
+- **Started**: When the meeting started.
+- **Current Mode**: Generic or Roster.
+- **Attendance Profile**: The name of the currently applied Attendance Profile (if any).
+- **Included Groups**: Which roster groups are expected for this meeting (Roster Mode only).
+- **Late Threshold**: How many minutes after meeting start before someone is marked "Late".
+- **Return Window**: How long someone can be away before re-joining is marked "Returned".
 
 #### Settings You Can Change
 
-- Attendance Profile. Changing a Profile will also update the Late Threshold, Return Window, and Included Groups according to the new profile's settings.
-- Late Threshold. Adjust how many minutes after meeting start before someone is marked "Late".
-- Return Window. Adjust how long someone can be away before re-joining is marked "Returned".
+- **Attendance Profile**: Changing a Profile will also update the Late Threshold, Return Window, and Included Groups according to the new profile's settings.
+- **Late Threshold**: Adjust how many minutes after meeting start before someone is marked "Late".
+- **Return Window**: Adjust how long someone can be away before re-joining is marked "Returned".
 
   :::note
   Changing the Late Threshold or Return Window will immediately update the statuses of all participants based on the new values, but will not change the Attendance Profile.
@@ -164,17 +181,16 @@ This section shows information about the current meeting and attendance record, 
 | Issue                      | Likely Cause                                                          | Solution                                                                                        |
 | -------------------------- | --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
 | Participant not appearing  | They haven't joined yet, or Zoom hasn't synced their data to the app. | Wait a few seconds; the list updates every few seconds.                                         |
-| Status not updating        | The app may have stalled or lost connection.                          | Refresh the Meeting Panel by minimizing and re-opening it.                                      |
+| Status not updating        | The app may have stalled or lost connection.                          | Click the Refresh button above the table.                                      |
 | Everyone shows "Unmatched" | Name Matching rules weren't loaded, or the app is in Generic Mode.    | Check [Settings Panel](/settings-panel/overview/) to verify Name Matching rules are configured. |
-| Table is too small to read | UI size setting needs adjustment.                                     | Go to [Global Settings](/getting-started/global-settings/) and increase Meeting UI Size.        |
-| Filter button not visible  | The Meeting Panel may be too narrow.                                  | Expand the Meeting Panel side panel or adjust screen layout.                                    |
+| Table is too small to read | UI size setting needs adjustment.                                     | Use the button on the Meeting Panel top toolbar to adjust UI size. Go to [Other Settings](/settings-panel/global-settings/) to set default Meeting UI Size.|
 
 ## Next Steps
 
 - **Want to take manual attendance records?** → [Manual Attendance Tab](/meeting-panel/manual-attendance/)
 - **Need exact join/leave times?** → [Entry/Exit Tab](/meeting-panel/entry-and-exit-log/)
 - **Tracking raised hands?** → [Raise Hand Tab](/meeting-panel/raise-hand/)
-- **After the meeting, export records** → [Attendance Records Export Workflow](/workflows/attendance-records-export-workflow/)
+- **After the meeting, export records** → [Attendance Records](/settings-panel/attendance-records/)
 
 ## Related Links
 
@@ -182,5 +198,4 @@ This section shows information about the current meeting and attendance record, 
 - [Manual Attendance Tab](/meeting-panel/manual-attendance/) – Capture attendance checkpoints.
 - [Entry/Exit Tab](/meeting-panel/entry-and-exit-log/) – Review exact join/leave times.
 - [Name Matching Workflow](/workflows/name-matching-workflow/) – Set up accurate name mappings.
-- [Global Settings](/getting-started/global-settings/) – Adjust UI size and language.
-- [Meeting Panel Troubleshooting](/meeting-panel/troubleshooting/) – Resolve issues.
+- [Other Settings](/settings-panel/global-settings/) – Adjust UI size and export defaults.

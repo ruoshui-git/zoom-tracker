@@ -4,7 +4,7 @@ description: First-time setup from install to first Attendance record export.
 ---
 
 1. Install and launch AttendFlow.
-2. Set global settings (language and UI zoom/size).
+2. Set default language, export language, and UI size in Other Settings.
 3. Import roster.
 4. Configure Attendance Profile.
 5. Import or add Name Matching rows.

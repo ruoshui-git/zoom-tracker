@@ -24,7 +24,7 @@ Make sure you have:
 ![Zoom Apps Panel Location](../../../assets/getting-started/meeting-apps-location.png)
 *Zoom meeting toolbar with Apps icon highlighted*
 
-1. **Launch AttendFlow**:
+3. **Launch AttendFlow**:
    - Scroll through or search for "AttendFlow".
    - Click "AttendFlow" to launch it.
    - The app opens in a side panel on the right side of your meeting window.
@@ -32,18 +32,18 @@ Make sure you have:
 ![AttendFlow location](../../../assets/getting-started/attendflow-location.png)
 *AttendFlow in Zoom meeting side panel*
 
-2. **Verify you can see the four tabs**:
+4. **Verify you can see the four tabs**:
    - At the top of the AttendFlow panel, you should see four tabs:
      1. **Auto Attendance** – Live participant status table.
      2. **Manual Attendance** – Capture Attendance checkpoints.
      3. **Entry/Exit** – Chronological join/leave timeline.
      4. **Raise Hand** – Raised hand events.
-   - If you don't see these tabs, your role may not be host/co-host. Go to [Troubleshooting](/meeting-panel/troubleshooting/) for help.
+   - If you do not see these tabs, confirm that you are host or co-host and relaunch the app. See [Install and Launch](/getting-started/install-and-launch/) if you need to recheck role or launch steps.
 
 ![4 tabs on app top bar](../../../assets/getting-started/app-4-tabs.png)
 *AttendFlow Meeting Panel tabs*
 
-3. **Keep the app open** as you run the meeting.
+5. **Keep the app open** as you run the meeting.
 
 ## Part 2: Monitor Live Attendance
 
@@ -64,7 +64,7 @@ Make sure you have:
    - Notice that as participants appear, their status updates automatically.
 
 3. **Take note of statuses**:
-   - **Present**: Now in the meeting.
+   - **Full Present**: Currently in the meeting and not late.
    - **Late**: Joined after you set a late threshold (you can customize in the *Settings & Info* tab per meeting, or create an Attendance Profile for defaults).
    - **Left Early**: Was in the meeting but has left.
    - **Seen**: Participant has been in the meeting at some point (even if currently absent).
@@ -74,7 +74,7 @@ In addition, you'll see these statuses in Roster Mode:
 
 A participant can have multiple statuses at once (e.g., Seen and Late if they joined late but are currently in the meeting). The app calculates these based on your roster, attendance profile, and live data.
 
-4. On the top you'll see a summary of total participants, how many are Present, Late, Left Early, etc. This gives you a quick snapshot of attendance at any moment. Click on the status counts to filter the table to just those participants.
+4. At the top, you will see summary counts for statuses such as Full Present, Late, Left Early, and more. This gives you a quick snapshot of attendance at any moment. Click a status count to filter the table to just those participants.
 
 5. **Optionally, take a manual attendance record**:
    - Click the **Manual Attendance** tab.
@@ -117,6 +117,10 @@ Once the meeting ends and you're ready to view the attendance data:
    - Click "**Attendance Records**".
    - You'll see a list of past meeting records, with the most recent one at the top.
 
+![View of past records](../../../assets/getting-started/records.png)
+*Attendance Records list in Settings Panel*
+
+
 3. **Find your meeting record**:
    - Look for the meeting you just completed. It should show:
      - Meeting Topic
@@ -127,9 +131,6 @@ Once the meeting ends and you're ready to view the attendance data:
      - Status (whether you have downloaded the record; or if the meeting is still in progress).
    - Click on it to show details.
 
-![View of past records](../../../assets/getting-started/records.png)
-*Attendance Records list in Settings Panel*
-
 
 ![Detail view of an attendance record](../../../assets/getting-started/records-detail.png)
 *Detail view of an attendance record*
@@ -138,18 +139,18 @@ Once the meeting ends and you're ready to view the attendance data:
 If the record still shows "In Progress" after you close the meeting, open a new Zoom Meeting (it can be a personal meeting room, or one that you're not the host), and wait for the sync to complete. The app cannot sync the records without both the Meeting Panel and the Settings Panel running. This is a known limitation.
 :::
 
-1. **Export options**:
+4. **Export options**:
    - Once selected, you'll see export buttons or actions. You can export in multiple formats:
      - **JSON**: Machine-readable, includes full timeline and metadata. Good for backup or import again in the future.
      - **CSV**: Spreadsheet-ready format. Good for sharing, compliance reports, or analysis.
      - **Manual attendance records** (if you took any): Separate CSV of manual attendance record timestamps and data.
-   - Click "**Export**" and choose the format you prefer.
+   - Click "**Export**" and choose the format you prefer. If you are not sure, export JSON for archive safety and CSV for reporting.
 
-2. **Save the files**:
-   - Your browser will download one or more files (e.g., `session-manual-attendance-records-session-1775305347532.json`, `session-20250403-082227-session-1775305347532.csv`).
+5. **Save the files**:
+   - Your browser will download one or more files (for example, `session-20250403-082227-session-1775305347532.json` and `session-manual-attendance-records-20250403-082227-session-1775305347532.csv`).
    - Save them to a folder where you keep meeting records.
 
-3. **Verify the files**:
+6. **Verify the files**:
    - Open the CSV in a spreadsheet app (Excel, Google Sheets, etc.) and verify it contains your participant data.
    - Save the JSON as a backup (don't need to open it, but keep it safe).
 
@@ -159,8 +160,10 @@ If the record still shows "In Progress" after you close the meeting, open a new 
 
 ## Next Steps
 
-Congratulations on running your first meeting with AttendFlow! 🎉
+You have now completed a basic end-to-end AttendFlow run.
 
-- Go to [Workflows](/workflows/) to explore task-based guides for common scenarios.
+- Go to [First-Time Setup](/workflows/first-time-setup/) for the broader setup checklist.
+- Go to [Attendance Records](/settings-panel/attendance-records/) for the day-to-day view.
+- Go to [Import and Export Attendance Records](/settings-panel/import-export-attendance-records/) for format details and file naming.
 - Go to [Glossary](/reference/glossary/) to look up unfamiliar terms.
 - Go to [FAQ](/reference/faq/) for answers to common questions.

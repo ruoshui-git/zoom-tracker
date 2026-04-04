@@ -10,7 +10,7 @@ Use Generic Mode when roster data is not available.
 ## What you still get
 
 - Live attendance tracking.
-- Manual attendance manual attendance records.
+- Manual attendance records.
 - Entry and exit timeline.
 - Raise Hand capture.
 - Attendance Records export.
@@ -25,4 +25,4 @@ Use Generic Mode when roster data is not available.
 - [Key Concepts](/getting-started/key-concepts/) – Understand generic vs. roster modes.
 - [Roster Mode Workflow](/workflows/roster-mode-workflow/) – Compare with roster-based tracking.
 - [Meeting Panel Overview](/meeting-panel/overview/) – See what tabs are available.
-- [Attendance Records Export](/workflows/attendance-records-export-workflow/) – Export after meeting.
+- [Attendance Records](/settings-panel/attendance-records/) – Export after the meeting.

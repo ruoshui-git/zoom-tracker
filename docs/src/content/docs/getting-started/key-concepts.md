@@ -12,16 +12,16 @@ Attendance Records are the permanent, exportable output of a meeting. They captu
 - **Who attended**: Full participant list with names and person IDs.
 - **Timeline (Events)**: When each person joined, left, and re-joined.
 - **Status outcomes**: Whether each person was full present, seen, late, absent, left early, returned, or marked as a guest.
-- **Manual attendance records** (optional): Hand-taken attendance checkpoints you capture during the meeting.
+- **Manual attendance records** (optional): Manual checkpoints you capture during the meeting.
 - **Metadata**: Meeting ID, start time, duration, mode (generic or roster), and reconciliation notes.
 
-After meeting, you can export attendance records in JSON format (machine-readable, for import or archival) or CSV format (spreadsheet-ready, for reports).
+After the meeting, you can export attendance records in JSON format (machine-readable, for import or archival) or CSV format (spreadsheet-ready, for reports).
 
-See [Attendance Records Management](/settings-panel/attendance-records/) for browsing and exporting. See [Technical References](/technical-reference/) for exact JSON field names and CSV columns.
+See [Attendance Records Management](/settings-panel/attendance-records/) for browsing and exporting. See [Attendance Records JSON Fields](/technical-reference/attendance-records-json-fields/) and [Attendance Records CSV Columns](/technical-reference/attendance-records-csv-columns/) for exact field and column definitions.
 
 ## Operating Modes: Generic vs Roster
 
-AttendFlow "Auto Attendance" feature has two operating modes, determined by whether you've loaded a roster file.
+AttendFlow "Auto Attendance" feature has two operating modes, determined by whether you've want to use a roster.
 
 ### Generic Mode (No Roster)
 
@@ -32,7 +32,7 @@ In Generic Mode, AttendFlow simply tracks who is in the meeting and who left ear
 
 ### Roster Mode (Roster Loaded)
 
-In Roster Mode, you've uploaded a CSV file with expected attendees (your roster). AttendFlow then compares meeting reality against expectations.
+In Roster Mode, you have a predefined list of expected attendees (your roster). AttendFlow then compares meeting reality against expectations.
 
 - **Expectations enforced**: AttendFlow knows who should have been there, so it can label statuses like "Absent" (expected but never appeared), or "Unmatched" (showed up but not on roster).
 - **Use case**: Classroom attendance, certification courses, required organizational meetings, or any formal context where you have a defined attendee list.
@@ -61,13 +61,13 @@ Without Name Matching, "john roberts" in Zoom and "Johann Roberts" in your roste
 
 ### How it works
 
-You create **Name Matching rules** (usually via CSV import) that say: "Whenever you see Zoom name `john roberts`, treat it as `Johann Roberts` from the roster." This bridges the gap between real-time Zoom names and your official records.
+You create **Name Matching rules** (in the Settings Panel or in Meeting Panel with a Manual Name Match) that say: "Whenever you see Zoom name `john roberts`, treat it as `Johann Roberts` from the roster." This bridges the gap between real-time Zoom names and your official records.
 
 ### Output
 
 Once Name Matching is configured, Attendance Records become much more accurate:
 - Matched entries show the canonical roster name + metadata (person ID, group, etc.).
-- Unmatched entries (no rule found) are flagged so you can review them later and add rules if needed.
+- Unmatched entries (no rule found) are flagged so you can review them and add rules if needed.
 
 See [Name Matching Workflow](/workflows/name-matching-workflow/) to set up and refine your rules. See [Technical Reference: Name Matching Import Fields](/technical-reference/name-matching-import-fields/) for CSV format details.
 
@@ -102,14 +102,14 @@ During a live meeting, participants have real-time statuses. Understanding these
 
 | Status       | Meaning | Next Steps |
 |--------------|---------|-----------|
-| **Full Present**  | Participant is in the meeting right now and has not been absent beyond the return window. | None needed; standard observation. |
-| **Late**     | Participant was expected (roster) but joined after the meeting start time + late threshold. | Note the lateness; may affect attendance policy. |
+| **Full Present**  | Participant is in the meeting right now, is not late, has not been away beyond the return window. | None needed; standard observation. |
+| **Late**     | Participant joined after the meeting start time + late threshold. | Note the lateness; may affect attendance policy. |
 | **Absent**  | Participant was expected (roster) but has never appeared in this meeting. | Follow up during or after meeting. |
 | **Left Early** | Participant was present at some point but left before the meeting end and is not currently present. | Verify if early departure is expected. |
 | **Returned** | Participant was away for longer than the return window, then came back. | Note the re-attendance; may affect attendance policy. |
 | **Seen**     | Participant has been in the meeting at some point (even if currently absent). | Useful for tracking overall engagement. |
-| **Guest**    | Participant is not on the roster but was explicitly marked as a guest (out-of-scope attendee). | Standard; used when external attendees join. |
-| **Unmatched** | Participant is in the meeting but no Name Matching rule exists to connect their Zoom name to a roster entry. | Review after meeting and add Name Matching rule if needed. |
+| **Unmatched** | Participant is in the meeting but no Name Matching rule exists to connect their Zoom name to a roster entry. | Need to take action during the meeting and add Name Matching rule if needed. |
+| **Guest**    | Unmatched participant, then explicitly marked as a guest (out-of-scope attendee). | N/A |
 
 ### Statuses in Generic Mode
 
@@ -127,7 +127,9 @@ Statuses like Absent, Guest, and Unmatched require roster comparison to be meani
 Here's how these concepts work together:
 
 1. **You decide on a mode**: Generic (no roster) or Roster (with roster file).
-2. **If Roster Mode**: You upload a roster CSV and create Name Matching rules so Zoom names map to roster names.
+   1. You can still use Generic Mode if you have a roster. But you need Roster Mode to get the full power of roster-based statuses and Name Matching.
+   2. You cannot use Roster Mode without entries in the roster.
+2. **If Roster Mode**: You create a roster and create Name Matching rules so Zoom names map to roster names.
 3. **You create or select an attendance profile**: This defines the attendance rules for this specific meeting (late threshold, return window, included groups).
 4. **During the meeting**: You monitor live statuses (Full Present, Late, Absent, etc.) and optionally take manual attendance records.
 5. **After the meeting**: You export Attendance Records, which capture the full timeline, final statuses, and metadata.
@@ -137,4 +139,4 @@ Here's how these concepts work together:
 
 - See [Install and Launch](/getting-started/install-and-launch/) if you haven't set up the app yet.
 - See [First Meeting Quick Run](/getting-started/first-meeting-quick-run/) to complete a full end-to-end workflow.
-- See [Glossary](/reference/glossary/) for quick def lookups.
+- See [Glossary](/reference/glossary/) for quick definitions.

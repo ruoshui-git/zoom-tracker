@@ -12,8 +12,8 @@ description: Quick definitions with links to deeper pages.
 - Roster Mode: Tracking with roster + Name Matching semantics.
 - Export language: Language used for CSV headers.
 
-See also:
+## See Also
 
-- Key Concepts: [/getting-started/key-concepts/](/getting-started/key-concepts/)
-- Attendance Profiles: [/settings-panel/meeting-profiles/](/settings-panel/meeting-profiles/)
-- Import and Export Behavior: [/technical-reference/import-and-export-behavior/](/technical-reference/import-and-export-behavior/)
+- [Key Concepts](/getting-started/key-concepts/)
+- [Attendance Profiles](/settings-panel/meeting-profiles/)
+- [Import and Export Behavior](/technical-reference/import-and-export-behavior/)

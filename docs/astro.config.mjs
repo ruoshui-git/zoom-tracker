@@ -44,9 +44,8 @@ export default defineConfig({
 						{ label: 'Attendance Profiles', slug: 'settings-panel/meeting-profiles' },
 						{ label: 'Name Matching', slug: 'settings-panel/name-matching' },
 						{ label: 'Attendance Records', slug: 'settings-panel/attendance-records' },
-						{ label: 'Import and Export Roster, Name Matching, and Attendance Profile', slug: 'settings-panel/import-export-roster-etc' },
 						{ label: 'Import and Export Attendance Records', slug: 'settings-panel/import-export-attendance-records' },
-						{ label: 'Global Settings', slug: 'settings-panel/global-settings' },
+						{ label: 'Other Settings', slug: 'settings-panel/global-settings' },
 					],
 				},
 				{
@@ -55,6 +54,7 @@ export default defineConfig({
 						{ label: 'First-Time Setup', slug: 'workflows/first-time-setup' },
 						{ label: 'Generic Mode Workflow', slug: 'workflows/generic-mode-workflow' },
 						{ label: 'Roster Mode Workflow', slug: 'workflows/roster-mode-workflow' },
+						{ label: 'Name Matching Workflow', slug: 'workflows/name-matching-workflow' },
 						{ label: 'Attendance Records Import Workflow', slug: 'workflows/attendance-records-import-workflow' },
 						{ label: 'Bulk Cleanup Workflow', slug: 'workflows/bulk-cleanup-workflow' },
 					],
@@ -64,8 +64,6 @@ export default defineConfig({
 					items: [
 						{ label: 'Glossary', slug: 'reference/glossary' },
 						{ label: 'FAQ', slug: 'reference/faq' },
-						{ label: 'Feature Matrix', slug: 'reference/feature-matrix' },
-						{ label: 'Role Requirements', slug: 'reference/role-requirements' },
 						{ label: 'Support', slug: 'reference/support' },
 					],
 				},

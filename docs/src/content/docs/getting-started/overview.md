@@ -38,7 +38,7 @@ Before or after meetings, you work in the **Settings Panel** (the app's main int
 - Set up Name Matching to map Zoom names to roster names.
 - Browse and export past attendance records.
 - Import attendance records or backups.
-- Adjust global settings (language, UI size, filter defaults).
+- Adjust defaults in Other Settings (language, UI size, filter defaults).
 
 ![Settings Panel](../../../assets/getting-started/main-client.png)
 *Settings Panel (Zoom Main Client runtime)*
@@ -55,11 +55,11 @@ This distinction helps explain which interface you use for each task.
 
 ## Everything you see in this guide
 
-- **Getting Started**: Install, launch, configure global settings, learn key concepts, then complete your first meeting.
+- **Getting Started**: Install, launch, configure settings defaults, learn key concepts, then complete your first meeting.
 - **Meeting Panel**: Operate during live meetings—read statuses, take manual attendance records, track entry/exit, handle raised hands, troubleshoot.
 - **Settings Panel** : Manage rosters, profiles, Name Matching, export/import Attendance Records, adjust settings, troubleshoot.
 - **Workflows**: Step-by-step task guides (first-time setup, generic vs. Roster Mode, Name Matching, export/import cycles, cleanup).
-- **Reference**: Glossary, FAQ, feature matrix, role requirements, support contact.
+- **Reference**: Glossary, FAQ, and support contact.
 - **Technical Reference**: Detailed field-level documentation for JSON, CSV, and import formats—use this when you need exact field names or validation rules.
 
 ## Next steps
@@ -68,7 +68,7 @@ This distinction helps explain which interface you use for each task.
    → Go to [Install and Launch](/getting-started/install-and-launch/) to add the app to your Zoom account.
 
 2. **Ready to start?**  
-   → Go to [Global Settings](/getting-started/global-settings/) to configure language and UI size.
+   → Go to [Global Settings](/getting-started/global-settings/) to configure language and UI size in Other Settings.
 
 3. **Want to understand how it all works?**  
    → Go to [Key Concepts](/getting-started/key-concepts/) to learn the terms and features.

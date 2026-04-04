@@ -13,6 +13,9 @@ AttendFlow provides four tabs for different aspects of attendance monitoring:
 
 **Purpose**: Monitor live statuses of all participants at a glance.
 
+![Auto Attendanc tab](../../../assets/getting-started/meeting-status-table.png)
+*Auto Attendance tab showing participant statuses*
+
 - Real-time table showing participant names and current statuses (Full Present, Late, Absent, Left early, Returned, Guest, Unmatched).
 - Color-coded status chips for quick visual scanning.
 - Summary counts at the top (e.g., "45 Full Present, 2 Late, 5 Absent").
@@ -30,6 +33,10 @@ AttendFlow provides four tabs for different aspects of attendance monitoring:
 
 **Purpose**: Capture manual records at specific moments (e.g., roll call, check-in time, discussion breakout).
 
+![Manual Attendance tab](../../../assets/getting-started/manual-attendance.png)
+*Manual Attendance tab showing capture button*
+
+
 - "Capture Attendance" button to capture the state of all participants at that instant.
 - Manual Attendance Records are time-stamped and saved to the Attendance Record.
 - Multiple manual captures per meeting are allowed.
@@ -46,6 +53,9 @@ AttendFlow provides four tabs for different aspects of attendance monitoring:
 
 **Purpose**: See the exact chronological sequence of when people joined and left (meeting or waiting room).
 
+![Entry/Exit Tab](../../../assets/gallery/3-entry-exit-logs.png)
+*Entry/Exit tab showing join/leave events*
+
 - Scrollable timeline of all join/leave/re-join events.
 - Timestamps for each event (useful for verifying exact arrival time).
 - Shows the complete meeting history from start to end.
@@ -59,6 +69,9 @@ AttendFlow provides four tabs for different aspects of attendance monitoring:
 ### 4. Raise Hand (Participation Tab)
 
 **Purpose**: Track who raised their hands during the meeting.
+
+![Raise Hand tab](../../../assets/gallery/4-hand-raises.png)
+*Raise Hand tab showing raised hand events*
 
 - Log of all raised hand events with timestamps.
 - Useful if engagement or participation counts matter for your records.
@@ -91,15 +104,16 @@ Here's how a typical meeting flows:
 
 5. **After meeting**:
    - Close AttendFlow and the meeting.
-   - Open Settings Panel > Records.
+   - Open Settings Panel > Attendance Records.
    - Find your meeting record and export the records.
 
 ## Troubleshooting Quick Links
 
-Having an issue in the Meeting Panel? See:
-- [Meeting Panel Troubleshooting](/meeting-panel/troubleshooting/) – Resolve common in-meeting issues.
-- [Role Requirements](/reference/role-requirements/) – Verify you have the right role.
-- [Global Settings](/getting-started/global-settings/) – Adjust UI size or language.
+Having an issue in the Meeting Panel?
+
+- Recheck [Install and Launch](/getting-started/install-and-launch/) if you are missing tabs or do not appear to have host or co-host access.
+- Use [Other Settings](/settings-panel/global-settings/) if the panel size or export language defaults need adjustment.
+- Use [FAQ](/reference/faq/) for short answers about permissions, exports, and sync behavior.
 
 ## Related Links
 
@@ -107,6 +121,6 @@ Having an issue in the Meeting Panel? See:
 - [Manual Attendance Tab](/meeting-panel/manual-attendance/) – Capture attendance checkpoints.
 - [Entry/Exit Tab](/meeting-panel/entry-and-exit-log/) – Review exact join/leave times.
 - [Raise Hand Tab](/meeting-panel/raise-hand/) – Track participation.
-- [Meeting Panel Troubleshooting](/meeting-panel/troubleshooting/) – Resolve issues.
+- [Attendance Records](/settings-panel/attendance-records/) – Review and export meeting results afterward.
 - [Settings Panel Overview](/settings-panel/overview/) – Manage data before/after meetings.
 - [First Meeting Quick Run](/getting-started/first-meeting-quick-run/) – Try AttendFlow for the first time.
