@@ -6,11 +6,7 @@ description: First-time setup from install to first Attendance record export.
 1. Install and launch AttendFlow.
 2. Set global settings (language and UI zoom/size).
 3. Import roster.
-4. Configure Meeting profile.
+4. Configure Attendance Profile.
 5. Import or add Name Matching rows.
 6. Run your first meeting.
-7. Export Attendance records JSON and CSV.
-
-## Screenshot placeholder
-
-- IMAGE NEEDED: End-to-end checklist view.
+7. Export Attendance Records JSON and CSV.

@@ -3,22 +3,25 @@ title: Name Matching
 description: Map Zoom display names to canonical roster names.
 ---
 
-Name Matching improves roster-mode accuracy by mapping real meeting names to roster identities.
+Name Matching improves roster-mode accuracy by mapping Zoom screen names to roster identities.
+
+![Name Matching rules editor](../../../assets/settings-panel/name-matching-rules.png)
+*Name Matching rules editor*
+
+Participants with matched names will have their attendance records linked to their roster profiles, while unmatched names will be flagged for review. This allows you to maintain clean attendance data even when Zoom display names are inconsistent or informal.
+
+You can define Name Matching rules in the Settings Panel, or apply one-off matches in the Meeting Panel during a live meeting. Name matches applied during a live meeting will be saved as rules and persist for future meetings. 
+
+Name Matching rules can also be imported/exported via CSV for bulk editing or backup.
+
+## Limitations
+
+- Nicknames in Name Matching rules cannot be the same as any roster name.
+- Nicknames cannot be the same as any other nickname in the rules.
 
 ## What you can do
 
-- Import Name Matching CSV.
-- Add or edit mappings.
-- Delete mappings.
-- Export full mappings or selected mappings.
-
-## Practical guidance
-
-- Keep mappings minimal and specific.
-- Avoid mapping a display name that equals an existing canonical name.
-- Review conflicts immediately after import.
-
-## Screenshot placeholders
-
-- IMAGE NEEDED: Name Matching table.
-- IMAGE NEEDED: Conflict warning after import.
+- Add, edit, or delete mappings in the editor.
+- Bulk edit or delete mappings in the editor.
+- Buulk add, update, or delete mappings via CSV import.
+- Export all mappings or selected mappings.

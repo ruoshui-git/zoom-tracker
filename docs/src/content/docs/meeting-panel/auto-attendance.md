@@ -5,150 +5,169 @@ description: Monitor real-time attendance statuses and summaries.
 
 The **Auto Attendance tab** is the main hub for live monitoring. It shows a table of all participants in the meeting with their current statuses, and provides summary counts for quick decision-making.
 
-## What You See
+## Summary Bar (Top)
 
-### Summary Bar (Top)
+![Summary bar](../../../assets/meeting-panel/summary.png)
+*Summary bar showing counts of each status*
 
 At the very top, you'll see color-coded summary counts:
 
-- **Present** (green): Participants currently in the meeting.
-- **Late** (yellow/orange): Expected participants who arrived after the late threshold.
-- **Missing** (red): Expected participants who have not yet appeared.
-- **Left Early** (purple): Participants who left before the meeting ended.
-- **Returned** (blue): Participants who were absent for a period, then came back.
-- **Guest** (gray): Participants not on the roster.
-- **Unmatched** (gray with alert): Participants in the meeting with no Name Matching rule.
+- **Seen**
+- **Full Present**
+- **Late**
+- **Left Early**
+- **Returned**
+- **Absent** (Roster Mode only)
+- **Ignored** (Guests and Unmatched participants, Roster Mode only)
 
-**Tip**: These counts update in real-time as the meeting progresses. Use them to scan the overall situation at a glance (e.g., "5 people are still missing; do we wait or start?").
-
-### Participant Table (Main Area)
-
-Below the summary bar, you'll see a scrollable table with one row per participant:
-
-| Column | What It Shows | Example |
-|--------|---------------|---------|
-| **Name** | Participant's display name or matched roster name. | "John Wang" or "李明" |
-| **Status** | Current status with a colored chip. | "Present" (green), "Late" (orange), "Missing" (red) |
-| **Arrival Time** | When the participant joined. *Only shown for those who joined.* | "2:05 PM" |
-| **Duration** | How long they've been in the meeting. *Updates live.* | "15 minutes" |
-
-**Tip**: Use the Name column to verify Name Matching worked correctly. If you see "Unmatched" status, the person's Zoom name couldn't be mapped to the roster.
-
-## Filtering by Status
-
-In Roster Mode, you can filter the table to show only certain statuses:
-
-1. Click the **Filter** button or icon at the top of the Auto Attendance tab.
-2. A filter panel expands showing status checkboxes (Present, Late, Missing, Left Early, Returned, Guest, Unmatched).
-3. **Check** the statuses you want to see; **uncheck** others.
-4. The table updates in real-time to show only rows matching your selections.
-
-**Common filter use cases**:
-- **Filter: Missing only** → Focus on who you still need to follow up with.
-- **Filter: Late only** → Verify late arrivals and check if they need attendance warnings.
-- **Filter: Unmatched only** → See if there are people you forgot to add Name Matching rules for.
-- **No filter** → See the full picture of all participants.
-
-## Using Auto Attendance During a Meeting
-
-### Early in the Meeting (First 10–15 Minutes)
-
-1. **Open Auto Attendance tab** (default when you launch AttendFlow).
-2. **Watch for arrivals**:
-   - Participants appear in the table as they join.
-   - Status starts as blank, then updates based on late threshold and roster rules.
-3. **Note missing people**:
-   - If someone important is still Missing, consider sending a reminder.
-   - Use the Filter to show only Missing if you want to focus on who's absent.
-
-### Mid-Meeting
-
-1. **Monitor status changes**:
-   - If someone's status was "Present" and becomes "Left Early", they've left the meeting but might return.
-2. **Spot unmatched arrivals**:
-   - If an "Unmatched" person joins, verify:
-     - Is this person on your roster? If yes, add a Name Matching rule.
-     - Is this a guest or external attendee? Confirm whether they should be expected.
-3. **Capture attendance records** (if needed):
-   - Switch to Manual Attendance tab and capture a checkpoint attendance record.
-
-### Near End of Meeting
-
-1. **Final count**:
-   - Verify final Present count before closing the meeting.
-   - Confirm there are no surprising Missing entries.
-2. **Prepare for export**:
-   - Note the final statuses so you know what to expect in the Attendance record export.
+:::note
+- These counts update in real-time as the meeting progresses. Use them to scan the overall situation at a glance (e.g., "5 people are still absent; do we wait or start?").
+- Empty statuses (e.g., 0 Left Early) will not show in the summary bar to keep it clean.
+:::
 
 ## Status Reference
 
 ### Generic Mode (No Roster)
 
-In Generic Mode, statuses are simpler:
-- **Present**: In the meeting right now.
-- **Left Early**: Was in the meeting, left before the meeting closed, and is not currently present.
-- **Returned**: Was absent for longer than the configured return window, then came back.
+- **Seen** (dark blue): Participants that have been in the meeting at some point (even if currently away).
+- **Full Present** (green): Participants that are currently in the meeting and have been present for the entire duration.
+- **Late** (yellow/orange): Participants who arrived after the late threshold.
+- **Left Early** (yellow/brown): Participants who left before the meeting ended.
+- **Returned** (blue): Participants who were away for a period, then came back.
+
+In Generic Mode, Absent, Guest, and Unmatched statuses are not applicable since there is no roster to compare against.
 
 ### Roster Mode (Roster Loaded)
 
-In Roster Mode, you get richer statuses:
-- **Present**: Expected and in the meeting now.
-- **Late**: Expected and in the meeting, but arrived after the late threshold.
-- **Missing**: Expected but has not appeared yet (or the meeting ended and they never joined).
-- **Left Early**: Expected, was present at some point, then left and is still gone.
-- **Returned**: Was absent beyond the return window, then re-appeared.
-- **Guest**: Not on the roster; marked as outside the scope.
-- **Unmatched**: In the meeting but the Zoom name couldn't be matched to a roster entry.
+In Roster Mode, you also have:
 
-## Common Actions in Auto Attendance
+- **Absent** (red): Expected participants who have not yet appeared.
 
-### Action: Follow Up with Late Arrivals
+Guest and Unmatched participants are tracked separately in the summary bar but not listed in the main participant table since they are not part of the roster.
 
-1. Filter by **Late**.
-2. Note the names and arrival times.
-3. Consider whether to wait for more people, or proceed with the meeting.
-4. Send a message (e.g., "We'll get started; recordings will be available") if you decide to start without latecomers.
+To see who the unmatched/guest participants are, use the Name Matching subtab under Auto Attendance.
 
-### Action: Identify Unmatched People
+## Sub-tabs
+![Auto Attendance sub-tabs](../../../assets/meeting-panel/auto-attend-subtabs.png)
+*Auto Attendance sub-tabs*
 
-1. Filter by **Unmatched**.
-2. For each person, decide:
-   - Are they on the roster but just need a Name Matching rule? (e.g., "李明" needs to map to "Li Ming").
-   - Or are they a legitimate guest who should stay as Unmatched?
-3. After the meeting, add Name Matching rules for next time to improve matching accuracy.
+### Status tab (default)
 
-### Action: Verify Missing People
+Status tab is the main view showing all participants and their current statuses. This is where you monitor live attendance throughout the meeting.
 
-1. Filter by **Missing**.
-2. For each person, verify:
-   - Did they RSVP? Are they definitely expected?
-   - Can you send them a reminder or text?
-3. Wait until you're confident they won't join before marking the meeting as fully tracked.
+#### Filter, Sort, and Search
 
-### Action: Monitor Overall Engagement
+In Roster Mode, you can filter, sort, and search the participant table to focus on specific groups or people:
 
-1. Keep the Full (unfiltered) view open.
-2. Scan the Present count periodically:
-   - If the main speaker or essential attendee left early (Left Early status), that may be notable.
-   - If you see lots of people coming and going (high Returned / Left Early counts), that may signal connection issues or a split-schedule event.
+1. Click the **Filters & Sort** bar above the participant table.
+2. Click on a group chip to filter the table to just that group.
+3. Drag the chips to reorder them. The order of the chips determines the order of the groups in the participant table.
+4. Use the search bar to search by name or pinyin. This filters the table to just matching participants.
+5. Click the A->Z button to toggle sorting by name (alphabetical) within each group.
+6. Use the summary counts at the top to filter by status (e.g., click "Absent" count to show just absent participants). Status filters can be combined with group filters for more specific views (e.g., "Show me just the Absent people in Team A").
 
-## Tips for Effective Monitoring
+:::note
 
-- **Maximize the Meeting Panel**: If text is too small, adjust the UI size in [Global Settings](/getting-started/global-settings/) before your next meeting.
-- **Keep Auto Attendance visible**: Minimize or close other apps so you can quickly scan the table.
-- **Use filter strategically**: Don't leave the filter on one status all meeting long; switch between Full view and targeted filters to keep awareness of the big picture.
-- **Capture attendance records at key moments**: If the meeting has distinct phases (intro, breakout, Q&A), capture one at each phase boundary. This creates a useful historical record.
-- **Don't get distracted**: You're monitoring; let Zoom handle technical issues. Focus on attendance data.
+- The filter and sort settings are temporary and only affect your current view. They do not affect the underlying data or what other users see.
+- Empty groups will not show in the filter panel.
+:::
+
+#### Participant Table (Main Area)
+
+Below the summary bar, you'll see a scrollable table with one row per participant:
+
+| Column              | What It Shows                                              | Example                                    |
+| ------------------- | ---------------------------------------------------------- | ------------------------------------------ |
+| **Name**            | Participant's display name or matched roster name.         | "John Wang" or "李明"                      |
+| **Status**          | Current status with a colored chip.                        | "Seen" (dark blue), "Full Present" (green) |
+| **Location**        | Whether they are currently in the Meeting or Waiting Room. | "Meeting" or "Waiting Room"                |
+| **Group**           | The roster group they belong to (if in Roster Mode).       | "Team A"                                   |
+| **First Join**      | When the participant joined.                               | "12:05"                                    |
+| **Last Entry/Exit** | The most recent join or leave time.                        | "14:45"                                    |
+| **Minutes Present** | How long they've been in the meeting.                      | "15 minutes"                               |
+
+:::note
+If you don't see the Durations updating, click the refresh button above the table.
+:::
+
+### Name Matching sub-tab
+
+:::note
+This tab only appears in Roster Mode.
+:::
+
+When you have a roster loaded, the Name Matching sub-tab shows you any unmatched participants (those in the meeting but not matched to a roster entry) so you can take actions.
+
+Sometimes a participant may change name after joining. Name changing may cause them to become matched or unmatched depending on the new name and your Name Matching rules. The Name Matching sub-tab helps you track and confirm these changes in real time.
+
+#### Actions You Can Take
+
+For unmatched participants:
+
+1. **Mark Guest**: ignore this participant for attendance purposes
+2. **More**
+   1. **Manually Match**: If you know who this participant is, you can manually match them to a roster entry.
+   2. **Shared Account Split**: If this participant is a shared account (e.g., "iPhone", "Anna & Bob") that multiple people are using, you can split it into multiple entries to track them together.
+
+For name changes:
+
+1. **Confirm Match**: AttendFlow automatically tries to detect a name change and match to the original participant.
+2. **More**
+   1. **Manually Match**: Same as above.
+   2. **Split Shared Account**: Same as above.
+
+You can revert any of these actions if you make a mistake under the "Resolved" section of the Name Matching sub-tab.
+
+:::note
+Matching a participant to a roster entry will update their status from "Unmatched" to the correct status based on their join time and the attendance profile rules (e.g., "Late" if they joined after the late threshold). Marking a participant as Guest will keep them as "Ignored".
+:::
+
+#### Status and persistence behavior of Name Matching actions:
+
+| Action               | Adds to participant table? | Adds a Name Matching rule? |
+| -------------------- | -------------------------- | -------------------------- |
+| Mark Guest           | No                         | No                         |
+| Manual Match         | Yes                        | Yes                        |
+| Confirm Name Change  | No                         | No                         |
+| Split Shared Account | No                         | No                         |
+
+### Name Changes
+
+This section shows any participants that have changed their name during the meeting. It shows their original name, new name, and the time of the change. This helps you understand if a name change caused a participant to become unmatched or matched.
+
+### Settings & Info
+
+This section shows information about the current meeting and attendance record, including the current Attendance Profile applied to the meeting, along with key settings like late threshold and return window. You can also change the Attendance Profile and other settings from this tab if needed.
+
+#### Information Displayed
+
+- Record ID: Unique identifier for this meeting's attendance record.
+- Started: When the meeting started.
+- Current Mode: Generic or Roster.
+- Attendance Profile: The name of the currently applied Attendance Profile (if any).
+- Included Groups: Which roster groups are expected for this meeting (Roster Mode only).
+- Late Threshold: How many minutes after meeting start before someone is marked "Late".
+- Return Window: How long someone can be away before re-joining is marked "Returned".
+
+#### Settings You Can Change
+
+- Attendance Profile. Changing a Profile will also update the Late Threshold, Return Window, and Included Groups according to the new profile's settings.
+- Late Threshold. Adjust how many minutes after meeting start before someone is marked "Late".
+- Return Window. Adjust how long someone can be away before re-joining is marked "Returned".
+
+  :::note
+  Changing the Late Threshold or Return Window will immediately update the statuses of all participants based on the new values, but will not change the Attendance Profile.
+  :::
 
 ## Troubleshooting Auto Attendance
 
-| Issue | Likely Cause | Solution |
-|-------|--------------|----------|
-| Participant not appearing | They haven't joined yet, or Zoom hasn't synced their data to the app. | Wait a few seconds; the list updates every few seconds. |
-| Status not updating | The app may have stalled or lost connection. | Refresh the Meeting Panel by minimizing and re-opening it. |
-| Everyone shows "Unmatched" | Name Matching rules weren't loaded, or the app is in Generic Mode. | Check [Settings Panel](/settings-panel/overview/) to verify Name Matching rules are configured. |
-| Table is too small to read | UI size setting needs adjustment. | Go to [Global Settings](/getting-started/global-settings/) and increase Meeting UI Size. |
-| Filter button not visible | The Meeting Panel may be too narrow. | Expand the Meeting Panel side panel or adjust screen layout. |
+| Issue                      | Likely Cause                                                          | Solution                                                                                        |
+| -------------------------- | --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| Participant not appearing  | They haven't joined yet, or Zoom hasn't synced their data to the app. | Wait a few seconds; the list updates every few seconds.                                         |
+| Status not updating        | The app may have stalled or lost connection.                          | Refresh the Meeting Panel by minimizing and re-opening it.                                      |
+| Everyone shows "Unmatched" | Name Matching rules weren't loaded, or the app is in Generic Mode.    | Check [Settings Panel](/settings-panel/overview/) to verify Name Matching rules are configured. |
+| Table is too small to read | UI size setting needs adjustment.                                     | Go to [Global Settings](/getting-started/global-settings/) and increase Meeting UI Size.        |
+| Filter button not visible  | The Meeting Panel may be too narrow.                                  | Expand the Meeting Panel side panel or adjust screen layout.                                    |
 
 ## Next Steps
 
@@ -165,10 +184,3 @@ In Roster Mode, you get richer statuses:
 - [Name Matching Workflow](/workflows/name-matching-workflow/) – Set up accurate name mappings.
 - [Global Settings](/getting-started/global-settings/) – Adjust UI size and language.
 - [Meeting Panel Troubleshooting](/meeting-panel/troubleshooting/) – Resolve issues.
-
-## Screenshots
-
-- IMAGE NEEDED: Auto Attendance table showing participants with status colors (green=Present, yellow=Late, red=Missing, purple=Left Early).
-- IMAGE NEEDED: Summary bar at top showing count badges.
-- IMAGE NEEDED: Filter panel open with status checkboxes.
-- IMAGE NEEDED: Filtered view showing only "Missing" status participants.

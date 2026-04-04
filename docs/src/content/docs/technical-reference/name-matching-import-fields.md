@@ -40,7 +40,3 @@ Import row is rejected when:
 - update: updates mapping target and metadata.
 - delete: removes mapping row.
 - reject: row skipped with reason.
-
-## Screenshot placeholder
-
-- IMAGE NEEDED: Name Matching import preview with conflict messages.

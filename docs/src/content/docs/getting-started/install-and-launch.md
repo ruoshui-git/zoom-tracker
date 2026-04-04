@@ -109,11 +109,7 @@ Settings Panel language can also be changed from top right corner. Sizing needs 
 
 - **Solution**: Make sure your Zoom account role is host or co-host, not participant or guest.
 
-### Settings Panel doesn't open from Main Client
-
-- **Solution**: Make sure you're using the desktop Zoom application, not the web app. Desktop app access is required.
-
-### UI is too small or too large
+### UI is too small
 
 - **Solution**: Go to [Global Settings](/getting-started/global-settings/) and adjust the Meeting UI Size.
 
@@ -128,5 +124,4 @@ Once installation and launch are verified:
 ## Related Links
 
 - [Global Settings](/getting-started/global-settings/) – Configure language and UI.
-- [Troubleshooting](/meeting-panel/troubleshooting/) – Resolve common issues during meetings.
 - [Support](/reference/support/) – Contact support for any other issues.

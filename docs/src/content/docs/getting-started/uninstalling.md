@@ -8,7 +8,7 @@ description: Instructions for removing AttendFlow from your Zoom account.
 2. Sign in with the Zoom account that installed AttendFlow.
 3. Click on "Manage" in the top right corner of the marketplace page.
 4. Find AttendFlow in your list of installed apps (added apps).
-5. Click "... (three dots)" next to AttendFlow and select "Remove" from the dropdown menu.
+5. Click "..." (three dots) next to AttendFlow and select "Remove" from the dropdown menu.
 6. Confirm the removal when prompted.
 
 ![Option to remove AttendFlow](../../../assets/getting-started/remove-app.png)

@@ -25,4 +25,4 @@ A live meeting Attendance record is active. End live tracking first.
 
 ## Do I need host or co-host role?
 
-Yes, for full operational control.
+Yes, because Zoom API requires host or co-host permissions to get participant join/leave events and participant names programmatically.

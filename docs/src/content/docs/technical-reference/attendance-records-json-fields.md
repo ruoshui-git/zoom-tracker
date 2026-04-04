@@ -1,9 +1,9 @@
 ---
 title: Attendance Records JSON Fields
-description: Field-level reference for Attendance records JSON export and import.
+description: Field-level reference for Attendance Records JSON export and import.
 ---
 
-Attendance records JSON uses a bundle shape:
+Attendance Records JSON uses a bundle shape:
 
 - version: number, currently 3
 - exportedAt: ISO timestamp
@@ -27,8 +27,8 @@ Attendance records JSON uses a bundle shape:
 | meetingId | string | No | Zoom meeting ID. |
 | meetingTopic | string | No | Meeting topic text. |
 | privilegeAcquiredAt | string | Yes | ISO timestamp when role privilege was confirmed. |
-| guessedProfileId | string | No | Auto-selected Meeting profile hint. |
-| selectedProfileId | string | No | Explicit Meeting profile in use. |
+| guessedProfileId | string | No | Auto-selected Attendance Profile hint. |
+| selectedProfileId | string | No | Explicit Attendance Profile in use. |
 | selectedIncludedSubgroups | string[] | Yes | Captured subgroup scope from selected profile. |
 | selectedGroupSortOrder | string[] | No | Captured group ordering from selected profile. |
 | movementEvents | array | Yes | Participant movement event timeline. |
@@ -60,7 +60,3 @@ Import rejects payload when any required field fails:
 - nameChangeEvents not array
 - manualSnapshots not array
 - reconciliationDecisions not array
-
-## Screenshot placeholders
-
-- IMAGE NEEDED: Example JSON bundle in editor with highlighted required fields.

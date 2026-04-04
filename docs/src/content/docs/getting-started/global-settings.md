@@ -7,25 +7,29 @@ Global settings control how AttendFlow displays information and exports data. Co
 
 ## UI Language
 
-The UI language setting controls all menus, labels, and button text throughout the app.
+The UI language setting controls all menus, labels, and button text throughout the app in Meeting or Settings Panel.
 
-- **Chinese**: Full Chinese interface for Chinese-speaking operators.
-- **English**: Full English interface for English-speaking operators.
+AttendFlow currently supports two UI languages:
 
-Access this setting in Settings Panel > Global settings > UI Language.
+- **Chinese**
+- **English**
 
-**When to change**: Before your first meeting. You can also change it anytime if you switch to a different language preference.
+Access this setting on the top right of the app.
+
+![Language setting in Meeting Panel](../../../assets/getting-started/meeting-lang-toggle.png)
+_UI language toggle in Meeting Panel_
+
+![Language setting in Settings Panel](../../../assets/getting-started/client-lang-toggle.png)
+_UI language toggle in Settings Panel_
 
 ## Export Language
 
-The export language controls how Attendance records CSV files are labeled and organized. This is independent of your UI language—you might prefer to read the interface in Chinese but export records with English headers for international teams.
+The export language controls how attendance records CSV files are labeled and organized. This is independent of your UI language—you might prefer to read the interface in Chinese but export records with English headers.
 
-- **Chinese**: CSV column headers are in Chinese (e.g., 参与者名称, 抵达时间, 缺席). Useful for Chinese-first reporting.
-- **English**: CSV column headers are in English (e.g., Participant Name, Arrival Time, Missing). Useful for international sharing or compliance reports.
+- **Chinese**: CSV column headers are in Chinese (e.g., 姓名, 分组, 启用). Useful for Chinese-first reporting.
+- **English**: CSV column headers are in English (e.g., canonicalName, group, active).
 
 See [Attendance Records CSV Columns](/technical-reference/attendance-records-csv-columns/) for exact header names in each language.
-
-**Example**: You might set UI Language to Chinese but Export Language to English, so you navigate the app comfortably in Chinese, but exported CSV files use English column names for your downstream reporting system.
 
 Access this setting in Settings Panel > Global settings > Export Language.
 
@@ -33,44 +37,49 @@ Access this setting in Settings Panel > Global settings > Export Language.
 
 The Meeting UI Size controls the visual scale of tables, buttons, and text in live meetings. A larger size is useful if you're presenting on a projector or viewing from a distance; a smaller size fits more data on one screen.
 
-- **Small**: Compact layout; useful for desktop monitors with plenty of screen space.
-- **Medium**: Balanced default; readable without zooming.
-- **Large**: Expanded layout; easier to read from afar.
+There are 5 size options: 
+ - Compact (Default)
+ - Medium
+ - Large
+ - Extra Large
+ - Maximum
 
-This setting is a **default for the next meeting**. You can also adjust the Meeting Panel UI size on-the-fly during a live meeting by clicking the Zoom icon in the Meeting Panel header.
+This setting is a **default for the next meeting**. You can also adjust the Meeting Panel UI size on-the-fly during a live meeting by clicking the A+/A- icon in the Meeting Panel header.
 
 Access this setting in Settings Panel > Global settings > Meeting UI Size Default.
 
+## Settings Panel UI Size
+
+The Settings Panel UI Size controls the scale of text and buttons in the app's main interface (outside of meetings). This is useful if you spend a lot of time in the Settings Panel managing rosters, profiles, or attendance records.
+
+There are 5 size options: 
+ - Compact (Default)
+ - Medium
+ - Large
+ - Extra Large
+ - Maximum
+
+:::note
+
+- Settings Panel UI Size is independent of Meeting UI Size. You can have a large UI for meetings but a compact UI for settings, or vice versa.
+- Settings Panel UI Size can only be adjusted from the Global Settings page, not from top right quick settings.
+- Settings Panel UI Size scales are different and larger than Meeting UI Size scales. For example, "Medium" in Meeting UI Size is smaller than "Medium" in Settings Panel UI Size.
+
+:::
+
+Access this setting in Settings Panel > Global settings > Settings Panel UI Size.
+
 ## Filter Defaults
 
-Filter defaults control whether the Status filter in Meeting Panel starts in the **open** or **closed** position.
+Filter defaults control whether filters in Meeting Panel starts in the **open** or **closed** position.
 
-- **Open**: Shows all participant statuses (Present, Late, Missing, Left early, etc.) by default.
+- **Open**: Shows all filters (group, status, etc) in the filter stacka above the table. Takes up more vertical space, but allows you to adjust filters right away.
 - **Closed**: Hides the filter drawer, giving you more screen space for the table.
 
-**Recommended**: Set to Open if you frequently adjust status filters during meetings. Set to Closed if you prefer to start with all statuses visible and rarely collapse the filter.
-
 Access this setting in Settings Panel > Global settings > Filter Default.
-
-## First-time Setup Walkthrough
-
-1. Open Settings Panel > Global settings.
-2. **Select UI Language**: Choose between Chinese or English based on your comfort.
-3. **Select Export Language**: Choose between Chinese or English for CSV exports.
-4. **Set Meeting UI Size Default**: Choose between Small, Medium, or Large based on your typical meeting setup.
-5. **Set Filter Default**: Choose Open if you adjust filters frequently; Closed if you prefer a clean start.
-6. Leave "Load Example Data" and "Clear Local Data" as-is for now (see [Troubleshooting](/settings-panel/troubleshooting/) for details on these).
-
-After these settings are configured, you're ready to move to [Key Concepts](/getting-started/key-concepts/) or start a [First Meeting Quick Run](/getting-started/first-meeting-quick-run/).
 
 ## Related Links
 
 - [Key Concepts](/getting-started/key-concepts/) – Understand attendance records, modes, and matching.
 - [First Meeting Quick Run](/getting-started/first-meeting-quick-run/) – Complete your first meeting end-to-end.
 - [Troubleshooting](/settings-panel/troubleshooting/) – Resolve global settings issues.
-
-## Screenshots
-
-- IMAGE NEEDED: Global settings page with all controls visible.
-- IMAGE NEEDED: Export Language selector in action.
-- IMAGE NEEDED: Meeting UI Size preview (Small/Medium/Large comparison).

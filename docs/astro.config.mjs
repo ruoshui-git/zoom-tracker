@@ -34,7 +34,6 @@ export default defineConfig({
 						{ label: 'Manual Attendance', slug: 'meeting-panel/manual-attendance' },
 						{ label: 'Entry/Exit', slug: 'meeting-panel/entry-and-exit-log' },
 						{ label: 'Raise Hand', slug: 'meeting-panel/raise-hand' },
-						{ label: 'Troubleshooting', slug: 'meeting-panel/troubleshooting' },
 					],
 				},
 				{
@@ -42,13 +41,12 @@ export default defineConfig({
 					items: [
 						{ label: 'Overview', slug: 'settings-panel/overview' },
 						{ label: 'Roster Management', slug: 'settings-panel/roster-management' },
-						{ label: 'Meeting Profiles', slug: 'settings-panel/meeting-profiles' },
+						{ label: 'Attendance Profiles', slug: 'settings-panel/meeting-profiles' },
 						{ label: 'Name Matching', slug: 'settings-panel/name-matching' },
 						{ label: 'Attendance Records', slug: 'settings-panel/attendance-records' },
-						{ label: 'Import Attendance Records', slug: 'settings-panel/import-attendance-records' },
-						{ label: 'Export Attendance Records', slug: 'settings-panel/export-attendance-records' },
+						{ label: 'Import and Export Roster, Name Matching, and Attendance Profile', slug: 'settings-panel/import-export-roster-etc' },
+						{ label: 'Import and Export Attendance Records', slug: 'settings-panel/import-export-attendance-records' },
 						{ label: 'Global Settings', slug: 'settings-panel/global-settings' },
-						{ label: 'Troubleshooting', slug: 'settings-panel/troubleshooting' },
 					],
 				},
 				{
@@ -57,8 +55,6 @@ export default defineConfig({
 						{ label: 'First-Time Setup', slug: 'workflows/first-time-setup' },
 						{ label: 'Generic Mode Workflow', slug: 'workflows/generic-mode-workflow' },
 						{ label: 'Roster Mode Workflow', slug: 'workflows/roster-mode-workflow' },
-						{ label: 'Name Matching Workflow', slug: 'workflows/name-matching-workflow' },
-						{ label: 'Attendance Records Export Workflow', slug: 'workflows/attendance-records-export-workflow' },
 						{ label: 'Attendance Records Import Workflow', slug: 'workflows/attendance-records-import-workflow' },
 						{ label: 'Bulk Cleanup Workflow', slug: 'workflows/bulk-cleanup-workflow' },
 					],

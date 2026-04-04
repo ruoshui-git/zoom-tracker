@@ -37,7 +37,3 @@ The importer accepts Chinese and English header variants that map to:
 - Duplicate explicit IDs in one import are rejected.
 - Deleting roster rows can cascade delete linked Name Matching rows.
 - Import returns summary counts for add/update/delete/reject.
-
-## Screenshot placeholder
-
-- IMAGE NEEDED: Roster import preview showing row-level action outcomes.

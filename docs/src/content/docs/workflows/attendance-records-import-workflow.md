@@ -1,12 +1,12 @@
 ---
 title: Attendance Records Import Workflow
-description: Import Attendance records or full backups safely.
+description: Import Attendance Records or full backups safely.
 ---
 
-## Attendance records import
+## Attendance Records import
 
 1. Open import entry point in Settings Panel.
-2. Choose Attendance records JSON.
+2. Choose Attendance Records JSON.
 3. Validate preview results.
 4. Commit import.
 
@@ -16,8 +16,3 @@ description: Import Attendance records or full backups safely.
 2. Review per-section counts and warnings.
 3. Confirm no live meeting Attendance record is active.
 4. Commit restore.
-
-## Screenshot placeholders
-
-- IMAGE NEEDED: Attendance records import preview.
-- IMAGE NEEDED: Full restore preview section list.

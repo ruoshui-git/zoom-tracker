@@ -57,7 +57,7 @@ This distinction helps explain which interface you use for each task.
 
 - **Getting Started**: Install, launch, configure global settings, learn key concepts, then complete your first meeting.
 - **Meeting Panel**: Operate during live meetings—read statuses, take manual attendance records, track entry/exit, handle raised hands, troubleshoot.
-- **Settings Panel** : Manage rosters, profiles, Name Matching, export/import Attendance records, adjust settings, troubleshoot.
+- **Settings Panel** : Manage rosters, profiles, Name Matching, export/import Attendance Records, adjust settings, troubleshoot.
 - **Workflows**: Step-by-step task guides (first-time setup, generic vs. Roster Mode, Name Matching, export/import cycles, cleanup).
 - **Reference**: Glossary, FAQ, feature matrix, role requirements, support contact.
 - **Technical Reference**: Detailed field-level documentation for JSON, CSV, and import formats—use this when you need exact field names or validation rules.
@@ -78,8 +78,3 @@ This distinction helps explain which interface you use for each task.
 
 5. **Remove the app?**  
    → Go to [Uninstalling AttendFlow](/getting-started/uninstalling/) for instructions.
-
-## Screenshots
-
-- IMAGE NEEDED: Home view highlighting Meeting Panel and Settings Panel entry points.
-- IMAGE NEEDED: Zoom App marketplace listing page for AttendFlow.

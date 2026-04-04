@@ -1,9 +1,9 @@
 ---
 title: Attendance Records CSV Columns
-description: Column-level reference for Attendance records CSV exports.
+description: Column-level reference for Attendance Records CSV exports.
 ---
 
-Per Attendance record export can generate two CSV files.
+From an Attendance Record, you can export two types of CSV files.
 
 ## Summary CSV columns
 
@@ -16,10 +16,10 @@ Per Attendance record export can generate two CSV files.
 | zoomNameHistory | Known display-name history. |
 | group | Roster group value. |
 | role | Zoom role label. |
-| statusTags | Status labels for quick scan. |
-| location | Current participant location label. |
+| statusTags | Status labels or the person (Full Present, Seen, Absent, etc.). |
+| location | Whether participant is in Meeting or Waiting Room in the end. |
 | matchStatus | Matched, unmatched, guest, or split label. |
-| attendanceScore | Numeric attendance score. |
+| attendanceScore | Numeric attendance score. (Present duration / Total meeting duration) |
 | attendanceGrade | Grade bucket derived from score. |
 | firstJoinAt | First observed join timestamp. |
 | lastSeenAt | Last observed presence timestamp. |
@@ -35,17 +35,11 @@ Per Attendance record export can generate two CSV files.
 | manualAttendanceRecordedAt | Capture timestamp. |
 | zoomName | Display name at capture time. |
 | participantUUID | Participant UUID at capture time. |
-| location | Meeting location label at capture time. |
+| location | Meeting location label at capture time. (Meeting or Waiting Room) |
 | matchedPersonId | Matched roster ID if available. |
 | matchedCanonicalName | Matched canonical roster name if available. |
 | matchStatus | Match status at capture time. |
 
 ## Export language behavior
 
-- CSV header labels follow export language setting.
-- Data values remain based on actual record content.
-
-## Screenshot placeholders
-
-- IMAGE NEEDED: Summary CSV opened in spreadsheet.
-- IMAGE NEEDED: Manual attendance captures CSV opened in spreadsheet.
+- CSV header labels and some data follow export language setting.

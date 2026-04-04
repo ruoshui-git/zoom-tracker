@@ -61,12 +61,6 @@ meeting-panel/raise-hand:
   - settings-panel/attendance-records
   - reference/feature-matrix
 
-meeting-panel/troubleshooting:
-  - meeting-panel/overview
-  - reference/faq
-  - reference/support
-  - reference/role-requirements
-
 # Settings Panel (9 pages)
 settings-panel/overview:
   - settings-panel/roster-management
