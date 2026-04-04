@@ -13,7 +13,10 @@
         "firebase-debug.log",
         "firebase-debug.*.log"
       ],
-      "predeploy": ["pnpm --prefix \"$RESOURCE_DIR\" run build"]
+      "predeploy": [
+        "pnpm --prefix \"$RESOURCE_DIR\" run build",
+        "cp pnpm-lock.yaml functions/pnpm-lock.yaml"
+      ]
     }
   ],
   "hosting": [
