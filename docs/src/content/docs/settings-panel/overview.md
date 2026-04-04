@@ -3,11 +3,11 @@ title: Overview
 description: Settings Panel sections and daily operator responsibilities.
 ---
 
-The **Settings Panel** is your control center for all administrative tasks outside of live meetings. Here you manage rosters, configure Meeting profiles, set up Name Matching, browse and export Attendance records, and adjust global preferences.
+The **Settings Panel** is your control center for all administrative tasks outside of live meetings. Here you manage rosters, configure Attendance Profiles, set up Name Matching, browse and export Attendance records, and adjust global preferences.
 
 ## When You Use the Settings Panel
 
-- **Before meetings**: Upload rosters, create/review Meeting profiles, verify Name Matching rules.
+- **Before meetings**: Upload rosters, create/review Attendance Profiles, verify Name Matching rules.
 - **After meetings**: Browse Attendance records, export data, archive records.
 - **Anytime**: Adjust global settings (language, UI size, filter defaults).
 
@@ -30,7 +30,7 @@ The **Settings Panel** is your control center for all administrative tasks outsi
 
 **Link**: [Roster Management](/settings-panel/roster-management/)
 
-### 2. Meeting Profiles
+### 2. Attendance Profiles
 
 **Purpose**: Create rules that define how attendance is calculated for specific meetings or meeting series.
 
@@ -47,7 +47,7 @@ Each profile specifies:
 
 Example: You have a "weekly team sync" that expects 8 people from "Team A", with a 5-minute late threshold. Create a profile for this meeting series so every time you start a meeting with "weekly team sync" in the title, AttendFlow auto-applies the profile.
 
-**Link**: [Meeting Profiles](/settings-panel/meeting-profiles/)
+**Link**: [Attendance Profiles](/settings-panel/meeting-profiles/)
 
 ### 3. Name Matching
 
@@ -107,7 +107,7 @@ Example: During your first meeting, you see "john wang" join but your roster has
 
 ### Daily Routine (Before/After Meetings)
 
-1. **Before big meeting**: Open Meeting Profiles and verify the right profile is selected for your meeting topic. Check Roster and Name Matching are up to date.
+1. **Before big meeting**: Open Attendance Profiles and verify the right profile is selected for your meeting topic. Check Roster and Name Matching are up to date.
 2. **After meeting**: Open Attendance Records, find the latest record, and export it as JSON and CSV.
 3. **Weekly cleanup**: Review unmatched names in Name Matching, add rules for any new patterns you see.
 
@@ -119,7 +119,7 @@ Example: During your first meeting, you see "john wang" join but your roster has
 
 ### Monthly Routine
 
-1. **First of month**: Review Global Settings; update Meeting profiles if your attendance policy changed.
+1. **First of month**: Review Global Settings; update Attendance Profiles if your attendance policy changed.
 2. **Mid-month**: Bulk-export all Attendance records from the previous month for executive reporting.
 3. **End of month**: Archive all records; optionally clear local data if you want a fresh database for next month.
 
@@ -128,7 +128,7 @@ Example: During your first meeting, you see "john wang" join but your roster has
 | Section | Purpose | When to Use |
 |---------|---------|-------------|
 | **Roster Management** | Upload and edit expected attendees | Before/during meetings; add/remove people |
-| **Meeting Profiles** | Define attendance rules (late threshold, return window, groups) | Setup for meeting series; before each meeting |
+| **Attendance Profiles** | Define attendance rules (late threshold, return window, groups) | Setup for meeting series; before each meeting |
 | **Name Matching** | Map Zoom names to roster names | After first meeting; add new rules for unmatched |
 | **Records** | Browse and export past Attendance records | After every meeting; compliance audits |
 | **Global Settings** | Configure language, UI size, and system defaults | First-time setup; rarely thereafter |

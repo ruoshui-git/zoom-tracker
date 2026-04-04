@@ -3,7 +3,7 @@ title: Key Concepts
 description: Core concepts you need before running Attendance workflows.
 ---
 
-AttendFlow uses a few key terms and concepts. Understanding these will help you use the app effectively and interpret your Attendance records.
+AttendFlow uses a few key terms and concepts. Understanding these will help you use the app effectively and interpret your attendance records.
 
 ## Attendance Records
 
@@ -15,7 +15,7 @@ Attendance records are the permanent, exportable output of a meeting. They captu
 - **Manual attendance records** (optional): Hand-taken attendance checkpoints you capture during the meeting.
 - **Metadata**: Meeting ID, start time, duration, mode (generic or roster), and reconciliation notes.
 
-After every meeting, you export Attendance records in JSON format (machine-readable, for import or archival) or CSV format (spreadsheet-ready, for reports).
+After every meeting, you export attendance records in JSON format (machine-readable, for import or archival) or CSV format (spreadsheet-ready, for reports).
 
 **Why it matters**: Attendance records are your source of truth for compliance, reconciliation, and follow-up decisions. They're immutable once exported, so they double as audit logs.
 
@@ -99,7 +99,7 @@ You might create a profile called "Weekly Team Standup" with:
 
 Then every time you run a meeting with "standup" or "weekly" in the title, this profile auto-applies, so anyone from Team A who joins after 5 minutes is marked "Late", and anyone absent for more than 15 minutes is marked "Returned" if they re-join.
 
-See [Meeting Profiles Page](/settings-panel/meeting-profiles/) to create and edit profiles. See [Workflows](/workflows/first-time-setup/) to apply profiles to meetings.
+See [Attendance Profiles Page](/settings-panel/meeting-profiles/) to create and edit profiles. See [Workflows](/workflows/first-time-setup/) to apply profiles to meetings.
 
 ## Live Status Semantics
 

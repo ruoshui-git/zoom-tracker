@@ -23,6 +23,7 @@ export default defineConfig({
 						{ label: 'Global Settings', slug: 'getting-started/global-settings' },
 						{ label: 'Key Concepts', slug: 'getting-started/key-concepts' },
 						{ label: 'First Meeting Quick Run', slug: 'getting-started/first-meeting-quick-run' },
+						{ label: 'Uninstalling AttendFlow', slug: 'getting-started/uninstalling' },
 					],
 				},
 				{

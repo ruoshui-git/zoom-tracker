@@ -1,9 +1,9 @@
 ---
-title: Meeting Profiles
+title: Attendance Profiles
 description: Configure attendance policy and profile matching behavior.
 ---
 
-Meeting profiles define attendance logic used by the tracker.
+Attendance Profiles define attendance logic used by the tracker.
 
 ## Core profile fields
 

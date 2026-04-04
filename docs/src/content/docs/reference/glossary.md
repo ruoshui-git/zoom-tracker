@@ -15,5 +15,5 @@ description: Quick definitions with links to deeper pages.
 See also:
 
 - Key Concepts: [/getting-started/key-concepts/](/getting-started/key-concepts/)
-- Meeting Profiles: [/settings-panel/meeting-profiles/](/settings-panel/meeting-profiles/)
+- Attendance Profiles: [/settings-panel/meeting-profiles/](/settings-panel/meeting-profiles/)
 - Import and Export Behavior: [/technical-reference/import-and-export-behavior/](/technical-reference/import-and-export-behavior/)

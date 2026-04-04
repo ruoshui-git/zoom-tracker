@@ -7,7 +7,7 @@ description: Install AttendFlow and open it in Zoom.
 
 Before you install AttendFlow, make sure you have:
 
-- A Zoom account with permission to install apps (usually Workspace Owner or Account Admin).
+- A Zoom account with permission to install apps (usually Workspace Owner or Account Admin, or your personal Zoom account).
 - A Zoom meeting to test with (or you can use a personal meeting room).
 - Host or co-host role in the meeting (guest and participant roles cannot access all features).
 
@@ -17,11 +17,9 @@ Before you install AttendFlow, make sure you have:
 2. Sign in with your Zoom account (use the account that has app installation permissions).
 3. Search for "AttendFlow" in the marketplace search bar.
 4. Click on the AttendFlow listing to open the app details page.
-5. Click the **Add** button (or **Install** on some versions).
-6. You'll see a permissions dialog. Review the requested permissions:
-   - Access to meeting participant data (needed to track attendees).
-   - Access to your Zoom Main Client for settings storage.
-   - Click **Authorize** to approve and complete installation.
+5. Click the **Get Started** button.
+6. You'll see a permissions dialog. Review the requested permissions.
+7. Click **Authorize** to approve and complete installation.
 
 The app is now installed in your Zoom workspace. All users in your workspace will have access to it.
 
@@ -31,7 +29,7 @@ The **Meeting Panel** is where you monitor attendance during a live meeting.
 
 1. **Start or join a Zoom meeting** as a host or co-host.
    - If you're a participant or guest, you won't see AttendFlow controls.
-   - If you're not yet in a meeting, start your personal meeting room or join a scheduled meeting.
+   - If you're not yet in a meeting, you can start your personal meeting room or join a scheduled meeting.
 
 2. **Open the Apps panel** in Zoom:
    - Look for the **Apps** icon in the Zoom meeting toolbar (usually looks like a puzzle piece or grid).
@@ -50,6 +48,9 @@ The **Meeting Panel** is where you monitor attendance during a live meeting.
      - **Raise Hand**: Track raised hand events.
    - Click through each tab to get familiar with the layout.
 
+![Meeting Panel](../../../assets/getting-started/meeting-client.png)
+*Meeting Panel (Zoom Meeting runtime)*
+
 5. **Close the app** by clicking the X or closing the side panel when you're done exploring.
 
 ## Step 3: Launch in Settings Panel (Main Client)
@@ -65,10 +66,10 @@ The **Settings Panel** is where you configure rosters, profiles, Name Matching, 
    - Click it to open the Settings Panel.
 
 3. **Explore the Settings Panel sections**:
-   - **Roster Management**: Upload and manage your roster CSV.
-   - **Meeting Profiles**: Create profiles with attendance rules (late threshold, return window).
-   - **Name Matching**: Map Zoom display names to roster names.
    - **Attendance Records**: Browse and export past attendance records.
+   - **Roster Management**: Import and manage your roster.
+   - **Attendance Profiles**: Create profiles with attendance rules (late threshold, return window).
+   - **Name Matching**: Map Zoom display names to roster names.
    - **Global Settings**: Configure language, export format, UI size, and other defaults.
    - **Sync Review** (if applicable): Review pending synced data from meetings.
 
@@ -79,16 +80,7 @@ AttendFlow requires specific roles to access all features.
 ### Required Role
 
 - **Host or co-host**: Full access to all Meeting Panel tabs and export functions.
-- **Participant or guest**: Limited access; may not see all controls.
-
-### What to check
-
-1. In the Meeting Panel, look for any warning messages about role restrictions.
-2. Try clicking through the tabs. If some are grayed out or show "Permission denied", verify your role:
-   - Ask a meeting organizer to promote you to co-host, or
-   - Start your own meeting where you're the host.
-
-See [Role Requirements](/reference/role-requirements/) for more details.
+- **Participant or guest**: No access to features. Only useful if you have a Meeting ended, but data did not sync from Meeting Panel to Settings Panel. You can sync past attendance data even if you are not the host/co-host.
 
 ## Step 5: Adjust Settings (Optional)
 
@@ -100,13 +92,18 @@ Before your first real meeting, you may want to configure:
 
 These settings are one-time configurations that apply to all future meetings.
 
+Alternatively, adjust Meeting Panel UI language and UI size directly on the top right corner of the Meeting Panel for a quick change during meetings.
+![Adjust UI language/size directly in Meeting Panel](../../../assets/getting-started/ui-quick-settings.png)
+*Quick settings for UI language and size in Meeting Panel*
+
+Settings Panel language can also be changed from top right corner. Sizing needs to be changed from Global Settings page.
+
 ## Troubleshooting Installation
 
 ### App doesn't appear in the Apps list
 
 - **Solution 1**: Refresh the Zoom meeting or the Zoom app. Exit and re-enter the meeting.
 - **Solution 2**: Verify that the app is installed in your workspace (check the Zoom Marketplace "My Apps" section).
-- **Solution 3**: Clear your browser cache if accessing Zoom via browser.
 
 ### Permission denied messages
 
@@ -131,15 +128,5 @@ Once installation and launch are verified:
 ## Related Links
 
 - [Global Settings](/getting-started/global-settings/) – Configure language and UI.
-- [Role Requirements](/reference/role-requirements/) – Understand role requirements.
 - [Troubleshooting](/meeting-panel/troubleshooting/) – Resolve common issues during meetings.
-- [Support](/reference/support/) – Contact support if installation is blocked.
-
-## Screenshots
-
-- IMAGE NEEDED: Zoom App Marketplace search page.
-- IMAGE NEEDED: AttendFlow listing and "Add" button in marketplace.
-- IMAGE NEEDED: Permission approval dialog.
-- IMAGE NEEDED: Zoom meeting toolbar with Apps icon highlighted.
-- IMAGE NEEDED: AttendFlow Meeting Panel after first launch (showing Auto Attendance tab).
-- IMAGE NEEDED: Zoom Main Client with AttendFlow Settings Panel open.
+- [Support](/reference/support/) – Contact support for any other issues.

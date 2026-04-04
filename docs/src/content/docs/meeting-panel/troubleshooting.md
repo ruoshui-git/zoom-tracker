@@ -66,7 +66,7 @@ This page covers common problems you might encounter while using AttendFlow duri
 **Solution 2: Verify Meeting Profile**
 1. Check if the Meeting Panel shows which profile is active (usually at the top or in settings).
 2. If the wrong profile is selected (or no profile):
-   - Open Settings Panel > Meeting Profiles.
+   - Open Settings Panel > Attendance Profiles.
    - Verify the profile you want is created.
    - Note its name and settings.
 3. In the Meeting Panel, if there's a profile selector, choose the right one and refresh.
@@ -164,7 +164,7 @@ This page covers common problems you might encounter while using AttendFlow duri
    - You want a fresh start (WARNING: This deletes all rosters, profiles, settings, AND past Attendance records).
 4. If used, you'll need to:
    - Re-upload roster.
-   - Re-create Meeting profiles.
+   - Re-create Attendance Profiles.
    - Re-set Name Matching rules.
 
 **If data is lost or critical**:

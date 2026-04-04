@@ -5,38 +5,44 @@ description: What AttendFlow does and who this guide is for.
 
 ## What is AttendFlow?
 
-AttendFlow is a Zoom app for hosts and co-hosts. It helps you track who attended your meeting, and when they arrived or left. When the meeting ends, you export a detailed record of attendance for reporting, compliance, or follow-up actions.
+AttendFlow is a Zoom app for hosts and co-hosts. It helps you track who attended your meeting, and when they arrived or left. When the meeting ends, you export a detailed record of attendance for reporting, compliance, or follow-up actions. Other helpful features including tracking hand raises.
 
 **Key capabilities:**
 
 - Monitor attendance in real-time during a meeting (live status updates).
-- Manually manual attendance record attendance at check-in moments (for hybrid meetings or custom workflows).
-- Add roster data to distinguish expected attendees from guests.
-- Map Zoom display names to canonical names via Name Matching.
-- Export comprehensive Attendance records in JSON or CSV format.
-- Import previous Attendance records or restore full backups.
+- Manually record snapshot attendance at any time.
+- Add roster data to distinguish expected attendees from guests and find out absentees.
+- Map Zoom user names to canonical roster names via Name Matching.
+- Use Attendance Profile to define groups of expected attendees, and auto select profile based on Zoom Meeting Topic or ID.
+- Track hand raises and capture snapshots of attendees who raise hands.
+- Export comprehensive captured data (attendance records) in JSON or CSV format.
+- Import previous attendance records and other app data or restore full backups.
 
-**Who uses it:**
-
-- **Hosts and co-hosts**: Monitor, verify, and export attendance during live meetings.
-- **Meeting organizers and administrators**: Set up rosters, Meeting profiles, and Name Matching rules before meetings.
-- **Compliance and HR teams**: Import archived Attendance records for historical audits or reports.
+**You need Host/Co-Host permission during a meeting to use this app.** However, you do not have to be the original Host. Using a Host Key or being assigned Co-Host during meeting will also work.
 
 ## How this guide is organized
 
 This guide is organized by **where you work**:
 
 ### Meeting Panel
-When you're **in a live meeting**, you work in the **Meeting Panel**. This is where you see live participant statuses, take manual attendance records, and track entries/exits in real time. See [Meeting Panel Overview](/meeting-panel/overview/) to learn the four main tabs that help you monitor attendance.
+When you're **in a live meeting**, you work in the **Meeting Panel**. This is where you see live participant statuses, take manual attendance records, and track entries/exits in real time. See [Meeting Panel Overview](/meeting-panel/overview/) to learn the four main tabs in Meeting Panel.
+
+![Meeting Panel](../../../assets/getting-started/meeting-client.png)
+*Meeting Panel (Zoom Meeting runtime)*
+
 
 ### Settings Panel
 Before or after meetings, you work in the **Settings Panel** (the app's main interface outside of meetings). This is where you:
 - Upload and manage your roster.
-- Create Meeting profiles (late threshold, expected groups, etc.).
+- Create Attendance Profiles (late threshold, expected groups, etc.).
 - Set up Name Matching to map Zoom names to roster names.
-- Browse and export past Attendance records.
-- Import Attendance records or backups.
+- Browse and export past attendance records.
+- Import attendance records or backups.
 - Adjust global settings (language, UI size, filter defaults).
+
+![Settings Panel](../../../assets/getting-started/main-client.png)
+*Settings Panel (Zoom Main Client runtime)*
+
 
 See [Settings Panel Overview](/settings-panel/overview/) to learn the five main sections.
 
@@ -49,12 +55,12 @@ This distinction helps explain which interface you use for each task.
 
 ## Everything you see in this guide
 
-- **Getting Started** (pages 1-5): Install, launch, configure global settings, learn key concepts, then complete your first meeting.
-- **Meeting Panel** (pages 6-11): Operate during live meetings—read statuses, take manual attendance records, track entry/exit, handle raised hands, troubleshoot.
-- **Settings Panel** (pages 12-20): Manage rosters, profiles, Name Matching, export/import Attendance records, adjust settings, troubleshoot.
-- **Workflows** (pages 21-27): Step-by-step task guides (first-time setup, generic vs. Roster Mode, Name Matching, export/import cycles, cleanup).
-- **Reference** (pages 28-32): Glossary, FAQ, feature matrix, role requirements, support contact.
-- **Technical Reference** (pages 33-37): Detailed field-level documentation for JSON, CSV, and import formats—use this when you need exact field names or validation rules.
+- **Getting Started**: Install, launch, configure global settings, learn key concepts, then complete your first meeting.
+- **Meeting Panel**: Operate during live meetings—read statuses, take manual attendance records, track entry/exit, handle raised hands, troubleshoot.
+- **Settings Panel** : Manage rosters, profiles, Name Matching, export/import Attendance records, adjust settings, troubleshoot.
+- **Workflows**: Step-by-step task guides (first-time setup, generic vs. Roster Mode, Name Matching, export/import cycles, cleanup).
+- **Reference**: Glossary, FAQ, feature matrix, role requirements, support contact.
+- **Technical Reference**: Detailed field-level documentation for JSON, CSV, and import formats—use this when you need exact field names or validation rules.
 
 ## Next steps
 
@@ -69,6 +75,9 @@ This distinction helps explain which interface you use for each task.
 
 4. **Running your first meeting now?**  
    → Go to [First Meeting Quick Run](/getting-started/first-meeting-quick-run/) for a quick end-to-end walkthrough.
+
+5. **Remove the app?**  
+   → Go to [Uninstalling AttendFlow](/getting-started/uninstalling/) for instructions.
 
 ## Screenshots
 
