@@ -531,26 +531,6 @@ export const redirectURL = onRequest({ cors: true }, async (req, res) => {
   sendBrowserResponse(browserResponse, res);
 });
 
-export const addmessage = onRequest(async (req, res) => {
-  const original = req.query.text;
-  const writeResult = await getFirestore()
-    .collection("messages")
-    .add({ original });
-  res.json({ result: `Message with ID: ${writeResult.id} added.` });
-});
-
-export const webhook = onRequest(async (_req, res) => {
-  sendBrowserResponse(
-    htmlInstallApiStatus(
-      403,
-      "Forbidden",
-      "This endpoint is reserved and cannot be accessed directly.",
-      "Use the public install routes instead of internal webhook paths.",
-    ),
-    res,
-  );
-});
-
 export const installApiFallback = onRequest(async (req, res) => {
   const pathname = req.path || req.url || "/";
   const isForbiddenPath = pathname.startsWith("/internal") || pathname.startsWith("/admin");
