@@ -38,7 +38,7 @@ The **Manual Attendance tab** lets you capture point-in-time attendance records.
 
 Each manual attendance record captures:
 - **Timestamp**: Exact time the manual attendance record was taken.
-- **All participants**: Full list of expected attendees (in roster mode) or all observed participants (in generic mode).
+- **All participants**: Full list of expected attendees (in Roster Mode) or all observed participants (in Generic Mode).
 - **Status for each person**: Present, Late, Missing, Left Early, Returned, Guest, Unmatched.
 - **Metadata**: Which meeting and which profile (if applicable).
 

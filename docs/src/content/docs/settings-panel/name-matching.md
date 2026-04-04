@@ -3,11 +3,11 @@ title: Name Matching
 description: Map Zoom display names to canonical roster names.
 ---
 
-Name matching improves roster-mode accuracy by mapping real meeting names to roster identities.
+Name Matching improves roster-mode accuracy by mapping real meeting names to roster identities.
 
 ## What you can do
 
-- Import Name matching CSV.
+- Import Name Matching CSV.
 - Add or edit mappings.
 - Delete mappings.
 - Export full mappings or selected mappings.
@@ -20,5 +20,5 @@ Name matching improves roster-mode accuracy by mapping real meeting names to ros
 
 ## Screenshot placeholders
 
-- IMAGE NEEDED: Name matching table.
+- IMAGE NEEDED: Name Matching table.
 - IMAGE NEEDED: Conflict warning after import.

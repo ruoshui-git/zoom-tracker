@@ -9,7 +9,7 @@ description: Resolve common Settings Panel issues.
 - Check personId format when provided.
 - Check active/delete values use boolean-like text.
 
-## Name matching import rejects rows
+## Name Matching import rejects rows
 
 - Check nickname exists.
 - Check personId points to an existing roster row.
@@ -24,5 +24,5 @@ description: Resolve common Settings Panel issues.
 ## Screenshot placeholders
 
 - IMAGE NEEDED: Roster import rejection messages.
-- IMAGE NEEDED: Name matching import rejection messages.
+- IMAGE NEEDED: Name Matching import rejection messages.
 - IMAGE NEEDED: Backup restore blocked warning.

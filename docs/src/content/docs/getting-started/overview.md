@@ -12,14 +12,14 @@ AttendFlow is a Zoom app for hosts and co-hosts. It helps you track who attended
 - Monitor attendance in real-time during a meeting (live status updates).
 - Manually manual attendance record attendance at check-in moments (for hybrid meetings or custom workflows).
 - Add roster data to distinguish expected attendees from guests.
-- Map Zoom display names to canonical names via Name matching.
+- Map Zoom display names to canonical names via Name Matching.
 - Export comprehensive Attendance records in JSON or CSV format.
 - Import previous Attendance records or restore full backups.
 
 **Who uses it:**
 
 - **Hosts and co-hosts**: Monitor, verify, and export attendance during live meetings.
-- **Meeting organizers and administrators**: Set up rosters, Meeting profiles, and Name matching rules before meetings.
+- **Meeting organizers and administrators**: Set up rosters, Meeting profiles, and Name Matching rules before meetings.
 - **Compliance and HR teams**: Import archived Attendance records for historical audits or reports.
 
 ## How this guide is organized
@@ -33,7 +33,7 @@ When you're **in a live meeting**, you work in the **Meeting Panel**. This is wh
 Before or after meetings, you work in the **Settings Panel** (the app's main interface outside of meetings). This is where you:
 - Upload and manage your roster.
 - Create Meeting profiles (late threshold, expected groups, etc.).
-- Set up Name matching to map Zoom names to roster names.
+- Set up Name Matching to map Zoom names to roster names.
 - Browse and export past Attendance records.
 - Import Attendance records or backups.
 - Adjust global settings (language, UI size, filter defaults).
@@ -51,8 +51,8 @@ This distinction helps explain which interface you use for each task.
 
 - **Getting Started** (pages 1-5): Install, launch, configure global settings, learn key concepts, then complete your first meeting.
 - **Meeting Panel** (pages 6-11): Operate during live meetings—read statuses, take manual attendance records, track entry/exit, handle raised hands, troubleshoot.
-- **Settings Panel** (pages 12-20): Manage rosters, profiles, Name matching, export/import Attendance records, adjust settings, troubleshoot.
-- **Workflows** (pages 21-27): Step-by-step task guides (first-time setup, generic vs. roster mode, name matching, export/import cycles, cleanup).
+- **Settings Panel** (pages 12-20): Manage rosters, profiles, Name Matching, export/import Attendance records, adjust settings, troubleshoot.
+- **Workflows** (pages 21-27): Step-by-step task guides (first-time setup, generic vs. Roster Mode, Name Matching, export/import cycles, cleanup).
 - **Reference** (pages 28-32): Glossary, FAQ, feature matrix, role requirements, support contact.
 - **Technical Reference** (pages 33-37): Detailed field-level documentation for JSON, CSV, and import formats—use this when you need exact field names or validation rules.
 

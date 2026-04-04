@@ -13,7 +13,7 @@ Before you install AttendFlow, make sure you have:
 
 ## Step 1: Install AttendFlow from Zoom Marketplace
 
-1. Go to the [Zoom App Marketplace](https://marketplace.zoom.us/).
+1. Go to <a href="https://marketplace.zoom.us/" target="_blank" rel="noopener noreferrer">Zoom App Marketplace</a>.
 2. Sign in with your Zoom account (use the account that has app installation permissions).
 3. Search for "AttendFlow" in the marketplace search bar.
 4. Click on the AttendFlow listing to open the app details page.
@@ -45,7 +45,7 @@ The **Meeting Panel** is where you monitor attendance during a live meeting.
 4. **Explore the Meeting Panel tabs**:
    - You should see several tabs at the top of the AttendFlow panel:
      - **Auto Attendance**: Live participant status table.
-     - **Manual Attendance**: Take manual attendance manual attendance records.
+   - **Manual Attendance**: Take manual attendance records.
      - **Entry/Exit**: Chronological timeline of joins and leaves.
      - **Raise Hand**: Track raised hand events.
    - Click through each tab to get familiar with the layout.
@@ -54,7 +54,7 @@ The **Meeting Panel** is where you monitor attendance during a live meeting.
 
 ## Step 3: Launch in Settings Panel (Main Client)
 
-The **Settings Panel** is where you configure rosters, profiles, Name matching, and export data. You access it from the Zoom Main Client app (outside of a meeting).
+The **Settings Panel** is where you configure rosters, profiles, Name Matching, and export data. You access it from the Zoom Main Client app (outside of a meeting).
 
 1. **Open the Zoom Main Client app** on your desktop (not during a meeting).
    - This is the main Zoom application window, not the web browser.
@@ -68,7 +68,7 @@ The **Settings Panel** is where you configure rosters, profiles, Name matching, 
    - **Roster Management**: Upload and manage your roster CSV.
    - **Meeting Profiles**: Create profiles with attendance rules (late threshold, return window).
    - **Name Matching**: Map Zoom display names to roster names.
-   - **Records**: Browse and export past Attendance records.
+   - **Attendance Records**: Browse and export past attendance records.
    - **Global Settings**: Configure language, export format, UI size, and other defaults.
    - **Sync Review** (if applicable): Review pending synced data from meetings.
 

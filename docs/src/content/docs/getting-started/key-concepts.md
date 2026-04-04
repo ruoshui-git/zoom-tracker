@@ -27,7 +27,7 @@ AttendFlow has two operating modes, determined by whether you've loaded a roster
 
 ### Generic Mode (No Roster)
 
-In generic mode, AttendFlow simply tracks who is in the meeting as a chronological log.
+In Generic Mode, AttendFlow simply tracks who is in the meeting as a chronological log.
 
 - **No expectations**: You're not comparing against a roster, so everyone who shows up is just listed as "present" or with their arrival time.
 - **Minimal filtering**: Status types are limited to present, left early, and returned.
@@ -36,7 +36,7 @@ In generic mode, AttendFlow simply tracks who is in the meeting as a chronologic
 
 ### Roster Mode (Roster Loaded)
 
-In roster mode, you've uploaded a CSV file with expected attendees (your roster). AttendFlow then compares meeting reality against expectations.
+In Roster Mode, you've uploaded a CSV file with expected attendees (your roster). AttendFlow then compares meeting reality against expectations.
 
 - **Expectations enforced**: AttendFlow knows who should have been there, so it can label statuses like "Missing" (expected but never appeared), "Late" (expected, arrived after the threshold), or "Unmatched" (showed up but not on roster).
 - **Richer semantics**: You get expected, missing, unmatched, and guest classifications in addition to arrival times.
@@ -45,14 +45,14 @@ In roster mode, you've uploaded a CSV file with expected attendees (your roster)
 - **Export output**: Comprehensive Attendance records with not just those present, but also those expected but missing.
 
 **Example:**
-- **Generic mode**: You see 50 people in the meeting. You export a list of all 50 with join/leave times.
-- **Roster mode**: You have a roster of 60 expected attendees. After the meeting, you see that 48 were present, 2 arrived late, 8 were missing, and 2 showed up but had no roster entry (unmatched guests).
+- **Generic Mode**: You see 50 people in the meeting. You export a list of all 50 with join/leave times.
+- **Roster Mode**: You have a roster of 60 expected attendees. After the meeting, you see that 48 were present, 2 arrived late, 8 were missing, and 2 showed up but had no roster entry (unmatched guests).
 
 See [Generic Mode Workflow](/workflows/generic-mode-workflow/) and [Roster Mode Workflow](/workflows/roster-mode-workflow/) for how to set up and use each.
 
 ## Name Matching
 
-**Name matching** is the process of mapping Zoom display names (what people actually typed in Zoom) to canonical roster names (your official roster records).
+**Name Matching** is the process of mapping Zoom display names (what people actually typed in Zoom) to canonical roster names (your official roster records).
 
 ### Why it exists
 
@@ -64,15 +64,15 @@ Zoom display names are freeform—people type whatever they want. Your roster ha
 | 李明              | Li Ming                 | Unmatched   |
 | PM (Bob Smith)    | Bob Smith               | Unmatched   |
 
-Without Name matching, "john wang" in Zoom and "John Wang" in your roster look like two different people.
+Without Name Matching, "john wang" in Zoom and "John Wang" in your roster look like two different people.
 
 ### How it works
 
-You create **Name matching rules** (usually via CSV import) that say: "Whenever you see Zoom name `john wang`, treat it as `John Wang` from the roster." This bridges the gap between real-time Zoom names and your official records.
+You create **Name Matching rules** (usually via CSV import) that say: "Whenever you see Zoom name `john wang`, treat it as `John Wang` from the roster." This bridges the gap between real-time Zoom names and your official records.
 
 ### Output
 
-Once Name matching is configured, Attendance records become much more accurate:
+Once Name Matching is configured, Attendance records become much more accurate:
 - Matched entries show the canonical roster name + metadata (person ID, group, etc.).
 - Unmatched entries (no rule found) are flagged so you can review them later and add rules if needed.
 
@@ -115,11 +115,11 @@ During a live meeting, participants have real-time statuses. Understanding these
 | **Left Early** | Participant was present at some point but left before the meeting end and is not currently present. | Verify if early departure is expected. |
 | **Returned** | Participant was absent for longer than the return window, then came back. | Note the re-attendance; may affect attendance policy. |
 | **Guest**    | Participant is not on the roster but was explicitly marked as a guest (out-of-scope attendee). | Standard; used when external attendees join. |
-| **Unmatched** | Participant is in the meeting but no Name matching rule exists to connect their Zoom name to a roster entry. | Review after meeting and add Name matching rule if needed. |
+| **Unmatched** | Participant is in the meeting but no Name Matching rule exists to connect their Zoom name to a roster entry. | Review after meeting and add Name Matching rule if needed. |
 
 ### Statuses in Generic Mode
 
-In generic mode (no roster), only simpler statuses apply:
+In Generic Mode (no roster), only simpler statuses apply:
 - Present
 - Left early
 - Returned
@@ -131,7 +131,7 @@ Statuses like Missing, Late, Guest, and Unmatched require roster comparison to b
 Here's how these concepts work together:
 
 1. **You decide on a mode**: Generic (no roster) or Roster (with roster file).
-2. **If roster mode**: You upload a roster CSV and create Name matching rules so Zoom names map to roster names.
+2. **If Roster Mode**: You upload a roster CSV and create Name Matching rules so Zoom names map to roster names.
 3. **You create or select a Meeting profile**: This defines the attendance rules for this specific meeting (late threshold, return window, included groups).
 4. **During the meeting**: You monitor live statuses (Present, Late, Missing, etc.) and optionally take manual attendance records.
 5. **After the meeting**: You export Attendance records, which capture the full timeline, final statuses, and metadata.
@@ -145,6 +145,6 @@ Here's how these concepts work together:
 
 ## Diagrams
 
-- DIAGRAM NEEDED: Generic mode vs. roster mode comparison table.
+- DIAGRAM NEEDED: Generic Mode vs. Roster Mode comparison table.
 - DIAGRAM NEEDED: Meeting profile inputs (subgroups, thresholds) and their effect on status calculation.
 - DIAGRAM NEEDED: Relationship flow (mode → roster → profile → live statuses → Attendance records).

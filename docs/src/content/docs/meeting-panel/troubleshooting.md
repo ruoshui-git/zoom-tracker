@@ -48,9 +48,9 @@ This page covers common problems you might encounter while using AttendFlow duri
 - All participants show "Guest" even though you have a roster loaded.
 
 ### Root Causes
-1. **No roster loaded** — App is in generic mode; no expected/missing semantics.
+1. **No roster loaded** — App is in Generic Mode; no expected/missing semantics.
 2. **Wrong Meeting profile selected** — Profile doesn't match your meeting.
-3. **Name matching rules missing** — Zoom names can't be matched to roster.
+3. **Name Matching rules missing** — Zoom names can't be matched to roster.
 4. **Sync lag** — App hasn't updated from Settings Panel yet.
 
 ### Solutions
@@ -61,7 +61,7 @@ This page covers common problems you might encounter while using AttendFlow duri
 3. **How to fix**:
    - Go to Settings Panel > Roster Management and verify a roster file is uploaded.
    - If not, upload your roster CSV now (this won't affect current meeting; apply to next meeting).
-   - For this meeting, you're stuck in generic mode.
+   - For this meeting, you're stuck in Generic Mode.
 
 **Solution 2: Verify Meeting Profile**
 1. Check if the Meeting Panel shows which profile is active (usually at the top or in settings).
@@ -73,12 +73,12 @@ This page covers common problems you might encounter while using AttendFlow duri
 
 **Solution 3: Check Name Matching Rules**
 1. Open Settings Panel > Name Matching.
-2. Review your Name matching rules (mappings).
+2. Review your Name Matching rules (mappings).
 3. If you see "many Unmatched" in Auto Attendance:
    - Check if Zoom display names match your mappings.
    - Example: If "李明" joined but you have no matching rule for that name, they'll be "Unmatched".
 4. **Quick fix**: If you see a pattern of unmatched names, you can:
-   - Add new Name matching rules in Settings Panel (takes effect in next meeting).
+   - Add new Name Matching rules in Settings Panel (takes effect in next meeting).
    - For this meeting, Unmatched people will stay unmatched.
 
 **Solution 4: Wait for Sync**
@@ -165,7 +165,7 @@ This page covers common problems you might encounter while using AttendFlow duri
 4. If used, you'll need to:
    - Re-upload roster.
    - Re-create Meeting profiles.
-   - Re-set Name matching rules.
+   - Re-set Name Matching rules.
 
 **If data is lost or critical**:
 - See [Support](/reference/support/) for data recovery options.

@@ -184,6 +184,106 @@ const renderHtmlPage = (title: string, body: string) => `<!doctype html>
   </body>
 </html>`;
 
+const renderStatusPage = (args: {
+  statusCode: number;
+  title: string;
+  message: string;
+  hint: string;
+}) => {
+  const moodEmoji = args.statusCode === 404 ? "(=^.^=)" : "(>_<)";
+  return `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>${escapeHtml(`${args.statusCode} ${args.title}`)}</title>
+    <style>
+      :root {
+        --haven-bg: #ffffff;
+        --haven-surface: #f8fafc;
+        --haven-text: #1a1a2e;
+        --haven-text-secondary: #3d3d56;
+        --haven-primary: #1e3a5f;
+        --haven-danger: #b91c1c;
+        --haven-danger-bg: #fef2f2;
+        --haven-danger-border: #fca5a5;
+        --haven-radius-lg: 14px;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        padding: 24px;
+        font-family: "Segoe UI", "Noto Sans", system-ui, sans-serif;
+        background: radial-gradient(circle at top right, rgba(30, 58, 95, 0.08), transparent 40%), var(--haven-bg);
+        color: var(--haven-text);
+      }
+      .card {
+        width: min(680px, 100%);
+        border-radius: var(--haven-radius-lg);
+        border: 1px solid var(--haven-danger-border);
+        background: var(--haven-danger-bg);
+        box-shadow: 0 14px 32px rgba(26, 26, 46, 0.08);
+        overflow: hidden;
+      }
+      .header {
+        padding: 20px 24px;
+        border-bottom: 1px solid rgba(252, 165, 165, 0.6);
+        background: rgba(255, 255, 255, 0.66);
+      }
+      .status {
+        margin: 0;
+        color: var(--haven-danger);
+        font-size: 32px;
+        line-height: 1.1;
+      }
+      .body {
+        padding: 20px 24px 24px;
+      }
+      .message {
+        margin: 0;
+        color: var(--haven-text-secondary);
+        line-height: 1.6;
+        font-size: 16px;
+      }
+      .hint {
+        margin-top: 14px;
+        padding: 12px 14px;
+        border-radius: 10px;
+        border: 1px solid rgba(30, 58, 95, 0.16);
+        background: var(--haven-surface);
+        color: var(--haven-primary);
+        font-size: 14px;
+      }
+      .footer {
+        margin-top: 14px;
+        font-size: 14px;
+        color: var(--haven-text-secondary);
+      }
+      code {
+        background: rgba(30, 58, 95, 0.08);
+        padding: 0 6px;
+        border-radius: 6px;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="card">
+      <header class="header">
+        <h1 class="status">${args.statusCode} ${escapeHtml(args.title)} ${moodEmoji}</h1>
+      </header>
+      <section class="body">
+        <p class="message">${escapeHtml(args.message)}</p>
+        <p class="hint">${escapeHtml(args.hint)}</p>
+        <p class="footer">Try <code>/install</code> or <code>/redirectURL</code> if you are testing valid install flow endpoints.</p>
+      </section>
+    </main>
+  </body>
+</html>`;
+};
+
 const htmlError = (
   statusCode: number,
   title: string,
@@ -201,6 +301,21 @@ const htmlZoomLaunchFallback = (deeplink: string): BrowserResponse => ({
     "Opening Zoom",
     `<h1>Opening Zoom</h1><p>If Zoom did not open automatically, use this link:</p><p><a href="${escapeHtml(deeplink)}">Open in Zoom</a></p>`,
   ),
+});
+
+const htmlInstallApiStatus = (
+  statusCode: 403 | 404,
+  title: string,
+  message: string,
+  hint: string,
+): BrowserResponse => ({
+  statusCode,
+  html: renderStatusPage({
+    statusCode,
+    title,
+    message,
+    hint,
+  }),
 });
 
 const parseStateUid = (stateQuery: string) => {
@@ -425,5 +540,41 @@ export const addmessage = onRequest(async (req, res) => {
 });
 
 export const webhook = onRequest(async (_req, res) => {
-  res.status(501).send("Not implemented");
+  sendBrowserResponse(
+    htmlInstallApiStatus(
+      403,
+      "Forbidden",
+      "This endpoint is reserved and cannot be accessed directly.",
+      "Use the public install routes instead of internal webhook paths.",
+    ),
+    res,
+  );
+});
+
+export const installApiFallback = onRequest(async (req, res) => {
+  const pathname = req.path || req.url || "/";
+  const isForbiddenPath = pathname.startsWith("/internal") || pathname.startsWith("/admin");
+
+  if (isForbiddenPath) {
+    sendBrowserResponse(
+      htmlInstallApiStatus(
+        403,
+        "Forbidden",
+        "You found a locked hallway in the install API dungeon.",
+        "Only approved install routes are accessible from the public internet.",
+      ),
+      res,
+    );
+    return;
+  }
+
+  sendBrowserResponse(
+    htmlInstallApiStatus(
+      404,
+      "Not Found",
+      "This install-api route does not exist.",
+      "Double-check the URL. If you came from an old bookmark, update it and try again.",
+    ),
+    res,
+  );
 });

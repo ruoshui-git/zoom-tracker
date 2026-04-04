@@ -45,8 +45,8 @@ const localPath = (path: string) => {
           <a href={localPath('/privacy')}>{isZh ? '隐私' : 'Privacy'}</a>
           <a href={localPath('/terms')}>{isZh ? '条款' : 'Terms'}</a>
           <a href={localPath('/support')}>{isZh ? '支持' : 'Support'}</a>
-          <a href="https://docs.attendflow.org">{isZh ? '用户指南' : 'User Guide'}</a>
-          <a href="https://app.attendflow.org">{isZh ? '安装应用' : 'Install App'}</a>
+          <a href="https://docs.attendflow.org" target="_blank" rel="noopener noreferrer">{isZh ? '用户指南' : 'User Guide'}</a>
+          <a href="https://app.attendflow.org" target="_blank" rel="noopener noreferrer">{isZh ? '安装应用' : 'Install App'}</a>
           <a href={isZh ? '/' : '/zh/'} data-language-switch={isZh ? 'en' : 'zh'}>{isZh ? 'English' : '中文'}</a>
         </nav>
       </header>

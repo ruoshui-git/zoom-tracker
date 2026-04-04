@@ -3,11 +3,11 @@ title: Overview
 description: Settings Panel sections and daily operator responsibilities.
 ---
 
-The **Settings Panel** is your control center for all administrative tasks outside of live meetings. Here you manage rosters, configure Meeting profiles, set up Name matching, browse and export Attendance records, and adjust global preferences.
+The **Settings Panel** is your control center for all administrative tasks outside of live meetings. Here you manage rosters, configure Meeting profiles, set up Name Matching, browse and export Attendance records, and adjust global preferences.
 
 ## When You Use the Settings Panel
 
-- **Before meetings**: Upload rosters, create/review Meeting profiles, verify Name matching rules.
+- **Before meetings**: Upload rosters, create/review Meeting profiles, verify Name Matching rules.
 - **After meetings**: Browse Attendance records, export data, archive records.
 - **Anytime**: Adjust global settings (language, UI size, filter defaults).
 
@@ -59,11 +59,11 @@ Example: You have a "weekly team sync" that expects 8 people from "Team A", with
 - Export matching rules for backup or to share with co-operators.
 
 **When to use**:
-- *After first meeting*: Review unmatched participants and add Name matching rules for next time.
+- *After first meeting*: Review unmatched participants and add Name Matching rules for next time.
 - *Ongoing*: Update rules as people change their Zoom display names (nickname updates, role changes, etc.).
 - *Multiple meetings*: Bulk-import a CSV if you've pre-prepared mappings.
 
-Example: During your first meeting, you see "john wang" join but your roster has "John Wang". You add a Name matching rule: `Zoom name "john wang"` → `Roster name "John Wang"`. Next meeting, when the same person joins as "john wang", they'll automatically match.
+Example: During your first meeting, you see "john wang" join but your roster has "John Wang". You add a Name Matching rule: `Zoom name "john wang"` → `Roster name "John Wang"`. Next meeting, when the same person joins as "john wang", they'll automatically match.
 
 **Link**: [Name Matching](/settings-panel/name-matching/)
 
@@ -93,7 +93,7 @@ Example: During your first meeting, you see "john wang" join but your roster has
 - **Export Language**: Choose Chinese or English for CSV column headers.
 - **Meeting UI Size Default**: Set the default zoom level (Small, Medium, Large) when launching in meetings.
 - **Filter Defaults**: Whether the status filter starts "Open" or "Closed" in meetings.
-- **Load Example Data** (admin): Pre-populate app with example roster, profiles, and Name matching for testing.
+- **Load Example Data** (admin): Pre-populate app with example roster, profiles, and Name Matching for testing.
 - **Clear Local Data** (admin): Wipe all local app data (rosters, records, settings) to reset.
 
 **When to use**:

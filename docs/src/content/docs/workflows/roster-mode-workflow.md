@@ -1,13 +1,13 @@
 ---
 title: Roster Mode Workflow
-description: Run attendance tracking with roster and Name matching.
+description: Run attendance tracking with roster and Name Matching.
 ---
 
 ## Before meeting
 
 1. Confirm roster import is clean.
 2. Confirm Meeting profile is active and correct.
-3. Confirm Name matching mappings for known display-name variants.
+3. Confirm Name Matching mappings for known display-name variants.
 
 ## During meeting
 
@@ -19,8 +19,8 @@ description: Run attendance tracking with roster and Name matching.
 
 1. Review Attendance records.
 2. Export JSON and CSV artifacts.
-3. Resolve remaining Name matching updates for next meeting.
+3. Resolve remaining Name Matching updates for next meeting.
 
 ## Screenshot placeholder
 
-- IMAGE NEEDED: Roster mode with expected/missing/unmatched indicators.
+- IMAGE NEEDED: Roster Mode with expected/missing/unmatched indicators.

@@ -1,6 +1,6 @@
 ---
 title: Name Matching Import Fields
-description: Field mapping, accepted values, and validation for Name matching CSV import.
+description: Field mapping, accepted values, and validation for Name Matching CSV import.
 ---
 
 ## Accepted headers
@@ -36,11 +36,11 @@ Import row is rejected when:
 
 ## Action outcomes
 
-- add: creates Name matching row.
+- add: creates Name Matching row.
 - update: updates mapping target and metadata.
 - delete: removes mapping row.
 - reject: row skipped with reason.
 
 ## Screenshot placeholder
 
-- IMAGE NEEDED: Name matching import preview with conflict messages.
+- IMAGE NEEDED: Name Matching import preview with conflict messages.

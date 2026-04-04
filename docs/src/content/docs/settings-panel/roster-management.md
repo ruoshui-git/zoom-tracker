@@ -18,7 +18,7 @@ description: Import, edit, validate, and export roster data.
 
 ## Important side effect
 
-Deleting a roster row can remove linked Name matching rows for that person.
+Deleting a roster row can remove linked Name Matching rows for that person.
 
 ## Related Links
 

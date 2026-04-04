@@ -1,12 +1,12 @@
 ---
 title: Name Matching Workflow
-description: Keep Name matching accurate over time.
+description: Keep Name Matching accurate over time.
 ---
 
 ## Fast loop
 
 1. Detect unmatched names in Meeting Panel.
-2. Open Settings Panel Name matching page.
+2. Open Settings Panel Name Matching page.
 3. Add or correct mapping rows.
 4. Re-run meeting and verify unmatched count drops.
 
@@ -18,4 +18,4 @@ description: Keep Name matching accurate over time.
 
 ## Screenshot placeholder
 
-- IMAGE NEEDED: Name matching edit and save flow.
+- IMAGE NEEDED: Name Matching edit and save flow.

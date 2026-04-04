@@ -17,7 +17,7 @@ At the very top, you'll see color-coded summary counts:
 - **Left Early** (purple): Participants who left before the meeting ended.
 - **Returned** (blue): Participants who were absent for a period, then came back.
 - **Guest** (gray): Participants not on the roster.
-- **Unmatched** (gray with alert): Participants in the meeting with no Name matching rule.
+- **Unmatched** (gray with alert): Participants in the meeting with no Name Matching rule.
 
 **Tip**: These counts update in real-time as the meeting progresses. Use them to scan the overall situation at a glance (e.g., "5 people are still missing; do we wait or start?").
 
@@ -32,11 +32,11 @@ Below the summary bar, you'll see a scrollable table with one row per participan
 | **Arrival Time** | When the participant joined. *Only shown for those who joined.* | "2:05 PM" |
 | **Duration** | How long they've been in the meeting. *Updates live.* | "15 minutes" |
 
-**Tip**: Use the Name column to verify Name matching worked correctly. If you see "Unmatched" status, the person's Zoom name couldn't be mapped to the roster.
+**Tip**: Use the Name column to verify Name Matching worked correctly. If you see "Unmatched" status, the person's Zoom name couldn't be mapped to the roster.
 
 ## Filtering by Status
 
-In roster mode, you can filter the table to show only certain statuses:
+In Roster Mode, you can filter the table to show only certain statuses:
 
 1. Click the **Filter** button or icon at the top of the Auto Attendance tab.
 2. A filter panel expands showing status checkboxes (Present, Late, Missing, Left Early, Returned, Guest, Unmatched).
@@ -46,7 +46,7 @@ In roster mode, you can filter the table to show only certain statuses:
 **Common filter use cases**:
 - **Filter: Missing only** → Focus on who you still need to follow up with.
 - **Filter: Late only** → Verify late arrivals and check if they need attendance warnings.
-- **Filter: Unmatched only** → See if there are people you forgot to add Name matching rules for.
+- **Filter: Unmatched only** → See if there are people you forgot to add Name Matching rules for.
 - **No filter** → See the full picture of all participants.
 
 ## Using Auto Attendance During a Meeting
@@ -67,7 +67,7 @@ In roster mode, you can filter the table to show only certain statuses:
    - If someone's status was "Present" and becomes "Left Early", they've left the meeting but might return.
 2. **Spot unmatched arrivals**:
    - If an "Unmatched" person joins, verify:
-     - Is this person on your roster? If yes, add a Name matching rule.
+     - Is this person on your roster? If yes, add a Name Matching rule.
      - Is this a guest or external attendee? Confirm whether they should be expected.
 3. **Capture attendance records** (if needed):
    - Switch to Manual Attendance tab and capture a checkpoint attendance record.
@@ -84,14 +84,14 @@ In roster mode, you can filter the table to show only certain statuses:
 
 ### Generic Mode (No Roster)
 
-In generic mode, statuses are simpler:
+In Generic Mode, statuses are simpler:
 - **Present**: In the meeting right now.
 - **Left Early**: Was in the meeting, left before the meeting closed, and is not currently present.
 - **Returned**: Was absent for longer than the configured return window, then came back.
 
 ### Roster Mode (Roster Loaded)
 
-In roster mode, you get richer statuses:
+In Roster Mode, you get richer statuses:
 - **Present**: Expected and in the meeting now.
 - **Late**: Expected and in the meeting, but arrived after the late threshold.
 - **Missing**: Expected but has not appeared yet (or the meeting ended and they never joined).
@@ -113,9 +113,9 @@ In roster mode, you get richer statuses:
 
 1. Filter by **Unmatched**.
 2. For each person, decide:
-   - Are they on the roster but just need a Name matching rule? (e.g., "李明" needs to map to "Li Ming").
+   - Are they on the roster but just need a Name Matching rule? (e.g., "李明" needs to map to "Li Ming").
    - Or are they a legitimate guest who should stay as Unmatched?
-3. After the meeting, add Name matching rules for next time to improve matching accuracy.
+3. After the meeting, add Name Matching rules for next time to improve matching accuracy.
 
 ### Action: Verify Missing People
 
@@ -146,7 +146,7 @@ In roster mode, you get richer statuses:
 |-------|--------------|----------|
 | Participant not appearing | They haven't joined yet, or Zoom hasn't synced their data to the app. | Wait a few seconds; the list updates every few seconds. |
 | Status not updating | The app may have stalled or lost connection. | Refresh the Meeting Panel by minimizing and re-opening it. |
-| Everyone shows "Unmatched" | Name matching rules weren't loaded, or the app is in generic mode. | Check [Settings Panel](/settings-panel/overview/) to verify Name matching rules are configured. |
+| Everyone shows "Unmatched" | Name Matching rules weren't loaded, or the app is in Generic Mode. | Check [Settings Panel](/settings-panel/overview/) to verify Name Matching rules are configured. |
 | Table is too small to read | UI size setting needs adjustment. | Go to [Global Settings](/getting-started/global-settings/) and increase Meeting UI Size. |
 | Filter button not visible | The Meeting Panel may be too narrow. | Expand the Meeting Panel side panel or adjust screen layout. |
 

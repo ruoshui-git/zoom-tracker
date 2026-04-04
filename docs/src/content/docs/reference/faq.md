@@ -5,11 +5,11 @@ description: Common operator questions.
 
 ## Can I use AttendFlow without roster data?
 
-Yes. Use generic mode.
+Yes. Use Generic Mode.
 
 ## Why do I see unmatched rows?
 
-The display name did not match roster Name matching rules.
+The display name did not match roster Name Matching rules.
 
 ## Where do I change CSV export language?
 

@@ -28,6 +28,10 @@
         {
           "source": "/redirectURL",
           "function": "redirectURL"
+        },
+        {
+          "source": "**",
+          "function": "installApiFallback"
         }
       ]
     },

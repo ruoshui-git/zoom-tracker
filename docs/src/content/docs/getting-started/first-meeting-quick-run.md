@@ -53,7 +53,7 @@ Make sure you have:
 3. **Take note of statuses**:
    - **Present**: Now in the meeting.
    - **Late**: Joined after you set a late threshold (usually 10–15 mins).
-   - **Missing**: Expected but never appeared (only visible in roster mode).
+   - **Missing**: Expected but never appeared (only visible in Roster Mode).
    - **Left Early**: Was in the meeting but has left.
 
 4. **Optionally, take a manual attendance record**:

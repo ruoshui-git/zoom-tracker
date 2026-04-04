@@ -1,6 +1,8 @@
 <script lang="ts">
   import { link } from 'svelte-spa-router';
   import { DateTime } from 'luxon';
+  import { zoomSdkWrapper as zoomSdk } from '../../lib/zoom-sdk-wrapper';
+  import { createAppDebugLogger } from '../../lib/debug-log';
   import { pickText, uiLanguage } from '../../lib/i18n-core';
   import {
     activeSessionQuery,
@@ -18,6 +20,7 @@
   const aliasMappings = aliasMappingsQuery;
   const reviewItems = aliasMutationReviewItemsQuery;
   const showDesignSystem = import.meta.env.VITE_DISPLAY_DESIGN_DEMO === 'true';
+  const log = createAppDebugLogger('client-home-page');
 
   let pendingReviewCount = $derived(
     ($reviewItems ?? []).filter((item) => item.status === 'pending_review')
@@ -33,6 +36,14 @@
       return t('未结束', 'Not Ended');
     }
     return DateTime.fromISO(value).toFormat('yyyy-LL-dd HH:mm:ss');
+  }
+
+  async function openExternalUrl(url: string) {
+    try {
+      await zoomSdk.openUrl({ url });
+    } catch (error) {
+      log.debug('Unable to open external link via Zoom SDK.', error);
+    }
   }
 </script>
 
@@ -153,6 +164,26 @@
       >
     </div>
   {/if}
+
+  <footer class="home-footer" aria-label={t('外部链接', 'External links')}>
+    <span class="home-footer-label">{t('更多资源', 'More resources')}</span>
+    <div class="home-footer-actions">
+      <button
+        type="button"
+        class="home-footer-link"
+        onclick={() => void openExternalUrl('https://www.attendflow.org')}
+      >
+        {t('访问官网', 'Visit Website')}
+      </button>
+      <button
+        type="button"
+        class="home-footer-link"
+        onclick={() => void openExternalUrl('https://docs.attendflow.org')}
+      >
+        {t('打开用户指南', 'Open User Guide')}
+      </button>
+    </div>
+  </footer>
 
   <!-- {#if sessionsNeedingExport.length > 0}
     <div class="export-reminder">
@@ -315,6 +346,52 @@
 
   .review-alert span {
     color: var(--haven-text-secondary);
+  }
+
+  .home-footer {
+    margin-top: 0.25rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    padding: 0.875rem 1rem;
+    border: 1px solid var(--haven-border);
+    border-radius: var(--haven-radius);
+    background: var(--haven-surface);
+  }
+
+  .home-footer-label {
+    color: var(--haven-text-secondary);
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  .home-footer-actions {
+    display: inline-flex;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+  }
+
+  .home-footer-link {
+    border: 1px solid var(--haven-primary);
+    border-radius: var(--haven-radius-sm);
+    background: var(--haven-bg);
+    color: var(--haven-primary);
+    font-size: 13px;
+    font-weight: 600;
+    padding: 0.35rem 0.65rem;
+    cursor: pointer;
+    transition:
+      color var(--haven-transition),
+      background var(--haven-transition),
+      border-color var(--haven-transition);
+  }
+
+  .home-footer-link:hover {
+    color: var(--haven-primary-hover);
+    background: var(--haven-primary-wash);
+    border-color: var(--haven-primary-hover);
   }
 
   .active-meeting-strip strong {

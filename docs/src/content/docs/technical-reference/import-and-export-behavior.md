@@ -5,7 +5,7 @@ description: Detailed runtime behavior for Attendance records and full backup da
 
 ## Attendance records export behavior
 
-- Per-record export can produce JSON, summary CSV, and manual attendance snapshots CSV.
+- Per-record export can produce JSON, summary CSV, and manual attendance captures CSV.
 - If no file type is selected, export fails.
 - Successful export updates record as exported.
 

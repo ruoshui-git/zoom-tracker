@@ -5,7 +5,7 @@ description: Run attendance tracking without a roster.
 
 ## When to use
 
-Use generic mode when roster data is not available.
+Use Generic Mode when roster data is not available.
 
 ## What you still get
 
@@ -18,7 +18,7 @@ Use generic mode when roster data is not available.
 ## What changes in output
 
 - No expected vs missing calculations.
-- No Name matching against roster identities.
+- No Name Matching against roster identities.
 
 ## Related Links
 
@@ -26,8 +26,8 @@ Use generic mode when roster data is not available.
 - [Roster Mode Workflow](/workflows/roster-mode-workflow/) – Compare with roster-based tracking.
 - [Meeting Panel Overview](/meeting-panel/overview/) – See what tabs are available.
 - [Attendance Records Export](/workflows/attendance-records-export-workflow/) – Export after meeting.
-- [Feature Matrix](/reference/feature-matrix/) – See all features in generic mode.
+- [Feature Matrix](/reference/feature-matrix/) – See all features in Generic Mode.
 
 ## Screenshot placeholder
 
-- IMAGE NEEDED: Generic mode status list.
+- IMAGE NEEDED: Generic Mode status list.

@@ -28,13 +28,13 @@ Per Attendance record export can generate two CSV files.
 | sharedName | Flag for likely shared display name. |
 | notes | Optional notes text. |
 
-## Manual attendance snapshots CSV columns
+## Manual attendance captures CSV columns
 
 | Column key | Meaning |
 |---|---|
-| manualAttendanceRecordedAt | Snapshot timestamp. |
-| zoomName | Display name in snapshot. |
-| participantUUID | Participant UUID in snapshot. |
+| manualAttendanceRecordedAt | Capture timestamp. |
+| zoomName | Display name at capture time. |
+| participantUUID | Participant UUID at capture time. |
 | location | Meeting location label at capture time. |
 | matchedPersonId | Matched roster ID if available. |
 | matchedCanonicalName | Matched canonical roster name if available. |
@@ -48,4 +48,4 @@ Per Attendance record export can generate two CSV files.
 ## Screenshot placeholders
 
 - IMAGE NEEDED: Summary CSV opened in spreadsheet.
-- IMAGE NEEDED: Snapshot CSV opened in spreadsheet.
+- IMAGE NEEDED: Manual attendance captures CSV opened in spreadsheet.
