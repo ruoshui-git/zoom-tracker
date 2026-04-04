@@ -342,6 +342,18 @@ function pushUnique<T>(values: T[], value: T) {
   }
 }
 
+function syncParticipantIdentityFromRecord(
+  participant: SessionParticipant,
+  record: ZoomParticipantRecord
+) {
+  participant.currentParticipantUUID = record.participantUUID;
+  pushUnique(participant.participantUUIDs, record.participantUUID);
+  participant.currentScreenName = record.screenName;
+  pushUnique(participant.screenNames, record.screenName);
+  participant.role = record.role;
+  participant.currentLocation = record.location;
+}
+
 function findParticipantByUUID(
   participants: SessionParticipant[],
   participantUUID: string
@@ -379,6 +391,57 @@ function resolveByUniqueInactiveName(args: {
   return candidates.length === 1 ? candidates[0] : undefined;
 }
 
+function resolveByUniqueInactiveRosterMatch(args: {
+  participants: SessionParticipant[];
+  zoomName: string;
+  rosterPeople?: RosterPerson[];
+  aliasMappings?: AliasMapping[];
+  activeUUIDs: Set<string>;
+}) {
+  const rosterPeople = args.rosterPeople ?? [];
+  const aliasMappings = args.aliasMappings ?? [];
+
+  if (rosterPeople.length === 0) {
+    return undefined;
+  }
+
+  const incomingPeople = candidatePeople(
+    args.zoomName,
+    rosterPeople,
+    aliasMappings
+  );
+  if (incomingPeople.length !== 1) {
+    return undefined;
+  }
+
+  const targetPersonId = incomingPeople[0].personId;
+  const matchesTargetPerson = (participant: SessionParticipant) =>
+    candidatePeople(participant.currentScreenName, rosterPeople, aliasMappings).some(
+      (person) => person.personId === targetPersonId
+    );
+
+  const hasActiveConflict = args.participants.some((participant) => {
+    if (!args.activeUUIDs.has(participant.currentParticipantUUID)) {
+      return false;
+    }
+
+    return matchesTargetPerson(participant);
+  });
+  if (hasActiveConflict) {
+    return undefined;
+  }
+
+  const inactiveCandidates = args.participants.filter((participant) => {
+    if (args.activeUUIDs.has(participant.currentParticipantUUID)) {
+      return false;
+    }
+
+    return matchesTargetPerson(participant);
+  });
+
+  return inactiveCandidates.length === 1 ? inactiveCandidates[0] : undefined;
+}
+
 function updateParticipantFromRosterRecord(args: {
   participant: SessionParticipant;
   record: ZoomParticipantRecord;
@@ -407,6 +470,8 @@ export function resolveSessionParticipantForRecord(args: {
   participant: ZoomParticipantRecord;
   timestamp: string;
   activeUUIDs?: Set<string>;
+  rosterPeople?: RosterPerson[];
+  aliasMappings?: AliasMapping[];
 }): ParticipantResolutionResult {
   const participants = args.sessionParticipants.map(cloneParticipant);
   const byUUID = findParticipantByUUID(participants, args.participant.participantUUID);
@@ -467,6 +532,34 @@ export function resolveSessionParticipantForRecord(args: {
     };
   }
 
+  const byRosterMatch = resolveByUniqueInactiveRosterMatch({
+    participants,
+    zoomName: args.participant.screenName,
+    rosterPeople: args.rosterPeople,
+    aliasMappings: args.aliasMappings,
+    activeUUIDs,
+  });
+
+  if (byRosterMatch) {
+    const { next } = updateParticipantFromRosterRecord({
+      participant: byRosterMatch,
+      record: args.participant,
+      timestamp: args.timestamp,
+      hasAmbiguousName,
+      resolution: 'name_rejoin',
+    });
+    const index = participants.findIndex(
+      (candidate) =>
+        candidate.sessionParticipantId === byRosterMatch.sessionParticipantId
+    );
+    participants[index] = next;
+    return {
+      participant: next,
+      participants,
+      resolution: 'name_rejoin',
+    };
+  }
+
   const created: SessionParticipant = {
     sessionParticipantId: makeSessionParticipantId(),
     currentParticipantUUID: args.participant.participantUUID,
@@ -495,6 +588,8 @@ export function resolveSessionParticipantForRecord(args: {
 export function applyRosterObservationToSessionParticipants(args: {
   sessionParticipants: SessionParticipant[];
   observation: RosterObservation;
+  rosterPeople?: RosterPerson[];
+  aliasMappings?: AliasMapping[];
 }) {
   let participants = args.sessionParticipants.map(cloneParticipant);
   const nameCounts = new Map<string, number>();
@@ -520,6 +615,8 @@ export function applyRosterObservationToSessionParticipants(args: {
       participant,
       timestamp: args.observation.timestamp,
       activeUUIDs,
+      rosterPeople: args.rosterPeople,
+      aliasMappings: args.aliasMappings,
     });
     participants = resolved.participants;
 
@@ -687,6 +784,8 @@ function applyJoinLikeEvent(
     returnedAfterLongAbsence: state.returnedAfterLongAbsence,
   };
 
+  syncParticipantIdentityFromRecord(state.participant, event.participant);
+
   if (!state.firstJoinAt) {
     state.firstJoinAt = event.timestamp;
   }
@@ -748,13 +847,17 @@ function applyLeaveLikeEvent(
     returnedAfterLongAbsence: state.returnedAfterLongAbsence,
   };
 
+  syncParticipantIdentityFromRecord(state.participant, event.participant);
+
   state.lastSeenAt = event.timestamp;
   const countAsAbsence = options?.countAsAbsence ?? true;
 
   if (state.isPresent && state.currentPresenceStartedAt) {
-    const presenceMs =
+    const presenceMs = Math.max(
+      0,
       DateTime.fromISO(event.timestamp).toMillis() -
-      DateTime.fromISO(state.currentPresenceStartedAt).toMillis();
+        DateTime.fromISO(state.currentPresenceStartedAt).toMillis()
+    );
     state.totalPresenceMs += presenceMs;
     if (countAsAbsence) {
       state.absenceCount += 1;
@@ -868,6 +971,8 @@ function buildAttendanceStates(
     );
 
     if (latestRecord) {
+      syncParticipantIdentityFromRecord(state.participant, latestRecord);
+
       // Participant is currently present in the latest roster
       const previousLastSeenAt = state.lastSeenAt;
       state.isPresent = true;
@@ -922,9 +1027,11 @@ function buildAttendanceStates(
     }
 
     if (state.isPresent && state.currentPresenceStartedAt) {
-      state.totalPresenceMs +=
+      state.totalPresenceMs += Math.max(
+        0,
         referenceMillis -
-        DateTime.fromISO(state.currentPresenceStartedAt).toMillis();
+          DateTime.fromISO(state.currentPresenceStartedAt).toMillis()
+      );
     }
   }
 

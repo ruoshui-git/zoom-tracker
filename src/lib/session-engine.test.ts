@@ -255,6 +255,96 @@ describe('session-engine participant identity', () => {
     });
   });
 
+  it('reuses the same session participant when an alias rejoins after the canonical name leaves', () => {
+    const rosterPeople = [makeRosterPerson(1, '王晓彤')];
+    const aliasMappings = [{ id: 1, zoomName: '王小明', personId: 1, notes: 'alias' }];
+
+    const firstObservation = buildRosterObservation(
+      [makeParticipant('uuid-1', '王晓彤')],
+      '2026-03-27T10:00:00.000Z'
+    );
+    const firstApplied = applyRosterObservationToSessionParticipants({
+      sessionParticipants: [],
+      observation: firstObservation,
+      rosterPeople,
+      aliasMappings,
+    });
+    const sessionParticipantId =
+      firstApplied.sessionParticipants[0].sessionParticipantId;
+
+    const afterLeave = applyRosterObservationToSessionParticipants({
+      sessionParticipants: firstApplied.sessionParticipants,
+      observation: buildRosterObservation([], '2026-03-27T10:04:00.000Z'),
+      rosterPeople,
+      aliasMappings,
+    });
+
+    const afterAliasRejoin = applyRosterObservationToSessionParticipants({
+      sessionParticipants: afterLeave.sessionParticipants,
+      observation: buildRosterObservation(
+        [makeParticipant('uuid-2', '王小明')],
+        '2026-03-27T10:08:00.000Z'
+      ),
+      rosterPeople,
+      aliasMappings,
+    });
+
+    expect(afterAliasRejoin.sessionParticipants).toHaveLength(1);
+    expect(afterAliasRejoin.participantIdsByUUID.get('uuid-2')).toBe(
+      sessionParticipantId
+    );
+    expect(afterAliasRejoin.sessionParticipants[0]).toMatchObject({
+      sessionParticipantId,
+      currentParticipantUUID: 'uuid-2',
+      participantUUIDs: ['uuid-1', 'uuid-2'],
+      screenNames: ['王晓彤', '王小明'],
+      identityResolution: 'name_rejoin',
+    });
+  });
+
+  it('does not rebind an alias rejoin onto an inactive participant when that roster person is already active', () => {
+    const rosterPeople = [makeRosterPerson(1, '王晓彤')];
+    const aliasMappings = [{ id: 1, zoomName: '王小明', personId: 1, notes: 'alias' }];
+
+    const initialObservation = buildRosterObservation(
+      [makeParticipant('uuid-old', '王晓彤'), makeParticipant('uuid-live', '王小明')],
+      '2026-03-27T10:00:00.000Z'
+    );
+    const initialApplied = applyRosterObservationToSessionParticipants({
+      sessionParticipants: [],
+      observation: initialObservation,
+      rosterPeople,
+      aliasMappings,
+    });
+    const inactiveParticipantId =
+      initialApplied.participantIdsByUUID.get('uuid-old') ?? '';
+
+    const afterCanonicalLeaves = applyRosterObservationToSessionParticipants({
+      sessionParticipants: initialApplied.sessionParticipants,
+      observation: buildRosterObservation(
+        [makeParticipant('uuid-live', '王小明')],
+        '2026-03-27T10:05:00.000Z'
+      ),
+      rosterPeople,
+      aliasMappings,
+    });
+
+    const afterAmbiguousAliasJoin = applyRosterObservationToSessionParticipants({
+      sessionParticipants: afterCanonicalLeaves.sessionParticipants,
+      observation: buildRosterObservation(
+        [makeParticipant('uuid-live', '王小明'), makeParticipant('uuid-new', '王小明')],
+        '2026-03-27T10:08:00.000Z'
+      ),
+      rosterPeople,
+      aliasMappings,
+    });
+
+    expect(afterAmbiguousAliasJoin.sessionParticipants).toHaveLength(3);
+    expect(afterAmbiguousAliasJoin.participantIdsByUUID.get('uuid-new')).not.toBe(
+      inactiveParticipantId
+    );
+  });
+
   it('does not stitch a new UUID onto an inactive duplicate when the same name is already active', () => {
     const duplicateObservation = buildRosterObservation(
       [makeParticipant('uuid-old', 'Alex'), makeParticipant('uuid-active', 'Alex')],
@@ -646,16 +736,16 @@ describe('session-engine participant identity', () => {
 
   it('preserves presence time when waiting-room leave and join share the same timestamp', () => {
     const rosterPeople = [
-      makeRosterPerson(1, 'åˆ˜å¿—è¿œ'),
-      makeRosterPerson(2, 'èµµç¾ŽçŽ²'),
+      makeRosterPerson(1, '刘志远'),
+      makeRosterPerson(2, '赵美玲'),
     ];
 
     const sessionParticipant: SessionParticipant = {
       sessionParticipantId: 'p-shared',
       currentParticipantUUID: 'uuid-shared',
       participantUUIDs: ['uuid-shared'],
-      currentScreenName: 'åˆ˜å¿—è¿œ èµµç¾ŽçŽ²',
-      screenNames: ['åˆ˜å¿—è¿œ èµµç¾ŽçŽ²'],
+      currentScreenName: '刘志远 赵美玲',
+      screenNames: ['刘志远 赵美玲'],
       role: 'participant',
       firstSeenAt: '2026-03-27T10:00:00.000Z',
       lastSeenAt: '2026-03-27T10:12:00.000Z',
@@ -671,8 +761,8 @@ describe('session-engine participant identity', () => {
         {
           id: 'split-shared',
           sessionParticipantId: 'p-shared',
-          zoomName: 'åˆ˜å¿—è¿œ èµµç¾ŽçŽ²',
-          zoomNameAtDecision: 'åˆ˜å¿—è¿œ èµµç¾ŽçŽ²',
+          zoomName: '刘志远 赵美玲',
+          zoomNameAtDecision: '刘志远 赵美玲',
           action: 'split',
           splitPersonIds: [1, 2],
           createdAt: '2026-03-27T10:00:00.000Z',
@@ -680,49 +770,49 @@ describe('session-engine participant identity', () => {
       ],
       movementEvents: [
         buildMovementEvent({
-          participant: makeParticipant('uuid-shared', 'åˆ˜å¿—è¿œ èµµç¾ŽçŽ²', 'waiting-room'),
+          participant: makeParticipant('uuid-shared', '刘志远 赵美玲', 'waiting-room'),
           type: 'waitingRoomJoinFromOutside',
           timestamp: '2026-03-27T10:00:00.000Z',
           sessionParticipantId: 'p-shared',
         }),
         buildMovementEvent({
-          participant: makeParticipant('uuid-shared', 'åˆ˜å¿—è¿œ èµµç¾ŽçŽ²', 'meeting'),
+          participant: makeParticipant('uuid-shared', '刘志远 赵美玲', 'meeting'),
           type: 'join',
           timestamp: '2026-03-27T10:00:03.000Z',
           sessionParticipantId: 'p-shared',
         }),
         buildMovementEvent({
-          participant: makeParticipant('uuid-shared', 'åˆ˜å¿—è¿œ èµµç¾ŽçŽ²', 'waiting-room'),
+          participant: makeParticipant('uuid-shared', '刘志远 赵美玲', 'waiting-room'),
           type: 'waitingRoomLeave',
           timestamp: '2026-03-27T10:00:03.000Z',
           sessionParticipantId: 'p-shared',
         }),
         buildMovementEvent({
-          participant: makeParticipant('uuid-shared', 'åˆ˜å¿—è¿œ èµµç¾ŽçŽ²', 'meeting'),
+          participant: makeParticipant('uuid-shared', '刘志远 赵美玲', 'meeting'),
           type: 'leave',
           timestamp: '2026-03-27T10:05:00.000Z',
           sessionParticipantId: 'p-shared',
         }),
         buildMovementEvent({
-          participant: makeParticipant('uuid-shared', 'åˆ˜å¿—è¿œ èµµç¾ŽçŽ²', 'waiting-room'),
+          participant: makeParticipant('uuid-shared', '刘志远 赵美玲', 'waiting-room'),
           type: 'waitingRoomJoinFromMeeting',
           timestamp: '2026-03-27T10:05:00.000Z',
           sessionParticipantId: 'p-shared',
         }),
         buildMovementEvent({
-          participant: makeParticipant('uuid-shared', 'åˆ˜å¿—è¿œ èµµç¾ŽçŽ²', 'meeting'),
+          participant: makeParticipant('uuid-shared', '刘志远 赵美玲', 'meeting'),
           type: 'join',
           timestamp: '2026-03-27T10:05:10.000Z',
           sessionParticipantId: 'p-shared',
         }),
         buildMovementEvent({
-          participant: makeParticipant('uuid-shared', 'åˆ˜å¿—è¿œ èµµç¾ŽçŽ²', 'waiting-room'),
+          participant: makeParticipant('uuid-shared', '刘志远 赵美玲', 'waiting-room'),
           type: 'waitingRoomLeave',
           timestamp: '2026-03-27T10:05:10.000Z',
           sessionParticipantId: 'p-shared',
         }),
         buildMovementEvent({
-          participant: makeParticipant('uuid-shared', 'åˆ˜å¿—è¿œ èµµç¾ŽçŽ²', 'meeting'),
+          participant: makeParticipant('uuid-shared', '刘志远 赵美玲', 'meeting'),
           type: 'leave',
           timestamp: '2026-03-27T10:12:00.000Z',
           sessionParticipantId: 'p-shared',

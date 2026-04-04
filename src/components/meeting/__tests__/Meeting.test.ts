@@ -327,7 +327,7 @@ describe('Meeting replay integration', () => {
     });
   });
 
-  it.fails(
+  it(
     'replays a recorded leave-then-rejoin flow under the same display name',
     async () => {
     await mock.loadRecording(
@@ -486,7 +486,7 @@ describe('Meeting replay integration', () => {
     });
   });
 
-  it.fails(
+  it(
     'keeps duplicate display names as separate rows during recorded replay',
     async () => {
     await mock.loadRecording(

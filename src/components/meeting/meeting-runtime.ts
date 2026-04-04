@@ -587,6 +587,8 @@ export async function startSessionAction() {
           ''
       ) || undefined,
   };
+  const referenceTime =
+    zoomSdk.getReplayReferenceTime?.() ?? new Date().toISOString();
 
   zoomSdk.recordUserAction('start_session', {
     metadata,
@@ -596,7 +598,10 @@ export async function startSessionAction() {
   const participants = await runtime.getCurrentParticipants();
 
   // Start new session
-  const session = await startNewSession(metadata);
+  const session = await startNewSession({
+    ...metadata,
+    startedAt: referenceTime,
+  });
 
   log.debug('[meeting-runtime] New session started:', {
     sessionId: session.id,
@@ -609,7 +614,7 @@ export async function startSessionAction() {
   }
 
   // Seed initial participant events
-  const timestamp = new Date().toISOString();
+  const timestamp = referenceTime;
   const initialEvents = participants.map((participant) => ({
     id: `initial-${participant.participantUUID}-${timestamp}-${Math.random().toString(36).slice(2, 8)}`,
     timestamp,

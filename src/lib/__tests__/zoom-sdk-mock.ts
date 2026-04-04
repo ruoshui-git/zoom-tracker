@@ -6,7 +6,10 @@ import type {
   ZoomSdkMockResponses,
 } from '../../lib/zoom-sdk-wrapper';
 import { zoomSdkWrapper } from '../../lib/zoom-sdk-wrapper';
-import { deriveMockResponsesFromRecording } from './recording-fixture';
+import {
+  deriveMockResponsesFromRecording,
+  getTimelineAwareSdkCallResponses,
+} from './recording-fixture';
 
 vi.mock('@zoom/appssdk', () => ({
   default: {
@@ -78,11 +81,59 @@ export class ZoomSdkMock {
     }
 
     const derivedResponses = deriveMockResponsesFromRecording(this.recordedSession);
+    const meetingParticipantCalls = getTimelineAwareSdkCallResponses(
+      this.recordedSession,
+      'getMeetingParticipants'
+    );
+    const waitingRoomCalls = getTimelineAwareSdkCallResponses(
+      this.recordedSession,
+      'getWaitingRoomParticipants'
+    );
+
+    const buildTimelineAwareResponse = <
+      K extends 'getMeetingParticipants' | 'getWaitingRoomParticipants',
+    >(
+      calls: Array<{
+        response: ZoomSdkMockResponses[K];
+        sdkEventsSeen: number;
+      }>
+    ):
+      | ((
+          context: { callCount: number; method: keyof ZoomSdkMockResponses }
+        ) => ZoomSdkMockResponses[K])
+      | undefined => {
+      if (calls.length === 0) {
+        return undefined;
+      }
+
+      return () => {
+        const playedEvents = zoomSdkWrapper.getMockEventIndex();
+        const matching =
+          [...calls]
+            .reverse()
+            .find((candidate) => candidate.sdkEventsSeen <= playedEvents) ??
+          calls[0];
+        return matching.response;
+      };
+    };
 
     zoomSdkWrapper.enableMockMode({
       events: this.recordedSession.events,
+      startedAt: this.recordedSession.startedAt,
       responses: {
         ...derivedResponses,
+        getMeetingParticipants:
+          config.responses?.getMeetingParticipants ??
+          buildTimelineAwareResponse<'getMeetingParticipants'>(
+            meetingParticipantCalls
+          ) ??
+          derivedResponses.getMeetingParticipants,
+        getWaitingRoomParticipants:
+          config.responses?.getWaitingRoomParticipants ??
+          buildTimelineAwareResponse<'getWaitingRoomParticipants'>(
+            waitingRoomCalls
+          ) ??
+          derivedResponses.getWaitingRoomParticipants,
         ...(config.responses ?? {}),
       },
     });

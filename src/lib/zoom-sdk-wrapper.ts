@@ -99,6 +99,7 @@ type MockResponseValue<T> =
 
 export interface ZoomSdkMockConfig {
   events?: ZoomEvent[];
+  startedAt?: string;
   responses?: Partial<{
     [K in MockMethodName]: MockResponseValue<ZoomSdkMockResponses[K]>;
   }>;
@@ -147,6 +148,7 @@ class ZoomSdkWrapper {
   private mockMode = false;
   private mockEvents: ZoomEvent[] = [];
   private mockEventIndex = 0;
+  private mockSessionStartedAt?: string;
   private mockResponses: Partial<{
     [K in MockMethodName]: MockResponseValue<ZoomSdkMockResponses[K]>;
   }> = {};
@@ -502,6 +504,7 @@ class ZoomSdkWrapper {
       sequence: event.sequence ?? index + 1,
     }));
     this.mockEventIndex = 0;
+    this.mockSessionStartedAt = config.startedAt;
     this.mockResponses = config.responses ?? {};
     this.resetMockCallCounts();
     log.debug('Enabled mock mode', {
@@ -521,6 +524,7 @@ class ZoomSdkWrapper {
     this.mockMode = false;
     this.mockEvents = [];
     this.mockEventIndex = 0;
+    this.mockSessionStartedAt = undefined;
     this.mockResponses = {};
     this.resetMockCallCounts();
   }
@@ -531,6 +535,10 @@ class ZoomSdkWrapper {
 
   getMockEvents() {
     return [...this.mockEvents];
+  }
+
+  getReplayReferenceTime() {
+    return this.mockSessionStartedAt;
   }
 
   async playMockEvents(options: { count?: number } = {}) {

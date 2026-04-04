@@ -11,3 +11,18 @@ class ResizeObserverMock {
 if (typeof globalThis.ResizeObserver === 'undefined') {
   globalThis.ResizeObserver = ResizeObserverMock as typeof ResizeObserver;
 }
+
+if (typeof Element !== 'undefined' && typeof Element.prototype.animate !== 'function') {
+  Element.prototype.animate = function animate() {
+    return {
+      cancel() {},
+      commitStyles() {},
+      finished: Promise.resolve(),
+      oncancel: null,
+      onfinish: null,
+      pause() {},
+      play() {},
+      reverse() {},
+    } as unknown as Animation;
+  };
+}

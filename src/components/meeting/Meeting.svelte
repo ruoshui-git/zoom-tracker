@@ -313,9 +313,9 @@
   }
 
   function buildInitialEvents(
-    participants: ZoomParticipantRecord[]
+    participants: ZoomParticipantRecord[],
+    timestamp = new Date().toISOString()
   ): SessionEvent[] {
-    const timestamp = new Date().toISOString();
     return participants.map((participant) => ({
       id: makeEventId('initial', participant.participantUUID, timestamp),
       timestamp,
@@ -325,6 +325,10 @@
           : 'waitingRoomJoinedBefore',
       participant,
     }));
+  }
+
+  function getReplayReferenceTime() {
+    return zoomSdk.getReplayReferenceTime() ?? new Date().toISOString();
   }
 
   function buildParticipantChangeEvents(args: {
@@ -356,9 +360,13 @@
       timestamp: new Date().toISOString(),
     });
 
+    const referenceTime = getReplayReferenceTime();
     const metadata = await getMeetingMetadata();
     const participants = await getCurrentMeetingParticipants();
-    const session = await startNewSession(metadata);
+    const session = await startNewSession({
+      ...metadata,
+      startedAt: referenceTime,
+    });
 
     log.debug('[Meeting.svelte] New session created:', {
       sessionId: session.id,
@@ -378,7 +386,7 @@
       session.rosterObservations.length === 0 &&
       session.latestRoster.length === 0;
     const initialEvents = shouldSeedSession
-      ? buildInitialEvents(participants)
+      ? buildInitialEvents(participants, referenceTime)
       : [];
     if (shouldSeedSession && initialEvents.length > 0) {
       await appendSessionEvents({

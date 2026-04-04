@@ -12,6 +12,11 @@ type DerivedMockResponses = Partial<{
     | ZoomSdkMockResponses[K][];
 }>;
 
+interface TimelineAwareSdkCall<K extends ReplayResponseMethod> {
+  response: ZoomSdkMockResponses[K];
+  sdkEventsSeen: number;
+}
+
 export interface ReplayRecordingDescriptor {
   sessionId: string;
   hasSdkEvents: boolean;
@@ -60,6 +65,37 @@ function getStartupConfigResponses(
     .filter(
       (response): response is ZoomSdkMockResponses['config'] => response !== undefined
     );
+}
+
+export function getTimelineAwareSdkCallResponses<K extends ReplayResponseMethod>(
+  recording: RecordedSession,
+  method: K
+): TimelineAwareSdkCall<K>[] {
+  let sdkEventsSeen = 0;
+
+  return getOrderedTimeline(recording)
+    .flatMap((entry) => {
+      if (entry.category === 'sdk_event') {
+        sdkEventsSeen += 1;
+        return [];
+      }
+
+      if (entry.category !== 'sdk_call' || entry.type !== method) {
+        return [];
+      }
+
+      const payload = entry.payload as { response?: ZoomSdkMockResponses[K] };
+      if (payload.response === undefined) {
+        return [];
+      }
+
+      return [
+        {
+          response: payload.response,
+          sdkEventsSeen,
+        } satisfies TimelineAwareSdkCall<K>,
+      ];
+    });
 }
 
 function collapseResponses<T>(responses: T[]): T | T[] | undefined {

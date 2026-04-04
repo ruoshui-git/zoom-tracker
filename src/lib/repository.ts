@@ -2052,6 +2052,7 @@ export async function startNewSession(args: {
   meetingUUID?: string;
   meetingId?: string;
   meetingTopic?: string;
+  startedAt?: string;
 }): Promise<SessionRecord> {
   if (pendingMeetingSessionStart) {
     return pendingMeetingSessionStart;
@@ -2120,7 +2121,7 @@ export async function startNewSession(args: {
       }
     }
 
-    const now = new Date().toISOString();
+    const now = args.startedAt ?? new Date().toISOString();
 
     const session: SessionRecord = {
       sessionId: `session-${Date.now()}`,
@@ -2227,6 +2228,11 @@ export async function appendSessionEvents(args: {
     throw new Error('Session not found.');
   }
 
+  const [rosterPeople, aliasMappings] = await Promise.all([
+    db.rosterPeople.toArray(),
+    db.aliasMappings.toArray(),
+  ]);
+
   let updatedParticipants = session.sessionParticipants;
   let updatedNameChangeEvents = session.nameChangeEvents;
   let updatedObservations = session.rosterObservations;
@@ -2241,6 +2247,8 @@ export async function appendSessionEvents(args: {
     const observationResult = applyRosterObservationToSessionParticipants({
       sessionParticipants: updatedParticipants,
       observation,
+      rosterPeople,
+      aliasMappings,
     });
     updatedParticipants = observationResult.sessionParticipants;
     updatedObservations = [...session.rosterObservations, observation];
@@ -2269,6 +2277,8 @@ export async function appendSessionEvents(args: {
         participant: event.participant,
         timestamp: event.timestamp,
         activeUUIDs,
+        rosterPeople,
+        aliasMappings,
       });
       updatedParticipants = resolved.participants;
       sessionParticipantId = resolved.participant.sessionParticipantId;
@@ -2341,10 +2351,17 @@ export async function replaceLatestRoster(
     throw new Error('Session not found.');
   }
 
+  const [rosterPeople, aliasMappings] = await Promise.all([
+    db.rosterPeople.toArray(),
+    db.aliasMappings.toArray(),
+  ]);
+
   const observation = buildRosterObservation(participants);
   const observationResult = applyRosterObservationToSessionParticipants({
     sessionParticipants: session.sessionParticipants,
     observation,
+    rosterPeople,
+    aliasMappings,
   });
   const renamedParticipantIds = observationResult.nameChangeEvents.map(
     (event) => event.sessionParticipantId

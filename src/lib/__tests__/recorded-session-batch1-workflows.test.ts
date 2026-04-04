@@ -10,6 +10,7 @@ import {
   responseAt,
   seedRosterPeople,
 } from './recording-test-helpers';
+import type { ZoomSdkMockResponses } from '../zoom-sdk-wrapper';
 
 async function createSessionFromRecording(fileName: string) {
   const recording = loadRecordedSession(fileName, 'zoomsdk-recordings-1');
@@ -34,23 +35,29 @@ async function createSessionFromRecording(fileName: string) {
 
 async function applySnapshotAtIndex(args: {
   sessionId: number;
-  meetingSnapshots: ReturnType<typeof asSequentialResponses>;
-  waitingRoomSnapshots: ReturnType<typeof asSequentialResponses>;
+  meetingSnapshots: ZoomSdkMockResponses['getMeetingParticipants'][];
+  waitingRoomSnapshots: ZoomSdkMockResponses['getWaitingRoomParticipants'][];
   index: number;
 }) {
   await replaceLatestRoster(
     args.sessionId,
     buildRosterSnapshot({
-      meeting: responseAt(args.meetingSnapshots, args.index),
-      waitingRoom: responseAt(args.waitingRoomSnapshots, args.index),
+      meeting: responseAt<ZoomSdkMockResponses['getMeetingParticipants']>(
+        args.meetingSnapshots,
+        args.index
+      ),
+      waitingRoom: responseAt<ZoomSdkMockResponses['getWaitingRoomParticipants']>(
+        args.waitingRoomSnapshots,
+        args.index
+      ),
     })
   );
 }
 
 async function applyAllSnapshots(args: {
   sessionId: number;
-  meetingSnapshots: ReturnType<typeof asSequentialResponses>;
-  waitingRoomSnapshots: ReturnType<typeof asSequentialResponses>;
+  meetingSnapshots: ZoomSdkMockResponses['getMeetingParticipants'][];
+  waitingRoomSnapshots: ZoomSdkMockResponses['getWaitingRoomParticipants'][];
 }) {
   const totalSnapshots = Math.max(
     args.meetingSnapshots.length,

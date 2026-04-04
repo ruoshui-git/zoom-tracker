@@ -1,7 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { db } from '../../../database/db';
 import { setSessionMode } from '../../../lib/repository';
-import { seedAliasMappings, seedRosterPeople } from '../../../lib/__tests__/recording-test-helpers';
+import {
+  seedAliasMappings,
+  seedRosterPeople,
+} from '../../../lib/__tests__/recording-test-helpers';
 import { ZoomSdkMock } from '../../../lib/__tests__/zoom-sdk-mock';
 import {
   mountMeetingComponent,
@@ -77,7 +80,7 @@ describe('Meeting replay integration from zoomsdk-recordings-1', () => {
     });
   });
 
-  it.fails('preserves all three attendees from a same-second join burst', async () => {
+  it('preserves all three attendees from a same-second join burst', async () => {
     await mock.loadRecording(
       './zoomsdk-recordings-1/three-joins-near-same-time-1775069123713.json'
     );
@@ -95,9 +98,7 @@ describe('Meeting replay integration from zoomsdk-recordings-1', () => {
       );
 
       expect(liveRows).toHaveLength(3);
-      expect(
-        liveRows.map((row) => row.participantUUID).sort()
-      ).toEqual(
+      expect(liveRows.map((row) => row.participantUUID).sort()).toEqual(
         [
           '0C337224-7B92-0155-660A-2F4D9BA2EC66',
           'A4E1A33C-997E-0353-9F29-B853C58C2095',
@@ -107,37 +108,37 @@ describe('Meeting replay integration from zoomsdk-recordings-1', () => {
     });
   });
 
-  it.fails(
+  it(
     'brings a participant back from waiting room into the meeting in the same replay',
     async () => {
-    await mock.loadRecording(
-      './zoomsdk-recordings-1/meeting-to-waiting-room-to-meeting-1775069616835.json'
-    );
-    await mock.setupMock();
-
-    const mountedMeeting = await mountMeetingComponent();
-    mounted = mountedMeeting.app;
-    await waitForMeetingReady(mountedMeeting.target);
-
-    await mock.playEvents();
-    await waitForCondition(async () => {
-      const session = await db.sessions.toCollection().first();
-      const row = session?.derivedRows.find(
-        (candidate) => candidate.participantUUID === 'B76A058B-2786-9029-B7FC-F64658CE0369'
+      await mock.loadRecording(
+        './zoomsdk-recordings-1/meeting-to-waiting-room-to-meeting-1775069616835.json'
       );
+      await mock.setupMock();
 
-      expect(row?.isCurrentlyPresent).toBe(true);
-      expect(row?.currentLocation).toBe('meeting');
-      expect(row?.absenceCount).toBeGreaterThanOrEqual(1);
-      expect(
-        (session?.latestRoster ?? []).find(
-          (participant) =>
-            participant.participantUUID === 'B76A058B-2786-9029-B7FC-F64658CE0369'
-        )
-      ).toMatchObject({
-        location: 'meeting',
+      const mountedMeeting = await mountMeetingComponent();
+      mounted = mountedMeeting.app;
+      await waitForMeetingReady(mountedMeeting.target);
+
+      await mock.playEvents();
+      await waitForCondition(async () => {
+        const session = await db.sessions.toCollection().first();
+        const row = session?.derivedRows.find(
+          (candidate) => candidate.participantUUID === 'B76A058B-2786-9029-B7FC-F64658CE0369'
+        );
+
+        expect(row?.isCurrentlyPresent).toBe(true);
+        expect(row?.currentLocation).toBe('meeting');
+        expect(row?.absenceCount).toBeGreaterThanOrEqual(1);
+        expect(
+          (session?.latestRoster ?? []).find(
+            (participant) =>
+              participant.participantUUID === 'B76A058B-2786-9029-B7FC-F64658CE0369'
+          )
+        ).toMatchObject({
+          location: 'meeting',
+        });
       });
-    });
     }
   );
 
@@ -166,47 +167,47 @@ describe('Meeting replay integration from zoomsdk-recordings-1', () => {
     });
   });
 
-  it.fails(
+  it(
     'separates matched and ignored attendees when a guest joins with a rostered person',
     async () => {
-    await seedRosterPeople([
-      {
-        personId: 1,
-        canonicalName: '襍ｵ鄒守軸',
-      },
-    ]);
-    await mock.loadRecording(
-      './zoomsdk-recordings-1/guest-and-matched-same-time-1775073438144.json'
-    );
-    await mock.setupMock();
-
-    const mountedMeeting = await mountMeetingComponent();
-    mounted = mountedMeeting.app;
-    await waitForMeetingReady(mountedMeeting.target);
-    await setStartedSessionToRosterMode();
-
-    await mock.playEvents();
-    await waitForCondition(async () => {
-      const session = await db.sessions.toCollection().first();
-      const matchedRows = (session?.derivedRows ?? []).filter(
-        (row) => row.matchStatus === 'matched' || row.matchStatus === 'split'
+      await seedRosterPeople([
+        {
+          personId: 1,
+          canonicalName: '赵美玲',
+        },
+      ]);
+      await mock.loadRecording(
+        './zoomsdk-recordings-1/guest-and-matched-same-time-1775073438144.json'
       );
-      const ignoredRows = (session?.derivedRows ?? []).filter(
-        (row) =>
-          row.isCurrentlyPresent &&
-          (row.matchStatus === 'unmatched' || row.matchStatus === 'guest')
-      );
+      await mock.setupMock();
 
-      expect(matchedRows).toHaveLength(1);
-      expect(matchedRows[0]?.zoomName).toBe('襍ｵ鄒守軸');
-      expect(ignoredRows.map((row) => row.zoomName)).toEqual(
-        expect.arrayContaining(['Admin', 'Random Guest'])
-      );
-    });
+      const mountedMeeting = await mountMeetingComponent();
+      mounted = mountedMeeting.app;
+      await waitForMeetingReady(mountedMeeting.target);
+      await setStartedSessionToRosterMode();
+
+      await mock.playEvents();
+      await waitForCondition(async () => {
+        const session = await db.sessions.toCollection().first();
+        const matchedRows = (session?.derivedRows ?? []).filter(
+          (row) => row.matchStatus === 'matched' || row.matchStatus === 'split'
+        );
+        const ignoredRows = (session?.derivedRows ?? []).filter(
+          (row) =>
+            row.isCurrentlyPresent &&
+            (row.matchStatus === 'unmatched' || row.matchStatus === 'guest')
+        );
+
+        expect(matchedRows).toHaveLength(1);
+        expect(matchedRows[0]?.zoomName).toBe('赵美玲');
+        expect(ignoredRows.map((row) => row.zoomName)).toEqual(
+          expect.arrayContaining(['Admin', 'Random Guest'])
+        );
+      });
     }
   );
 
-  it.fails('keeps all unmatched guests in the ignored bucket in roster mode', async () => {
+  it('keeps all unmatched guests in the ignored bucket in roster mode', async () => {
     await seedDefaultRosterMember();
     await mock.loadRecording(
       './zoomsdk-recordings-1/multiple-unmatched-guests-1775073332546.json'
@@ -229,12 +230,12 @@ describe('Meeting replay integration from zoomsdk-recordings-1', () => {
 
       expect(ignoredRows).toHaveLength(4);
       expect(ignoredRows.map((row) => row.zoomName).sort()).toEqual(
-        ['Admin', 'Another Random Guest', 'Random Guest', '皜詨恥'].sort()
+        ['Admin', 'Another Random Guest', 'Random Guest', '游客'].sort()
       );
     });
   });
 
-  it.fails('matches a rostered participant from captured join and leave events', async () => {
+  it('matches a rostered participant from captured join and leave events', async () => {
     await seedRosterPeople([
       {
         personId: 1,
@@ -264,18 +265,18 @@ describe('Meeting replay integration from zoomsdk-recordings-1', () => {
     });
   });
 
-  it.fails(
+  it(
     'reuses one matched identity when a participant rejoins under an alias name',
     async () => {
       await seedRosterPeople([
         {
           personId: 1,
-          canonicalName: 'çŽ‹æ™“å½¤',
+          canonicalName: '王晓彤',
         },
       ]);
       await seedAliasMappings([
         {
-          zoomName: 'çŽ‹å°æ˜Ž',
+          zoomName: '王小明',
           personId: 1,
         },
       ]);
@@ -303,7 +304,7 @@ describe('Meeting replay integration from zoomsdk-recordings-1', () => {
         expect(participantIds.size).toBe(1);
         expect(matchedRows[0]?.isCurrentlyPresent).toBe(true);
         expect(matchedRows[0]?.zoomNames).toEqual(
-          expect.arrayContaining(['çŽ‹æ™“å½¤', 'çŽ‹å°æ˜Ž'])
+          expect.arrayContaining(['王晓彤', '王小明'])
         );
       });
     }
