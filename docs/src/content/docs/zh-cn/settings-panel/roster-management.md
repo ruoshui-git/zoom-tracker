@@ -1,6 +1,45 @@
 ---
-title: Roster Management
-description: Import, edit, validate, and export roster data.
+title: 花名册管理
+description: 导入、编辑、验证和导出花名册数据。
 ---
 
-<!-- TODO: translate from docs/src/content/docs/settings-panel/roster-management.md -->
+定义参会者花名册，将考勤记录关联到具体人员。这使您可以快速识别缺席人员。
+
+![花名册管理页面](../../../assets/gallery/6-roster.png)
+*花名册管理页面*
+
+## 可执行的操作
+
+- 在编辑器中添加、编辑或删除花名册条目。
+- 在编辑器中批量编辑或删除花名册条目。
+- 通过 CSV 导入批量添加、更新或删除花名册条目。
+- 导出全部或选中的花名册条目。
+
+## 校验规则
+
+- 标准化后的标准姓名必须唯一。
+- 人员编号（如提供）必须是正整数。
+- 删除和启用字段仅接受布尔值，如 true/false、yes/no、1/0。
+
+:::info
+"标准"意味着正式。将其视为花名册中每个人的官方姓名。应用使用标准姓名将考勤记录关联到花名册配置，因此保持一致性和唯一性非常重要。
+
+如果多人姓名相同，请尝试为每人分配唯一的标准姓名，如"张三 1"和"张三 2"或其他变体。这样您可以在考勤记录中区分他们，同时在 Zoom 中保持他们显示名称的简洁。
+:::
+
+## 重要副作用
+
+删除花名册行可能会同时删除该人员关联的昵称匹配行。
+
+## 在实时会议中添加花名册条目
+
+目前，您无法在会议端中添加花名册条目。
+但是，您可以在会议进行期间在设置端的花名册管理页面中添加花名册条目。点击会议端中的同步按钮后，新的花名册条目也将出现在会议端中。
+
+## 相关链接
+
+- [设置端概览](/settings-panel/overview/) – 了解所有五个设置部分。
+- [考勤配置](/settings-panel/meeting-profiles/) – 为花名册配置考勤规则。
+- [昵称匹配](/settings-panel/name-matching/) – 将 Zoom 名称映射到花名册标准姓名。
+- [首次设置工作流](/workflows/first-time-setup/) – 完成包括花名册导入在内的设置。
+- [技术参考：花名册导入字段](/technical-reference/roster-import-fields/) – 精确的 CSV 列和字段要求。

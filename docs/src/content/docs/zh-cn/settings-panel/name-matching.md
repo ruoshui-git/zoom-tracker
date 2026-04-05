@@ -1,6 +1,33 @@
 ---
-title: Name Matching
-description: Map Zoom display names to canonical roster names.
+title: 昵称匹配
+description: 将 Zoom 显示名称映射到花名册标准姓名。
 ---
 
-<!-- TODO: translate from docs/src/content/docs/settings-panel/name-matching.md -->
+昵称匹配通过映射 Zoom 屏幕名称到花名册身份，提高花名册模式下的准确度。
+
+![昵称匹配规则编辑器](../../../assets/settings-panel/name-matching-rules.png)
+*昵称匹配规则编辑器*
+
+名称已匹配的参与者的考勤记录将关联到其花名册配置，而未匹配的名称将被标记供审查。这使您即使面对不一致或非正式的 Zoom 显示名称，也能保持清洁的考勤数据。
+
+您可以在设置端中定义昵称匹配规则，或在会议进行期间在会议端中应用一次性匹配。在实时会议中应用的昵称匹配将保存为规则，并在未来的会议中持续生效。
+
+昵称匹配规则也可以通过 CSV 导入/导出进行批量编辑或备份。
+
+## 限制
+
+- 昵称匹配规则中的昵称不能与任何花名册姓名相同。
+- 昵称不能与规则中的任何其他昵称相同。
+
+## 可执行的操作
+
+- 在编辑器中添加、编辑或删除映射。
+- 在编辑器中批量编辑或删除映射。
+- 通过 CSV 导入批量添加、更新或删除映射。
+- 导出全部或选中的映射。
+
+## 相关链接
+
+- [昵称匹配工作流](/workflows/name-matching-workflow/) – 了解会前、会中和会后的完整流程。
+- [花名册管理](/settings-panel/roster-management/) – 先准备好花名册标准条目。
+- [昵称匹配导入字段](/technical-reference/name-matching-import-fields/) – 查看精确的 CSV 字段规则。

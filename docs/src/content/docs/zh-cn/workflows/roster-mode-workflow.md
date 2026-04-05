@@ -1,6 +1,21 @@
 ---
-title: Roster Mode Workflow
-description: Run attendance tracking with roster and Name Matching.
+title: 花名册模式工作流
+description: 使用花名册和昵称匹配运行考勤追踪。
 ---
 
-<!-- TODO: translate from docs/src/content/docs/workflows/roster-mode-workflow.md -->
+## 会前
+
+1. 确认花名册已就绪。
+2. 确认考勤配置已激活且正确。
+3. 确认已知显示名称变体的昵称匹配映射。
+
+## 会中
+
+1. 尽早监控未匹配的名称。
+2. 在开始和中间阶段确认缺席名单。
+3. 在关键时间点捕获手动考勤记录。
+
+## 会后
+
+1. 审查考勤记录。
+2. 按需导出 JSON 和 CSV 文件。

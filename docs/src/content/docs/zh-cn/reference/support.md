@@ -1,6 +1,28 @@
 ---
-title: Support
-description: How to report issues with enough detail for diagnosis.
+title: 支持
+description: 如何报告问题以提供足够的诊断信息。
 ---
 
-<!-- TODO: translate from docs/src/content/docs/reference/support.md -->
+报告问题时，请包含：
+
+- 大约时间和时区。
+- 问题发生在**会议端**还是**设置端**。
+- 当时激活的是**花名册模式**还是**通用模式**。
+- 涉及的导入或导出文件类型（**JSON** 或 **CSV**）。
+- 精确的错误信息文本。
+
+## 推荐的附件
+
+- 错误状态的截图。
+- 导致问题的匿名化处理后的 CSV/JSON 样本。
+- 应用的控制台日志。
+
+:::tip
+您可以按 F12 打开开发者工具，然后转到控制台标签页来访问控制台日志。将日志级别设置为"详细"以捕获所有日志。右键点击"另存为..."将日志保存为文本文件并与我们分享。
+:::
+
+## 相关链接
+
+- [AttendFlow 网站](https://www.attendflow.org)
+- [AttendFlow 应用安装](https://app.attendflow.org)
+- [文档首页](/)

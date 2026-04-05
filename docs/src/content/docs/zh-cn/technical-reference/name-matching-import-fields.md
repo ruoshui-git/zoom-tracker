@@ -1,6 +1,42 @@
 ---
-title: Name Matching Import Fields
-description: Field mapping, accepted values, and validation for Name Matching CSV import.
+title: 昵称匹配导入字段
+description: 昵称匹配 CSV 导入的字段映射、可接受值和校验规则。
 ---
 
-<!-- TODO: translate from docs/src/content/docs/technical-reference/name-matching-import-fields.md -->
+## 可接受的表头
+
+导入器接受中文和英文表头变体，它们映射到：
+
+- 固定编号（personId）
+- 姓名（canonicalName）
+- 昵称（nickname）
+- 删除（delete）
+- 最后使用时间（lastUsedAt）
+
+## 字段规则
+
+| 字段 | 必需 | 可接受的值 | 说明 |
+|---|---|---|---|
+| 固定编号 | 条件性 | 正整数 | 新增/更新目标解析时需要。 |
+| 姓名 | 可选 | 文本 | 可用于通过花名册标准姓名解析固定编号。 |
+| 昵称 | 是 | 非空文本 | 要映射的 Zoom 显示名称。 |
+| 删除 | 可选 | true/false、yes/no、y/n、1/0、是/否 | delete=true 按昵称删除现有映射。 |
+| 最后使用时间 | 可选 | 文本时间戳 | 提供时作为元数据保留。 |
+
+## 校验结果
+
+以下情况导入行会被拒绝：
+
+- 固定编号格式无效。
+- 删除值为无效的布尔类文本。
+- 昵称为空。
+- 昵称与花名册标准姓名冲突。
+- 昵称与同次导入中的另一行重复。
+- 请求删除不存在的昵称。
+
+## 操作结果
+
+- add（新增）：创建昵称匹配行。
+- update（更新）：更新映射目标和元数据。
+- delete（删除）：移除映射行。
+- reject（拒绝）：跳过行并给出原因。

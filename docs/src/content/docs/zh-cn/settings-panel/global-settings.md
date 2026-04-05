@@ -1,6 +1,37 @@
 ---
-title: Other Settings
-description: Settings Panel defaults for language, UI size, export language, and local data tools.
+title: 其他设置
+description: 设置端的语言、界面大小、导出语言和本地数据工具默认值。
 ---
 
-<!-- TODO: translate from docs/src/content/docs/settings-panel/global-settings.md -->
+![其他设置页面](../../../assets/settings-panel/other-settings-page.png)
+*其他设置页面，用于语言、界面大小和本地数据管理*
+
+## 可用设置
+
+- 导出语言
+- 会议界面大小默认值
+- 设置端界面大小
+- 会议筛选器默认状态
+- 加载示例数据
+- 导出完整备份
+- 恢复完整备份
+- 清除本地数据
+
+:::caution
+当有活跃的会议记录时，以下操作会被阻止以防止数据损坏：
+
+- 清除本地数据
+- 完整备份恢复
+:::
+
+## 其他注意事项
+1. 恢复完整备份将覆盖所有现有数据。请谨慎使用。
+2. 加载示例数据不会覆盖现有数据，但会将示例配置、花名册条目和记录添加到您当前的数据中。如果您不打算使用示例数据，这可能会造成混淆。
+   1. 如果发现与现有数据冲突，示例数据导入将被停止并回滚。
+   2. 如果想用示例数据进行测试，建议先导出当前数据的完整备份，然后清除本地数据以重新开始，再加载示例数据。这样您就可以在测试后轻松恢复原始数据。
+
+## 相关链接
+
+- [全局设置](/getting-started/global-settings/) – 日常使用前了解这些默认值的概念指南。
+- [导入导出行为](/technical-reference/import-and-export-behavior/) – 导出语言、备份、恢复和导入预览规则的参考。
+- [常见问题](/reference/faq/) – 关于权限、导出和恢复限制的常见操作员问题。

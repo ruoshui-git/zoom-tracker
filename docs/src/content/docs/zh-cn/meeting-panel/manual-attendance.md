@@ -1,6 +1,49 @@
 ---
-title: Manual Attendance
-description: Capture manual attendance records and point-in-time attendance.
+title: 手动考勤
+description: 捕获手动考勤记录和特定时间点的考勤状态。
 ---
 
-<!-- TODO: translate from docs/src/content/docs/meeting-panel/manual-attendance.md -->
+**手动考勤标签页**让您捕获特定时间点的考勤记录。当您有预定的签到时刻或想记录特定里程碑时的考勤状态时，这非常有用。
+
+![手动考勤标签页](../../../assets/gallery/2-manual-attendance.png)
+*手动考勤标签页*
+
+## 如何捕获手动考勤记录
+
+1. **点击会议端顶部的手动考勤标签页**。
+2. 点击 **捕获考勤** 按钮。
+3. 应用会捕获那一刻会议中所有参与者的姓名。
+4. 手动考勤记录会自动保存到考勤记录中。
+5. 您可以在会议期间记录**多次手动考勤记录**。每次都有独立的时间戳。
+
+## 手动考勤记录包含的内容
+
+每次手动考勤记录捕获：
+- **时间戳**（例如"14:31:00"）。
+- **那一刻所有在场的参与者**。
+- **位置**（会议中或等候室）。
+
+## 手动考勤记录导出
+
+导出考勤记录时，手动考勤记录包含在：
+- **JSON 导出**：完整考勤记录，内嵌手动考勤数据。
+- **手动考勤记录 CSV**：单独的手动考勤记录专用 CSV 文件（每次手动考勤记录中每人一行）。
+
+## 在考勤记录中查看手动考勤记录
+
+会议结束后，您可以在设置端中查看手动考勤记录：
+
+1. 前往设置端 > 考勤记录。
+2. 找到您的会议记录并点击展开详情。
+3. 查找"手动考勤记录"部分或标签页。
+4. 您将看到该会议期间所有手动考勤记录的列表（带时间戳）。
+5. 点击每条手动考勤记录，查看该时刻参与者的详细状态。
+
+
+## 相关链接
+
+- [会议端概览](/meeting-panel/overview/) – 了解所有四个标签页。
+- [自动考勤标签页](/meeting-panel/auto-attendance/) – 监控实时状态。
+- [进出记录标签页](/meeting-panel/entry-and-exit-log/) – 查看精确进出时间。
+- [考勤记录管理](/settings-panel/attendance-records/) – 会后浏览和导出手动考勤记录。
+- [考勤记录 CSV 列](/technical-reference/attendance-records-csv-columns/) – 手动考勤记录 CSV 格式详情。

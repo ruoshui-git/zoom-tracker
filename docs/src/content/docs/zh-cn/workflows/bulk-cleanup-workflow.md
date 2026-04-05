@@ -1,6 +1,16 @@
 ---
-title: Bulk Cleanup Workflow
-description: Clean and normalize roster, Name Matching, and Attendance Records in batches.
+title: 批量清理工作流
+description: 批量清理和规范化花名册、昵称匹配和考勤记录。
 ---
 
-<!-- TODO: translate from docs/src/content/docs/workflows/bulk-cleanup-workflow.md -->
+## 建议的每周例行操作
+
+1. 导出当前的花名册和昵称匹配文件。
+2. 移除过期的花名册行。
+3. 移除过时的昵称匹配行。
+4. 验证考勤配置的激活规则。
+5. 导出考勤记录备份。
+
+## 安全规则
+
+在执行批量清理操作之前，始终保留一份最新的全备份 JSON。

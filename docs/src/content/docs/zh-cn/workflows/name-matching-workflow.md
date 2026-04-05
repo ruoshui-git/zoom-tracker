@@ -1,6 +1,45 @@
 ---
-title: Name Matching Workflow
-description: Clean up unmatched names before, during, and after meetings.
+title: 昵称匹配工作流
+description: 在会前、会中和会后清理未匹配的名称。
 ---
 
-<!-- TODO: translate from docs/src/content/docs/workflows/name-matching-workflow.md -->
+当您的花名册姓名与 Zoom 显示名称无法自然对应时，请使用此工作流。
+
+## 会前
+
+1. 确认花名册已导入。
+2. 将已知的昵称或显示名称变体导入到昵称匹配中。
+3. 审查任何频繁重复使用的共用账户名称，并规划处理方式。
+
+## 会中
+
+1. 打开自动考勤下的**昵称匹配**子标签页。
+2. 尽早审查未匹配的参与者，此时您还知道谁是谁。
+3. 使用适当的操作：
+   - **标记为来宾**：适用于超出考勤范围的参与者。
+   - **手动匹配**：当您知道正确的花名册人员时。
+   - **确认匹配**：用于检测到的改名。
+   - **拆分共用账户**：当一个 Zoom 名称代表多人时。
+4. 每次操作后重新检查考勤表格，确认预期状态变更。
+
+:::note
+会议中做出的一次性决定会影响后续汇报。在会议上下文仍然清晰时解决明显的未匹配行。
+:::
+
+## 会后
+
+1. 在考勤记录中审查未解决的未匹配名称。
+2. 在设置端中添加持久的昵称匹配规则，以备将来再次出现的名称。
+3. 导出您的昵称匹配规则，用于备份或迁移到其他计算机。
+
+## 当出现同步审查时
+
+如果实时会议中的昵称匹配变更与已保存的现有规则冲突，AttendFlow 可能会将其暂存供审查而非立即应用。使用设置端中的**同步审查**来批准或拒绝该提议的变更。
+
+## 相关链接
+
+- [昵称匹配](/settings-panel/name-matching/) – 管理已保存的匹配规则。
+- [花名册管理](/settings-panel/roster-management/) – 首先确保花名册标准条目已就绪。
+- [自动考勤](/meeting-panel/auto-attendance/) – 在实时会议中使用昵称匹配子标签页。
+- [花名册模式工作流](/workflows/roster-mode-workflow/) – 查看完整的基于花名册的会议流程。
+- [昵称匹配导入字段](/technical-reference/name-matching-import-fields/) – 检查精确的 CSV 字段。

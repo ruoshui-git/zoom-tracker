@@ -1,6 +1,18 @@
 ---
-title: Attendance Records Import Workflow
-description: Import Attendance Records or full backups safely.
+title: 考勤记录导入工作流
+description: 安全地导入考勤记录或完整备份。
 ---
 
-<!-- TODO: translate from docs/src/content/docs/workflows/attendance-records-import-workflow.md -->
+## 考勤记录导入
+
+1. 在设置端中打开导入入口。
+2. 选择考勤记录 JSON。
+3. 验证预览结果。
+4. 确认导入。
+
+## 完整备份恢复
+
+1. 打开完整备份恢复。
+2. 审查各部分计数和警告。
+3. 确认没有活跃的会议考勤记录。
+4. 确认恢复。

@@ -1,6 +1,12 @@
 ---
-title: First-Time Setup
-description: First-time setup from install to first Attendance record export.
+title: 首次设置
+description: 从安装到第一次考勤记录导出的首次设置流程。
 ---
 
-<!-- TODO: translate from docs/src/content/docs/workflows/first-time-setup.md -->
+1. 安装并启动 AttendFlow。
+2. 在其他设置中设置默认语言、导出语言和界面大小。
+3. 导入花名册。
+4. 配置考勤配置。
+5. 导入或添加昵称匹配行。
+6. 运行您的第一次会议。
+7. 导出考勤记录 JSON 和 CSV。
