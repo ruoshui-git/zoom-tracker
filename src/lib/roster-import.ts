@@ -9,6 +9,7 @@ import {
   findCanonicalNameConflict,
   validateRosterNames,
 } from './config-name-rules';
+import { translate } from './i18n-core';
 import type { AliasMapping, RosterPerson } from './models';
 import { buildPinyin, GROUP_UNGROUPED, normalizeGroup } from './name-utils';
 
@@ -166,7 +167,7 @@ export function previewRosterImport(args: {
       changes.push({
         rowIndex,
         action: 'reject',
-        notes: ['ID 必须是正整数。'],
+        notes: [translate('ID 必须是正整数。', 'ID must be a positive integer.')],
       });
       continue;
     }
@@ -176,7 +177,12 @@ export function previewRosterImport(args: {
         rowIndex,
         action: 'reject',
         personId: explicitId,
-        notes: ['delete/删除 只接受 true/false、yes/no、1/0 等布尔值。'],
+        notes: [
+          translate(
+            'delete/删除 只接受 true/false、yes/no、1/0 等布尔值。',
+            'delete/删除 only accepts boolean-like values such as true/false and yes/no.'
+          ),
+        ],
       });
       continue;
     }
@@ -186,7 +192,12 @@ export function previewRosterImport(args: {
         rowIndex,
         action: 'reject',
         personId: explicitId,
-        notes: ['active/启用 只接受 true/false、yes/no、1/0 等布尔值。'],
+        notes: [
+          translate(
+            'active/启用 只接受 true/false、yes/no、1/0 等布尔值。',
+            'active/启用 only accepts boolean-like values such as true/false and yes/no.'
+          ),
+        ],
       });
       continue;
     }
@@ -197,7 +208,12 @@ export function previewRosterImport(args: {
           rowIndex,
           action: 'reject',
           personId: explicitId,
-          notes: [`ID ${explicitId} 在同一次导入中重复出现。`],
+          notes: [
+            translate(
+              `ID ${explicitId} 在同一次导入中重复出现。`,
+              `ID ${explicitId} appears multiple times in the same import.`
+            ),
+          ],
         });
         continue;
       }
@@ -211,7 +227,7 @@ export function previewRosterImport(args: {
         changes.push({
           rowIndex,
           action: 'reject',
-          notes: ['删除行必须提供 ID。'],
+          notes: [translate('删除行必须提供 ID。', 'Deletion rows must provide an ID.')],
         });
         continue;
       }
@@ -221,7 +237,12 @@ export function previewRosterImport(args: {
           rowIndex,
           action: 'reject',
           personId: explicitId,
-          notes: [`找不到 ID ${explicitId}，无法删除。`],
+          notes: [
+            translate(
+              `找不到 ID ${explicitId}，无法删除。`,
+              `ID ${explicitId} was not found, so it cannot be deleted.`
+            ),
+          ],
         });
         continue;
       }
@@ -229,9 +250,17 @@ export function previewRosterImport(args: {
       const aliasImpactCount = aliasCountsByPersonId.get(explicitId) ?? 0;
       if (aliasImpactCount > 0) {
         warnings.push(
-          `第 ${rowIndex} 行将删除 ID ${explicitId}，并同时删除 ${aliasImpactCount} 条关联的昵称匹配。`
+          translate(
+            `第 ${rowIndex} 行将删除 ID ${explicitId}，并同时删除 ${aliasImpactCount} 条关联的昵称匹配。`,
+            `Row ${rowIndex} deletes ID ${explicitId} and also removes ${aliasImpactCount} linked name matching rows.`
+          )
         );
-        notes.push(`会级联删除 ${aliasImpactCount} 条关联的昵称匹配。`);
+        notes.push(
+          translate(
+            `会级联删除 ${aliasImpactCount} 条关联的昵称匹配。`,
+            `Will cascade-delete ${aliasImpactCount} linked name matching rows.`
+          )
+        );
       }
 
       changes.push({
@@ -277,7 +306,12 @@ export function previewRosterImport(args: {
           personId: existing.personId,
           before: existing,
           after: nextRecord,
-          notes: [`CanonicalName ${nextRecord.canonicalName} must be unique.`],
+          notes: [
+            translate(
+              `canonicalName/姓名 ${nextRecord.canonicalName} 必须唯一。`,
+              `canonicalName/姓名 ${nextRecord.canonicalName} must be unique.`
+            ),
+          ],
         });
         continue;
       }
@@ -294,7 +328,10 @@ export function previewRosterImport(args: {
           before: existing,
           after: nextRecord,
           notes: [
-            `CanonicalName ${nextRecord.canonicalName} conflicts with alias ${conflictingAlias.zoomName}.`,
+            translate(
+              `canonicalName/姓名 ${nextRecord.canonicalName} 与昵称 ${conflictingAlias.zoomName} 冲突。`,
+              `canonicalName/姓名 ${nextRecord.canonicalName} conflicts with nickname ${conflictingAlias.zoomName}.`
+            ),
           ],
         });
         continue;
@@ -307,7 +344,7 @@ export function previewRosterImport(args: {
           personId: existing.personId,
           before: existing,
           after: nextRecord,
-          notes: ['当前行没有产生任何实际变更。'],
+          notes: [translate('当前行没有产生任何实际变更。', 'This row does not produce any actual change.')],
         });
         continue;
       }
@@ -335,7 +372,12 @@ export function previewRosterImport(args: {
         rowIndex,
         action: 'reject',
         personId: explicitId,
-        notes: ['新增人员时必须提供 canonicalName/姓名。'],
+        notes: [
+          translate(
+            '新增人员时必须提供 canonicalName/姓名。',
+            'Adds require canonicalName/姓名.'
+          ),
+        ],
       });
       continue;
     }
@@ -373,7 +415,12 @@ export function previewRosterImport(args: {
         personId,
         before: null,
         after: nextRecord,
-        notes: [`CanonicalName ${nextRecord.canonicalName} must be unique.`],
+        notes: [
+          translate(
+            `canonicalName/姓名 ${nextRecord.canonicalName} 必须唯一。`,
+            `canonicalName/姓名 ${nextRecord.canonicalName} must be unique.`
+          ),
+        ],
       });
       usedIds.delete(personId);
       continue;
@@ -391,7 +438,10 @@ export function previewRosterImport(args: {
         before: null,
         after: nextRecord,
         notes: [
-          `CanonicalName ${nextRecord.canonicalName} conflicts with alias ${conflictingAlias.zoomName}.`,
+          translate(
+            `canonicalName/姓名 ${nextRecord.canonicalName} 与昵称 ${conflictingAlias.zoomName} 冲突。`,
+            `canonicalName/姓名 ${nextRecord.canonicalName} conflicts with nickname ${conflictingAlias.zoomName}.`
+          ),
         ],
       });
       usedIds.delete(personId);
@@ -418,9 +468,14 @@ export function previewRosterImport(args: {
   const repeatedNames: string[] = [];
   if (repeatedNames.length > 0) {
     warnings.push(
-      `导入后的名单中存在重复姓名：${repeatedNames.slice(0, 5).join('、')}${
-        repeatedNames.length > 5 ? ' 等' : ''
-      }。`
+      translate(
+        `导入后的名单中存在重复姓名：${repeatedNames.slice(0, 5).join('、')}${
+          repeatedNames.length > 5 ? ' 等' : ''
+        }。`,
+        `The resulting roster contains duplicate canonical names: ${repeatedNames
+          .slice(0, 5)
+          .join(', ')}${repeatedNames.length > 5 ? ' and more' : ''}.`
+      )
     );
   }
 

@@ -10,6 +10,7 @@ import {
   findAliasDuplicate,
   validateAliasNames,
 } from './config-name-rules';
+import { translate } from './i18n-core';
 import type { AliasMapping, RosterPerson } from './models';
 import { normalizeName } from './name-utils';
 
@@ -168,7 +169,7 @@ export function previewAliasImport(args: {
         rowIndex,
         action: 'reject',
         zoomName: nickname || undefined,
-        notes: ['ID must be a positive integer.'],
+        notes: [translate('ID 必须是正整数。', 'ID must be a positive integer.')],
       });
       continue;
     }
@@ -179,7 +180,12 @@ export function previewAliasImport(args: {
         action: 'reject',
         personId: personId ?? undefined,
         zoomName: nickname || undefined,
-        notes: ['delete/删除 only accepts boolean-like values such as true/false and yes/no.'],
+        notes: [
+          translate(
+            'delete/删除 只接受 true/false、yes/no、1/0 等布尔值。',
+            'delete/删除 only accepts boolean-like values such as true/false and yes/no.'
+          ),
+        ],
       });
       continue;
     }
@@ -189,7 +195,7 @@ export function previewAliasImport(args: {
         rowIndex,
         action: 'reject',
         personId: personId ?? undefined,
-        notes: ['nickname/昵称 is required.'],
+        notes: [translate('nickname/昵称 必填。', 'nickname/昵称 is required.')],
       });
       continue;
     }
@@ -205,7 +211,10 @@ export function previewAliasImport(args: {
         personId: personId ?? undefined,
         zoomName: nickname,
         notes: [
-          `nickname ${nickname} conflicts with canonical name ${conflictingCanonicalName.canonicalName}.`,
+          translate(
+            `昵称 ${nickname} 与 canonicalName/姓名 ${conflictingCanonicalName.canonicalName} 冲突。`,
+            `nickname ${nickname} conflicts with canonicalName/姓名 ${conflictingCanonicalName.canonicalName}.`
+          ),
         ],
       });
       continue;
@@ -217,7 +226,12 @@ export function previewAliasImport(args: {
         action: 'reject',
         personId: personId ?? undefined,
         zoomName: nickname,
-        notes: [`nickname ${nickname} appears multiple times in the same import.`],
+        notes: [
+          translate(
+            `昵称 ${nickname} 在同一次导入中重复出现。`,
+            `nickname ${nickname} appears multiple times in the same import.`
+          ),
+        ],
       });
       continue;
     }
@@ -235,7 +249,12 @@ export function previewAliasImport(args: {
         action: 'reject',
         personId: personId ?? undefined,
         zoomName: nickname,
-        notes: [`nickname ${nickname} is already used by another row.`],
+        notes: [
+          translate(
+            `昵称 ${nickname} 已被另一条记录使用。`,
+            `nickname ${nickname} is already used by another row.`
+          ),
+        ],
       });
       continue;
     }
@@ -247,7 +266,12 @@ export function previewAliasImport(args: {
           action: 'reject',
           personId: personId ?? undefined,
           zoomName: nickname,
-          notes: [`nickname ${nickname} was not found, so it cannot be deleted.`],
+          notes: [
+            translate(
+              `找不到昵称 ${nickname}，无法删除。`,
+              `nickname ${nickname} was not found, so it cannot be deleted.`
+            ),
+          ],
         });
         continue;
       }
@@ -282,7 +306,7 @@ export function previewAliasImport(args: {
           action: 'reject',
           personId,
           zoomName: nickname,
-          notes: [`Roster person ID ${personId} was not found.`],
+          notes: [translate(`找不到花名册 ID ${personId}。`, `Roster person ID ${personId} was not found.`)],
         });
         continue;
       }
@@ -296,7 +320,7 @@ export function previewAliasImport(args: {
           action: 'reject',
           personId,
           zoomName: nickname,
-          notes: ['ID and canonicalName/姓名 do not match.'],
+          notes: [translate('ID 与 canonicalName/姓名 不匹配。', 'ID and canonicalName/姓名 do not match.')],
         });
         continue;
       }
@@ -306,7 +330,12 @@ export function previewAliasImport(args: {
           rowIndex,
           action: 'reject',
           zoomName: nickname,
-          notes: ['Adds and updates require id or canonicalName/姓名.'],
+          notes: [
+            translate(
+              '新增或更新时必须提供 id 或 canonicalName/姓名。',
+              'Adds and updates require id or canonicalName/姓名.'
+            ),
+          ],
         });
         continue;
       }
@@ -317,7 +346,12 @@ export function previewAliasImport(args: {
           rowIndex,
           action: 'reject',
           zoomName: nickname,
-          notes: [`Canonical name ${canonicalName} was not found in the roster.`],
+          notes: [
+            translate(
+              `在花名册中找不到 canonicalName/姓名 ${canonicalName}。`,
+              `canonicalName/姓名 ${canonicalName} was not found in the roster.`
+            ),
+          ],
         });
         continue;
       }
@@ -340,7 +374,7 @@ export function previewAliasImport(args: {
           zoomName: nickname,
           before: toPreviewRecord(existing, rosterById),
           after: toPreviewRecord(nextRecord, rosterById),
-          notes: ['This row does not produce any actual change.'],
+          notes: [translate('当前行没有产生任何实际变更。', 'This row does not produce any actual change.')],
         });
         continue;
       }

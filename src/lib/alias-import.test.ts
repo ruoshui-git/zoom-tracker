@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { setUiLanguage } from './i18n-core';
 import type { AliasMapping, RosterPerson } from './models';
 import { previewAliasImport } from './alias-import';
 
@@ -27,6 +28,14 @@ function makeAlias(overrides: Partial<AliasMapping> = {}): AliasMapping {
 }
 
 describe('previewAliasImport', () => {
+  beforeEach(() => {
+    setUiLanguage('en');
+  });
+
+  afterEach(() => {
+    setUiLanguage('en');
+  });
+
   it('adds a new row by nickname', () => {
     const preview = previewAliasImport({
       rawText: 'personId,nickname\n1,new-name',
@@ -123,7 +132,7 @@ describe('previewAliasImport', () => {
     });
 
     expect(preview.summary.rejectCount).toBe(1);
-    expect(preview.changes[0].notes[0]).toMatch(/conflicts with canonical name|冲突/);
+    expect(preview.changes[0].notes[0]).toMatch(/conflicts with canonical|冲突/);
   });
 
   it('accepts lastUsed for round-trip safety', () => {
@@ -187,5 +196,17 @@ describe('previewAliasImport', () => {
     expect(previewWithZoomName.changes[0].notes[0]).toContain('nickname/昵称');
     expect(previewWithZhZoomName.summary.rejectCount).toBe(1);
     expect(previewWithZhZoomName.changes[0].notes[0]).toContain('nickname/昵称');
+  });
+
+  it('switches validation notes with UI language', () => {
+    setUiLanguage('zh-CN');
+    const preview = previewAliasImport({
+      rawText: 'personId,nickname\n1,',
+      existingAliases: [],
+      existingRoster: [makePerson({ personId: 1 })],
+    });
+
+    expect(preview.summary.rejectCount).toBe(1);
+    expect(preview.changes[0].notes[0]).toBe('nickname/昵称 必填。');
   });
 });

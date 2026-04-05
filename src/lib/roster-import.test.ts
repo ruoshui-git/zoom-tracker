@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { serializeCsv } from './csv';
+import { setUiLanguage } from './i18n-core';
 import type { AliasMapping, MeetingProfile, RosterPerson } from './models';
 import { sanitizeMeetingProfilesForFeatureGate } from './meeting-profile-feature-gate';
 import { buildPinyin, GROUP_UNGROUPED } from './name-utils';
@@ -48,6 +49,14 @@ function makeProfile(overrides: Partial<MeetingProfile> = {}): MeetingProfile {
 }
 
 describe('previewRosterImport', () => {
+  beforeEach(() => {
+    setUiLanguage('zh-CN');
+  });
+
+  afterEach(() => {
+    setUiLanguage('en');
+  });
+
   it('creates a new row with an explicit id', () => {
     const preview = previewRosterImport({
       rawText: 'id,canonicalName\n7,李四',
@@ -176,6 +185,19 @@ describe('previewRosterImport', () => {
     expect(preview.changes[0].notes[0]).toContain('正整数');
   });
 
+  it('switches validation notes with UI language', () => {
+    setUiLanguage('en');
+    const preview = previewRosterImport({
+      rawText: 'id,canonicalName\nabc,甲',
+      existingRoster: [],
+      aliasMappings: [],
+      nextRosterPersonId: 1,
+    });
+
+    expect(preview.summary.rejectCount).toBe(1);
+    expect(preview.changes[0].notes[0]).toBe('ID must be a positive integer.');
+  });
+
   it('accepts bilingual headers', () => {
     const preview = previewRosterImport({
       rawText: '姓名，拼音，分组，启用\n赵六，zhaoliu，二组，否',
@@ -249,7 +271,7 @@ describe('previewRosterImport', () => {
     });
 
     expect(preview.summary.rejectCount).toBe(1);
-    expect(preview.changes[0].notes[0]).toMatch(/conflicts with alias|与别名冲突/);
+    expect(preview.changes[0].notes[0]).toMatch(/conflicts with nickname|冲突/);
   });
 });
 

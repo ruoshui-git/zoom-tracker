@@ -1,6 +1,7 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { db } from '../database/db';
+import { setUiLanguage } from './i18n-core';
 import type { AliasMapping, MeetingProfile, RosterPerson, SessionRecord } from './models';
 import {
   commitAppDataRestore,
@@ -149,10 +150,12 @@ async function clearDb() {
 
 describe('Import workflow repository flows', () => {
   beforeEach(async () => {
+    setUiLanguage('en');
     await clearDb();
   });
 
   afterEach(async () => {
+    setUiLanguage('en');
     vi.restoreAllMocks();
     await clearDb();
   });
@@ -267,6 +270,58 @@ describe('Import workflow repository flows', () => {
     expect(preview.summary.applicableCount).toBe(0);
     expect(preview.changes[0]?.action).toBe('reject');
     expect((preview.changes[0]?.notes ?? []).join(' ')).toContain('version 3');
+  });
+
+  it('localizes session preview parse errors by UI language', async () => {
+    setUiLanguage('zh-CN');
+    const zhPreview = await previewSessionBundles({
+      rawText: '{invalid-json',
+    });
+
+    expect(zhPreview.summary.rejectCount).toBe(1);
+    expect(zhPreview.changes[0]?.notes[0]).toBe('JSON 解析失败，请检查内容格式。');
+
+    setUiLanguage('en');
+    const enPreview = await previewSessionBundles({
+      rawText: '{invalid-json',
+    });
+
+    expect(enPreview.summary.rejectCount).toBe(1);
+    expect(enPreview.changes[0]?.notes[0]).toBe('Invalid JSON. Please check the format.');
+  });
+
+  it('localizes profile preview parse errors by UI language', async () => {
+    setUiLanguage('zh-CN');
+    await expect(
+      previewConfigImportText({
+        kind: 'profiles',
+        rawText: '{invalid-json',
+      })
+    ).rejects.toThrow('JSON 解析失败，请检查内容格式。');
+
+    setUiLanguage('en');
+    await expect(
+      previewConfigImportText({
+        kind: 'profiles',
+        rawText: '{invalid-json',
+      })
+    ).rejects.toThrow('Invalid JSON. Please check the format.');
+  });
+
+  it('localizes full restore preview parse errors by UI language', async () => {
+    setUiLanguage('zh-CN');
+    await expect(
+      previewAppDataRestore({
+        rawText: '{invalid-json',
+      })
+    ).rejects.toThrow('JSON 解析失败，请检查内容格式。');
+
+    setUiLanguage('en');
+    await expect(
+      previewAppDataRestore({
+        rawText: '{invalid-json',
+      })
+    ).rejects.toThrow('Invalid JSON. Please check the format.');
   });
 
   it('upserts imported profiles and leaves omitted profiles untouched', async () => {

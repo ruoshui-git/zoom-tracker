@@ -709,10 +709,15 @@ function parseMeetingProfilesImportText(args: {
   existingProfiles: MeetingProfile[];
 }): ConfigImportPreviewResult {
   const warnings: string[] = [];
-  const parsed = JSON.parse(args.rawText) as unknown;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(args.rawText) as unknown;
+  } catch {
+    throw new Error(translate('JSON 解析失败，请检查内容格式。', 'Invalid JSON. Please check the format.'));
+  }
 
   if (!Array.isArray(parsed)) {
-    throw new Error('考勤配置预览需要 JSON 数组。');
+    throw new Error(translate('考勤配置预览需要 JSON 数组。', 'Meeting profile preview expects a JSON array.'));
   }
 
   const existingById = new Map(args.existingProfiles.map((profile) => [profile.id, profile]));
@@ -727,7 +732,12 @@ function parseMeetingProfilesImportText(args: {
       changes.push({
         rowIndex,
         action: 'reject',
-        notes: ['这一行不是有效的考勤配置对象。'],
+        notes: [
+          translate(
+            '这一行不是有效的考勤配置对象。',
+            'This row is not a valid meeting profile object.'
+          ),
+        ],
       });
       return;
     }
@@ -740,7 +750,12 @@ function parseMeetingProfilesImportText(args: {
         rowIndex,
         action: 'reject',
         profileId: profileId || undefined,
-        notes: ['每个考勤配置都必须包含非空的 id 和 name。'],
+        notes: [
+          translate(
+            '每个考勤配置都必须包含非空的 id 和 name。',
+            'Each meeting profile must include non-empty id and name.'
+          ),
+        ],
       });
       return;
     }
@@ -750,7 +765,12 @@ function parseMeetingProfilesImportText(args: {
         rowIndex,
         action: 'reject',
         profileId,
-        notes: [`导入文件中重复出现了配置 ID "${profileId}"。`],
+        notes: [
+          translate(
+            `导入文件中重复出现了配置 ID "${profileId}"。`,
+            `Meeting profile ID "${profileId}" appears multiple times in this import.`
+          ),
+        ],
       });
       return;
     }
@@ -767,9 +787,24 @@ function parseMeetingProfilesImportText(args: {
     const before = existingById.get(profileId) ?? null;
     const notes = before
       ? areMeetingProfilesEquivalent(before, sanitized)
-        ? ['导入内容与当前配置一致；确认后会保持这个配置不变。']
-        : ['这个配置会按同一 ID 更新当前保存的版本。']
-      : ['这个配置将添加到本地数据库中。'];
+        ? [
+            translate(
+              '导入内容与当前配置一致；确认后会保持这个配置不变。',
+              'Imported content matches current config; confirming will keep it unchanged.'
+            ),
+          ]
+        : [
+            translate(
+              '这个配置会按同一 ID 更新当前保存的版本。',
+              'This config will update the currently saved version with the same ID.'
+            ),
+          ]
+      : [
+          translate(
+            '这个配置将添加到本地数据库中。',
+            'This config will be added to the local database.'
+          ),
+        ];
 
     changes.push({
       rowIndex,
@@ -782,7 +817,12 @@ function parseMeetingProfilesImportText(args: {
   });
 
   if (parsed.length === 0) {
-    warnings.push('当前 JSON 是空数组。预览不会删除现有考勤配置，也不会写入任何新配置。');
+    warnings.push(
+      translate(
+        '当前 JSON 是空数组。预览不会删除现有考勤配置，也不会写入任何新配置。',
+        'The JSON array is empty. Preview will not delete existing profiles or add new ones.'
+      )
+    );
   }
 
   const summary = {
@@ -3165,7 +3205,12 @@ function extractSessionsFromImportPayload(parsed: unknown): Partial<SessionRecor
   if (parsed && typeof parsed === 'object' && 'session' in parsed) {
     const bundle = parsed as { version?: unknown; session: Partial<SessionRecord> };
     if (bundle.version !== 3) {
-      throw new Error('Unsupported session bundle version. Expected version 3.');
+      throw new Error(
+        translate(
+          '不支持的考勤记录包版本，当前仅支持 version 3。',
+          'Unsupported session bundle version. Expected version 3.'
+        )
+      );
     }
     return [bundle.session];
   }
@@ -3175,37 +3220,48 @@ function extractSessionsFromImportPayload(parsed: unknown): Partial<SessionRecor
 
 function normalizeImportedSessionCandidate(session: Partial<SessionRecord>): SessionRecord {
   if (!session?.sessionId) {
-    throw new Error('Missing sessionId field');
+    throw new Error(translate('缺少 sessionId 字段。', 'Missing sessionId field.'));
   }
   if (!session?.originSessionKey) {
-    throw new Error('Missing originSessionKey field');
+    throw new Error(translate('缺少 originSessionKey 字段。', 'Missing originSessionKey field.'));
   }
   if (!session?.startedAt) {
-    throw new Error('Missing startedAt field');
+    throw new Error(translate('缺少 startedAt 字段。', 'Missing startedAt field.'));
   }
   if (!session?.mode || !['generic', 'roster'].includes(session.mode)) {
-    throw new Error('Invalid or missing mode field');
+    throw new Error(translate('mode 字段无效或缺失。', 'Invalid or missing mode field.'));
   }
   if (!Array.isArray(session.movementEvents)) {
-    throw new Error('movementEvents must be an array');
+    throw new Error(translate('movementEvents 必须是数组。', 'movementEvents must be an array.'));
   }
   if (!Array.isArray(session.sessionParticipants)) {
-    throw new Error('sessionParticipants must be an array');
+    throw new Error(
+      translate('sessionParticipants 必须是数组。', 'sessionParticipants must be an array.')
+    );
   }
   if (!Array.isArray(session.rosterObservations)) {
-    throw new Error('rosterObservations must be an array');
+    throw new Error(
+      translate('rosterObservations 必须是数组。', 'rosterObservations must be an array.')
+    );
   }
   if (!Array.isArray(session.nameChangeEvents)) {
-    throw new Error('nameChangeEvents must be an array');
+    throw new Error(
+      translate('nameChangeEvents 必须是数组。', 'nameChangeEvents must be an array.')
+    );
   }
   if (!Array.isArray(session.manualSnapshots)) {
-    throw new Error('manualSnapshots must be an array');
+    throw new Error(translate('manualSnapshots 必须是数组。', 'manualSnapshots must be an array.'));
   }
   if (!Array.isArray(session.reconciliationDecisions)) {
-    throw new Error('reconciliationDecisions must be an array');
+    throw new Error(
+      translate(
+        'reconciliationDecisions 必须是数组。',
+        'reconciliationDecisions must be an array.'
+      )
+    );
   }
   if (!Array.isArray(session.derivedRows)) {
-    throw new Error('derivedRows must be an array');
+    throw new Error(translate('derivedRows 必须是数组。', 'derivedRows must be an array.'));
   }
 
   return {
@@ -3277,13 +3333,13 @@ export async function previewSessionBundles(args: {
 
     try {
       parsed = JSON.parse(input.text);
-    } catch (error) {
+    } catch {
       rowIndex += 1;
       changes.push({
         rowIndex,
         sourceLabel: input.name,
         action: 'reject',
-        notes: [`Invalid JSON: ${error instanceof Error ? error.message : String(error)}`],
+        notes: [translate('JSON 解析失败，请检查内容格式。', 'Invalid JSON. Please check the format.')],
       });
       continue;
     }
@@ -3314,7 +3370,12 @@ export async function previewSessionBundles(args: {
             action: 'reject',
             sessionId: normalized.sessionId,
             originSessionKey: normalized.originSessionKey,
-            notes: [`Duplicate originSessionKey "${normalized.originSessionKey}" found in this import batch.`],
+            notes: [
+              translate(
+                `本次导入中出现重复的 originSessionKey "${normalized.originSessionKey}"。`,
+                `Duplicate originSessionKey "${normalized.originSessionKey}" found in this import batch.`
+              ),
+            ],
           });
           continue;
         }
@@ -3323,8 +3384,18 @@ export async function previewSessionBundles(args: {
         const existing = existingByOriginKey.get(normalized.originSessionKey) ?? null;
         const action = existing ? 'update' : 'add';
         const notes = existing
-          ? ['导入后会覆盖当前已保存的同一场考勤记录。']
-          : ['这场考勤记录会新增到已保存记录中。'];
+          ? [
+              translate(
+                '导入后会覆盖当前已保存的同一场考勤记录。',
+                'Import will overwrite the currently saved attendance record for this session.'
+              ),
+            ]
+          : [
+              translate(
+                '这场考勤记录会新增到已保存记录中。',
+                'This attendance record will be added to the saved records.'
+              ),
+            ];
 
         sessionsToCommit.push(normalized);
         changes.push({
@@ -3438,30 +3509,46 @@ export interface AppDataBackup {
 
 function normalizeParsedBackup(rawBackup: unknown): AppDataBackup {
   if (!rawBackup || typeof rawBackup !== 'object') {
-    throw new Error('Backup JSON must be an object.');
+    throw new Error(translate('备份 JSON 必须是对象。', 'Backup JSON must be an object.'));
   }
 
   const backup = rawBackup as Partial<AppDataBackup>;
   if (backup.version !== 3) {
-    throw new Error(`Unsupported backup version: ${backup.version}. Expected version 3.`);
+    throw new Error(
+      translate(
+        `不支持的备份版本：${backup.version}，当前仅支持 version 3。`,
+        `Unsupported backup version: ${backup.version}. Expected version 3.`
+      )
+    );
   }
   if (!backup.backedUpAt) {
-    throw new Error('Missing backedUpAt field');
+    throw new Error(translate('缺少 backedUpAt 字段。', 'Missing backedUpAt field.'));
   }
   if (!Array.isArray(backup.sessions)) {
-    throw new Error('Missing or invalid sessions array');
+    throw new Error(translate('sessions 数组缺失或无效。', 'Missing or invalid sessions array.'));
   }
   if (!Array.isArray(backup.sessionPolicies)) {
-    throw new Error('Missing or invalid sessionPolicies array');
+    throw new Error(
+      translate('sessionPolicies 数组缺失或无效。', 'Missing or invalid sessionPolicies array.')
+    );
   }
   if (!Array.isArray(backup.rosterPeople)) {
-    throw new Error('Missing or invalid rosterPeople array');
+    throw new Error(
+      translate('rosterPeople 数组缺失或无效。', 'Missing or invalid rosterPeople array.')
+    );
   }
   if (!Array.isArray(backup.aliasMappings)) {
-    throw new Error('Missing or invalid aliasMappings array');
+    throw new Error(
+      translate('aliasMappings 数组缺失或无效。', 'Missing or invalid aliasMappings array.')
+    );
   }
   if (!Array.isArray(backup.attendanceProfiles)) {
-    throw new Error('Missing or invalid attendanceProfiles array');
+    throw new Error(
+      translate(
+        'attendanceProfiles 数组缺失或无效。',
+        'Missing or invalid attendanceProfiles array.'
+      )
+    );
   }
 
   return {
@@ -3547,8 +3634,8 @@ export async function previewAppDataRestore(args: {
   let parsed: unknown;
   try {
     parsed = JSON.parse(rawText);
-  } catch (error) {
-    throw new Error(`Invalid JSON: ${error instanceof Error ? error.message : String(error)}`);
+  } catch {
+    throw new Error(translate('JSON 解析失败，请检查内容格式。', 'Invalid JSON. Please check the format.'));
   }
 
   const backup = normalizeParsedBackup(parsed);
