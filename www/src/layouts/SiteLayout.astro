@@ -4,7 +4,7 @@ import '../styles/global.css';
 interface Props {
   title: string;
   description?: string;
-  lang?: 'en' | 'zh';
+  lang?: 'en' | 'zh-cn';
 }
 
 const {
@@ -13,16 +13,16 @@ const {
   lang = 'en'
 } = Astro.props;
 
-const isZh = lang === 'zh';
+const isZh = lang === 'zh-cn';
 const localPath = (path: string) => {
   const clean = path.startsWith('/') ? path : `/${path}`;
   if (!isZh) {
     return clean;
   }
   if (clean === '/') {
-    return '/zh/';
+    return '/zh-cn/';
   }
-  return `/zh${clean}`;
+  return `/zh-cn${clean}`;
 };
 ---
 
@@ -45,9 +45,9 @@ const localPath = (path: string) => {
           <a href={localPath('/privacy')}>{isZh ? '隐私' : 'Privacy'}</a>
           <a href={localPath('/terms')}>{isZh ? '条款' : 'Terms'}</a>
           <a href={localPath('/support')}>{isZh ? '支持' : 'Support'}</a>
-          <a href="https://docs.attendflow.org" target="_blank" rel="noopener noreferrer">{isZh ? '用户指南' : 'User Guide'}</a>
+          <a href={isZh ? 'https://docs.attendflow.org/zh-cn/' : 'https://docs.attendflow.org'} target="_blank" rel="noopener noreferrer">{isZh ? '用户指南' : 'User Guide'}</a>
           <a href="https://app.attendflow.org" target="_blank" rel="noopener noreferrer">{isZh ? '安装应用' : 'Install App'}</a>
-          <a href={isZh ? '/' : '/zh/'} data-language-switch={isZh ? 'en' : 'zh'}>{isZh ? 'English' : '中文'}</a>
+          <a href={isZh ? '/' : '/zh-cn/'} data-language-switch={isZh ? 'en' : 'zh-cn'}>{isZh ? 'English' : '中文'}</a>
         </nav>
       </header>
       <main>

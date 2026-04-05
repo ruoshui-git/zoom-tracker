@@ -2,24 +2,24 @@
   const STORAGE_KEY = 'attendflow-www-language';
 
   const currentLang = (pathname) =>
-    pathname === '/zh' || pathname.startsWith('/zh/') ? 'zh' : 'en';
+    pathname === '/zh-cn' || pathname.startsWith('/zh-cn/') ? 'zh-cn' : 'en';
 
   const toTargetPath = (pathname, targetLang) => {
-    if (targetLang === 'zh') {
-      if (pathname === '/zh' || pathname === '/zh/') {
-        return '/zh/';
+    if (targetLang === 'zh-cn') {
+      if (pathname === '/zh-cn' || pathname === '/zh-cn/') {
+        return '/zh-cn/';
       }
-      if (pathname.startsWith('/zh/')) {
+      if (pathname.startsWith('/zh-cn/')) {
         return pathname;
       }
-      return pathname === '/' ? '/zh/' : `/zh${pathname}`;
+      return pathname === '/' ? '/zh-cn/' : `/zh-cn${pathname}`;
     }
 
-    if (pathname === '/zh' || pathname === '/zh/') {
+    if (pathname === '/zh-cn' || pathname === '/zh-cn/') {
       return '/';
     }
-    if (pathname.startsWith('/zh/')) {
-      const withoutPrefix = pathname.slice(3);
+    if (pathname.startsWith('/zh-cn/')) {
+      const withoutPrefix = pathname.slice(7);
       return withoutPrefix.length > 0 ? withoutPrefix : '/';
     }
     return pathname;
@@ -35,14 +35,17 @@
       .map((value) => value.toLowerCase());
 
     if (normalized.some((value) => value.startsWith('zh'))) {
-      return 'zh';
+      return 'zh-cn';
     }
     return 'en';
   };
 
   try {
+    const rawSaved = localStorage.getItem(STORAGE_KEY);
+    if (rawSaved === 'zh') localStorage.setItem(STORAGE_KEY, 'zh-cn');
+
     const saved = localStorage.getItem(STORAGE_KEY);
-    const desiredLang = saved === 'en' || saved === 'zh' ? saved : getBrowserPreferredLang();
+    const desiredLang = saved === 'en' || saved === 'zh-cn' ? saved : getBrowserPreferredLang();
     const current = currentLang(window.location.pathname);
 
     if (desiredLang !== current) {
@@ -64,7 +67,7 @@
       }
 
       const lang = languageSwitch.dataset.languageSwitch;
-      if (lang === 'en' || lang === 'zh') {
+      if (lang === 'en' || lang === 'zh-cn') {
         localStorage.setItem(STORAGE_KEY, lang);
       }
     });
