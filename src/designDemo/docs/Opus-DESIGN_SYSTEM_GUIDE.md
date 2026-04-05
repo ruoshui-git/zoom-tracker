@@ -167,7 +167,7 @@ All values should use these tokens. **No hardcoded colors or sizes** in componen
 - Use 12px circular dots: green for true (`--haven-success`), border-color for false (`--haven-border`).
 
 ### FormActions Component
-- Use `FormActions.svelte` for all config edit forms (Roster, Alias, Meeting Profile)
+- Use `FormActions.svelte` for all config edit forms (Roster, Alias, Attendance Profile)
 - Layout: `justify-content: space-between` — Delete on left, Cancel + Save on right
 - Top border separator: `1px solid --haven-border`, `padding-top: 1rem`, `margin-top: 1rem`
 - Delete: danger outline style (1.5px `--haven-danger` border, fills on hover)
@@ -188,7 +188,7 @@ All badges use pill shape (`border-radius: 9999px`), 1px border, 14px font-size,
 | Success/Present | `--haven-success` | `--haven-success-bg` | `--haven-success-border` |
 | Warning/Late | `--haven-warning` | `--haven-warning-bg` | `--haven-warning-border` |
 | Danger/Left Early | `--haven-danger` | `--haven-danger-bg` | `--haven-danger-border` |
-| Neutral/Missing | `--haven-text-secondary` | `--haven-surface` | `--haven-border` |
+| Neutral/Absent | `--haven-text-secondary` | `--haven-surface` | `--haven-border` |
 | Info/Returned | `--haven-info` | `--haven-info-bg` | `--haven-info-border` |
 
 ---
@@ -263,7 +263,7 @@ Smaller than badges. Font: 13px weight 600, pill shape, no border.
 
 ### Status Chips in Cells
 - Inline `dot + label` pattern: 8px colored dot + status text
-- Dot colors use semantic tokens: `--haven-success` (present), `--haven-warning` (late/waiting), `--haven-danger` (leftEarly), `--haven-info` (returned), `--haven-text-muted` (missing/unmatched/guest)
+- Dot colors use semantic tokens: `--haven-success` (full present), `--haven-warning` (late/waiting), `--haven-danger` (leftEarly), `--haven-info` (returned), `--haven-text-muted` (absent/unmatched/guest)
 
 ### Attendance Location Indicator
 - In live attendance tables, location uses **single-emphasis rule**:
@@ -538,7 +538,7 @@ A special density level for the live attendance table:
 | Badge font | 14px | 12px |
 | Badge padding | 5px 14px | 2px 8px |
 
-- Missing rows use `opacity: 0.55` to visually de-emphasize.
+<!-- - Absent rows use `opacity: 0.55` to visually de-emphasize. -->
 - Column widths should be resizable (drag handles on column borders).
 - Long names truncate with `text-overflow: ellipsis` and show full text via Tooltip on hover.
 

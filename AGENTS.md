@@ -58,7 +58,7 @@ Canonical code:
 - Human-edited CSV config should default to Chinese headers.
 - Session archive JSON uses stable English keys.
 - Generic mode must remain useful without roster.
-- Roster mode adds expected/missing/unmatched/guest semantics.
+- Roster mode adds expected/absent/unmatched/guest semantics.
 - Live meeting surface should avoid archive-style weekly/monthly aggregation.
 - Manual participant snapshots must remain supported.
 
