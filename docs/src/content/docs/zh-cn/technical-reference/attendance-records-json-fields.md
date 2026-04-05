@@ -33,15 +33,15 @@ description: 考勤记录 JSON 导出和导入的字段级参考。
 | selectedGroupSortOrder | string[] | 否 | 从选中配置捕获的分组排序。 |
 | movementEvents | array | 是 | 参与者移动事件时间线。 |
 | sessionParticipants | array | 是 | 身份关联的参与者实体。 |
-| rosterObservations | array | 是 | 会议期间捕获的轮询快照。 |
+| rosterObservations | array | 是 | 会议期间捕获的轮询人员名单。 |
 | nameChangeEvents | array | 是 | 显示名称变更时间线条目。 |
-| latestRoster | array | 是 | 运行时最新实时花名册快照。 |
-| manualSnapshots | array | 是 | 手动考勤快照条目。 |
+| latestRoster | array | 是 | 运行时最新实时花名册人员名单。 |
+| manualSnapshots | array | 是 | 手动现场人员名单条目。 |
 | reconciliationDecisions | array | 是 | 匹配后操作员决策列表。 |
 | derivedRows | array | 是 | 为 UI 和导出计算的考勤行。 |
 | exportedAt | string | 否 | 最新导出操作的 ISO 时间戳。 |
 | raiseHandEntries | array | 是 | 举手/放下事件时间线条目。 |
-| raiseHandCaptures | array | 是 | 举手捕获汇总快照。 |
+| raiseHandCaptures | array | 是 | 举手捕获汇总人员名单。 |
 | lastSubmittedAt | string | 否 | 最后同步提交的 ISO 时间戳。 |
 | lateThresholdMinutes | number | 是 | 此记录使用的活跃迟到阈值。 |
 | returnWindowMinutes | number | 是 | 此记录使用的活跃返回窗口。 |

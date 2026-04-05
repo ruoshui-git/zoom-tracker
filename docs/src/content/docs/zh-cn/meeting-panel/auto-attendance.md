@@ -7,7 +7,7 @@ description: 监控实时考勤状态和汇总计数。
 
 ## 汇总栏（顶部）
 
-![汇总栏](../../../assets/meeting-panel/summary.png)
+![汇总栏](../../../../assets-zhCN/meeting-panel/summary.png)
 *显示各状态计数的汇总栏*
 
 在最顶部，您会看到彩色的汇总计数：
@@ -52,7 +52,7 @@ description: 监控实时考勤状态和汇总计数。
 要查看未匹配/来宾参与者是谁，请使用自动考勤下的昵称匹配子标签页。
 
 ## 子标签页
-![自动考勤子标签页](../../../assets/meeting-panel/auto-attend-subtabs.png)
+![自动考勤子标签页](../../../../assets-zhCN/meeting-panel/auto-attend-subtabs.png)
 *自动考勤子标签页*
 
 ### 状态标签页（默认）
@@ -61,7 +61,7 @@ description: 监控实时考勤状态和汇总计数。
 
 #### 筛选、排序和搜索
 
-![参与者表格上方的筛选和排序选项](../../../assets/meeting-panel/auto-attend-filter-sort.png)
+![参与者表格上方的筛选和排序选项](../../../../assets-zhCN/meeting-panel/auto-attend-filter-sort.png)
 *参与者表格上方的筛选和排序选项*
 
 在花名册模式下，您可以对参与者表格进行筛选、排序和搜索，以聚焦特定组或人员：
@@ -104,7 +104,7 @@ description: 监控实时考勤状态和汇总计数。
 此标签页仅在花名册模式下出现。
 :::
 
-![昵称匹配子标签页，显示未匹配的参与者](../../../assets/meeting-panel/name-matching.png)
+![昵称匹配子标签页，显示未匹配的参与者](../../../../assets-zhCN/meeting-panel/name-matching.png)
 *昵称匹配子标签页，显示未匹配的参与者*
 
 加载花名册后，昵称匹配子标签页会显示所有未匹配的参与者（在会议中但未匹配到花名册条目的人），以便您采取行动。
@@ -144,14 +144,14 @@ description: 监控实时考勤状态和汇总计数。
 
 ### 改名记录
 
-![改名记录子标签页](../../../assets/meeting-panel/name-changes.png)
+![改名记录子标签页](../../../../assets-zhCN/meeting-panel/name-changes.png)
 *改名记录子标签页，显示检测到的改名*
 
 此部分显示会议期间更改过名称的所有参与者。它显示原始名称、新名称和更改时间。这帮助您理解改名是否导致参与者从未匹配变为已匹配或反之。
 
 ### 设置与信息
 
-![设置与信息标签页](../../../assets/meeting-panel/settings-and-info.png)
+![设置与信息标签页](../../../../assets-zhCN/meeting-panel/settings-and-info.png)
 *设置与信息子标签页，显示会议信息和设置*
 
 此部分显示当前会议和考勤记录的信息，包括应用于本次会议的考勤配置，以及迟到阈值和返回窗口等关键设置。如有需要，您也可以从此标签页更改考勤配置和其他设置。
@@ -195,7 +195,7 @@ description: 监控实时考勤状态和汇总计数。
 ## 相关链接
 
 - [会议端概览](/meeting-panel/overview/) – 了解所有四个标签页。
-- [手动考勤标签页](/meeting-panel/manual-attendance/) – 捕获考勤快照。
+- [手动考勤标签页](/meeting-panel/manual-attendance/) – 捕获现场人员名单。
 - [进出记录标签页](/meeting-panel/entry-and-exit-log/) – 查看精确进出时间。
 - [昵称匹配工作流](/workflows/name-matching-workflow/) – 建立准确的姓名映射。
 - [其他设置](/settings-panel/global-settings/) – 调整界面大小和导出默认值。

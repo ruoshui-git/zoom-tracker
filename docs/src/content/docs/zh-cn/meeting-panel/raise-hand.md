@@ -5,7 +5,7 @@ description: 追踪会议中捕获的举手事件。
 
 **举手跟踪标签页**记录会议中参与者每次举手或放下手的事件。这对于追踪参与度、活跃度和提问模式很有用。
 
-![举手跟踪标签页](../../../assets/gallery/4-hand-raises.png)
+![举手跟踪标签页](../../../../assets-zhCN/gallery/4-hand-raises.png)
 *举手跟踪标签页，显示带时间戳的举手事件*
 
 :::caution
@@ -22,6 +22,6 @@ description: 追踪会议中捕获的举手事件。
 
 - [会议端概览](/meeting-panel/overview/) – 了解所有四个标签页。
 - [自动考勤标签页](/meeting-panel/auto-attendance/) – 与出勤情况一起监控参与度。
-- [手动考勤标签页](/meeting-panel/manual-attendance/) – 捕获手动考勤快照。
+- [手动考勤标签页](/meeting-panel/manual-attendance/) – 捕获手动现场人员名单。
 - [考勤记录导出](/settings-panel/attendance-records/) – 导出参与数据。
 - [常见问题](/reference/faq/) – 关于参与度追踪的常见问题。

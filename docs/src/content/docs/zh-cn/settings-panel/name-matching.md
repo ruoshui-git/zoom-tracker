@@ -5,7 +5,7 @@ description: 将 Zoom 显示名称映射到花名册标准姓名。
 
 昵称匹配通过映射 Zoom 屏幕名称到花名册身份，提高花名册模式下的准确度。
 
-![昵称匹配规则编辑器](../../../assets/settings-panel/name-matching-rules.png)
+![昵称匹配规则编辑器](../../../../assets-zhCN/settings-panel/name-matching-rules.png)
 *昵称匹配规则编辑器*
 
 名称已匹配的参与者的考勤记录将关联到其花名册配置，而未匹配的名称将被标记供审查。这使您即使面对不一致或非正式的 Zoom 显示名称，也能保持清洁的考勤数据。

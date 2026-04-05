@@ -13,7 +13,7 @@ AttendFlow 提供四个标签页，分别对应考勤监控的不同方面：
 
 **用途**：一目了然地监控所有参与者的实时状态。
 
-![自动考勤标签页](../../../assets/getting-started/meeting-status-table.png)
+![自动考勤标签页](../../../../assets-zhCN/getting-started/meeting-status-table.png)
 *自动考勤标签页，显示参与者状态*
 
 - 实时表格，显示参与者姓名和当前状态（全程到场、迟到、缺席、早退、返回、来宾、未匹配）。
@@ -33,7 +33,7 @@ AttendFlow 提供四个标签页，分别对应考勤监控的不同方面：
 
 **用途**：在特定时刻捕获手动记录（如点名、签到时间、讨论分组）。
 
-![手动考勤标签页](../../../assets/getting-started/manual-attendance.png)
+![手动考勤标签页](../../../../assets-zhCN/getting-started/manual-attendance.png)
 *手动考勤标签页，显示捕获按钮*
 
 
@@ -53,7 +53,7 @@ AttendFlow 提供四个标签页，分别对应考勤监控的不同方面：
 
 **用途**：查看人员加入和离开（会议或等候室）的精确时间顺序。
 
-![进出记录标签页](../../../assets/gallery/3-entry-exit-logs.png)
+![进出记录标签页](../../../../assets-zhCN/gallery/3-entry-exit-logs.png)
 *进出记录标签页，显示加入/离开事件*
 
 - 所有加入/离开/重新加入事件的可滚动时间线。
@@ -70,7 +70,7 @@ AttendFlow 提供四个标签页，分别对应考勤监控的不同方面：
 
 **用途**：追踪会议中举手的人员。
 
-![举手跟踪标签页](../../../assets/gallery/4-hand-raises.png)
+![举手跟踪标签页](../../../../assets-zhCN/gallery/4-hand-raises.png)
 *举手跟踪标签页，显示举手事件*
 
 - 所有举手事件的时间戳日志。
@@ -118,7 +118,7 @@ AttendFlow 提供四个标签页，分别对应考勤监控的不同方面：
 ## 相关链接
 
 - [自动考勤标签页](/meeting-panel/auto-attendance/) – 监控实时状态。
-- [手动考勤标签页](/meeting-panel/manual-attendance/) – 捕获考勤快照。
+- [手动考勤标签页](/meeting-panel/manual-attendance/) – 捕获现场人员名单。
 - [进出记录标签页](/meeting-panel/entry-and-exit-log/) – 查看精确进出时间。
 - [举手跟踪标签页](/meeting-panel/raise-hand/) – 追踪参与情况。
 - [考勤记录](/settings-panel/attendance-records/) – 会后审查和导出会议结果。

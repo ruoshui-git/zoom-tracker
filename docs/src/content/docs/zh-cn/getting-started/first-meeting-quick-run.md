@@ -21,7 +21,7 @@ description: 从启动到导出的端到端首次使用指南。
    - 在 Zoom 会议工具栏（屏幕底部）中，找到 **Apps** 图标。
    - 点击它打开应用面板。
 
-![Zoom 应用面板位置](../../../assets/getting-started/meeting-apps-location.png)
+![Zoom 应用面板位置](../../../../assets-zhCN/getting-started/meeting-apps-location.png)
 *Zoom 会议工具栏，已高亮显示应用图标*
 
 3. **启动 AttendFlow**：
@@ -29,18 +29,18 @@ description: 从启动到导出的端到端首次使用指南。
    - 点击 "AttendFlow" 启动。
    - 应用将在会议窗口右侧的侧边栏中打开。
 
-![AttendFlow 位置](../../../assets/getting-started/attendflow-location.png)
+![AttendFlow 位置](../../../../assets-zhCN/getting-started/attendflow-location.png)
 *AttendFlow 在 Zoom 会议侧边栏中*
 
 4. **验证您能看到四个标签页**：
    - 在 AttendFlow 面板顶部，您应该看到四个标签页：
      1. **自动考勤** – 实时参会状态表格。
-     2. **手动考勤** – 捕获考勤快照。
+     2. **手动考勤** – 捕获现场人员名单。
      3. **进出记录** – 进出时间线。
      4. **举手跟踪** – 举手事件记录。
    - 如果没有看到这些标签页，请确认您是主持或联席主持后重新打开应用。如需重新检查角色或启动步骤，请参阅[安装与启动](/getting-started/install-and-launch/)。
 
-![应用顶栏的 4 个标签页](../../../assets/getting-started/app-4-tabs.png)
+![应用顶栏的 4 个标签页](../../../../assets-zhCN/getting-started/app-4-tabs.png)
 *AttendFlow 会议端标签页*
 
 5. **在会议运行期间保持应用打开**。
@@ -52,10 +52,10 @@ description: 从启动到导出的端到端首次使用指南。
    - 每行显示参与者姓名、当前状态（到过、迟到等）、位置（会议中或等候室）、加入时间、最后一次进出时间以及在场时长。
    - 此表格会随参与者进出实时更新。
 
-![会议状态表格，通用模式](../../../assets/getting-started/meeting-status-table-generic.png)
+![会议状态表格，通用模式](../../../../assets-zhCN/getting-started/meeting-status-table-generic.png)
 *会议状态表格，通用模式（无花名册）*
 
-![会议状态表格，花名册模式](../../../assets/getting-started/meeting-status-table.png)
+![会议状态表格，花名册模式](../../../../assets-zhCN/getting-started/meeting-status-table.png)
 *会议状态表格，花名册模式*
 
 2. **邀请或等待参与者加入**：
@@ -83,7 +83,7 @@ description: 从启动到导出的端到端首次使用指南。
    - 您可以在会议期间记录多次手动考勤。
    - 这些记录会单独保存，并可从主考勤记录（捕获完整时间线）中单独导出。
 
-![手动考勤](../../../assets/getting-started/manual-attendance.png)
+![手动考勤](../../../../assets-zhCN/getting-started/manual-attendance.png)
 *手动考勤标签页，带"捕获考勤"按钮*
 
 ## 第三部分：浏览其他标签页
@@ -110,14 +110,14 @@ description: 从启动到导出的端到端首次使用指南。
    - 从应用部分打开 AttendFlow。
    - 您将看到设置端界面。
 
-![设置端中 AttendFlow 的位置](../../../assets/getting-started/client-app-location.png)
+![设置端中 AttendFlow 的位置](../../../../assets-zhCN/getting-started/client-app-location.png)
 *AttendFlow 在 Zoom 主客户端中（设置端）*
 
 2. **导航到考勤记录**：
    - 点击"**考勤记录**"。
    - 您将看到过去的会议记录列表，最新的在最上方。
 
-![过去记录视图](../../../assets/getting-started/records.png)
+![过去记录视图](../../../../assets-zhCN/getting-started/records.png)
 *设置端中的考勤记录列表*
 
 
@@ -132,7 +132,7 @@ description: 从启动到导出的端到端首次使用指南。
    - 点击查看详细信息。
 
 
-![考勤记录详情视图](../../../assets/getting-started/records-detail.png)
+![考勤记录详情视图](../../../../assets-zhCN/getting-started/records-detail.png)
 *考勤记录详情视图*
 
 :::note

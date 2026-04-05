@@ -7,7 +7,7 @@ description: 以 JSON 和 CSV 文件格式导入导出考勤记录。
 
 ## 导入考勤记录
 
-![考勤记录列表视图中的导入考勤记录按钮](../../../assets/settings-panel/import-attend-records.png)
+![考勤记录列表视图中的导入考勤记录按钮](../../../../assets-zhCN/settings-panel/import-attend-records.png)
 *考勤记录列表视图中的导入考勤记录按钮*
 
 - 接受记录 JSON 文件。
@@ -23,14 +23,14 @@ description: 以 JSON 和 CSV 文件格式导入导出考勤记录。
 这些选项在每条会议记录的详情视图中可用。
 
 
-![考勤记录的导出选项](../../../assets/settings-panel/import-export-attend-records.png)
+![考勤记录的导出选项](../../../../assets-zhCN/settings-panel/import-export-attend-records.png)
 *记录详情视图中考勤记录的导出选项*
 
 如果不确定选择哪种格式：
 
 - 导出 **JSON** 用于归档、传输或以后重新导入。
 - 导出 **汇总 CSV** 用于汇报或电子表格处理。
-- 导出 **手动考勤记录 CSV** 适用于在会议期间使用了手动快照的情况。
+- 导出 **手动考勤记录 CSV** 适用于在会议期间使用了手动考勤人员名单的情况。
 
 ## 文件命名模式
 

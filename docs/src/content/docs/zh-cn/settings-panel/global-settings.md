@@ -3,7 +3,7 @@ title: 其他设置
 description: 设置端的语言、界面大小、导出语言和本地数据工具默认值。
 ---
 
-![其他设置页面](../../../assets/settings-panel/other-settings-page.png)
+![其他设置页面](../../../../assets-zhCN/settings-panel/other-settings-page.png)
 *其他设置页面，用于语言、界面大小和本地数据管理*
 
 ## 可用设置

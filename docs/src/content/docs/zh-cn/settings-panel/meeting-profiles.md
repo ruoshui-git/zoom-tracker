@@ -5,7 +5,7 @@ description: 配置考勤策略和配置匹配行为。
 
 考勤配置定义了跟踪器使用的部分考勤逻辑。
 
-![考勤配置编辑器](../../../assets/settings-panel/profile-editor.png)
+![考勤配置编辑器](../../../../assets-zhCN/settings-panel/profile-editor.png)
 _考勤配置编辑器，显示考勤逻辑和配置匹配行为的字段_
 
 ## 核心配置字段

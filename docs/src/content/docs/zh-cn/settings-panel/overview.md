@@ -5,7 +5,7 @@ description: 设置端各部分功能及日常操作职责。
 
 **设置端**是您在实时会议之外所有管理任务的控制中心。在这里您可以管理花名册、配置考勤配置、设置昵称匹配、浏览和导出考勤记录，以及在**其他设置**中调整默认值。
 
-![设置端](../../../assets/getting-started/main-client.png)
+![设置端](../../../../assets-zhCN/getting-started/main-client.png)
 *设置端（Zoom 主客户端运行环境）*
 
 ## 何时使用设置端
@@ -18,7 +18,7 @@ description: 设置端各部分功能及日常操作职责。
 
 ### 1. 花名册管理
 
-![花名册管理页面](../../../assets/gallery/6-roster.png)
+![花名册管理页面](../../../../assets-zhCN/gallery/6-roster.png)
 *花名册管理页面*
 
 **用途**：创建（导入）、编辑和维护预期参会者花名册。
@@ -27,7 +27,7 @@ description: 设置端各部分功能及日常操作职责。
 
 ### 2. 考勤配置
 
-![考勤配置页面](../../../assets/settings-panel/profile-page.png)
+![考勤配置页面](../../../../assets-zhCN/settings-panel/profile-page.png)
 *考勤配置页面*
 
 **用途**：创建规则，定义特定会议或会议系列的考勤计算方式。
@@ -43,7 +43,7 @@ description: 设置端各部分功能及日常操作职责。
 **链接**：[考勤配置](/settings-panel/meeting-profiles/)
 
 ### 3. 昵称匹配
-![昵称匹配页面](../../../assets/settings-panel/name-matching-page.png)
+![昵称匹配页面](../../../../assets-zhCN/settings-panel/name-matching-page.png)
 *昵称匹配页面*
 
 **用途**：将 Zoom 显示名称（参与者在 Zoom 中输入的内容）映射到花名册标准姓名（正式记录）。
@@ -52,7 +52,7 @@ description: 设置端各部分功能及日常操作职责。
 
 ### 4. 考勤记录
 
-![考勤记录页面](../../../assets/gallery/5-view-historical-records.png)
+![考勤记录页面](../../../../assets-zhCN/gallery/5-view-historical-records.png)
 *考勤记录页面，显示过去的会议和记录*
 
 **用途**：浏览、审查和导出历史会议的考勤记录。
@@ -60,7 +60,7 @@ description: 设置端各部分功能及日常操作职责。
 **链接**：[考勤记录](/settings-panel/attendance-records/)
 
 ### 5. 其他设置
-![其他设置页面](../../../assets/settings-panel/other-settings-page.png)
+![其他设置页面](../../../../assets-zhCN/settings-panel/other-settings-page.png)
 *其他设置页面*
 
 **用途**：配置系统级默认值和维护操作，包括导出语言、界面大小、备份和恢复。

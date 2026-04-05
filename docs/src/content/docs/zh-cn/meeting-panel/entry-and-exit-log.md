@@ -5,7 +5,7 @@ description: 查看带时间戳的参与者移动时间线。
 
 **进出记录标签页**提供会议期间所有加入、离开事件的完整时间顺序记录。当您需要精确时间戳或想了解参与者移动模式时，这很有用。
 
-![进出记录标签页](../../../assets/gallery/3-entry-exit-logs.png)
+![进出记录标签页](../../../../assets-zhCN/gallery/3-entry-exit-logs.png)
 *进出记录标签页，显示带时间戳的加入和离开事件*
 
 ## 日志显示的内容
@@ -33,7 +33,7 @@ description: 查看带时间戳的参与者移动时间线。
 ## 筛选和搜索
 您可以按事件类型筛选日志。或按参与者姓名或拼音搜索以查找特定事件。
 
-![进出记录面板的筛选和排序栈](../../../assets/meeting-panel/entry-exit-filters.png)
+![进出记录面板的筛选和排序栈](../../../../assets-zhCN/meeting-panel/entry-exit-filters.png)
 *进出记录筛选：按事件类型筛选或按姓名/拼音搜索*
 
 :::note
@@ -52,6 +52,6 @@ description: 查看带时间戳的参与者移动时间线。
 
 - [会议端概览](/meeting-panel/overview/) – 了解所有四个标签页。
 - [自动考勤标签页](/meeting-panel/auto-attendance/) – 查看当前状态（与时间线对比）。
-- [手动考勤标签页](/meeting-panel/manual-attendance/) – 捕获手动考勤快照。
+- [手动考勤标签页](/meeting-panel/manual-attendance/) – 捕获手动现场人员名单。
 - [考勤记录导出](/settings-panel/attendance-records/) – 会后导出完整日志。
 - [技术参考：JSON 字段](/technical-reference/attendance-records-json-fields/) – 进出记录日志的 JSON 结构。

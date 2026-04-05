@@ -18,10 +18,10 @@ AttendFlow 目前支持两种界面语言：
 
 在应用右上角访问此设置。
 
-![会议端中的语言设置](../../../assets/getting-started/meeting-lang-toggle.png)
+![会议端中的语言设置](../../../../assets-zhCN/getting-started/meeting-lang-toggle.png)
 _会议端中的界面语言切换_
 
-![设置端中的语言设置](../../../assets/getting-started/client-lang-toggle.png)
+![设置端中的语言设置](../../../../assets-zhCN/getting-started/client-lang-toggle.png)
 _设置端中的界面语言切换_
 
 ## 导出语言

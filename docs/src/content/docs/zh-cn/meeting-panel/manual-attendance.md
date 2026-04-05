@@ -5,7 +5,7 @@ description: 捕获手动考勤记录和特定时间点的考勤状态。
 
 **手动考勤标签页**让您捕获特定时间点的考勤记录。当您有预定的签到时刻或想记录特定里程碑时的考勤状态时，这非常有用。
 
-![手动考勤标签页](../../../assets/gallery/2-manual-attendance.png)
+![手动考勤标签页](../../../../assets-zhCN/gallery/2-manual-attendance.png)
 *手动考勤标签页*
 
 ## 如何捕获手动考勤记录

@@ -23,8 +23,8 @@ export default defineConfig({
 				},
 			},
 			logo: {
-				light: './src/assets/icon-light.png',
-				dark: './src/assets/icon-dark.png',
+				light: '/public/icon-light.png',
+				dark: '/public/icon-dark.png',
 				// alt: 'AttendFlow Logo',
 			},
 			head: [

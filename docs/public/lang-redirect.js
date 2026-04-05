@@ -52,6 +52,24 @@
       return;
     }
 
+    document.addEventListener('change', (event) => {
+      const target = event.target;
+      if (!(target instanceof HTMLSelectElement)) {
+        return;
+      }
+
+      const isLangSelect = target.closest('starlight-lang-select');
+      if (!isLangSelect) {
+        return;
+      }
+
+      const targetLang = currentLang(target.value);
+      const cur = currentLang(window.location.pathname);
+      if (targetLang !== cur) {
+        localStorage.setItem(STORAGE_KEY, targetLang);
+      }
+    });
+
     document.addEventListener('click', (event) => {
       const target = event.target;
       if (!(target instanceof Element)) {
