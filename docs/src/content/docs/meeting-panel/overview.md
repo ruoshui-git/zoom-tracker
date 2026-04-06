@@ -14,7 +14,7 @@ AttendFlow provides four tabs for different aspects of attendance monitoring:
 **Purpose**: Monitor live statuses of all participants at a glance.
 
 ![Auto Attendanc tab](../../../assets/getting-started/meeting-status-table.png)
-*Auto Attendance tab showing participant statuses*
+_Auto Attendance tab showing participant statuses_
 
 - Real-time table showing participant names and current statuses (Full Present, Late, Absent, Left early, Returned, Guest, Unmatched).
 - Color-coded status chips for quick visual scanning.
@@ -22,6 +22,7 @@ AttendFlow provides four tabs for different aspects of attendance monitoring:
 - Filterable by status type, group, or search by name (and pinyin).
 
 **When to use**: During the meeting. Check this tab regularly to:
+
 - Verify expected attendees have arrived.
 - Catch late arrivals and take action if needed.
 - Spot unexpected guests or Name Matching issues.
@@ -34,14 +35,14 @@ AttendFlow provides four tabs for different aspects of attendance monitoring:
 **Purpose**: Capture manual records at specific moments (e.g., roll call, check-in time, discussion breakout).
 
 ![Manual Attendance tab](../../../assets/getting-started/manual-attendance.png)
-*Manual Attendance tab showing capture button*
-
+_Manual Attendance tab showing capture button_
 
 - "Capture Attendance" button to capture the state of all participants at that instant.
 - Manual Attendance Records are time-stamped and saved to the Attendance Record.
 - Multiple manual captures per meeting are allowed.
 
 **When to use**: During the meeting, at key moments:
+
 - Starting roll call: Take a manual record to mark official attendance time.
 - During breakouts: Capture who's in each breakout at a specific moment.
 - After questions: Take a manual record to capture participation after a key discussion point.
@@ -54,13 +55,14 @@ AttendFlow provides four tabs for different aspects of attendance monitoring:
 **Purpose**: See the exact chronological sequence of when people joined and left (meeting or waiting room).
 
 ![Entry/Exit Tab](../../../assets/gallery/3-entry-exit-logs.png)
-*Entry/Exit tab showing join/leave events*
+_Entry/Exit tab showing join/leave events_
 
 - Scrollable timeline of all join/leave/re-join events.
 - Timestamps for each event (useful for verifying exact arrival time).
 - Shows the complete meeting history from start to end.
 
 **When to use**: During or after the meeting:
+
 - **During**: If you need to verify exact join times (e.g., "Did they arrive before or after 2:05pm?").
 - **After**: For follow-up or reconciliation (e.g., "When exactly did person X leave?").
 
@@ -71,12 +73,13 @@ AttendFlow provides four tabs for different aspects of attendance monitoring:
 **Purpose**: Track who raised their hands during the meeting.
 
 ![Raise Hand tab](../../../assets/gallery/4-hand-raises.png)
-*Raise Hand tab showing raised hand events*
+_Raise Hand tab showing raised hand events_
 
 - Log of all raised hand events with timestamps.
 - Useful if engagement or participation counts matter for your records.
 
 **When to use**: During or after the meeting:
+
 - **During**: If you're tracking speaker turn-taking or question engagement.
 - **After**: For analysis of participation patterns or engagement metrics.
 

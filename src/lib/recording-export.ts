@@ -14,7 +14,9 @@ export interface SavedRecordingEntry {
 }
 
 function canUseLocalStorage() {
-  return typeof window !== 'undefined' && typeof window.localStorage !== 'undefined';
+  return (
+    typeof window !== 'undefined' && typeof window.localStorage !== 'undefined'
+  );
 }
 
 function readSavedRecordings(): SavedRecordingEntry[] {
@@ -31,7 +33,10 @@ function readSavedRecordings(): SavedRecordingEntry[] {
     const parsed = JSON.parse(raw) as SavedRecordingEntry[];
     return Array.isArray(parsed) ? parsed : [];
   } catch (error) {
-    console.error('[recording-export] Failed to read saved recordings from localStorage', error);
+    console.error(
+      '[recording-export] Failed to read saved recordings from localStorage',
+      error
+    );
     return [];
   }
 }

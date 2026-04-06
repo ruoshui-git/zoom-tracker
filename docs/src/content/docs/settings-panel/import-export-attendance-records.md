@@ -3,13 +3,12 @@ title: Import and Export Attendance Records
 description: Import and export Attendance Records as JSON and CSV files.
 ---
 
-
 Use this page when you already know you need to move or export Attendance Records. For the day-to-day view, start from [Attendance Records](/settings-panel/attendance-records/).
 
 ## Importing Attendance Records
 
 ![Import Attendance Records button in the Attendance Records list view](../../../assets/settings-panel/import-attend-records.png)
-*Import Attendance Records button in the Attendance Records list view*
+_Import Attendance Records button in the Attendance Records list view_
 
 - Accepts record JSON files.
 - Supports single record bundle and list payloads in a file.
@@ -23,9 +22,8 @@ Use this page when you already know you need to move or export Attendance Record
 
 These are available in the Records details view for each meeting record.
 
-
 ![Exporting options for Attendance Records](../../../assets/settings-panel/import-export-attend-records.png)
-*Export options for Attendance Records in the record details view*
+_Export options for Attendance Records in the record details view_
 
 If you are not sure which format to choose:
 
@@ -47,6 +45,7 @@ If you are not sure which format to choose:
 These options are available in the Attendance Records list view.
 
 ## Export language
+
 CSV export language can be configured in **Other Settings** to be either English or Chinese. File content will differ based on the export language setting.
 
 ## Related Links

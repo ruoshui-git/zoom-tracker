@@ -71,7 +71,9 @@ export class ZoomSdkMock {
   }
 
   loadInlineRecording(recording: RecordedSession) {
-    this.recordedSession = JSON.parse(JSON.stringify(recording)) as RecordedSession;
+    this.recordedSession = JSON.parse(
+      JSON.stringify(recording)
+    ) as RecordedSession;
     return this.recordedSession;
   }
 
@@ -80,7 +82,9 @@ export class ZoomSdkMock {
       throw new Error('No recording loaded. Call loadRecording() first.');
     }
 
-    const derivedResponses = deriveMockResponsesFromRecording(this.recordedSession);
+    const derivedResponses = deriveMockResponsesFromRecording(
+      this.recordedSession
+    );
     const meetingParticipantCalls = getTimelineAwareSdkCallResponses(
       this.recordedSession,
       'getMeetingParticipants'
@@ -98,9 +102,10 @@ export class ZoomSdkMock {
         sdkEventsSeen: number;
       }>
     ):
-      | ((
-          context: { callCount: number; method: keyof ZoomSdkMockResponses }
-        ) => ZoomSdkMockResponses[K])
+      | ((context: {
+          callCount: number;
+          method: keyof ZoomSdkMockResponses;
+        }) => ZoomSdkMockResponses[K])
       | undefined => {
       if (calls.length === 0) {
         return undefined;
@@ -144,12 +149,15 @@ export class ZoomSdkMock {
       [K in keyof ZoomSdkMockResponses]:
         | ZoomSdkMockResponses[K]
         | ZoomSdkMockResponses[K][]
-        | ((
-            context: { callCount: number; method: keyof ZoomSdkMockResponses }
-          ) => ZoomSdkMockResponses[K] | Promise<ZoomSdkMockResponses[K]>);
+        | ((context: {
+            callCount: number;
+            method: keyof ZoomSdkMockResponses;
+          }) => ZoomSdkMockResponses[K] | Promise<ZoomSdkMockResponses[K]>);
     }>
   ) {
-    zoomSdkWrapper.setMockResponses(responses as ZoomSdkMockConfig['responses']);
+    zoomSdkWrapper.setMockResponses(
+      responses as ZoomSdkMockConfig['responses']
+    );
   }
 
   async playEvents(options: ReplayOptions = {}) {

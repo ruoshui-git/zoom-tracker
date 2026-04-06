@@ -26,33 +26,37 @@ function createToastStore() {
 
   function tick(toast: ToastWithTimer) {
     if (toast.paused || toast.remainingTime <= 0) return;
-    
+
     const tickInterval = 50;
     toast.remainingTime -= tickInterval;
-    
+
     if (toast.remainingTime <= 0) {
       dismissToast(toast.id);
     } else {
       toast.timerId = setTimeout(() => tick(toast), tickInterval);
       // Trigger reactivity by updating the store
-      update((toasts) => toasts.map((t) => t.id === toast.id ? toast : t));
+      update((toasts) => toasts.map((t) => (t.id === toast.id ? toast : t)));
     }
   }
 
   return {
     subscribe,
 
-    show(message: string, type: ToastMessage['type'] = 'info', duration: number = 5000) {
+    show(
+      message: string,
+      type: ToastMessage['type'] = 'info',
+      duration: number = 5000
+    ) {
       const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
-      
-      const toast: ToastWithTimer = { 
-        id, 
-        type, 
-        message, 
+
+      const toast: ToastWithTimer = {
+        id,
+        type,
+        message,
         duration,
         remainingTime: duration,
         paused: false,
-        timerId: null
+        timerId: null,
       };
 
       update((toasts) => [...toasts, toast]);
@@ -124,7 +128,7 @@ function createToastStore() {
         return [];
       });
     },
-    
+
     // Helper to get current progress percentage
     getProgress(id: string): number {
       const toasts = get({ subscribe });
@@ -133,7 +137,7 @@ function createToastStore() {
         return (toast.remainingTime / toast.duration) * 100;
       }
       return 100;
-    }
+    },
   };
 }
 

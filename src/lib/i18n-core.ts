@@ -67,7 +67,10 @@ export function getExportLanguage(): ExportLanguage {
   return get(exportLanguage);
 }
 
-export function getRosterExportColumns(): Array<{ key: string; label: string }> {
+export function getRosterExportColumns(): Array<{
+  key: string;
+  label: string;
+}> {
   const lang = getExportLanguage();
   if (lang === 'en') {
     return [

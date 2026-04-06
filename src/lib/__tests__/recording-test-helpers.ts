@@ -1,9 +1,16 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { db } from '../../database/db';
-import type { AliasMapping, RosterPerson, ZoomParticipantRecord } from '../models';
+import type {
+  AliasMapping,
+  RosterPerson,
+  ZoomParticipantRecord,
+} from '../models';
 import { buildPinyin } from '../name-utils';
-import type { RecordedSession, ZoomSdkMockResponses } from '../zoom-sdk-wrapper';
+import type {
+  RecordedSession,
+  ZoomSdkMockResponses,
+} from '../zoom-sdk-wrapper';
 
 const ALL_TABLES = [
   db.sessions,
@@ -43,12 +50,8 @@ export function responseAt<T>(responses: T[], index: number) {
 }
 
 export function buildRosterSnapshot(args: {
-  meeting:
-    | ZoomSdkMockResponses['getMeetingParticipants']
-    | undefined;
-  waitingRoom:
-    | ZoomSdkMockResponses['getWaitingRoomParticipants']
-    | undefined;
+  meeting: ZoomSdkMockResponses['getMeetingParticipants'] | undefined;
+  waitingRoom: ZoomSdkMockResponses['getWaitingRoomParticipants'] | undefined;
 }): ZoomParticipantRecord[] {
   const mapParticipants = (
     participants:
@@ -58,7 +61,8 @@ export function buildRosterSnapshot(args: {
     location: ZoomParticipantRecord['location']
   ) =>
     (participants ?? []).map((participant, index) => {
-      const screenName = participant.screenName?.trim() || `Unnamed ${location} ${index + 1}`;
+      const screenName =
+        participant.screenName?.trim() || `Unnamed ${location} ${index + 1}`;
       return {
         participantUUID:
           participant.participantUUID?.trim() ||
@@ -77,7 +81,10 @@ export function buildRosterSnapshot(args: {
         return left.location === 'meeting' ? -1 : 1;
       }
 
-      return left.screenNamePinyin.localeCompare(right.screenNamePinyin, 'zh-CN');
+      return left.screenNamePinyin.localeCompare(
+        right.screenNamePinyin,
+        'zh-CN'
+      );
     });
 }
 

@@ -31,25 +31,25 @@
   --haven-info-border: #67e8f9;
 
   /* Status Colors */
-  --haven-status-seen: #2B6CB0;           /* Blue — seen at least once */
+  --haven-status-seen: #2b6cb0; /* Blue — seen at least once */
   --haven-status-seen-bg: #ebf8ff;
-  --haven-status-full-present: #38A169;   /* Green — full present quality */
+  --haven-status-full-present: #38a169; /* Green — full present quality */
   --haven-status-full-present-bg: #ecfdf5;
-  --haven-status-present: #38A169;        /* Legacy alias for older components */
+  --haven-status-present: #38a169; /* Legacy alias for older components */
   --haven-status-present-bg: #ecfdf5;
-  --haven-status-late: #ED8936;           /* Orange — arrived late */
+  --haven-status-late: #ed8936; /* Orange — arrived late */
   --haven-status-late-bg: #fffbeb;
-  --haven-status-left-early: #B7791F;     /* Ochre — left early risk signal */
+  --haven-status-left-early: #b7791f; /* Ochre — left early risk signal */
   --haven-status-left-early-bg: #fff7e6;
-  --haven-status-returned: #319795;       /* Teal — left and came back */
+  --haven-status-returned: #319795; /* Teal — left and came back */
   --haven-status-returned-bg: #e6fffa;
-  --haven-status-absent: #E53E3E;         /* Red — never showed up */
+  --haven-status-absent: #e53e3e; /* Red — never showed up */
   --haven-status-absent-bg: #fef2f2;
-  --haven-status-guest: #A0AEC0;          /* Gray — guest, not counted */
+  --haven-status-guest: #a0aec0; /* Gray — guest, not counted */
   --haven-status-guest-bg: #f7fafc;
-  --haven-status-unmatched: #A0AEC0;      /* Gray — unmatched, not counted */
+  --haven-status-unmatched: #a0aec0; /* Gray — unmatched, not counted */
   --haven-status-unmatched-bg: #f7fafc;
-  --haven-status-ignored: #A0AEC0;        /* Gray — ignored aggregate */
+  --haven-status-ignored: #a0aec0; /* Gray — ignored aggregate */
   --haven-status-ignored-bg: #f7fafc;
 
   /* Radius */
@@ -64,8 +64,9 @@
   --haven-shadow-lg: 0 12px 32px rgba(26, 26, 46, 0.12);
 
   /* Typography */
-  --haven-font: 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', system-ui,
-    -apple-system, sans-serif;
+  --haven-font:
+    'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', system-ui, -apple-system,
+    sans-serif;
   --haven-font-mono: 'SF Mono', 'Cascadia Code', 'Fira Code', monospace;
   --haven-font-body: 18px;
   --haven-font-body-sm: 16px;

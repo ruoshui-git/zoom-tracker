@@ -57,7 +57,9 @@ function normalizeHeader(value: string): string {
   return value.trim().toLowerCase().replace(/\s+/g, '');
 }
 
-function remapAliasImportRow(row: Record<string, string>): ParsedAliasImportRow {
+function remapAliasImportRow(
+  row: Record<string, string>
+): ParsedAliasImportRow {
   const output: ParsedAliasImportRow = {};
   for (const [key, value] of Object.entries(row)) {
     const mappedKey = HEADER_ALIASES[normalizeHeader(key)];
@@ -68,7 +70,9 @@ function remapAliasImportRow(row: Record<string, string>): ParsedAliasImportRow 
   return output;
 }
 
-function parseOptionalPositiveInteger(value: string | undefined): number | undefined | null {
+function parseOptionalPositiveInteger(
+  value: string | undefined
+): number | undefined | null {
   const normalized = String(value ?? '').trim();
   if (!normalized) {
     return undefined;
@@ -80,8 +84,12 @@ function parseOptionalPositiveInteger(value: string | undefined): number | undef
   return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
 }
 
-function parseOptionalBoolean(value: string | undefined): boolean | undefined | null {
-  const normalized = String(value ?? '').trim().toLowerCase();
+function parseOptionalBoolean(
+  value: string | undefined
+): boolean | undefined | null {
+  const normalized = String(value ?? '')
+    .trim()
+    .toLowerCase();
   if (!normalized) {
     return undefined;
   }
@@ -111,7 +119,10 @@ function toPreviewRecord(
   };
 }
 
-function createSummary(changes: AliasImportPreviewChange[], warningCount: number) {
+function createSummary(
+  changes: AliasImportPreviewChange[],
+  warningCount: number
+) {
   return {
     totalRows: changes.length,
     addCount: changes.filter((change) => change.action === 'add').length,
@@ -119,7 +130,8 @@ function createSummary(changes: AliasImportPreviewChange[], warningCount: number
     deleteCount: changes.filter((change) => change.action === 'delete').length,
     rejectCount: changes.filter((change) => change.action === 'reject').length,
     warningCount,
-    applicableCount: changes.filter((change) => change.action !== 'reject').length,
+    applicableCount: changes.filter((change) => change.action !== 'reject')
+      .length,
   };
 }
 
@@ -144,9 +156,14 @@ export function previewAliasImport(args: {
   const warnings: string[] = [];
   const changes: AliasImportPreviewChange[] = [];
   const operations: AliasImportCommitPlan['operations'] = [];
-  const rosterById = new Map(args.existingRoster.map((person) => [person.personId, person]));
+  const rosterById = new Map(
+    args.existingRoster.map((person) => [person.personId, person])
+  );
   const rosterByCanonicalName = new Map(
-    args.existingRoster.map((person) => [normalizeName(person.canonicalName), person])
+    args.existingRoster.map((person) => [
+      normalizeName(person.canonicalName),
+      person,
+    ])
   );
   const workingAliases = new Map(
     args.existingAliases.map((alias) => [normalizeName(alias.zoomName), alias])
@@ -169,7 +186,9 @@ export function previewAliasImport(args: {
         rowIndex,
         action: 'reject',
         zoomName: nickname || undefined,
-        notes: [translate('ID 必须是正整数。', 'ID must be a positive integer.')],
+        notes: [
+          translate('ID 必须是正整数。', 'ID must be a positive integer.'),
+        ],
       });
       continue;
     }
@@ -195,7 +214,9 @@ export function previewAliasImport(args: {
         rowIndex,
         action: 'reject',
         personId: personId ?? undefined,
-        notes: [translate('nickname/昵称 必填。', 'nickname/昵称 is required.')],
+        notes: [
+          translate('nickname/昵称 必填。', 'nickname/昵称 is required.'),
+        ],
       });
       continue;
     }
@@ -306,21 +327,32 @@ export function previewAliasImport(args: {
           action: 'reject',
           personId,
           zoomName: nickname,
-          notes: [translate(`找不到花名册 ID ${personId}。`, `Roster person ID ${personId} was not found.`)],
+          notes: [
+            translate(
+              `找不到花名册 ID ${personId}。`,
+              `Roster person ID ${personId} was not found.`
+            ),
+          ],
         });
         continue;
       }
 
       if (
         canonicalName &&
-        normalizeName(resolvedPerson.canonicalName) !== normalizeName(canonicalName)
+        normalizeName(resolvedPerson.canonicalName) !==
+          normalizeName(canonicalName)
       ) {
         changes.push({
           rowIndex,
           action: 'reject',
           personId,
           zoomName: nickname,
-          notes: [translate('ID 与 canonicalName/姓名 不匹配。', 'ID and canonicalName/姓名 do not match.')],
+          notes: [
+            translate(
+              'ID 与 canonicalName/姓名 不匹配。',
+              'ID and canonicalName/姓名 do not match.'
+            ),
+          ],
         });
         continue;
       }
@@ -374,7 +406,12 @@ export function previewAliasImport(args: {
           zoomName: nickname,
           before: toPreviewRecord(existing, rosterById),
           after: toPreviewRecord(nextRecord, rosterById),
-          notes: [translate('当前行没有产生任何实际变更。', 'This row does not produce any actual change.')],
+          notes: [
+            translate(
+              '当前行没有产生任何实际变更。',
+              'This row does not produce any actual change.'
+            ),
+          ],
         });
         continue;
       }

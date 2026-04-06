@@ -20,7 +20,9 @@ export async function getFilterDefaultsFromDexie(): Promise<boolean> {
  * Saves the filter defaults state to Dexie appMeta.
  * @param allClosed - true to have all filters close by default, false for open
  */
-export async function setFilterDefaultsInDexie(allClosed: boolean): Promise<void> {
+export async function setFilterDefaultsInDexie(
+  allClosed: boolean
+): Promise<void> {
   await db.appMeta.put({
     key: META_FILTER_DEFAULTS_CLOSED_KEY,
     value: allClosed,
@@ -33,7 +35,11 @@ export async function setFilterDefaultsInDexie(allClosed: boolean): Promise<void
  * Initializes from Dexie on first access and syncs writes back to Dexie.
  */
 export function createFilterDefaultsStore() {
-  const { subscribe, set: setStore, update } = writable<FilterDefaultsState>({
+  const {
+    subscribe,
+    set: setStore,
+    update,
+  } = writable<FilterDefaultsState>({
     allClosed: true,
   });
 

@@ -39,7 +39,9 @@ function summarizeRecording(recording) {
   for (const [timestamp, eventTypes] of burstMap.entries()) {
     const distinctTypes = [...new Set(eventTypes)];
     if (distinctTypes.length > 1) {
-      warnings.push(`Multiple event types share timestamp ${timestamp}: ${distinctTypes.join(', ')}`);
+      warnings.push(
+        `Multiple event types share timestamp ${timestamp}: ${distinctTypes.join(', ')}`
+      );
     }
   }
 

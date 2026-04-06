@@ -41,7 +41,10 @@ const rejectionCodeMessages: Record<RejectionCode, RejectionMessage> = {
  * @param language UI language ('zh-CN' | 'en')
  * @returns translated message
  */
-export function getRejectionMessage(code: RejectionCode | string, language: UiLanguage): string {
+export function getRejectionMessage(
+  code: RejectionCode | string,
+  language: UiLanguage
+): string {
   const msg = rejectionCodeMessages[code as RejectionCode];
   if (!msg) {
     return code; // fallback to code itself if not found

@@ -73,7 +73,12 @@ import {
   type SessionSyncAck,
   type ZoomParticipantRecord,
 } from './models';
-import { buildPinyin, GROUP_UNGROUPED, normalizeName, normalizeGroup } from './name-utils';
+import {
+  buildPinyin,
+  GROUP_UNGROUPED,
+  normalizeName,
+  normalizeGroup,
+} from './name-utils';
 import { type ExampleConfigLanguage } from './example-config-data';
 import { prepareExampleConfigSeed } from './example-config-seed';
 import {
@@ -107,7 +112,11 @@ import {
 } from './session-engine';
 import { ALIAS_EXPORT_COLUMNS, previewAliasImport } from './alias-import';
 import { previewRosterImport, ROSTER_EXPORT_COLUMNS } from './roster-import';
-import { getRosterExportColumns, getAliasExportColumns, getExportLanguage } from './i18n-core';
+import {
+  getRosterExportColumns,
+  getAliasExportColumns,
+  getExportLanguage,
+} from './i18n-core';
 
 const log = createAppDebugLogger('repository');
 const META_DIRTY_KEY = 'config-dirty-state';
@@ -130,8 +139,10 @@ export interface ConfigImportCommitSummary {
   kind: 'roster' | 'aliases' | 'profiles';
 }
 
-export interface AliasMappingPreviewRecord
-  extends Pick<AliasMapping, 'zoomName' | 'personId' | 'notes' | 'lastUsedAt'> {
+export interface AliasMappingPreviewRecord extends Pick<
+  AliasMapping,
+  'zoomName' | 'personId' | 'notes' | 'lastUsedAt'
+> {
   canonicalName?: string;
 }
 
@@ -225,7 +236,10 @@ export interface ConfigImportPreviewResult {
   };
   changes: ConfigImportChange[];
   warnings: string[];
-  commitPlan?: RosterImportCommitPlan | AliasImportCommitPlan | ProfilesImportCommitPlan;
+  commitPlan?:
+    | RosterImportCommitPlan
+    | AliasImportCommitPlan
+    | ProfilesImportCommitPlan;
 }
 
 export interface SessionImportPreviewRecord {
@@ -449,9 +463,8 @@ async function setDirtyState(nextState: Partial<ConfigDirtyState>) {
 }
 
 async function getNextRosterPersonId(): Promise<number> {
-  const currentMaxPersonId = (
-    await db.rosterPeople.orderBy('personId').last()
-  )?.personId;
+  const currentMaxPersonId = (await db.rosterPeople.orderBy('personId').last())
+    ?.personId;
   const stored = await db.appMeta.get(META_NEXT_ROSTER_PERSON_ID_KEY);
   const storedValue =
     typeof stored?.value === 'number' && Number.isSafeInteger(stored.value)
@@ -489,7 +502,9 @@ export async function getExportLanguageFromDexie(): Promise<'zh-CN' | 'en'> {
 /**
  * Set export language in IndexedDB
  */
-export async function setExportLanguageInDexie(lang: 'zh-CN' | 'en'): Promise<void> {
+export async function setExportLanguageInDexie(
+  lang: 'zh-CN' | 'en'
+): Promise<void> {
   await db.appMeta.put({
     key: META_EXPORT_LANGUAGE_KEY,
     value: lang,
@@ -497,7 +512,9 @@ export async function setExportLanguageInDexie(lang: 'zh-CN' | 'en'): Promise<vo
   });
 }
 
-export async function setMeetingScalePreference(scale: MeetingScale): Promise<void> {
+export async function setMeetingScalePreference(
+  scale: MeetingScale
+): Promise<void> {
   const nextScale = normalizeMeetingScale(scale);
   const currentScale = await getMeetingScaleFromDexie();
 
@@ -515,7 +532,9 @@ export async function setMeetingScalePreference(scale: MeetingScale): Promise<vo
   });
 }
 
-export async function setClientScalePreference(scale: ClientScale): Promise<void> {
+export async function setClientScalePreference(
+  scale: ClientScale
+): Promise<void> {
   const nextScale = normalizeClientScale(scale);
   const currentScale = await getClientScaleFromDexie();
 
@@ -548,7 +567,11 @@ async function setConfigVersion(value: number): Promise<void> {
 
 export async function bumpConfigVersion(): Promise<number> {
   const nextVersion = (await getConfigVersion()) + 1;
-  log.debug('[repository] bumpConfigVersion: %d -> %d', nextVersion - 1, nextVersion);
+  log.debug(
+    '[repository] bumpConfigVersion: %d -> %d',
+    nextVersion - 1,
+    nextVersion
+  );
   await setConfigVersion(nextVersion);
   return nextVersion;
 }
@@ -662,10 +685,15 @@ async function getVisibleSessionsForArchive() {
       .filter((policy) => policy.effectiveDisposition === 'suppressed')
       .map((policy) => policy.originSessionKey)
   );
-  return sessions.filter((session) => !suppressed.has(session.originSessionKey));
+  return sessions.filter(
+    (session) => !suppressed.has(session.originSessionKey)
+  );
 }
 
-function areMeetingProfilesEquivalent(left: MeetingProfile, right: MeetingProfile) {
+function areMeetingProfilesEquivalent(
+  left: MeetingProfile,
+  right: MeetingProfile
+) {
   return JSON.stringify(left) === JSON.stringify(right);
 }
 
@@ -713,14 +741,26 @@ function parseMeetingProfilesImportText(args: {
   try {
     parsed = JSON.parse(args.rawText) as unknown;
   } catch {
-    throw new Error(translate('JSON 解析失败，请检查内容格式。', 'Invalid JSON. Please check the format.'));
+    throw new Error(
+      translate(
+        'JSON 解析失败，请检查内容格式。',
+        'Invalid JSON. Please check the format.'
+      )
+    );
   }
 
   if (!Array.isArray(parsed)) {
-    throw new Error(translate('考勤配置预览需要 JSON 数组。', 'Meeting profile preview expects a JSON array.'));
+    throw new Error(
+      translate(
+        '考勤配置预览需要 JSON 数组。',
+        'Meeting profile preview expects a JSON array.'
+      )
+    );
   }
 
-  const existingById = new Map(args.existingProfiles.map((profile) => [profile.id, profile]));
+  const existingById = new Map(
+    args.existingProfiles.map((profile) => [profile.id, profile])
+  );
   const changes: ProfileImportPreviewChange[] = [];
   const validProfiles: MeetingProfile[] = [];
   const seenIds = new Set<string>();
@@ -889,29 +929,35 @@ async function commitRosterImportPlan(
     JSON.stringify(commitPlan)
   ) as RosterImportCommitPlan;
 
-  await db.transaction('rw', db.rosterPeople, db.aliasMappings, db.appMeta, async () => {
-    for (const operation of normalizedCommitPlan.operations) {
-      if (operation.action === 'delete') {
-        await db.rosterPeople.delete(operation.personId);
-        const aliasesToDelete = await db.aliasMappings
-          .where('personId')
-          .equals(operation.personId)
-          .toArray();
-        if (aliasesToDelete.length > 0) {
-          await db.aliasMappings.bulkDelete(
-            aliasesToDelete
-              .map((alias) => alias.id)
-              .filter((id): id is number => typeof id === 'number')
-          );
+  await db.transaction(
+    'rw',
+    db.rosterPeople,
+    db.aliasMappings,
+    db.appMeta,
+    async () => {
+      for (const operation of normalizedCommitPlan.operations) {
+        if (operation.action === 'delete') {
+          await db.rosterPeople.delete(operation.personId);
+          const aliasesToDelete = await db.aliasMappings
+            .where('personId')
+            .equals(operation.personId)
+            .toArray();
+          if (aliasesToDelete.length > 0) {
+            await db.aliasMappings.bulkDelete(
+              aliasesToDelete
+                .map((alias) => alias.id)
+                .filter((id): id is number => typeof id === 'number')
+            );
+          }
+          continue;
         }
-        continue;
+
+        await db.rosterPeople.put({ ...operation.record });
       }
 
-      await db.rosterPeople.put({ ...operation.record });
+      await setNextRosterPersonId(normalizedCommitPlan.nextRosterPersonId);
     }
-
-    await setNextRosterPersonId(normalizedCommitPlan.nextRosterPersonId);
-  });
+  );
 
   await setDirtyState({ roster: false });
   await bumpConfigVersion();
@@ -922,7 +968,9 @@ async function commitAliasImportPlan(
   commitPlan: ConfigImportPreviewResult['commitPlan']
 ) {
   if (!commitPlan || commitPlan.kind !== 'aliases') {
-    throw new Error('Zoom Name Matching import is missing a reviewed commit plan.');
+    throw new Error(
+      'Zoom Name Matching import is missing a reviewed commit plan.'
+    );
   }
 
   const normalizedCommitPlan = JSON.parse(
@@ -949,7 +997,9 @@ async function commitProfilesImportPlan(
   commitPlan: ConfigImportPreviewResult['commitPlan']
 ) {
   if (!commitPlan || commitPlan.kind !== 'profiles') {
-    throw new Error('Meeting profile import is missing a reviewed commit plan.');
+    throw new Error(
+      'Meeting profile import is missing a reviewed commit plan.'
+    );
   }
 
   const normalizedCommitPlan = normalizeCloneable(commitPlan);
@@ -1017,7 +1067,10 @@ export async function exportRosterCsv() {
   const columns = getRosterExportColumns();
   const csv = serializeCsv(
     exportRows,
-    columns as Array<{ key: keyof (RosterPerson & { delete: string }); label: string }>
+    columns as Array<{
+      key: keyof (RosterPerson & { delete: string });
+      label: string;
+    }>
   );
 
   await downloadTextFile(filename, csv, 'text/csv;charset=utf-8');
@@ -1030,8 +1083,10 @@ export async function exportRosterCsv() {
  */
 export async function exportSelectedRosterCsv(selectedIds: number[]) {
   const rosterPeople = await db.rosterPeople.orderBy('canonicalName').toArray();
-  const selectedRoster = rosterPeople.filter((p) => selectedIds.includes(p.personId));
-  
+  const selectedRoster = rosterPeople.filter((p) =>
+    selectedIds.includes(p.personId)
+  );
+
   const lang = getExportLanguage();
   const filename = `roster-selected-${lang === 'en' ? 'en' : 'zh'}-${DateTime.now().toFormat('yyyyLLdd-HHmmss')}.csv`;
   const exportRows = selectedRoster.map((person) => ({
@@ -1042,7 +1097,10 @@ export async function exportSelectedRosterCsv(selectedIds: number[]) {
   const columns = getRosterExportColumns();
   const csv = serializeCsv(
     exportRows,
-    columns as Array<{ key: keyof (RosterPerson & { delete: string }); label: string }>
+    columns as Array<{
+      key: keyof (RosterPerson & { delete: string });
+      label: string;
+    }>
   );
 
   await downloadTextFile(filename, csv, 'text/csv;charset=utf-8');
@@ -1089,7 +1147,8 @@ export async function exportSelectedAliasCsv(selectedIds: number[]) {
   );
 
   const aliasMappings = (await db.aliasMappings.toArray()).filter(
-    (alias) => rosterPeopleById.has(alias.personId) && selectedIds.includes(alias.id!)
+    (alias) =>
+      rosterPeopleById.has(alias.personId) && selectedIds.includes(alias.id!)
   );
 
   const lang = getExportLanguage();
@@ -1133,7 +1192,7 @@ export async function exportSelectedProfilesJson(selectedIds: string[]) {
     await db.meetingProfiles.orderBy('name').toArray()
   );
   const selectedProfiles = profiles.filter((p) => selectedIds.includes(p.id));
-  
+
   const filename = `attendance-profiles-selected-${DateTime.now().toFormat('yyyyLLdd-HHmmss')}.json`;
   await downloadTextFile(
     filename,
@@ -1173,7 +1232,9 @@ export async function commitConfigImportText(args: {
             : await importMeetingProfilesText(String(args.rawText ?? '')),
       };
     default:
-      throw new Error(translate('不支持的配置导入类型。', 'Unsupported config import kind.'));
+      throw new Error(
+        translate('不支持的配置导入类型。', 'Unsupported config import kind.')
+      );
   }
 }
 
@@ -1214,7 +1275,9 @@ async function validateCanonicalNameForRoster(args: {
 }) {
   const canonicalName = args.canonicalName.trim();
   if (!canonicalName) {
-    throw new Error(translate('canonicalName 不能为空。', 'Canonical name cannot be empty.'));
+    throw new Error(
+      translate('canonicalName 不能为空。', 'Canonical name cannot be empty.')
+    );
   }
 
   const [rosterPeople, aliasMappings] = await Promise.all([
@@ -1228,7 +1291,9 @@ async function validateCanonicalNameForRoster(args: {
     ignorePersonId: args.ignorePersonId,
   });
   if (conflictingPerson) {
-    throw new Error(translate('canonicalName 必须唯一。', 'Canonical name must be unique.'));
+    throw new Error(
+      translate('canonicalName 必须唯一。', 'Canonical name must be unique.')
+    );
   }
 
   const conflictingAlias = findAliasCollisionWithCanonicalName({
@@ -1265,7 +1330,10 @@ async function validateZoomNameForAlias(args: {
   });
   if (conflictingPerson) {
     throw new Error(
-      translate('昵称不能与花名册姓名相同。', 'Nickname cannot match a canonical name.')
+      translate(
+        '昵称不能与花名册姓名相同。',
+        'Nickname cannot match a canonical name.'
+      )
     );
   }
 
@@ -1292,12 +1360,14 @@ export async function saveRosterPersonEntry(args: {
   active: boolean;
 }) {
   const canonicalName = args.canonicalName.trim();
-  
+
   if (args.personId) {
     // Update existing
     const existing = await db.rosterPeople.get(args.personId);
     if (!existing) {
-      throw new Error(translate('未找到花名册人员。', 'Roster person not found.'));
+      throw new Error(
+        translate('未找到花名册人员。', 'Roster person not found.')
+      );
     }
 
     await validateCanonicalNameForRoster({
@@ -1310,7 +1380,9 @@ export async function saveRosterPersonEntry(args: {
       canonicalName,
       pinyin:
         args.pinyin?.trim() ||
-        (canonicalName !== existing.canonicalName ? buildPinyin(canonicalName) : existing.pinyin),
+        (canonicalName !== existing.canonicalName
+          ? buildPinyin(canonicalName)
+          : existing.pinyin),
       group: normalizeGroup(args.group),
       active: args.active,
       updatedAt: new Date().toISOString(),
@@ -1392,7 +1464,7 @@ export async function deleteAliasMappingEntries(ids: number[]) {
   }
 
   await db.aliasMappings.bulkDelete(uniqueIds);
-  
+
   await setDirtyState({ aliases: true });
   await bumpConfigVersion();
   return uniqueIds.length;
@@ -1404,7 +1476,7 @@ export async function deleteAliasMappingEntries(ids: number[]) {
  */
 export async function ensureDefaultProfile() {
   const defaultProfile = await db.meetingProfiles.get('default-all');
-  
+
   if (!defaultProfile) {
     await db.meetingProfiles.add(FACTORY_DEFAULT_PROFILE);
   }
@@ -1441,7 +1513,9 @@ export async function resetDefaultProfile() {
 export async function getDefaultProfile(): Promise<MeetingProfile> {
   const defaultProfile = await db.meetingProfiles.get('default-all');
   if (!defaultProfile) {
-    throw new Error('Default profile missing from database. This should not happen.');
+    throw new Error(
+      'Default profile missing from database. This should not happen.'
+    );
   }
   return defaultProfile;
 }
@@ -1468,7 +1542,7 @@ export async function saveMeetingProfileEntry(args: {
       args.name = existing.name;
     }
   }
-  
+
   await db.meetingProfiles.put(
     sanitizeMeetingProfileForFeatureGate({
       id: args.id || `profile-${Date.now()}`,
@@ -1499,11 +1573,13 @@ export async function saveMeetingProfileEntry(args: {
 export async function populateExampleConfig(language: ExampleConfigLanguage) {
   await ensureDefaultProfile();
 
-  const [existingRoster, existingAliases, existingProfiles] = await Promise.all([
-    db.rosterPeople.toArray(),
-    db.aliasMappings.toArray(),
-    db.meetingProfiles.toArray(),
-  ]);
+  const [existingRoster, existingAliases, existingProfiles] = await Promise.all(
+    [
+      db.rosterPeople.toArray(),
+      db.aliasMappings.toArray(),
+      db.meetingProfiles.toArray(),
+    ]
+  );
   const seedPlan = prepareExampleConfigSeed({
     language,
     existingRoster,
@@ -1554,14 +1630,16 @@ export async function deleteMeetingProfiles(ids: string[]) {
   }
 
   await db.meetingProfiles.bulkDelete(uniqueIds);
-  
+
   await setDirtyState({ profiles: true });
   await bumpConfigVersion();
   return uniqueIds.length;
 }
 
 export async function deleteRosterPeopleByIds(personIds: number[]) {
-  const uniquePersonIds = [...new Set(personIds)].filter((id) => Number.isInteger(id));
+  const uniquePersonIds = [...new Set(personIds)].filter((id) =>
+    Number.isInteger(id)
+  );
   if (uniquePersonIds.length === 0) {
     return {
       deletedRosterCount: 0,
@@ -1604,7 +1682,9 @@ export async function applyAliasBatchMutation(args: {
   personId?: number;
   noteText?: string;
 }): Promise<AliasBatchMutationSummary> {
-  const aliasIds = [...new Set(args.aliasIds)].filter((id) => Number.isInteger(id));
+  const aliasIds = [...new Set(args.aliasIds)].filter((id) =>
+    Number.isInteger(id)
+  );
   if (aliasIds.length === 0) {
     return {
       affectedCount: 0,
@@ -1618,7 +1698,9 @@ export async function applyAliasBatchMutation(args: {
   }
 
   const aliases = await db.aliasMappings.bulkGet(aliasIds);
-  const existingAliases = aliases.filter((alias): alias is AliasMapping => Boolean(alias));
+  const existingAliases = aliases.filter((alias): alias is AliasMapping =>
+    Boolean(alias)
+  );
   const warnings: string[] = [];
 
   if (existingAliases.length !== aliasIds.length) {
@@ -1627,7 +1709,11 @@ export async function applyAliasBatchMutation(args: {
 
   if (args.action === 'retarget') {
     const personId = args.personId;
-    if (typeof personId !== 'number' || !Number.isSafeInteger(personId) || personId <= 0) {
+    if (
+      typeof personId !== 'number' ||
+      !Number.isSafeInteger(personId) ||
+      personId <= 0
+    ) {
       throw new Error('批量改绑时必须提供固定编号。');
     }
 
@@ -1658,7 +1744,9 @@ export async function applyAliasBatchMutation(args: {
   }
 
   for (const alias of existingAliases) {
-    const nextNotes = alias.notes.trim() ? `${alias.notes.trim()}；${noteText}` : noteText;
+    const nextNotes = alias.notes.trim()
+      ? `${alias.notes.trim()}；${noteText}`
+      : noteText;
     await saveAliasMappingEntry({
       id: alias.id,
       zoomName: alias.zoomName,
@@ -1674,7 +1762,9 @@ export async function applyAliasBatchMutation(args: {
   };
 }
 
-async function buildDerivedRows(session: SessionRecord): Promise<AttendanceRow[]> {
+async function buildDerivedRows(
+  session: SessionRecord
+): Promise<AttendanceRow[]> {
   const [allRoster, aliasMappings, profiles] = await Promise.all([
     db.rosterPeople.toArray(),
     db.aliasMappings.toArray(),
@@ -1695,8 +1785,8 @@ async function buildDerivedRows(session: SessionRecord): Promise<AttendanceRow[]
 export async function recomputeActiveSessionDerivedRows(): Promise<void> {
   try {
     const sessions = await db.sessions.toArray();
-    const activeSession = sessions.find(s => s.isActive);
-    
+    const activeSession = sessions.find((s) => s.isActive);
+
     if (!activeSession) {
       return;
     }
@@ -1780,9 +1870,7 @@ export async function queueAliasMutation(args: {
   return item;
 }
 
-export async function cancelPendingAliasMutationsForZoomName(
-  zoomName: string
-) {
+export async function cancelPendingAliasMutationsForZoomName(zoomName: string) {
   const normalizedTarget = normalizeName(zoomName);
   const pending = await db.aliasMutationOutbox
     .filter((item) => item.status === 'pending' || item.status === 'submitted')
@@ -1790,11 +1878,12 @@ export async function cancelPendingAliasMutationsForZoomName(
 
   const toRemove = pending.filter(
     (item) =>
-      item.op === 'upsert' &&
-      normalizeName(item.zoomName) === normalizedTarget
+      item.op === 'upsert' && normalizeName(item.zoomName) === normalizedTarget
   );
 
-  await Promise.all(toRemove.map((item) => db.aliasMutationOutbox.delete(item.mutationId)));
+  await Promise.all(
+    toRemove.map((item) => db.aliasMutationOutbox.delete(item.mutationId))
+  );
   return toRemove.length;
 }
 
@@ -1830,11 +1919,13 @@ function countSessionAnalytics(rows: AttendanceRow[]) {
     lateCount: rows.filter((row) => row.currentStatus === 'late').length,
     missingCount: rows.filter((row) => row.currentStatus === 'missing').length,
     guestCount: rows.filter((row) => row.matchStatus === 'guest').length,
-    unmatchedCount: rows.filter((row) => row.matchStatus === 'unmatched').length,
+    unmatchedCount: rows.filter((row) => row.matchStatus === 'unmatched')
+      .length,
     returnAfterAbsenceCount: rows.filter(
       (row) => row.currentStatus === 'returnedAfterLongAbsence'
     ).length,
-    leftEarlyCount: rows.filter((row) => row.currentStatus === 'leftEarly').length,
+    leftEarlyCount: rows.filter((row) => row.currentStatus === 'leftEarly')
+      .length,
   };
 }
 
@@ -1855,15 +1946,23 @@ export async function computeSessionAnalyticsSummary(
 export async function computeArchiveAnalyticsSummary(
   sessionIds: number[]
 ): Promise<ArchiveAnalyticsSummary> {
-  const uniqueSessionIds = [...new Set(sessionIds)].filter((id) => Number.isInteger(id));
+  const uniqueSessionIds = [...new Set(sessionIds)].filter((id) =>
+    Number.isInteger(id)
+  );
   const sessions = await db.sessions.toArray();
   const selectedSessions =
     uniqueSessionIds.length > 0
-      ? sessions.filter((session) => session.id && uniqueSessionIds.includes(Number(session.id)))
+      ? sessions.filter(
+          (session) =>
+            session.id && uniqueSessionIds.includes(Number(session.id))
+        )
       : sessions;
 
   const summaries = selectedSessions
-    .filter((session): session is SessionRecord & { id: number } => typeof session.id === 'number')
+    .filter(
+      (session): session is SessionRecord & { id: number } =>
+        typeof session.id === 'number'
+    )
     .map((session) => {
       const analytics = countSessionAnalytics(session.derivedRows);
       return {
@@ -1884,7 +1983,10 @@ export async function computeArchiveAnalyticsSummary(
     })
     .sort((left, right) => right.startedAt.localeCompare(left.startedAt));
 
-  const participantSummaryMap = new Map<string, ArchiveAnalyticsParticipantSummary>();
+  const participantSummaryMap = new Map<
+    string,
+    ArchiveAnalyticsParticipantSummary
+  >();
 
   for (const session of selectedSessions) {
     for (const row of session.derivedRows) {
@@ -1892,13 +1994,14 @@ export async function computeArchiveAnalyticsSummary(
         typeof row.personId === 'number'
           ? `person:${row.personId}`
           : `participant:${row.sessionParticipantId ?? normalizeName(row.zoomName)}`;
-      const displayName = row.canonicalName || row.zoomNames.join(' / ') || row.zoomName;
+      const displayName =
+        row.canonicalName || row.zoomNames.join(' / ') || row.zoomName;
       const existing = participantSummaryMap.get(participantKey);
 
       if (existing) {
-        existing.zoomNames = [...new Set([...existing.zoomNames, ...row.zoomNames, row.zoomName])].sort(
-          (left, right) => left.localeCompare(right, 'zh-CN')
-        );
+        existing.zoomNames = [
+          ...new Set([...existing.zoomNames, ...row.zoomNames, row.zoomName]),
+        ].sort((left, right) => left.localeCompare(right, 'zh-CN'));
         existing.sessionCount += 1;
         existing.presentCount += row.currentStatus === 'present' ? 1 : 0;
         existing.missingCount += row.currentStatus === 'missing' ? 1 : 0;
@@ -1920,15 +2023,16 @@ export async function computeArchiveAnalyticsSummary(
         personId: row.personId,
         canonicalName: row.canonicalName,
         group: row.group,
-        zoomNames: [...new Set([...row.zoomNames, row.zoomName])].sort((left, right) =>
-          left.localeCompare(right, 'zh-CN')
+        zoomNames: [...new Set([...row.zoomNames, row.zoomName])].sort(
+          (left, right) => left.localeCompare(right, 'zh-CN')
         ),
         sessionCount: 1,
         presentCount: row.currentStatus === 'present' ? 1 : 0,
         missingCount: row.currentStatus === 'missing' ? 1 : 0,
         lateCount: row.currentStatus === 'late' ? 1 : 0,
         leftEarlyCount: row.currentStatus === 'leftEarly' ? 1 : 0,
-        returnedAfterAbsenceCount: row.currentStatus === 'returnedAfterLongAbsence' ? 1 : 0,
+        returnedAfterAbsenceCount:
+          row.currentStatus === 'returnedAfterLongAbsence' ? 1 : 0,
         unmatchedCount: row.matchStatus === 'unmatched' ? 1 : 0,
         guestCount: row.matchStatus === 'guest' ? 1 : 0,
         sharedNameCount: row.sharedName ? 1 : 0,
@@ -1938,17 +2042,19 @@ export async function computeArchiveAnalyticsSummary(
     }
   }
 
-  const participantSummaries = [...participantSummaryMap.values()].sort((left, right) => {
-    if (right.sessionCount !== left.sessionCount) {
-      return right.sessionCount - left.sessionCount;
-    }
+  const participantSummaries = [...participantSummaryMap.values()].sort(
+    (left, right) => {
+      if (right.sessionCount !== left.sessionCount) {
+        return right.sessionCount - left.sessionCount;
+      }
 
-    if (right.unmatchedCount !== left.unmatchedCount) {
-      return right.unmatchedCount - left.unmatchedCount;
-    }
+      if (right.unmatchedCount !== left.unmatchedCount) {
+        return right.unmatchedCount - left.unmatchedCount;
+      }
 
-    return left.displayName.localeCompare(right.displayName, 'zh-CN');
-  });
+      return left.displayName.localeCompare(right.displayName, 'zh-CN');
+    }
+  );
 
   return {
     sessionIds: summaries.map((summary) => summary.sessionId),
@@ -1967,7 +2073,8 @@ export async function computeArchiveAnalyticsSummary(
         snapshotCount: totals.snapshotCount + summary.snapshotCount,
         decisionCount: totals.decisionCount + summary.decisionCount,
         rawEventCount: totals.rawEventCount + summary.rawEventCount,
-        needsExportCount: totals.needsExportCount + (summary.needsExport ? 1 : 0),
+        needsExportCount:
+          totals.needsExportCount + (summary.needsExport ? 1 : 0),
       }),
       {
         totalRows: 0,
@@ -2034,19 +2141,24 @@ export async function ensureActiveSession(args: {
     args.meetingTopic,
     profiles
   );
-  
+
   // Get the profile object to access includedSubgroups and groupSortOrder
-  let guessedProfileObj = profiles.find((p) => p.id === guessedProfile.profileId);
+  let guessedProfileObj = profiles.find(
+    (p) => p.id === guessedProfile.profileId
+  );
   if (!guessedProfileObj) {
     try {
       guessedProfileObj = await getDefaultProfile();
     } catch (error) {
-      console.error('[ensureActiveSession] Default profile missing, recovering...', error);
+      console.error(
+        '[ensureActiveSession] Default profile missing, recovering...',
+        error
+      );
       await ensureDefaultProfile();
       guessedProfileObj = await getDefaultProfile();
     }
   }
-  
+
   const now = new Date().toISOString();
 
   const session: SessionRecord = {
@@ -2122,11 +2234,14 @@ export async function startNewSession(args: {
     // prior live session here preserves the old partial record instead of
     // trying to resume a context we can no longer trust.
     for (const session of activeSessions) {
-      log.debug('[repository] Closing unfinished active session before starting a fresh one:', {
-        id: session.id,
-        sessionId: session.sessionId,
-        originSessionKey: session.originSessionKey,
-      });
+      log.debug(
+        '[repository] Closing unfinished active session before starting a fresh one:',
+        {
+          id: session.id,
+          sessionId: session.sessionId,
+          originSessionKey: session.originSessionKey,
+        }
+      );
       session.isActive = false;
       session.endedAt = new Date().toISOString();
       session.needsExport = true;
@@ -2147,7 +2262,9 @@ export async function startNewSession(args: {
     );
 
     // Get the profile object - prefer guessed profile, fallback to DB default
-    let guessedProfileObj = profiles.find((p) => p.id === guessedProfile.profileId);
+    let guessedProfileObj = profiles.find(
+      (p) => p.id === guessedProfile.profileId
+    );
 
     // If no profile matched, get the default from DB (should always exist due to ensureDefaultProfile)
     if (!guessedProfileObj) {
@@ -2155,7 +2272,10 @@ export async function startNewSession(args: {
         guessedProfileObj = await getDefaultProfile();
       } catch (error) {
         // Default profile missing - recover it
-        console.error('[startNewSession] Default profile missing, recovering...', error);
+        console.error(
+          '[startNewSession] Default profile missing, recovering...',
+          error
+        );
         await ensureDefaultProfile();
         guessedProfileObj = await getDefaultProfile();
       }
@@ -2230,31 +2350,36 @@ export async function startNewSession(args: {
 export async function cleanupOrphanedActiveSessions(): Promise<number> {
   const sessions = await db.sessions.toArray();
   const activeSessions = sessions.filter((session) => session.isActive);
-  
+
   if (activeSessions.length === 0) {
     return 0;
   }
-  
+
   // Sort by startedAt descending to find the most recent
   activeSessions.sort((a, b) => b.startedAt.localeCompare(a.startedAt));
-  
+
   // Keep the most recent one (potentially still in progress)
   const [mostRecent, ...orphaned] = activeSessions;
-  
+
   if (orphaned.length === 0) {
     // Only one active session, keep it
     return 0;
   }
-  
-  log.debug('[repository] Cleaning up', orphaned.length, 'orphaned active session(s), keeping:', mostRecent.sessionId);
-  
+
+  log.debug(
+    '[repository] Cleaning up',
+    orphaned.length,
+    'orphaned active session(s), keeping:',
+    mostRecent.sessionId
+  );
+
   for (const session of orphaned) {
     session.isActive = false;
     session.endedAt = new Date().toISOString();
     session.needsExport = true;
     await db.sessions.put(session);
   }
-  
+
   return orphaned.length;
 }
 
@@ -2279,11 +2404,16 @@ export async function appendSessionEvents(args: {
   const updatedRoster = args.latestRoster ?? session.latestRoster;
   const observationTimestamp =
     args.events[args.events.length - 1]?.timestamp ?? new Date().toISOString();
-  const activeUUIDs = new Set(updatedRoster.map((participant) => participant.participantUUID));
+  const activeUUIDs = new Set(
+    updatedRoster.map((participant) => participant.participantUUID)
+  );
   let participantIdsByUUID = new Map<string, string>();
 
   if (args.latestRoster) {
-    const observation = buildRosterObservation(updatedRoster, observationTimestamp);
+    const observation = buildRosterObservation(
+      updatedRoster,
+      observationTimestamp
+    );
     const observationResult = applyRosterObservationToSessionParticipants({
       sessionParticipants: updatedParticipants,
       observation,
@@ -2300,7 +2430,10 @@ export async function appendSessionEvents(args: {
   } else {
     for (const participant of updatedParticipants) {
       for (const participantUUID of participant.participantUUIDs) {
-        participantIdsByUUID.set(participantUUID, participant.sessionParticipantId);
+        participantIdsByUUID.set(
+          participantUUID,
+          participant.sessionParticipantId
+        );
       }
     }
   }
@@ -2342,18 +2475,19 @@ export async function appendSessionEvents(args: {
     .map((event) => event.sessionParticipantId);
   const updatedDecisions =
     renamedParticipantIds.length > 0
-      // A participant's latest name is authoritative for roster matching, so a
-      // rename can legitimately rebind the whole meeting history to a new
-      // roster person. Drop stale manual decisions before deriving rows again.
-      ? clearParticipantDecisions(
+      ? // A participant's latest name is authoritative for roster matching, so a
+        // rename can legitimately rebind the whole meeting history to a new
+        // roster person. Drop stale manual decisions before deriving rows again.
+        clearParticipantDecisions(
           session.reconciliationDecisions,
           renamedParticipantIds
         )
       : session.reconciliationDecisions;
 
-  const nextRevision = session.recordSource === 'meeting_live'
-    ? session.sessionRevision + 1
-    : session.sessionRevision;
+  const nextRevision =
+    session.recordSource === 'meeting_live'
+      ? session.sessionRevision + 1
+      : session.sessionRevision;
 
   const plainSession: SessionRecord = {
     ...session,
@@ -2411,12 +2545,15 @@ export async function replaceLatestRoster(
     latestRoster: participants,
     sessionParticipants: observationResult.sessionParticipants,
     rosterObservations: [...session.rosterObservations, observation],
-    nameChangeEvents: [...session.nameChangeEvents, ...observationResult.nameChangeEvents],
+    nameChangeEvents: [
+      ...session.nameChangeEvents,
+      ...observationResult.nameChangeEvents,
+    ],
     reconciliationDecisions:
       renamedParticipantIds.length > 0
-        // Rename-driven rebinding uses the participant's current name, so any
-        // prior participant-level manual decision becomes stale here.
-        ? clearParticipantDecisions(
+        ? // Rename-driven rebinding uses the participant's current name, so any
+          // prior participant-level manual decision becomes stale here.
+          clearParticipantDecisions(
             session.reconciliationDecisions,
             renamedParticipantIds
           )
@@ -2424,16 +2561,23 @@ export async function replaceLatestRoster(
   };
 
   const derivedRows = await buildDerivedRows(plainSession);
-  const nextRevision = session.recordSource === 'meeting_live'
-    ? session.sessionRevision + 1
-    : session.sessionRevision;
+  const nextRevision =
+    session.recordSource === 'meeting_live'
+      ? session.sessionRevision + 1
+      : session.sessionRevision;
 
   await db.sessions.update(sessionId, {
     latestRoster: JSON.parse(JSON.stringify(participants)),
-    sessionParticipants: JSON.parse(JSON.stringify(plainSession.sessionParticipants)),
-    rosterObservations: JSON.parse(JSON.stringify(plainSession.rosterObservations)),
+    sessionParticipants: JSON.parse(
+      JSON.stringify(plainSession.sessionParticipants)
+    ),
+    rosterObservations: JSON.parse(
+      JSON.stringify(plainSession.rosterObservations)
+    ),
     nameChangeEvents: JSON.parse(JSON.stringify(plainSession.nameChangeEvents)),
-    reconciliationDecisions: JSON.parse(JSON.stringify(plainSession.reconciliationDecisions)),
+    reconciliationDecisions: JSON.parse(
+      JSON.stringify(plainSession.reconciliationDecisions)
+    ),
     derivedRows: JSON.parse(JSON.stringify(derivedRows)),
     sessionRevision: nextRevision,
     lastSubmittedAt: undefined,
@@ -2475,9 +2619,10 @@ export async function captureManualSnapshot(
   };
 
   const derivedRows = await buildDerivedRows(plainSession);
-  const nextRevision = session.recordSource === 'meeting_live'
-    ? session.sessionRevision + 1
-    : session.sessionRevision;
+  const nextRevision =
+    session.recordSource === 'meeting_live'
+      ? session.sessionRevision + 1
+      : session.sessionRevision;
 
   await db.sessions.update(sessionId, {
     latestRoster: JSON.parse(JSON.stringify(participants)),
@@ -2521,7 +2666,7 @@ export async function captureRaiseHandList(
   // Get active (raised but not lowered) hands
   const activeUUIDs = new Set<string>();
   const activeNames = new Map<string, string>();
-  
+
   for (const entry of raiseHandEntries) {
     if (entry.action === 'raise') {
       activeUUIDs.add(entry.participantUUID);
@@ -2574,7 +2719,9 @@ export async function finalizeSession(sessionId: number, endedAt?: string) {
 
 export async function closeActiveMeetingSessionsAsFallback() {
   const sessions = await db.sessions
-    .filter((session) => session.isActive && session.recordSource === 'meeting_live')
+    .filter(
+      (session) => session.isActive && session.recordSource === 'meeting_live'
+    )
     .toArray();
 
   for (const session of sessions) {
@@ -2641,8 +2788,11 @@ export async function updateSessionSettings(
   if (updates.selectedProfileId !== undefined) {
     const oldProfileId = session.selectedProfileId;
     session.selectedProfileId = updates.selectedProfileId || undefined;
-    
-    if (updates.selectedProfileId && updates.selectedProfileId !== oldProfileId) {
+
+    if (
+      updates.selectedProfileId &&
+      updates.selectedProfileId !== oldProfileId
+    ) {
       const profile = await db.meetingProfiles.get(updates.selectedProfileId);
       if (profile) {
         session.lateThresholdMinutes = profile.lateAfterMinutes;
@@ -2652,7 +2802,7 @@ export async function updateSessionSettings(
       }
     }
   }
-  
+
   if (updates.lateThresholdMinutes !== undefined) {
     session.lateThresholdMinutes = updates.lateThresholdMinutes;
   }
@@ -2693,7 +2843,9 @@ export async function matchSessionParticipant(args: {
 
   const person = await db.rosterPeople.get(args.personId);
   if (!person) {
-    throw new Error(translate('未找到花名册人员。', 'Roster person not found.'));
+    throw new Error(
+      translate('未找到花名册人员。', 'Roster person not found.')
+    );
   }
 
   const participant = getSessionParticipantById(
@@ -2746,15 +2898,18 @@ export async function markSessionParticipantAsGuest(args: {
   );
   await removeSessionManagedAliasesForZoomName(participant.currentScreenName);
 
-  session.reconciliationDecisions = upsertDecision(session.reconciliationDecisions, {
-    id: makeDecisionId(),
-    sessionParticipantId: args.sessionParticipantId,
-    zoomName: participant.currentScreenName,
-    zoomNameAtDecision: participant.currentScreenName,
-    action: 'guest',
-    notes: args.notes,
-    createdAt: new Date().toISOString(),
-  });
+  session.reconciliationDecisions = upsertDecision(
+    session.reconciliationDecisions,
+    {
+      id: makeDecisionId(),
+      sessionParticipantId: args.sessionParticipantId,
+      zoomName: participant.currentScreenName,
+      zoomNameAtDecision: participant.currentScreenName,
+      action: 'guest',
+      notes: args.notes,
+      createdAt: new Date().toISOString(),
+    }
+  );
   if (!session.isActive) {
     await markSessionAsMainAuthoritative(session);
   }
@@ -2787,23 +2942,31 @@ export async function keepSessionParticipantNameChange(args: {
   );
 
   const lastChange = getLastNameChangeEvent(session, args.sessionParticipantId);
-  const previousName = lastChange?.previousScreenName ?? participant.currentScreenName;
+  const previousName =
+    lastChange?.previousScreenName ?? participant.currentScreenName;
 
   const rosterPeople = await db.rosterPeople.toArray();
   const aliasMappings = await db.aliasMappings.toArray();
-  const matchResult = matchZoomNameToRoster(previousName, rosterPeople, aliasMappings);
+  const matchResult = matchZoomNameToRoster(
+    previousName,
+    rosterPeople,
+    aliasMappings
+  );
 
-  session.reconciliationDecisions = upsertDecision(session.reconciliationDecisions, {
-    id: makeDecisionId(),
-    sessionParticipantId: args.sessionParticipantId,
-    zoomName: participant.currentScreenName,
-    zoomNameAtDecision: participant.currentScreenName,
-    action: 'name_change_keep_match',
-    personId: matchResult.person?.personId,
-    canonicalName: matchResult.person?.canonicalName,
-    notes: args.notes,
-    createdAt: new Date().toISOString(),
-  });
+  session.reconciliationDecisions = upsertDecision(
+    session.reconciliationDecisions,
+    {
+      id: makeDecisionId(),
+      sessionParticipantId: args.sessionParticipantId,
+      zoomName: participant.currentScreenName,
+      zoomNameAtDecision: participant.currentScreenName,
+      action: 'name_change_keep_match',
+      personId: matchResult.person?.personId,
+      canonicalName: matchResult.person?.canonicalName,
+      notes: args.notes,
+      createdAt: new Date().toISOString(),
+    }
+  );
 
   if (!session.isActive) {
     await markSessionAsMainAuthoritative(session);
@@ -2844,17 +3007,20 @@ export async function splitSessionParticipant(args: {
   );
   await removeSessionManagedAliasesForZoomName(participant.currentScreenName);
 
-  session.reconciliationDecisions = upsertDecision(session.reconciliationDecisions, {
-    id: makeDecisionId(),
-    sessionParticipantId: args.sessionParticipantId,
-    zoomName: participant.currentScreenName,
-    zoomNameAtDecision: participant.currentScreenName,
-    action: 'split',
-    splitPersonIds: uniquePersonIds,
-    splitCanonicalNames: splitPeople.map((person) => person!.canonicalName),
-    notes: args.notes,
-    createdAt: new Date().toISOString(),
-  });
+  session.reconciliationDecisions = upsertDecision(
+    session.reconciliationDecisions,
+    {
+      id: makeDecisionId(),
+      sessionParticipantId: args.sessionParticipantId,
+      zoomName: participant.currentScreenName,
+      zoomNameAtDecision: participant.currentScreenName,
+      action: 'split',
+      splitPersonIds: uniquePersonIds,
+      splitCanonicalNames: splitPeople.map((person) => person!.canonicalName),
+      notes: args.notes,
+      createdAt: new Date().toISOString(),
+    }
+  );
   await setDirtyState({ aliases: true });
   if (!session.isActive) {
     await markSessionAsMainAuthoritative(session);
@@ -2913,7 +3079,10 @@ function appendUniqueName(history: string[], value: string | undefined) {
   history.push(trimmed);
 }
 
-function buildNameChangeHistory(row: AttendanceRow, session: SessionRecord): string {
+function buildNameChangeHistory(
+  row: AttendanceRow,
+  session: SessionRecord
+): string {
   const history: string[] = [];
   const participant = row.sessionParticipantId
     ? session.sessionParticipants.find(
@@ -2939,7 +3108,9 @@ function buildNameChangeHistory(row: AttendanceRow, session: SessionRecord): str
 
   if (!history.length && row.sessionParticipantId) {
     const participantEvents = session.nameChangeEvents
-      .filter((event) => event.sessionParticipantId === row.sessionParticipantId)
+      .filter(
+        (event) => event.sessionParticipantId === row.sessionParticipantId
+      )
       .sort((a, b) => a.timestamp.localeCompare(b.timestamp));
 
     for (const event of participantEvents) {
@@ -2985,7 +3156,8 @@ function buildSessionSummaryRows(session: SessionRecord, lang: 'zh-CN' | 'en') {
   );
 
   const mappedRows = session.derivedRows.map((row) => {
-    const canonicalName = row.canonicalName ?? (lang === 'en' ? 'Unmatched' : '未匹配');
+    const canonicalName =
+      row.canonicalName ?? (lang === 'en' ? 'Unmatched' : '未匹配');
     const latestZoomName = getLatestZoomName(row);
     const shouldHideZoomName =
       !!canonicalName &&
@@ -3010,7 +3182,8 @@ function buildSessionSummaryRows(session: SessionRecord, lang: 'zh-CN' | 'en') {
       location: getParticipantLocationLabel(row.currentLocation, uiLang),
       matchStatus: getMatchStatusLabel(row.matchStatus, uiLang),
       attendanceScore: attendanceScore.percentage,
-      attendanceGrade: uiLang === 'en' ? attendanceScore.labelEn : attendanceScore.label,
+      attendanceGrade:
+        uiLang === 'en' ? attendanceScore.labelEn : attendanceScore.label,
       firstJoinAt: formatDateTimeForExport(row.firstJoinAt),
       lastSeenAt: formatDateTimeForExport(row.lastSeenAt),
       totalPresenceMinutes: row.totalPresenceMinutes,
@@ -3050,7 +3223,9 @@ function buildSessionExportArtifacts(
   session: SessionRecord,
   options: Required<SessionExportOptions>
 ) {
-  const timestamp = DateTime.fromISO(session.startedAt).toFormat('yyyyLLdd-HHmmss');
+  const timestamp = DateTime.fromISO(session.startedAt).toFormat(
+    'yyyyLLdd-HHmmss'
+  );
   const lang = getExportLanguage();
   const isEn = lang === 'en';
   const exportBundle: SessionExportBundle = {
@@ -3058,7 +3233,11 @@ function buildSessionExportArtifacts(
     exportedAt: new Date().toISOString(),
     session,
   };
-  const artifacts: Array<{ filename: string; content: string; mimeType: string }> = [];
+  const artifacts: Array<{
+    filename: string;
+    content: string;
+    mimeType: string;
+  }> = [];
 
   if (options.includeJson) {
     artifacts.push({
@@ -3076,17 +3255,29 @@ function buildSessionExportArtifacts(
         { key: 'id', label: isEn ? 'id' : '固定编号' },
         { key: 'canonicalName', label: isEn ? 'canonicalName' : '姓名' },
         { key: 'zoomName', label: isEn ? 'zoomName' : 'Zoom名称' },
-        { key: 'zoomNameHistory', label: isEn ? 'zoomNameHistory' : '改名历史' },
+        {
+          key: 'zoomNameHistory',
+          label: isEn ? 'zoomNameHistory' : '改名历史',
+        },
         { key: 'group', label: isEn ? 'group' : '组别' },
         { key: 'role', label: isEn ? 'role' : '角色' },
         { key: 'statusTags', label: isEn ? 'statusTags' : '状态标签' },
         { key: 'location', label: isEn ? 'location' : '当前所在位置' },
         { key: 'matchStatus', label: isEn ? 'matchStatus' : '匹配状态' },
-        { key: 'attendanceScore', label: isEn ? 'attendanceScore' : '出勤分数' },
-        { key: 'attendanceGrade', label: isEn ? 'attendanceGrade' : '出勤等级' },
+        {
+          key: 'attendanceScore',
+          label: isEn ? 'attendanceScore' : '出勤分数',
+        },
+        {
+          key: 'attendanceGrade',
+          label: isEn ? 'attendanceGrade' : '出勤等级',
+        },
         { key: 'firstJoinAt', label: isEn ? 'firstJoinAt' : '首次进入时间' },
         { key: 'lastSeenAt', label: isEn ? 'lastSeenAt' : '最后出现时间' },
-        { key: 'totalPresenceMinutes', label: isEn ? 'totalPresenceMinutes' : '累计在线分钟' },
+        {
+          key: 'totalPresenceMinutes',
+          label: isEn ? 'totalPresenceMinutes' : '累计在线分钟',
+        },
         { key: 'absenceCount', label: isEn ? 'absenceCount' : '离开次数' },
         { key: 'sharedName', label: isEn ? 'sharedName' : '是否疑似共用名称' },
         { key: 'notes', label: isEn ? 'notes' : '备注' },
@@ -3099,12 +3290,24 @@ function buildSessionExportArtifacts(
     artifacts.push({
       filename: `session-manual-attendance-records-${timestamp}-${session.sessionId}.csv`,
       content: serializeCsv(buildSnapshotRows(session.manualSnapshots, lang), [
-        { key: 'manualAttendanceRecordedAt', label: isEn ? 'manualAttendanceRecordedAt' : '手动考勤时间' },
+        {
+          key: 'manualAttendanceRecordedAt',
+          label: isEn ? 'manualAttendanceRecordedAt' : '手动考勤时间',
+        },
         { key: 'zoomName', label: isEn ? 'zoomName' : 'Zoom名称' },
-        { key: 'participantUUID', label: isEn ? 'participantUUID' : '参与者标识' },
+        {
+          key: 'participantUUID',
+          label: isEn ? 'participantUUID' : '参与者标识',
+        },
         { key: 'location', label: isEn ? 'location' : '位置' },
-        { key: 'matchedPersonId', label: isEn ? 'matchedPersonId' : '匹配固定编号' },
-        { key: 'matchedCanonicalName', label: isEn ? 'matchedCanonicalName' : '匹配姓名' },
+        {
+          key: 'matchedPersonId',
+          label: isEn ? 'matchedPersonId' : '匹配固定编号',
+        },
+        {
+          key: 'matchedCanonicalName',
+          label: isEn ? 'matchedCanonicalName' : '匹配姓名',
+        },
         { key: 'matchStatus', label: isEn ? 'matchStatus' : '匹配状态' },
       ]),
       mimeType: 'text/csv;charset=utf-8',
@@ -3141,7 +3344,11 @@ export async function exportSessionArtifacts(
   }
 
   for (const artifact of artifacts) {
-    await downloadTextFile(artifact.filename, artifact.content, artifact.mimeType);
+    await downloadTextFile(
+      artifact.filename,
+      artifact.content,
+      artifact.mimeType
+    );
   }
 
   session.needsExport = false;
@@ -3172,7 +3379,7 @@ export async function prepareSessionExportArtifacts(args: {
 export async function exportSelectedSessionsJson(selectedIds: number[]) {
   const sessions = await getVisibleSessionsForArchive();
   const selectedSessions = sessions.filter((s) => selectedIds.includes(s.id!));
-  
+
   const filename = `sessions-selected-${DateTime.now().toFormat('yyyyLLdd-HHmmss')}.json`;
   await downloadTextFile(
     filename,
@@ -3187,7 +3394,7 @@ export async function exportSelectedSessionsJson(selectedIds: number[]) {
  */
 export async function exportAllSessionsJson() {
   const sessions = await getVisibleSessionsForArchive();
-  
+
   const filename = `sessions-${DateTime.now().toFormat('yyyyLLdd-HHmmss')}.json`;
   await downloadTextFile(
     filename,
@@ -3197,13 +3404,18 @@ export async function exportAllSessionsJson() {
   return filename;
 }
 
-function extractSessionsFromImportPayload(parsed: unknown): Partial<SessionRecord>[] {
+function extractSessionsFromImportPayload(
+  parsed: unknown
+): Partial<SessionRecord>[] {
   if (Array.isArray(parsed)) {
     return parsed as Partial<SessionRecord>[];
   }
 
   if (parsed && typeof parsed === 'object' && 'session' in parsed) {
-    const bundle = parsed as { version?: unknown; session: Partial<SessionRecord> };
+    const bundle = parsed as {
+      version?: unknown;
+      session: Partial<SessionRecord>;
+    };
     if (bundle.version !== 3) {
       throw new Error(
         translate(
@@ -3218,39 +3430,71 @@ function extractSessionsFromImportPayload(parsed: unknown): Partial<SessionRecor
   return [parsed as Partial<SessionRecord>];
 }
 
-function normalizeImportedSessionCandidate(session: Partial<SessionRecord>): SessionRecord {
+function normalizeImportedSessionCandidate(
+  session: Partial<SessionRecord>
+): SessionRecord {
   if (!session?.sessionId) {
-    throw new Error(translate('缺少 sessionId 字段。', 'Missing sessionId field.'));
+    throw new Error(
+      translate('缺少 sessionId 字段。', 'Missing sessionId field.')
+    );
   }
   if (!session?.originSessionKey) {
-    throw new Error(translate('缺少 originSessionKey 字段。', 'Missing originSessionKey field.'));
+    throw new Error(
+      translate(
+        '缺少 originSessionKey 字段。',
+        'Missing originSessionKey field.'
+      )
+    );
   }
   if (!session?.startedAt) {
-    throw new Error(translate('缺少 startedAt 字段。', 'Missing startedAt field.'));
+    throw new Error(
+      translate('缺少 startedAt 字段。', 'Missing startedAt field.')
+    );
   }
   if (!session?.mode || !['generic', 'roster'].includes(session.mode)) {
-    throw new Error(translate('mode 字段无效或缺失。', 'Invalid or missing mode field.'));
+    throw new Error(
+      translate('mode 字段无效或缺失。', 'Invalid or missing mode field.')
+    );
   }
   if (!Array.isArray(session.movementEvents)) {
-    throw new Error(translate('movementEvents 必须是数组。', 'movementEvents must be an array.'));
+    throw new Error(
+      translate(
+        'movementEvents 必须是数组。',
+        'movementEvents must be an array.'
+      )
+    );
   }
   if (!Array.isArray(session.sessionParticipants)) {
     throw new Error(
-      translate('sessionParticipants 必须是数组。', 'sessionParticipants must be an array.')
+      translate(
+        'sessionParticipants 必须是数组。',
+        'sessionParticipants must be an array.'
+      )
     );
   }
   if (!Array.isArray(session.rosterObservations)) {
     throw new Error(
-      translate('rosterObservations 必须是数组。', 'rosterObservations must be an array.')
+      translate(
+        'rosterObservations 必须是数组。',
+        'rosterObservations must be an array.'
+      )
     );
   }
   if (!Array.isArray(session.nameChangeEvents)) {
     throw new Error(
-      translate('nameChangeEvents 必须是数组。', 'nameChangeEvents must be an array.')
+      translate(
+        'nameChangeEvents 必须是数组。',
+        'nameChangeEvents must be an array.'
+      )
     );
   }
   if (!Array.isArray(session.manualSnapshots)) {
-    throw new Error(translate('manualSnapshots 必须是数组。', 'manualSnapshots must be an array.'));
+    throw new Error(
+      translate(
+        'manualSnapshots 必须是数组。',
+        'manualSnapshots must be an array.'
+      )
+    );
   }
   if (!Array.isArray(session.reconciliationDecisions)) {
     throw new Error(
@@ -3261,7 +3505,9 @@ function normalizeImportedSessionCandidate(session: Partial<SessionRecord>): Ses
     );
   }
   if (!Array.isArray(session.derivedRows)) {
-    throw new Error(translate('derivedRows 必须是数组。', 'derivedRows must be an array.'));
+    throw new Error(
+      translate('derivedRows 必须是数组。', 'derivedRows must be an array.')
+    );
   }
 
   return {
@@ -3288,8 +3534,10 @@ function normalizeImportedSessionCandidate(session: Partial<SessionRecord>): Ses
     raiseHandCaptures: session.raiseHandCaptures || [],
     selectedIncludedSubgroups: session.selectedIncludedSubgroups || [],
     selectedGroupSortOrder: session.selectedGroupSortOrder,
-    lateThresholdMinutes: session.lateThresholdMinutes ?? DEFAULT_LATE_AFTER_MINUTES,
-    returnWindowMinutes: session.returnWindowMinutes ?? DEFAULT_RETURN_WINDOW_MINUTES,
+    lateThresholdMinutes:
+      session.lateThresholdMinutes ?? DEFAULT_LATE_AFTER_MINUTES,
+    returnWindowMinutes:
+      session.returnWindowMinutes ?? DEFAULT_RETURN_WINDOW_MINUTES,
   };
 }
 
@@ -3339,7 +3587,12 @@ export async function previewSessionBundles(args: {
         rowIndex,
         sourceLabel: input.name,
         action: 'reject',
-        notes: [translate('JSON 解析失败，请检查内容格式。', 'Invalid JSON. Please check the format.')],
+        notes: [
+          translate(
+            'JSON 解析失败，请检查内容格式。',
+            'Invalid JSON. Please check the format.'
+          ),
+        ],
       });
       continue;
     }
@@ -3381,7 +3634,8 @@ export async function previewSessionBundles(args: {
         }
 
         seenOriginKeys.add(normalized.originSessionKey);
-        const existing = existingByOriginKey.get(normalized.originSessionKey) ?? null;
+        const existing =
+          existingByOriginKey.get(normalized.originSessionKey) ?? null;
         const action = existing ? 'update' : 'add';
         const notes = existing
           ? [
@@ -3425,9 +3679,11 @@ export async function previewSessionBundles(args: {
     summary: {
       totalRows: changes.length,
       addCount: changes.filter((change) => change.action === 'add').length,
-      updateCount: changes.filter((change) => change.action === 'update').length,
+      updateCount: changes.filter((change) => change.action === 'update')
+        .length,
       deleteCount: 0,
-      rejectCount: changes.filter((change) => change.action === 'reject').length,
+      rejectCount: changes.filter((change) => change.action === 'reject')
+        .length,
       warningCount: warnings.length,
       applicableCount: sessionsToCommit.length,
     },
@@ -3474,9 +3730,7 @@ async function commitSessionImportPlan(commitPlan: SessionImportCommitPlan) {
   return imported;
 }
 
-export async function commitSessionImport(
-  commitPlan: SessionImportCommitPlan
-) {
+export async function commitSessionImport(commitPlan: SessionImportCommitPlan) {
   if (commitPlan.kind !== 'sessions') {
     throw new Error('Invalid session import commit plan.');
   }
@@ -3509,7 +3763,9 @@ export interface AppDataBackup {
 
 function normalizeParsedBackup(rawBackup: unknown): AppDataBackup {
   if (!rawBackup || typeof rawBackup !== 'object') {
-    throw new Error(translate('备份 JSON 必须是对象。', 'Backup JSON must be an object.'));
+    throw new Error(
+      translate('备份 JSON 必须是对象。', 'Backup JSON must be an object.')
+    );
   }
 
   const backup = rawBackup as Partial<AppDataBackup>;
@@ -3522,24 +3778,40 @@ function normalizeParsedBackup(rawBackup: unknown): AppDataBackup {
     );
   }
   if (!backup.backedUpAt) {
-    throw new Error(translate('缺少 backedUpAt 字段。', 'Missing backedUpAt field.'));
+    throw new Error(
+      translate('缺少 backedUpAt 字段。', 'Missing backedUpAt field.')
+    );
   }
   if (!Array.isArray(backup.sessions)) {
-    throw new Error(translate('sessions 数组缺失或无效。', 'Missing or invalid sessions array.'));
+    throw new Error(
+      translate(
+        'sessions 数组缺失或无效。',
+        'Missing or invalid sessions array.'
+      )
+    );
   }
   if (!Array.isArray(backup.sessionPolicies)) {
     throw new Error(
-      translate('sessionPolicies 数组缺失或无效。', 'Missing or invalid sessionPolicies array.')
+      translate(
+        'sessionPolicies 数组缺失或无效。',
+        'Missing or invalid sessionPolicies array.'
+      )
     );
   }
   if (!Array.isArray(backup.rosterPeople)) {
     throw new Error(
-      translate('rosterPeople 数组缺失或无效。', 'Missing or invalid rosterPeople array.')
+      translate(
+        'rosterPeople 数组缺失或无效。',
+        'Missing or invalid rosterPeople array.'
+      )
     );
   }
   if (!Array.isArray(backup.aliasMappings)) {
     throw new Error(
-      translate('aliasMappings 数组缺失或无效。', 'Missing or invalid aliasMappings array.')
+      translate(
+        'aliasMappings 数组缺失或无效。',
+        'Missing or invalid aliasMappings array.'
+      )
     );
   }
   if (!Array.isArray(backup.attendanceProfiles)) {
@@ -3586,17 +3858,16 @@ export async function exportAllAppData(): Promise<string> {
     aliasMutationReviewItems,
     processedAliasMutations,
     appMeta,
-  ] =
-    await Promise.all([
-      db.sessions.toArray(),
-      db.sessionPolicies.toArray(),
-      db.rosterPeople.toArray(),
-      db.aliasMappings.toArray(),
-      db.meetingProfiles.toArray().then(sanitizeMeetingProfilesForFeatureGate),
-      db.aliasMutationReviewItems.toArray(),
-      db.processedAliasMutations.toArray(),
-      db.appMeta.toArray(),
-    ]);
+  ] = await Promise.all([
+    db.sessions.toArray(),
+    db.sessionPolicies.toArray(),
+    db.rosterPeople.toArray(),
+    db.aliasMappings.toArray(),
+    db.meetingProfiles.toArray().then(sanitizeMeetingProfilesForFeatureGate),
+    db.aliasMutationReviewItems.toArray(),
+    db.processedAliasMutations.toArray(),
+    db.appMeta.toArray(),
+  ]);
 
   const backup: AppDataBackup = {
     version: 3,
@@ -3606,8 +3877,12 @@ export async function exportAllAppData(): Promise<string> {
     rosterPeople: JSON.parse(JSON.stringify(rosterPeople)),
     aliasMappings: JSON.parse(JSON.stringify(aliasMappings)),
     attendanceProfiles: JSON.parse(JSON.stringify(meetingProfiles)),
-    aliasMutationReviewItems: JSON.parse(JSON.stringify(aliasMutationReviewItems)),
-    processedAliasMutations: JSON.parse(JSON.stringify(processedAliasMutations)),
+    aliasMutationReviewItems: JSON.parse(
+      JSON.stringify(aliasMutationReviewItems)
+    ),
+    processedAliasMutations: JSON.parse(
+      JSON.stringify(processedAliasMutations)
+    ),
     appMeta: JSON.parse(JSON.stringify(appMeta)),
   };
 
@@ -3635,7 +3910,12 @@ export async function previewAppDataRestore(args: {
   try {
     parsed = JSON.parse(rawText);
   } catch {
-    throw new Error(translate('JSON 解析失败，请检查内容格式。', 'Invalid JSON. Please check the format.'));
+    throw new Error(
+      translate(
+        'JSON 解析失败，请检查内容格式。',
+        'Invalid JSON. Please check the format.'
+      )
+    );
   }
 
   const backup = normalizeParsedBackup(parsed);
@@ -3687,56 +3967,80 @@ export async function previewAppDataRestore(args: {
       label: '考勤记录 / Attendance Records',
       currentCount: currentTotals.sessions,
       incomingCount: incomingTotals.sessions,
-      changeHint: translate('恢复后会使用备份中的考勤记录。', 'Will replace attendance records from backup.'),
+      changeHint: translate(
+        '恢复后会使用备份中的考勤记录。',
+        'Will replace attendance records from backup.'
+      ),
     },
     {
       key: 'sessionPolicies',
       label: '归档策略 / Archive Policy',
       currentCount: currentTotals.sessionPolicies,
       incomingCount: incomingTotals.sessionPolicies,
-      changeHint: translate('恢复 Main 侧的删除、抑制和导入优先策略。', 'Restores deletion/suppression/import policy from Main.'),
+      changeHint: translate(
+        '恢复 Main 侧的删除、抑制和导入优先策略。',
+        'Restores deletion/suppression/import policy from Main.'
+      ),
     },
     {
       key: 'rosterPeople',
       label: '花名册 / Roster',
       currentCount: currentTotals.rosterPeople,
       incomingCount: incomingTotals.rosterPeople,
-      changeHint: translate('恢复备份中的花名册成员。 ', 'Restore roster members from backup.'),
+      changeHint: translate(
+        '恢复备份中的花名册成员。 ',
+        'Restore roster members from backup.'
+      ),
     },
     {
       key: 'aliasMappings',
       label: '名称匹配 / Name Matching',
       currentCount: currentTotals.aliasMappings,
       incomingCount: incomingTotals.aliasMappings,
-      changeHint: translate('恢复昵称与实名之间的匹配关系。', 'Restores Zoom name matching relationships.'),
+      changeHint: translate(
+        '恢复昵称与实名之间的匹配关系。',
+        'Restores Zoom name matching relationships.'
+      ),
     },
     {
       key: 'attendanceProfiles',
       label: '考勤配置 / Attendance Profiles',
       currentCount: currentTotals.attendanceProfiles,
       incomingCount: incomingTotals.attendanceProfiles,
-      changeHint: translate('恢复用于自动识别和范围控制的考勤配置。', 'Restores attendance profiles used for auto-match and scoping.'),
+      changeHint: translate(
+        '恢复用于自动识别和范围控制的考勤配置。',
+        'Restores attendance profiles used for auto-match and scoping.'
+      ),
     },
     {
       key: 'aliasMutationReviewItems',
       label: '同步复核项 / Review Queue',
       currentCount: currentTotals.aliasMutationReviewItems,
       incomingCount: incomingTotals.aliasMutationReviewItems,
-      changeHint: translate('恢复等待 Main 侧处理的别名复核项。', 'Restores alias review items pending Main processing.'),
+      changeHint: translate(
+        '恢复等待 Main 侧处理的别名复核项。',
+        'Restores alias review items pending Main processing.'
+      ),
     },
     {
       key: 'processedAliasMutations',
       label: '已处理别名请求 / Processed Alias Requests',
       currentCount: currentTotals.processedAliasMutations,
       incomingCount: incomingTotals.processedAliasMutations,
-      changeHint: translate('恢复已处理记录，避免重复应用同一请求。', 'Restores processed requests, avoids duplicate replay.'),
+      changeHint: translate(
+        '恢复已处理记录，避免重复应用同一请求。',
+        'Restores processed requests, avoids duplicate replay.'
+      ),
     },
     {
       key: 'appMeta',
       label: '应用元数据 / App Metadata',
       currentCount: currentTotals.appMeta,
       incomingCount: incomingTotals.appMeta,
-      changeHint: translate('恢复导出语言、下一个 roster ID 等应用设置。', 'Restores UI/app metadata settings.'),
+      changeHint: translate(
+        '恢复导出语言、下一个 roster ID 等应用设置。',
+        'Restores UI/app metadata settings.'
+      ),
     },
   ];
 
@@ -3794,12 +4098,13 @@ export async function resetAllLocalAppData(): Promise<{
     throw new Error('会议端仍有正在进行的会议，当前不能清空本地数据。');
   }
 
-  const [sessions, rosterPeople, aliasMappings, meetingProfiles] = await Promise.all([
-    db.sessions.count(),
-    db.rosterPeople.count(),
-    db.aliasMappings.count(),
-    db.meetingProfiles.count(),
-  ]);
+  const [sessions, rosterPeople, aliasMappings, meetingProfiles] =
+    await Promise.all([
+      db.sessions.count(),
+      db.rosterPeople.count(),
+      db.aliasMappings.count(),
+      db.meetingProfiles.count(),
+    ]);
 
   await clearAllLocalAppDataTables();
   await ensureDefaultProfile();
@@ -3835,7 +4140,9 @@ async function restoreAppDataBackup(backup: AppDataBackup): Promise<{
       selectedIncludedSubgroups: session.selectedIncludedSubgroups ?? [],
       selectedGroupSortOrder: session.selectedGroupSortOrder,
     })),
-    attendanceProfiles: sanitizeMeetingProfilesForFeatureGate(normalizedBackup.attendanceProfiles),
+    attendanceProfiles: sanitizeMeetingProfilesForFeatureGate(
+      normalizedBackup.attendanceProfiles
+    ),
   };
 
   const counts = {
@@ -3891,10 +4198,14 @@ async function restoreAppDataBackup(backup: AppDataBackup): Promise<{
         await db.meetingProfiles.bulkAdd(restorableBackup.attendanceProfiles);
       }
       if (restorableBackup.aliasMutationReviewItems.length > 0) {
-        await db.aliasMutationReviewItems.bulkAdd(restorableBackup.aliasMutationReviewItems);
+        await db.aliasMutationReviewItems.bulkAdd(
+          restorableBackup.aliasMutationReviewItems
+        );
       }
       if (restorableBackup.processedAliasMutations.length > 0) {
-        await db.processedAliasMutations.bulkAdd(restorableBackup.processedAliasMutations);
+        await db.processedAliasMutations.bulkAdd(
+          restorableBackup.processedAliasMutations
+        );
       }
       if (restorableBackup.appMeta.length > 0) {
         await db.appMeta.bulkAdd(restorableBackup.appMeta);
@@ -3902,7 +4213,11 @@ async function restoreAppDataBackup(backup: AppDataBackup): Promise<{
     }
   );
 
-  if (counts.rosterPeople > 0 || counts.aliasMappings > 0 || counts.attendanceProfiles > 0) {
+  if (
+    counts.rosterPeople > 0 ||
+    counts.aliasMappings > 0 ||
+    counts.attendanceProfiles > 0
+  ) {
     await setDirtyState({ roster: true, aliases: true, profiles: true });
   }
 
@@ -3923,7 +4238,9 @@ export async function importAllAppData(json: string): Promise<{
   try {
     parsed = JSON.parse(json);
   } catch (error) {
-    throw new Error(`Invalid JSON: ${error instanceof Error ? error.message : String(error)}`);
+    throw new Error(
+      `Invalid JSON: ${error instanceof Error ? error.message : String(error)}`
+    );
   }
 
   return restoreAppDataBackup(normalizeParsedBackup(parsed));
@@ -3938,16 +4255,15 @@ export async function getConfigSnapshot() {
     meetingScale,
     clientScale,
     filterDefaultsClosed,
-  ] =
-    await Promise.all([
-      getConfigVersion(),
-      db.rosterPeople.orderBy('canonicalName').toArray(),
-      db.aliasMappings.toArray(),
-      db.meetingProfiles.toArray().then(sanitizeMeetingProfilesForFeatureGate),
-      getMeetingScaleFromDexie(),
-      getClientScaleFromDexie(),
-      getFilterDefaultsFromDexie(),
-    ]);
+  ] = await Promise.all([
+    getConfigVersion(),
+    db.rosterPeople.orderBy('canonicalName').toArray(),
+    db.aliasMappings.toArray(),
+    db.meetingProfiles.toArray().then(sanitizeMeetingProfilesForFeatureGate),
+    getMeetingScaleFromDexie(),
+    getClientScaleFromDexie(),
+    getFilterDefaultsFromDexie(),
+  ]);
 
   log.debug(
     '[getConfigSnapshot] Snapshot created: version=%d, roster=%d people, aliases=%d, profiles=%d, meetingScale=%s, clientScale=%s, filterDefaultsClosed=%s',
@@ -3986,7 +4302,7 @@ export async function applyConfigSnapshot(snapshot: {
     snapshot.configVersion,
     currentVersion
   );
-  
+
   // IMPORTANT: Since Meeting and Main have isolated IndexedDB instances, their version numbers
   // can diverge. Main Client is authoritative for config, so we accept the snapshot regardless
   // of version comparison. If the version is lower, it indicates Main's local counter is lower,
@@ -3994,7 +4310,7 @@ export async function applyConfigSnapshot(snapshot: {
   if (snapshot.configVersion < currentVersion) {
     log.warn(
       '[applyConfigSnapshot] Version mismatch: incoming=%d is lower than current=%d. ' +
-      'Accepting snapshot anyway (Main is authoritative). Version will be synchronized.',
+        'Accepting snapshot anyway (Main is authoritative). Version will be synchronized.',
       snapshot.configVersion,
       currentVersion
     );
@@ -4013,15 +4329,19 @@ export async function applyConfigSnapshot(snapshot: {
 
   // Check for orphaned profile references before clearing
   const existingProfiles = await db.meetingProfiles.toArray();
-  const existingProfileIds = new Set(existingProfiles.map(p => p.id));
-  const incomingProfileIds = new Set(snapshot.meetingProfiles.map(p => p.id));
-  const deletedProfileIds = Array.from(existingProfileIds).filter(id => !incomingProfileIds.has(id));
-  
+  const existingProfileIds = new Set(existingProfiles.map((p) => p.id));
+  const incomingProfileIds = new Set(snapshot.meetingProfiles.map((p) => p.id));
+  const deletedProfileIds = Array.from(existingProfileIds).filter(
+    (id) => !incomingProfileIds.has(id)
+  );
+
   if (deletedProfileIds.length > 0) {
     // Filter in JavaScript since 'isActive' is not an indexed field in Dexie
     const allSessions = await db.sessions.toArray();
-    const activeSessions = allSessions.filter(s => s.isActive);
-    const orphanedSessions = activeSessions.filter(s => deletedProfileIds.includes(s.selectedProfileId ?? ''));
+    const activeSessions = allSessions.filter((s) => s.isActive);
+    const orphanedSessions = activeSessions.filter((s) =>
+      deletedProfileIds.includes(s.selectedProfileId ?? '')
+    );
     if (orphanedSessions.length > 0) {
       log.warn(
         '[applyConfigSnapshot] %d profile(s) deleted: %s. %d active session(s) will be affected. Settings preserved, profile will show as deleted.',
@@ -4055,12 +4375,16 @@ export async function applyConfigSnapshot(snapshot: {
       }
       await db.appMeta.put({
         key: META_MEETING_SCALE_KEY,
-        value: normalizeMeetingScale(snapshot.meetingScale ?? DEFAULT_MEETING_SCALE),
+        value: normalizeMeetingScale(
+          snapshot.meetingScale ?? DEFAULT_MEETING_SCALE
+        ),
         updatedAt: new Date().toISOString(),
       });
       await db.appMeta.put({
         key: META_CLIENT_SCALE_KEY,
-        value: normalizeClientScale(snapshot.clientScale ?? DEFAULT_CLIENT_SCALE),
+        value: normalizeClientScale(
+          snapshot.clientScale ?? DEFAULT_CLIENT_SCALE
+        ),
         updatedAt: new Date().toISOString(),
       });
       await db.appMeta.put({
@@ -4069,7 +4393,10 @@ export async function applyConfigSnapshot(snapshot: {
         updatedAt: new Date().toISOString(),
       });
       await setConfigVersion(snapshot.configVersion);
-      log.debug('[applyConfigSnapshot] Transaction completed, version synchronized to %d', snapshot.configVersion);
+      log.debug(
+        '[applyConfigSnapshot] Transaction completed, version synchronized to %d',
+        snapshot.configVersion
+      );
     }
   );
 
@@ -4180,7 +4507,9 @@ export async function applyAliasMutationSubmission(
         (entry) => normalizeName(entry.zoomName) === normalizedName
       );
       if (existing.length > 0) {
-        await db.aliasMappings.bulkDelete(existing.map((entry) => entry.id).filter(Boolean) as number[]);
+        await db.aliasMappings.bulkDelete(
+          existing.map((entry) => entry.id).filter(Boolean) as number[]
+        );
       }
     }
 
@@ -4240,7 +4569,9 @@ export async function approveAliasMutationReview(args: {
       (entry) => normalizeName(entry.zoomName) === normalizedName
     );
     if (existing.length > 0) {
-      await db.aliasMappings.bulkDelete(existing.map((entry) => entry.id).filter(Boolean) as number[]);
+      await db.aliasMappings.bulkDelete(
+        existing.map((entry) => entry.id).filter(Boolean) as number[]
+      );
     }
   }
 
@@ -4260,14 +4591,18 @@ export async function dismissAliasMutationReview(mutationId: string) {
   });
 }
 
-export async function getPendingMeetingSessionsForSync(): Promise<SessionRecord[]> {
+export async function getPendingMeetingSessionsForSync(): Promise<
+  SessionRecord[]
+> {
   const [sessions, acks] = await Promise.all([
     db.sessions
       .filter((session) => session.recordSource === 'meeting_live')
       .toArray(),
     db.sessionSyncAcks.toArray(),
   ]);
-  const ackMap = new Map(acks.map((ack) => [ack.originSessionKey, ack.ackedRevision]));
+  const ackMap = new Map(
+    acks.map((ack) => [ack.originSessionKey, ack.ackedRevision])
+  );
 
   return sessions.filter((session) => {
     const ackedRevision = ackMap.get(session.originSessionKey) ?? -1;
@@ -4475,6 +4810,8 @@ export async function deleteAllCompletedSessions(): Promise<{
     .equals(0 as any) // Dexie uses 0/1 for boolean
     .toArray();
 
-  const sessionIds = completedSessions.map((s) => s.id).filter((id): id is number => id !== undefined);
+  const sessionIds = completedSessions
+    .map((s) => s.id)
+    .filter((id): id is number => id !== undefined);
   return deleteSessionsByIds(sessionIds);
 }

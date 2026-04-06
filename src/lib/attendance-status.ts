@@ -120,18 +120,25 @@ const STATUS_TAG_PRIORITY: AttendanceTag[] = [
   'unmatched',
 ];
 
-export function sortAttendanceTagsByPriority(tags: AttendanceTag[]): AttendanceTag[] {
+export function sortAttendanceTagsByPriority(
+  tags: AttendanceTag[]
+): AttendanceTag[] {
   const unique = [...new Set(tags)];
   return unique.sort((left, right) => {
     const leftIndex = STATUS_TAG_PRIORITY.indexOf(left);
     const rightIndex = STATUS_TAG_PRIORITY.indexOf(right);
-    const normalizedLeft = leftIndex === -1 ? STATUS_TAG_PRIORITY.length : leftIndex;
-    const normalizedRight = rightIndex === -1 ? STATUS_TAG_PRIORITY.length : rightIndex;
+    const normalizedLeft =
+      leftIndex === -1 ? STATUS_TAG_PRIORITY.length : leftIndex;
+    const normalizedRight =
+      rightIndex === -1 ? STATUS_TAG_PRIORITY.length : rightIndex;
     return normalizedLeft - normalizedRight;
   });
 }
 
-export function isCountedAttendanceRow(row: AttendanceRow, mode: SessionMode): boolean {
+export function isCountedAttendanceRow(
+  row: AttendanceRow,
+  mode: SessionMode
+): boolean {
   if (mode === 'generic') {
     return true;
   }
@@ -155,7 +162,13 @@ export function deriveAttendanceTags(
     tags.push('seen');
   }
 
-  if (isCounted && row.hasBeenSeen && row.isCurrentlyPresent && !row.wasLate && row.currentStatus !== 'returnedAfterLongAbsence') {
+  if (
+    isCounted &&
+    row.hasBeenSeen &&
+    row.isCurrentlyPresent &&
+    !row.wasLate &&
+    row.currentStatus !== 'returnedAfterLongAbsence'
+  ) {
     tags.push('full_present');
   }
 
@@ -182,7 +195,12 @@ export function deriveAttendanceTags(
     tags.push('missing');
   }
 
-  if (mode === 'roster' && !isCounted && row.hasBeenSeen && includeIgnoredAggregate) {
+  if (
+    mode === 'roster' &&
+    !isCounted &&
+    row.hasBeenSeen &&
+    includeIgnoredAggregate
+  ) {
     tags.push('ignored');
   }
 
@@ -190,7 +208,11 @@ export function deriveAttendanceTags(
     tags.push('guest');
   }
 
-  if (mode === 'roster' && includeIdentityTags && row.matchStatus === 'unmatched') {
+  if (
+    mode === 'roster' &&
+    includeIdentityTags &&
+    row.matchStatus === 'unmatched'
+  ) {
     tags.push('unmatched');
   }
 
@@ -225,7 +247,11 @@ export function computeAttendanceSummary(
     if (tags.includes('returned')) returned += 1;
     if (tags.includes('left_early')) leftEarly += 1;
     if (tags.includes('missing')) absent += 1;
-    if (mode === 'roster' && !isCounted && (isEnded ? row.hasBeenSeen : row.isCurrentlyPresent)) {
+    if (
+      mode === 'roster' &&
+      !isCounted &&
+      (isEnded ? row.hasBeenSeen : row.isCurrentlyPresent)
+    ) {
       ignored += 1;
     }
 
@@ -253,7 +279,10 @@ export function computeAttendanceSummary(
   };
 }
 
-const PRESET_TAG_MAP: Record<Exclude<SummaryStatKey, 'total'>, AttendanceTag[]> = {
+const PRESET_TAG_MAP: Record<
+  Exclude<SummaryStatKey, 'total'>,
+  AttendanceTag[]
+> = {
   seen: ['seen'],
   fullPresent: ['full_present'],
   late: ['late'],

@@ -40,6 +40,7 @@ Access this setting in Settings Panel > Other Settings > Export Language.
 The Meeting UI Size controls the visual scale of tables, buttons, and text in live meetings. A larger size is useful if you're presenting on a projector or viewing from a distance; a smaller size fits more data on one screen.
 
 There are 5 size options:
+
 - Compact (Default)
 - Medium
 - Large
@@ -55,6 +56,7 @@ Access this setting in Settings Panel > Other Settings > Meeting UI Size Default
 The Settings Panel UI Size controls the scale of text and buttons in the app's main interface (outside of meetings). This is useful if you spend a lot of time in the Settings Panel managing rosters, profiles, or attendance records.
 
 There are 5 size options:
+
 - Compact (Default)
 - Medium
 - Large

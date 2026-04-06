@@ -39,8 +39,10 @@ if (typeof window !== 'undefined') {
       }
     },
     error(error) {
-      console.error('[meeting-scale] Failed to read Meeting scale from Dexie', error);
+      console.error(
+        '[meeting-scale] Failed to read Meeting scale from Dexie',
+        error
+      );
     },
   });
 }
-

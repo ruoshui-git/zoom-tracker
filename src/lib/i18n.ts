@@ -22,7 +22,10 @@ if (typeof window !== 'undefined') {
 /**
  * Roster export column labels by language
  */
-export function getRosterExportColumns(): Array<{ key: string; label: string }> {
+export function getRosterExportColumns(): Array<{
+  key: string;
+  label: string;
+}> {
   const lang = getExportLanguage();
   if (lang === 'en') {
     return [

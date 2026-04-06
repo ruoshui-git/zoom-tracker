@@ -77,7 +77,11 @@ describe('derivePostSessionTags', () => {
   });
 
   it('includes left_early when not currently present and has been seen', () => {
-    const tags = derivePostSessionTags({ ...baseRow, isCurrentlyPresent: false, currentStatus: 'leftEarly' });
+    const tags = derivePostSessionTags({
+      ...baseRow,
+      isCurrentlyPresent: false,
+      currentStatus: 'leftEarly',
+    });
     expect(tags).toContain('left_early');
   });
 
@@ -92,17 +96,32 @@ describe('derivePostSessionTags', () => {
   });
 
   it('includes missing when currentStatus missing', () => {
-    const tags = derivePostSessionTags({ ...baseRow, currentStatus: 'missing', hasBeenSeen: false, isCurrentlyPresent: false });
+    const tags = derivePostSessionTags({
+      ...baseRow,
+      currentStatus: 'missing',
+      hasBeenSeen: false,
+      isCurrentlyPresent: false,
+    });
     expect(tags).toContain('missing');
   });
 
   it('includes guest when matchStatus guest', () => {
-    const tags = derivePostSessionTags({ ...baseRow, matchStatus: 'guest', isCurrentlyPresent: true, hasBeenSeen: true });
+    const tags = derivePostSessionTags({
+      ...baseRow,
+      matchStatus: 'guest',
+      isCurrentlyPresent: true,
+      hasBeenSeen: true,
+    });
     expect(tags).toContain('guest');
   });
 
   it('includes unmatched when matchStatus unmatched', () => {
-    const tags = derivePostSessionTags({ ...baseRow, matchStatus: 'unmatched', isCurrentlyPresent: true, hasBeenSeen: true });
+    const tags = derivePostSessionTags({
+      ...baseRow,
+      matchStatus: 'unmatched',
+      isCurrentlyPresent: true,
+      hasBeenSeen: true,
+    });
     expect(tags).toContain('unmatched');
   });
 
@@ -124,7 +143,12 @@ describe('derivePostSessionTags', () => {
 
   it('does not include missing in generic mode', () => {
     const tags = derivePostSessionTags(
-      { ...baseRow, currentStatus: 'missing', hasBeenSeen: false, isCurrentlyPresent: false },
+      {
+        ...baseRow,
+        currentStatus: 'missing',
+        hasBeenSeen: false,
+        isCurrentlyPresent: false,
+      },
       'generic'
     );
     expect(tags).not.toContain('missing');
@@ -133,18 +157,26 @@ describe('derivePostSessionTags', () => {
 
 describe('getSessionDurationMinutes', () => {
   it('computes duration when endedAt is provided', () => {
-    const result = getSessionDurationMinutes({ startedAt: '2026-01-01T10:00:00.000Z', endedAt: '2026-01-01T11:30:00.000Z' });
+    const result = getSessionDurationMinutes({
+      startedAt: '2026-01-01T10:00:00.000Z',
+      endedAt: '2026-01-01T11:30:00.000Z',
+    });
     expect(result).toBeCloseTo(90);
   });
 
   it('computes duration until now when endedAt is missing', () => {
     const start = new Date(Date.now() - 60 * 60000).toISOString();
-    const result = getSessionDurationMinutes({ startedAt: start, endedAt: undefined });
+    const result = getSessionDurationMinutes({
+      startedAt: start,
+      endedAt: undefined,
+    });
     expect(result).toBeGreaterThanOrEqual(59);
     expect(result).toBeLessThanOrEqual(61);
   });
 
   it('returns 0 for invalid start', () => {
-    expect(getSessionDurationMinutes({ startedAt: 'invalid', endedAt: undefined })).toBe(0);
+    expect(
+      getSessionDurationMinutes({ startedAt: 'invalid', endedAt: undefined })
+    ).toBe(0);
   });
 });

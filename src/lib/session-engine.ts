@@ -105,7 +105,10 @@ function isWaitingRoomLeavePairedWithJoin(
     const timeDiffMs = Math.abs(joinTimestampMs - leaveTimestampMs);
 
     // Join must be within tolerance window and result in meeting location
-    if (timeDiffMs <= toleranceMs && candidate.participant.location === 'meeting') {
+    if (
+      timeDiffMs <= toleranceMs &&
+      candidate.participant.location === 'meeting'
+    ) {
       return true;
     }
   }
@@ -144,7 +147,8 @@ function candidatePeople(
     const canonicalName = normalizeName(person.canonicalName);
     const canonicalPinyin = normalizeName(person.pinyin);
     return (
-      canonicalName === normalizedZoomName || canonicalPinyin === normalizedZoomName
+      canonicalName === normalizedZoomName ||
+      canonicalPinyin === normalizedZoomName
     );
   });
 
@@ -208,12 +212,16 @@ export function getNameChangeReviewParticipantIds(
   return pendingNameChangeIds;
 }
 
-export function getDuplicateNameDisambiguator(sessionParticipantId: string): string {
+export function getDuplicateNameDisambiguator(
+  sessionParticipantId: string
+): string {
   if (!sessionParticipantId) {
     return '';
   }
 
-  const normalized = sessionParticipantId.replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
+  const normalized = sessionParticipantId
+    .replace(/[^a-zA-Z0-9]/g, '')
+    .toUpperCase();
   if (normalized.length >= 4) {
     return normalized.slice(-4);
   }
@@ -233,7 +241,10 @@ export function getSplitSuggestionsForZoomName(
   const normalizedZoomName = normalizeName(zoomName);
   const splitDecisions = (session.reconciliationDecisions || [])
     .filter((d) => d.action === 'split' && d.splitPersonIds?.length)
-    .filter((d) => normalizeName(d.zoomNameAtDecision ?? d.zoomName) === normalizedZoomName)
+    .filter(
+      (d) =>
+        normalizeName(d.zoomNameAtDecision ?? d.zoomName) === normalizedZoomName
+    )
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 
   if (!splitDecisions.length) {
@@ -293,14 +304,18 @@ export function matchSessionParticipantToRoster(
   }
 
   if (decision?.action === 'match' && decision.personId) {
-    const person = rosterPeople.find((row) => row.personId === decision.personId);
+    const person = rosterPeople.find(
+      (row) => row.personId === decision.personId
+    );
     if (person) {
       return { matchStatus: 'matched', person };
     }
   }
 
   if (decision?.action === 'name_change_keep_match' && decision.personId) {
-    const person = rosterPeople.find((row) => row.personId === decision.personId);
+    const person = rosterPeople.find(
+      (row) => row.personId === decision.personId
+    );
     if (person) {
       return { matchStatus: 'matched', person };
     }
@@ -309,7 +324,9 @@ export function matchSessionParticipantToRoster(
   if (decision?.action === 'split' && decision.splitPersonIds?.length) {
     const people = uniquePeopleById(
       decision.splitPersonIds
-        .map((personId) => rosterPeople.find((row) => row.personId === personId))
+        .map((personId) =>
+          rosterPeople.find((row) => row.personId === personId)
+        )
         .filter((person): person is RosterPerson => Boolean(person))
     );
     if (people.length > 0) {
@@ -416,9 +433,11 @@ function resolveByUniqueInactiveRosterMatch(args: {
 
   const targetPersonId = incomingPeople[0].personId;
   const matchesTargetPerson = (participant: SessionParticipant) =>
-    candidatePeople(participant.currentScreenName, rosterPeople, aliasMappings).some(
-      (person) => person.personId === targetPersonId
-    );
+    candidatePeople(
+      participant.currentScreenName,
+      rosterPeople,
+      aliasMappings
+    ).some((person) => person.personId === targetPersonId);
 
   const hasActiveConflict = args.participants.some((participant) => {
     if (!args.activeUUIDs.has(participant.currentParticipantUUID)) {
@@ -474,7 +493,10 @@ export function resolveSessionParticipantForRecord(args: {
   aliasMappings?: AliasMapping[];
 }): ParticipantResolutionResult {
   const participants = args.sessionParticipants.map(cloneParticipant);
-  const byUUID = findParticipantByUUID(participants, args.participant.participantUUID);
+  const byUUID = findParticipantByUUID(
+    participants,
+    args.participant.participantUUID
+  );
   const normalizedName = normalizeName(args.participant.screenName);
   const activeUUIDs = args.activeUUIDs ?? new Set<string>();
   const hasAmbiguousName =
@@ -600,7 +622,9 @@ export function applyRosterObservationToSessionParticipants(args: {
   }
 
   const activeUUIDs = new Set(
-    args.observation.participants.map((participant) => participant.participantUUID)
+    args.observation.participants.map(
+      (participant) => participant.participantUUID
+    )
   );
   const nameChangeEvents: NameChangeEvent[] = [];
   const participantIdsByUUID = new Map<string, string>();
@@ -622,7 +646,8 @@ export function applyRosterObservationToSessionParticipants(args: {
 
     const updated = participants.find(
       (candidate) =>
-        candidate.sessionParticipantId === resolved.participant.sessionParticipantId
+        candidate.sessionParticipantId ===
+        resolved.participant.sessionParticipantId
     )!;
     participantIdsByUUID.set(
       participant.participantUUID,
@@ -722,7 +747,10 @@ export function guessMeetingProfile(
       (profile) => profile.active && profile.meetingIds.includes(meetingId)
     );
     if (exact) {
-      return { profileId: exact.id, reason: `根据会议号 ${meetingId} 自动匹配` };
+      return {
+        profileId: exact.id,
+        reason: `根据会议号 ${meetingId} 自动匹配`,
+      };
     }
   }
 
@@ -761,7 +789,10 @@ export function guessMeetingProfile(
   return {};
 }
 
-function profileAppliesToPerson(profile: MeetingProfile, person: RosterPerson): boolean {
+function profileAppliesToPerson(
+  profile: MeetingProfile,
+  person: RosterPerson
+): boolean {
   // Meeting IDs stay exact-match only in guessMeetingProfile. Wildcard matching
   // is intentionally limited to subgroup applicability and display ordering.
   return profileIncludesGroup(profile.includedSubgroups, person.group);
@@ -891,10 +922,7 @@ function applyLeaveLikeEvent(
   });
 }
 
-function buildAttendanceStates(
-  session: SessionRecord,
-  referenceTime: string
-) {
+function buildAttendanceStates(session: SessionRecord, referenceTime: string) {
   logAttendanceDebug('buildAttendanceStates:start', {
     sessionId: session.sessionId,
     originSessionKey: session.originSessionKey,
@@ -985,23 +1013,30 @@ function buildAttendanceStates(
 
       if (!state.currentPresenceStartedAt) {
         state.currentPresenceStartedAt = referenceTime;
-        logAttendanceDebug('buildAttendanceStates:rosterMarkedPresentWithoutOpenPresenceWindow', {
-          sessionId: session.sessionId,
-          originSessionKey: session.originSessionKey,
-          sessionParticipantId: state.participant.sessionParticipantId,
-          participantName: state.participant.currentScreenName,
-          participantUUID: state.participant.currentParticipantUUID,
-          referenceTime,
-          previousLastSeenAt,
-          latestRosterParticipantUUID: latestRecord.participantUUID,
-          movementEventsForParticipant: session.movementEvents
-            .filter((event) => event.sessionParticipantId === state.participant.sessionParticipantId)
-            .map((event) => ({
-              type: event.type,
-              timestamp: event.timestamp,
-              location: event.participant.location,
-            })),
-        });
+        logAttendanceDebug(
+          'buildAttendanceStates:rosterMarkedPresentWithoutOpenPresenceWindow',
+          {
+            sessionId: session.sessionId,
+            originSessionKey: session.originSessionKey,
+            sessionParticipantId: state.participant.sessionParticipantId,
+            participantName: state.participant.currentScreenName,
+            participantUUID: state.participant.currentParticipantUUID,
+            referenceTime,
+            previousLastSeenAt,
+            latestRosterParticipantUUID: latestRecord.participantUUID,
+            movementEventsForParticipant: session.movementEvents
+              .filter(
+                (event) =>
+                  event.sessionParticipantId ===
+                  state.participant.sessionParticipantId
+              )
+              .map((event) => ({
+                type: event.type,
+                timestamp: event.timestamp,
+                location: event.participant.location,
+              })),
+          }
+        );
       }
 
       rosterUpdates.push({
@@ -1107,9 +1142,13 @@ function buildRowsForParticipant(args: {
     ? DateTime.fromISO(args.state.firstJoinAt)
     : DateTime.fromISO(args.participant.firstSeenAt);
   const sessionStart = DateTime.fromISO(args.sessionStartedAt);
-  const lateThreshold = sessionStart.plus({ minutes: args.lateThresholdMinutes });
+  const lateThreshold = sessionStart.plus({
+    minutes: args.lateThresholdMinutes,
+  });
   const wasLate = actualFirstJoin > lateThreshold;
-  const hasBeenSeen = Boolean(args.state.firstJoinAt || args.participant.lastSeenAt);
+  const hasBeenSeen = Boolean(
+    args.state.firstJoinAt || args.participant.lastSeenAt
+  );
 
   const baseStatus: LiveStatus = args.state.isPresent
     ? args.state.returnedAfterLongAbsence
@@ -1209,8 +1248,7 @@ function buildRowsForParticipant(args: {
       matchStatus: match.matchStatus,
       isExpected: false,
       hasBeenSeen,
-      currentStatus:
-        baseStatus === 'present' && wasLate ? 'late' : baseStatus,
+      currentStatus: baseStatus === 'present' && wasLate ? 'late' : baseStatus,
       wasLate,
       ...common,
     } satisfies AttendanceRow,
@@ -1233,7 +1271,10 @@ export function deriveAttendanceRows(
   }
 
   // If the original profile is missing (deleted), use cached group rules to reconstruct it
-  if (!getProfileById(profiles, session.selectedProfileId) && session.selectedIncludedSubgroups?.length) {
+  if (
+    !getProfileById(profiles, session.selectedProfileId) &&
+    session.selectedIncludedSubgroups?.length
+  ) {
     profile = {
       ...profile,
       includedSubgroups: session.selectedIncludedSubgroups,
@@ -1243,7 +1284,8 @@ export function deriveAttendanceRows(
 
   const referenceTime =
     session.endedAt ??
-    session.rosterObservations[session.rosterObservations.length - 1]?.timestamp ??
+    session.rosterObservations[session.rosterObservations.length - 1]
+      ?.timestamp ??
     new Date().toISOString();
   const states = buildAttendanceStates(session, referenceTime);
   const rows = new Map<string, AttendanceRow>();
@@ -1376,10 +1418,14 @@ export function describeLatestRebindingTarget(
   );
 }
 
-export function buildSnapshotParticipantSortLabel(participant: SnapshotParticipant) {
+export function buildSnapshotParticipantSortLabel(
+  participant: SnapshotParticipant
+) {
   return participant.matchedCanonicalName ?? participant.screenName;
 }
 
-export function getPinyinForSessionParticipant(participant: SessionParticipant) {
+export function getPinyinForSessionParticipant(
+  participant: SessionParticipant
+) {
   return buildPinyin(participant.currentScreenName);
 }

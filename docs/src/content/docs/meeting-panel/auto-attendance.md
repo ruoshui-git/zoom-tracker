@@ -8,7 +8,7 @@ The **Auto Attendance tab** is the main hub for live monitoring. It shows a tabl
 ## Summary Bar (Top)
 
 ![Summary bar](../../../assets/meeting-panel/summary.png)
-*Summary bar showing counts of each status*
+_Summary bar showing counts of each status_
 
 At the very top, you'll see color-coded summary counts:
 
@@ -21,9 +21,10 @@ At the very top, you'll see color-coded summary counts:
 - **Ignored** (Guests and Unmatched participants, Roster Mode only)
 
 :::note
+
 - These counts update in real-time as the meeting progresses. Use them to scan the overall situation at a glance (e.g., "5 people are still absent; do we wait or start?").
 - Empty statuses (e.g., 0 Left Early) will not show in the summary bar to keep it clean.
-:::
+  :::
 
 :::tip
 Click on any status count in the summary bar to filter the participant table to just those participants. For example, click "Late" to see who is currently late. You can combine this with group filters for more specific views (e.g., "Show me just the Absent people in Team A").
@@ -52,8 +53,9 @@ Guest and Unmatched participants are tracked separately in the summary bar but n
 To see who the unmatched/guest participants are, use the Name Matching subtab under Auto Attendance.
 
 ## Sub-tabs
+
 ![Auto Attendance sub-tabs](../../../assets/meeting-panel/auto-attend-subtabs.png)
-*Auto Attendance sub-tabs*
+_Auto Attendance sub-tabs_
 
 ### Status tab (default)
 
@@ -62,7 +64,7 @@ Status tab is the main view showing all participants and their current statuses.
 #### Filter, Sort, and Search
 
 ![Filter and sort options above the participant table](../../../assets/meeting-panel/auto-attend-filter-sort.png)
-*Filter and sort options above the participant table*
+_Filter and sort options above the participant table_
 
 In Roster Mode, you can filter, sort, and search the participant table to focus on specific groups or people:
 
@@ -78,7 +80,7 @@ In Roster Mode, you can filter, sort, and search the participant table to focus 
 
 - The filter and sort settings are temporary and only affect your current view. They do not affect the underlying data or what other users see.
 - Empty groups will not show in the filter panel or the summary counts.
-:::
+  :::
 
 #### Participant Table (Main Area)
 
@@ -105,7 +107,7 @@ This tab only appears in Roster Mode.
 :::
 
 ![Name Matching sub-tab showing unmatched participants](../../../assets/meeting-panel/name-matching.png)
-*Name Matching sub-tab showing unmatched participants*
+_Name Matching sub-tab showing unmatched participants_
 
 When you have a roster loaded, the Name Matching sub-tab shows you any unmatched participants (those in the meeting but not matched to a roster entry) so you can take actions.
 
@@ -136,23 +138,23 @@ Matching a participant to a roster entry will update their status from "Unmatche
 #### Status and persistence behavior of Name Matching actions:
 
 | Action               | Adds to participant Auto Attendance table? | Adds a Name Matching rule? |
-| -------------------- | -------------------------- | -------------------------- |
-| Mark Guest           | No                         | No                         |
-| Manual Match         | Yes                        | Yes                        |
-| Confirm Name Change  | Yes (if previously or now unmatched) | No                         |
-| Split Shared Account | No                         | No                         |
+| -------------------- | ------------------------------------------ | -------------------------- |
+| Mark Guest           | No                                         | No                         |
+| Manual Match         | Yes                                        | Yes                        |
+| Confirm Name Change  | Yes (if previously or now unmatched)       | No                         |
+| Split Shared Account | No                                         | No                         |
 
 ### Name Changes
 
 ![Name Changes subtab](../../../assets/meeting-panel/name-changes.png)
-*Name Changes sub-tab showing detected name changes*
+_Name Changes sub-tab showing detected name changes_
 
 This section shows any participants that have changed their name during the meeting. It shows their original name, new name, and the time of the change. This helps you understand if a name change caused a participant to become unmatched or matched.
 
 ### Settings & Info
 
 ![Settings & Info Tab](../../../assets/meeting-panel/settings-and-info.png)
-*Settings & Info sub-tab showing meeting information and settings*
+_Settings & Info sub-tab showing meeting information and settings_
 
 This section shows information about the current meeting and attendance record, including the current Attendance Profile applied to the meeting, along with key settings like late threshold and return window. You can also change the Attendance Profile and other settings from this tab if needed.
 
@@ -178,12 +180,12 @@ This section shows information about the current meeting and attendance record, 
 
 ## Troubleshooting Auto Attendance
 
-| Issue                      | Likely Cause                                                          | Solution                                                                                        |
-| -------------------------- | --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| Participant not appearing  | They haven't joined yet, or Zoom hasn't synced their data to the app. | Wait a few seconds; the list updates every few seconds.                                         |
-| Status not updating        | The app may have stalled or lost connection.                          | Click the Refresh button above the table.                                      |
-| Everyone shows "Unmatched" | Name Matching rules weren't loaded, or the app is in Generic Mode.    | Check [Settings Panel](/settings-panel/overview/) to verify Name Matching rules are configured. |
-| Table is too small to read | UI size setting needs adjustment.                                     | Use the button on the Meeting Panel top toolbar to adjust UI size. Go to [Other Settings](/settings-panel/global-settings/) to set default Meeting UI Size.|
+| Issue                      | Likely Cause                                                          | Solution                                                                                                                                                    |
+| -------------------------- | --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Participant not appearing  | They haven't joined yet, or Zoom hasn't synced their data to the app. | Wait a few seconds; the list updates every few seconds.                                                                                                     |
+| Status not updating        | The app may have stalled or lost connection.                          | Click the Refresh button above the table.                                                                                                                   |
+| Everyone shows "Unmatched" | Name Matching rules weren't loaded, or the app is in Generic Mode.    | Check [Settings Panel](/settings-panel/overview/) to verify Name Matching rules are configured.                                                             |
+| Table is too small to read | UI size setting needs adjustment.                                     | Use the button on the Meeting Panel top toolbar to adjust UI size. Go to [Other Settings](/settings-panel/global-settings/) to set default Meeting UI Size. |
 
 ## Next Steps
 

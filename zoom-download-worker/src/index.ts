@@ -58,13 +58,7 @@ export default {
 			}
 
 			if (request.method !== 'GET' && request.method !== 'POST') {
-				return errorResponse(
-					request,
-					405,
-					'METHOD_NOT_ALLOWED',
-					'Only GET and POST methods are supported on this API.',
-					corsHeaders,
-				);
+				return errorResponse(request, 405, 'METHOD_NOT_ALLOWED', 'Only GET and POST methods are supported on this API.', corsHeaders);
 			}
 
 			// =========================
@@ -103,13 +97,7 @@ export default {
 						corsHeaders,
 					);
 				} catch {
-					return errorResponse(
-						request,
-						400,
-						'INVALID_REQUEST_BODY',
-						'Request body must be valid JSON upload payload.',
-						corsHeaders,
-					);
+					return errorResponse(request, 400, 'INVALID_REQUEST_BODY', 'Request body must be valid JSON upload payload.', corsHeaders);
 				}
 			}
 
@@ -120,25 +108,13 @@ export default {
 				const id = url.searchParams.get('id');
 
 				if (!id) {
-					return errorResponse(
-						request,
-						400,
-						'MISSING_ID',
-						'Missing required query parameter: id.',
-						corsHeaders,
-					);
+					return errorResponse(request, 400, 'MISSING_ID', 'Missing required query parameter: id.', corsHeaders);
 				}
 
 				const data = (await env.FILE_KV.get(id, 'json')) as StoredPayload | null;
 
 				if (!data) {
-					return errorResponse(
-						request,
-						404,
-						'EXPIRED_OR_INVALID',
-						'This download link is expired or invalid.',
-						corsHeaders,
-					);
+					return errorResponse(request, 404, 'EXPIRED_OR_INVALID', 'This download link is expired or invalid.', corsHeaders);
 				}
 
 				const files = data.files;
@@ -155,24 +131,12 @@ export default {
 					});
 				}
 
-				return errorResponse(
-					request,
-					501,
-					'MULTI_FILE_NOT_IMPLEMENTED',
-					'Multiple file download is not implemented yet.',
-					corsHeaders,
-				);
+				return errorResponse(request, 501, 'MULTI_FILE_NOT_IMPLEMENTED', 'Multiple file download is not implemented yet.', corsHeaders);
 			}
 
 			return errorResponse(request, 404, 'ROUTE_NOT_FOUND', 'No route matches this path.', corsHeaders);
 		} catch {
-			return errorResponse(
-				request,
-				500,
-				'UNEXPECTED_ERROR',
-				'Unexpected worker error. Please retry or contact support.',
-				corsHeaders,
-			);
+			return errorResponse(request, 500, 'UNEXPECTED_ERROR', 'Unexpected worker error. Please retry or contact support.', corsHeaders);
 		}
 	},
 };
@@ -206,11 +170,7 @@ function prefersHtmlResponse(request: Request): boolean {
 	return userAgent.includes('Mozilla/');
 }
 
-function renderStatusHtml(args: {
-	status: number;
-	code: string;
-	message: string;
-}): string {
+function renderStatusHtml(args: { status: number; code: string; message: string }): string {
 	const mood = args.status === 404 ? '(._.)' : '(o_o)';
 	return `<!doctype html>
 <html lang="en">

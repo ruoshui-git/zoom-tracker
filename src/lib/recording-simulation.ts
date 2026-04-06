@@ -54,7 +54,9 @@ function resequenceEvents(events: ZoomEvent[]) {
 }
 
 function getEventTimestamp(event: ZoomEvent) {
-  return typeof event.data?.timestamp === 'number' ? event.data.timestamp : event.timestamp;
+  return typeof event.data?.timestamp === 'number'
+    ? event.data.timestamp
+    : event.timestamp;
 }
 
 function buildBursts(recording: RecordedSession): EventBurst[] {
@@ -80,10 +82,7 @@ function createSeededRng(seed: number) {
   };
 }
 
-function sortBurstsDeterministically(
-  bursts: EventBurst[],
-  seed: number
-) {
+function sortBurstsDeterministically(bursts: EventBurst[], seed: number) {
   const rng = createSeededRng(seed);
   return [...bursts]
     .map((burst) => ({
@@ -116,7 +115,9 @@ function getEventParticipants(event: ZoomEvent) {
   return [];
 }
 
-function inferEventState(event: ZoomEvent): NormalizedParticipantEvent['state'] {
+function inferEventState(
+  event: ZoomEvent
+): NormalizedParticipantEvent['state'] {
   if (event.type === 'onWaitingRoomParticipantJoin') {
     return 'waiting-room';
   }
@@ -180,7 +181,9 @@ export function normalizeRecordingScenario(
 
   const normalizedParticipants = [...participants.entries()]
     .map(([participantUUID, events]) => {
-      const orderedEvents = [...events].sort((left, right) => left.timestamp - right.timestamp);
+      const orderedEvents = [...events].sort(
+        (left, right) => left.timestamp - right.timestamp
+      );
       return {
         participantUUID,
         eventCount: orderedEvents.length,
@@ -210,7 +213,9 @@ export function generateSameTimestampOrderingVariants(
     }
 
     const reversedEvents = cloneEvents(recording.events);
-    const replacement = [...burst.entries].reverse().map((entry) => entry.event);
+    const replacement = [...burst.entries]
+      .reverse()
+      .map((entry) => entry.event);
     burst.entries.forEach((entry, offset) => {
       reversedEvents[entry.index] = replacement[offset];
     });
@@ -235,7 +240,11 @@ export function generateConstrainedSimulationVariants(
   const seenNames = new Set<string>();
 
   const addVariant = (variant: SimulatedRecordingVariant | null) => {
-    if (!variant || seenNames.has(variant.name) || variants.length >= maxVariants) {
+    if (
+      !variant ||
+      seenNames.has(variant.name) ||
+      variants.length >= maxVariants
+    ) {
       return;
     }
     seenNames.add(variant.name);
@@ -258,7 +267,11 @@ export function generateConstrainedSimulationVariants(
     const omissionEvents = cloneEvents(recording.events);
     omissionEvents.splice(burst.entries[0].index, 1);
     addVariant(
-      makeVariant(recording, `omit-burst-event-${burst.timestamp}-0`, omissionEvents)
+      makeVariant(
+        recording,
+        `omit-burst-event-${burst.timestamp}-0`,
+        omissionEvents
+      )
     );
 
     if (variants.length >= maxVariants) {
@@ -266,9 +279,17 @@ export function generateConstrainedSimulationVariants(
     }
 
     const duplicateEvents = cloneEvents(recording.events);
-    duplicateEvents.splice(burst.entries[0].index, 0, structuredClone(burst.entries[0].event));
+    duplicateEvents.splice(
+      burst.entries[0].index,
+      0,
+      structuredClone(burst.entries[0].event)
+    );
     addVariant(
-      makeVariant(recording, `duplicate-burst-event-${burst.timestamp}-0`, duplicateEvents)
+      makeVariant(
+        recording,
+        `duplicate-burst-event-${burst.timestamp}-0`,
+        duplicateEvents
+      )
     );
 
     if (variants.length >= maxVariants) {
@@ -287,7 +308,11 @@ export function generateConstrainedSimulationVariants(
       delayedEvent.data.timestamp += Math.round(delayMs / 1000);
     }
     addVariant(
-      makeVariant(recording, `delay-burst-tail-${burst.timestamp}-${delayMs}ms`, delayedEvents)
+      makeVariant(
+        recording,
+        `delay-burst-tail-${burst.timestamp}-${delayMs}ms`,
+        delayedEvents
+      )
     );
   }
 

@@ -12,7 +12,10 @@ if (typeof globalThis.ResizeObserver === 'undefined') {
   globalThis.ResizeObserver = ResizeObserverMock as typeof ResizeObserver;
 }
 
-if (typeof Element !== 'undefined' && typeof Element.prototype.animate !== 'function') {
+if (
+  typeof Element !== 'undefined' &&
+  typeof Element.prototype.animate !== 'function'
+) {
   Element.prototype.animate = function animate() {
     return {
       cancel() {},

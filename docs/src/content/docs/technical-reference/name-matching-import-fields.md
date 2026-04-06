@@ -15,13 +15,13 @@ The importer accepts Chinese and English header variants that map to:
 
 ## Field rules
 
-| Field | Required | Accepted values | Notes |
-|---|---|---|---|
-| personId | Conditional | Positive integer | Needed for add/update target resolution. |
-| canonicalName | Optional | Text | Can be used to resolve personId by canonical roster name. |
-| nickname | Yes | Non-empty text | Zoom display name to map. |
-| delete | Optional | true/false, yes/no, y/n, 1/0, 是/否 | delete=true removes existing mapping by nickname. |
-| lastUsedAt | Optional | Text timestamp | Preserved as metadata when provided. |
+| Field         | Required    | Accepted values                     | Notes                                                     |
+| ------------- | ----------- | ----------------------------------- | --------------------------------------------------------- |
+| personId      | Conditional | Positive integer                    | Needed for add/update target resolution.                  |
+| canonicalName | Optional    | Text                                | Can be used to resolve personId by canonical roster name. |
+| nickname      | Yes         | Non-empty text                      | Zoom display name to map.                                 |
+| delete        | Optional    | true/false, yes/no, y/n, 1/0, 是/否 | delete=true removes existing mapping by nickname.         |
+| lastUsedAt    | Optional    | Text timestamp                      | Preserved as metadata when provided.                      |
 
 ## Validation outcomes
 

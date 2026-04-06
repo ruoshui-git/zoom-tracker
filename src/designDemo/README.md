@@ -29,6 +29,7 @@ From Main Client home page → **设计系统 / Design System** card, or route `
 ## For Developers
 
 When working on the app's design system:
+
 1. Review all three demos to understand different approaches
 2. Prefer Qwen's system for consistency and documentation
 3. Use the design tokens from `docs/QwenDesignTokens.css` as a reference
@@ -37,6 +38,7 @@ When working on the app's design system:
 ## Migration Notes
 
 The design demos were previously scattered across:
+
 - `src/GrokDesignSystemDemo.svelte`
 - `src/QwenDesignSystem.svelte`
 - `src/components/mainClient/TrinityDesignDemoPage.svelte`

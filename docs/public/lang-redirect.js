@@ -26,9 +26,10 @@
   };
 
   const getBrowserPreferredLang = () => {
-    const langs = Array.isArray(navigator.languages) && navigator.languages.length > 0
-      ? navigator.languages
-      : [navigator.language];
+    const langs =
+      Array.isArray(navigator.languages) && navigator.languages.length > 0
+        ? navigator.languages
+        : [navigator.language];
 
     const normalized = langs
       .filter((value) => typeof value === 'string')
@@ -42,7 +43,8 @@
 
   try {
     const saved = localStorage.getItem(STORAGE_KEY);
-    const desiredLang = saved === 'root' || saved === 'zh-cn' ? saved : getBrowserPreferredLang();
+    const desiredLang =
+      saved === 'root' || saved === 'zh-cn' ? saved : getBrowserPreferredLang();
     const current = currentLang(window.location.pathname);
 
     if (desiredLang !== current) {
@@ -69,7 +71,6 @@
         localStorage.setItem(STORAGE_KEY, targetLang);
       }
     });
-
   } catch {
     // Ignore storage or navigation errors and keep current language route.
   }

@@ -6,7 +6,12 @@ import { mdToPdf } from 'md-to-pdf';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const repoRoot = path.resolve(__dirname, '..');
-const listingDir = path.join(repoRoot, 'dev-docs', 'zoom-listing', 'tech-design');
+const listingDir = path.join(
+  repoRoot,
+  'dev-docs',
+  'zoom-listing',
+  'tech-design'
+);
 const outputDir = path.join(listingDir, 'pdf');
 const stylesheetPath = path.join(listingDir, 'pdf-style.css');
 const requestedDocs = process.argv.slice(2).filter((arg) => arg !== '--');

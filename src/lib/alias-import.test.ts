@@ -132,12 +132,15 @@ describe('previewAliasImport', () => {
     });
 
     expect(preview.summary.rejectCount).toBe(1);
-    expect(preview.changes[0].notes[0]).toMatch(/conflicts with canonical|冲突/);
+    expect(preview.changes[0].notes[0]).toMatch(
+      /conflicts with canonical|冲突/
+    );
   });
 
   it('accepts lastUsed for round-trip safety', () => {
     const preview = previewAliasImport({
-      rawText: 'personId,nickname,lastUsedAt\n1,new-name,2026-03-22T10:00:00.000Z',
+      rawText:
+        'personId,nickname,lastUsedAt\n1,new-name,2026-03-22T10:00:00.000Z',
       existingAliases: [],
       existingRoster: [makePerson()],
     });
@@ -154,7 +157,8 @@ describe('previewAliasImport', () => {
 
   it('accepts mixed bilingual headers documented in import instructions', () => {
     const preview = previewAliasImport({
-      rawText: 'id,canonicalName/姓名,nickname/昵称,delete/删除,lastUsed/最后使用时间\n1,张三,new-name,false,2026-03-22T10:00:00.000Z',
+      rawText:
+        'id,canonicalName/姓名,nickname/昵称,delete/删除,lastUsed/最后使用时间\n1,张三,new-name,false,2026-03-22T10:00:00.000Z',
       existingAliases: [makeAlias({ zoomName: 'zs', personId: 1 })],
       existingRoster: [makePerson({ personId: 1, canonicalName: '张三' })],
     });
@@ -195,7 +199,9 @@ describe('previewAliasImport', () => {
     expect(previewWithZoomName.summary.rejectCount).toBe(1);
     expect(previewWithZoomName.changes[0].notes[0]).toContain('nickname/昵称');
     expect(previewWithZhZoomName.summary.rejectCount).toBe(1);
-    expect(previewWithZhZoomName.changes[0].notes[0]).toContain('nickname/昵称');
+    expect(previewWithZhZoomName.changes[0].notes[0]).toContain(
+      'nickname/昵称'
+    );
   });
 
   it('switches validation notes with UI language', () => {

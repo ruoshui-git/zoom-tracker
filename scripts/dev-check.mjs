@@ -6,7 +6,9 @@ const keys = ['VITE_INSTALL_API_URL', 'VITE_ZOOM_DOWNLOAD_WORKER_BASE_URL'];
 
 keys.forEach((k) => {
   if (e[k] && bad.some((d) => e[k].includes(d))) {
-    console.error('DEV LANE WARNING: ' + k + ' points to a production domain: ' + e[k]);
+    console.error(
+      'DEV LANE WARNING: ' + k + ' points to a production domain: ' + e[k]
+    );
     process.exit(1);
   }
 });

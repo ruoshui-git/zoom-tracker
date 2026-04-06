@@ -144,7 +144,10 @@ describe('previewRosterImport', () => {
     const preview = previewRosterImport({
       rawText: 'id,delete\n1,true',
       existingRoster: [makePerson({ personId: 1 })],
-      aliasMappings: [makeAlias({ personId: 1 }), makeAlias({ id: 2, personId: 1 })],
+      aliasMappings: [
+        makeAlias({ personId: 1 }),
+        makeAlias({ id: 2, personId: 1 }),
+      ],
       nextRosterPersonId: 2,
     });
 
@@ -218,7 +221,8 @@ describe('previewRosterImport', () => {
 
   it('accepts slash-style bilingual headers used in import review hints', () => {
     const preview = previewRosterImport({
-      rawText: 'id,canonicalName/姓名,pinyin/拼音,group/分组,active/启用,delete/删除\n7,赵六,zhaoliu,二组,true,false',
+      rawText:
+        'id,canonicalName/姓名,pinyin/拼音,group/分组,active/启用,delete/删除\n7,赵六,zhaoliu,二组,true,false',
       existingRoster: [],
       aliasMappings: [],
       nextRosterPersonId: 1,
@@ -285,9 +289,7 @@ describe('serializeCsv', () => {
       }>
     );
 
-    expect(csv.trim()).toBe(
-      'id,canonicalName,pinyin,group,active,delete'
-    );
+    expect(csv.trim()).toBe('id,canonicalName,pinyin,group,active,delete');
   });
 });
 

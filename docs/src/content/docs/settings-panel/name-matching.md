@@ -6,7 +6,7 @@ description: Map Zoom display names to canonical roster names.
 Name Matching improves roster-mode accuracy by mapping Zoom screen names to roster identities.
 
 ![Name Matching rules editor](../../../assets/settings-panel/name-matching-rules.png)
-*Name Matching rules editor*
+_Name Matching rules editor_
 
 Participants with matched names will have their attendance records linked to their roster profiles, while unmatched names will be flagged for review. This allows you to maintain clean attendance data even when Zoom display names are inconsistent or informal.
 

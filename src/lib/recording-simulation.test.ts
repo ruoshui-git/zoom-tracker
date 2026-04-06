@@ -122,9 +122,11 @@ describe('recording simulation helpers', () => {
       metadata: {},
     });
 
-    expect(generateSameTimestampOrderingVariants(recording).map((variant) => variant.name)).toEqual([
-      'reverse-burst-1',
-    ]);
+    expect(
+      generateSameTimestampOrderingVariants(recording).map(
+        (variant) => variant.name
+      )
+    ).toEqual(['reverse-burst-1']);
 
     const variants = generateConstrainedSimulationVariants(recording, {
       seed: 123,

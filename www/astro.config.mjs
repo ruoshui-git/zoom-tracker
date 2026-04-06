@@ -7,10 +7,10 @@ export default defineConfig({
     locales: ['en', 'zh-cn'],
     defaultLocale: 'en',
     routing: {
-      prefixDefaultLocale: false
-    }
+      prefixDefaultLocale: false,
+    },
   },
   security: {
-    csp: true
-  }
+    csp: true,
+  },
 });

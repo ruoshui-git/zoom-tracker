@@ -11,6 +11,7 @@ This recording flow is developer-only.
 Open devtools in the Zoom app webview you want to record.
 
 Recommended:
+
 - Use the `Meeting` webview for live Zoom SDK meeting-event recording.
 - Do not use the `Main Client` unless you specifically want startup/context logs there.
 
@@ -19,30 +20,30 @@ Recommended:
 The app exposes:
 
 ```js
-window.zoomTrackerRecording
+window.zoomTrackerRecording;
 ```
 
 It provides three commands:
 
 ```js
-window.zoomTrackerRecording.status()
-await window.zoomTrackerRecording.start()
-await window.zoomTrackerRecording.stop()
+window.zoomTrackerRecording.status();
+await window.zoomTrackerRecording.start();
+await window.zoomTrackerRecording.stop();
 ```
 
 It also provides saved-recording helpers:
 
 ```js
-await window.zoomTrackerRecording.listSaved()
-await window.zoomTrackerRecording.downloadSaved('saved-recording-id')
-await window.zoomTrackerRecording.removeSaved('saved-recording-id')
-await window.zoomTrackerRecording.clearSaved()
+await window.zoomTrackerRecording.listSaved();
+await window.zoomTrackerRecording.downloadSaved('saved-recording-id');
+await window.zoomTrackerRecording.removeSaved('saved-recording-id');
+await window.zoomTrackerRecording.clearSaved();
 ```
 
 You can also give the recording a label:
 
 ```js
-await window.zoomTrackerRecording.start('admit-flow')
+await window.zoomTrackerRecording.start('admit-flow');
 ```
 
 That label becomes part of the recording filename/session id.
@@ -56,13 +57,13 @@ For one clean scenario:
 3. Check current status:
 
 ```js
-window.zoomTrackerRecording.status()
+window.zoomTrackerRecording.status();
 ```
 
 4. Start recording:
 
 ```js
-await window.zoomTrackerRecording.start('guest-leaves')
+await window.zoomTrackerRecording.start('guest-leaves');
 ```
 
 5. Perform one focused scenario in Zoom.
@@ -70,7 +71,7 @@ await window.zoomTrackerRecording.start('guest-leaves')
 7. Stop recording:
 
 ```js
-await window.zoomTrackerRecording.stop()
+await window.zoomTrackerRecording.stop();
 ```
 
 8. The JSON recording should be queued through the normal export/download flow.
@@ -88,6 +89,7 @@ Prefer one scenario per recording:
 You usually do **not** need to end the Zoom meeting itself.
 
 Best practice:
+
 - start recording
 - perform one scenario
 - let the app settle
@@ -100,7 +102,7 @@ Only end the meeting if the behavior you want to capture is specifically meeting
 Check whether recording is active:
 
 ```js
-window.zoomTrackerRecording.status()
+window.zoomTrackerRecording.status();
 ```
 
 Example result shape:
@@ -117,19 +119,19 @@ Example result shape:
 Start with a readable label:
 
 ```js
-await window.zoomTrackerRecording.start('rename-while-present')
+await window.zoomTrackerRecording.start('rename-while-present');
 ```
 
 Stop and trigger download:
 
 ```js
-await window.zoomTrackerRecording.stop()
+await window.zoomTrackerRecording.stop();
 ```
 
 Stop and save locally instead of downloading:
 
 ```js
-await window.zoomTrackerRecording.stop({ persist: true })
+await window.zoomTrackerRecording.stop({ persist: true });
 ```
 
 This is the recommended flow for meeting teardown cases where Zoom is already shutting down and `openUrl` may no longer work.
@@ -141,38 +143,38 @@ For `meeting-end-with-active-participants`, use this pattern:
 1. Start recording:
 
 ```js
-await window.zoomTrackerRecording.start('meeting-end-with-active-participants')
+await window.zoomTrackerRecording.start('meeting-end-with-active-participants');
 ```
 
 2. End the Zoom meeting while at least one participant is still present.
 3. During teardown, stop and save locally:
 
 ```js
-await window.zoomTrackerRecording.stop({ persist: true })
+await window.zoomTrackerRecording.stop({ persist: true });
 ```
 
 4. Next time you open the app, inspect saved recordings:
 
 ```js
-await window.zoomTrackerRecording.listSaved()
+await window.zoomTrackerRecording.listSaved();
 ```
 
 5. Copy the `id` you want, then download it:
 
 ```js
-await window.zoomTrackerRecording.downloadSaved('saved-recording-id')
+await window.zoomTrackerRecording.downloadSaved('saved-recording-id');
 ```
 
 6. After downloading it successfully, you can optionally remove it:
 
 ```js
-await window.zoomTrackerRecording.removeSaved('saved-recording-id')
+await window.zoomTrackerRecording.removeSaved('saved-recording-id');
 ```
 
 Or clear all saved recordings:
 
 ```js
-await window.zoomTrackerRecording.clearSaved()
+await window.zoomTrackerRecording.clearSaved();
 ```
 
 ## Notes
@@ -192,6 +194,7 @@ node scripts/analyze-recording.mjs path/to/recording.json
 ```
 
 That will print:
+
 - event bursts
 - action -> SDK call/event mapping
 - simple warnings for suspicious ordering or missing timeline coverage

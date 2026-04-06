@@ -2,9 +2,9 @@ import type { Firestore } from 'firebase/firestore';
 import { writable, type Writable } from 'svelte/store';
 
 export const auth = writable({
-    firebaseUID: "",
-    state: "",
-    verifier: "",
+  firebaseUID: '',
+  state: '',
+  verifier: '',
 });
 
 export const firestore: Writable<Firestore | undefined> = writable();

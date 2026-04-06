@@ -1,9 +1,9 @@
 import Papa, { type ParseError } from 'papaparse';
 
-export function parseCsvToObjects<T extends Record<string, string>>(text: string) {
-  const normalizedText = text
-    .replace(/^\uFEFF/, '')
-    .replace(/，/g, ',');
+export function parseCsvToObjects<T extends Record<string, string>>(
+  text: string
+) {
+  const normalizedText = text.replace(/^\uFEFF/, '').replace(/，/g, ',');
 
   const result = Papa.parse<T>(normalizedText, {
     header: true,
@@ -34,7 +34,8 @@ export function serializeCsv<T extends object>(
     const output: Record<string, string> = {};
     for (const column of columns) {
       const value = row[column.key];
-      output[column.label] = value === undefined || value === null ? '' : String(value);
+      output[column.label] =
+        value === undefined || value === null ? '' : String(value);
     }
     return output;
   });

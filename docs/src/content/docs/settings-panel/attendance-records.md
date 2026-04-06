@@ -6,7 +6,7 @@ description: Browse, filter, inspect, and manage Attendance Records.
 Attendance Records store completed and in-progress data captured by Meeting Panel.
 
 ![Attendance Records list](../../../assets/gallery/5-view-historical-records.png)
-*Attendance Records list showing past meetings and records*
+_Attendance Records list showing past meetings and records_
 
 ## Available actions
 
@@ -27,8 +27,8 @@ For most meetings, this is the page you return to first after the meeting ends.
 - If you need a spreadsheet-ready report, export **CSV**.
 - If you captured checkpoints during the meeting, export **manual attendance records CSV** as well.
 
-
 ## Record state notes
+
 - In-progress records continue receiving updates from live tracking. They cannot be deleted.
 - Export marks records as exported.
 
@@ -37,21 +37,25 @@ If a record does not change from **In Progress** after the meeting ends, keep th
 :::
 
 ## Attendance Score and Grade
+
 Attendance Score is a percentage calculated as the ratio of present duration to total meeting duration.
 
 Attendance Grade is a bucketed label derived from the attendance score. Current rules are:
- - 90% and above: Excellent
- - 75% to 89%: Good
- - 50% to 74%: Moderate
- - 1% to 49%: Poor
- - 0%: Absent
+
+- 90% and above: Excellent
+- 75% to 89%: Good
+- 50% to 74%: Moderate
+- 1% to 49%: Poor
+- 0%: Absent
 
 These thresholds are currently not configurable.
 
 ## Using Records Details View
+
 Click on a record to open the details view.
 
 Information here is largely the same as those in the Meeting Panel. However:
+
 1. You cannot edit or adjust any data here. This is a read-only historical view.
 2. Full participant statuses will be shown, instead of any status hiding rules that may be applied in the Meeting Panel. (Such as hiding "Seen" status if "Full Present" also applies.)
 3. Profile and related settings will be shown as they were at the end of the meeting.

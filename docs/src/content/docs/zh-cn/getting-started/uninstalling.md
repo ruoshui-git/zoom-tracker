@@ -13,6 +13,6 @@ description: 从 Zoom 账户中移除 AttendFlow 的操作说明。
 6. 在提示中确认移除。
 
 ![移除 AttendFlow 的选项](../../../../assets-zhCN/getting-started/remove-app.png)
-*从 Zoom Marketplace 移除 AttendFlow*
+_从 Zoom Marketplace 移除 AttendFlow_
 
 这将从您的 Zoom 账户中卸载 AttendFlow，并从所有会议中移除。如果将来需要再次使用，您需要从 Marketplace 重新安装。

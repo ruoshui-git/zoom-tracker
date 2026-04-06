@@ -56,9 +56,7 @@ export function validateAliasMutation(args: {
   mutation: AliasMutationMessage;
   rosterPeople: RosterPerson[];
   aliasMappings: AliasMapping[];
-}):
-  | { ok: true }
-  | { ok: false; rejectionCode: string } {
+}): { ok: true } | { ok: false; rejectionCode: string } {
   const op = args.mutation.op ?? 'upsert';
   const normalizedZoomName = normalizeName(args.mutation.zoomName);
 

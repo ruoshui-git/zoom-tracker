@@ -70,7 +70,9 @@ function makeParticipant(
   };
 }
 
-function makeSessionRecord(overrides: Partial<SessionRecord> = {}): SessionRecord {
+function makeSessionRecord(
+  overrides: Partial<SessionRecord> = {}
+): SessionRecord {
   return {
     sessionId: 'session-test',
     originSessionKey: 'origin-test',
@@ -206,7 +208,10 @@ describe('session-engine participant identity', () => {
     });
 
     const laterObservation = buildRosterObservation(
-      [makeParticipant('uuid-1', '张三改名后'), makeParticipant('uuid-2', '李四')],
+      [
+        makeParticipant('uuid-1', '张三改名后'),
+        makeParticipant('uuid-2', '李四'),
+      ],
       '2026-03-27T10:08:00.000Z'
     );
     const laterApplied = applyRosterObservationToSessionParticipants({
@@ -230,7 +235,10 @@ describe('session-engine participant identity', () => {
     const sessionParticipantId =
       firstApplied.sessionParticipants[0].sessionParticipantId;
 
-    const leaveObservation = buildRosterObservation([], '2026-03-27T10:04:00.000Z');
+    const leaveObservation = buildRosterObservation(
+      [],
+      '2026-03-27T10:04:00.000Z'
+    );
     const afterLeave = applyRosterObservationToSessionParticipants({
       sessionParticipants: firstApplied.sessionParticipants,
       observation: leaveObservation,
@@ -246,7 +254,9 @@ describe('session-engine participant identity', () => {
     });
 
     expect(afterRejoin.sessionParticipants).toHaveLength(1);
-    expect(afterRejoin.participantIdsByUUID.get('uuid-2')).toBe(sessionParticipantId);
+    expect(afterRejoin.participantIdsByUUID.get('uuid-2')).toBe(
+      sessionParticipantId
+    );
     expect(afterRejoin.sessionParticipants[0]).toMatchObject({
       sessionParticipantId,
       currentParticipantUUID: 'uuid-2',
@@ -257,7 +267,9 @@ describe('session-engine participant identity', () => {
 
   it('reuses the same session participant when an alias rejoins after the canonical name leaves', () => {
     const rosterPeople = [makeRosterPerson(1, '王晓彤')];
-    const aliasMappings = [{ id: 1, zoomName: '王小明', personId: 1, notes: 'alias' }];
+    const aliasMappings = [
+      { id: 1, zoomName: '王小明', personId: 1, notes: 'alias' },
+    ];
 
     const firstObservation = buildRosterObservation(
       [makeParticipant('uuid-1', '王晓彤')],
@@ -304,10 +316,15 @@ describe('session-engine participant identity', () => {
 
   it('does not rebind an alias rejoin onto an inactive participant when that roster person is already active', () => {
     const rosterPeople = [makeRosterPerson(1, '王晓彤')];
-    const aliasMappings = [{ id: 1, zoomName: '王小明', personId: 1, notes: 'alias' }];
+    const aliasMappings = [
+      { id: 1, zoomName: '王小明', personId: 1, notes: 'alias' },
+    ];
 
     const initialObservation = buildRosterObservation(
-      [makeParticipant('uuid-old', '王晓彤'), makeParticipant('uuid-live', '王小明')],
+      [
+        makeParticipant('uuid-old', '王晓彤'),
+        makeParticipant('uuid-live', '王小明'),
+      ],
       '2026-03-27T10:00:00.000Z'
     );
     const initialApplied = applyRosterObservationToSessionParticipants({
@@ -329,25 +346,33 @@ describe('session-engine participant identity', () => {
       aliasMappings,
     });
 
-    const afterAmbiguousAliasJoin = applyRosterObservationToSessionParticipants({
-      sessionParticipants: afterCanonicalLeaves.sessionParticipants,
-      observation: buildRosterObservation(
-        [makeParticipant('uuid-live', '王小明'), makeParticipant('uuid-new', '王小明')],
-        '2026-03-27T10:08:00.000Z'
-      ),
-      rosterPeople,
-      aliasMappings,
-    });
+    const afterAmbiguousAliasJoin = applyRosterObservationToSessionParticipants(
+      {
+        sessionParticipants: afterCanonicalLeaves.sessionParticipants,
+        observation: buildRosterObservation(
+          [
+            makeParticipant('uuid-live', '王小明'),
+            makeParticipant('uuid-new', '王小明'),
+          ],
+          '2026-03-27T10:08:00.000Z'
+        ),
+        rosterPeople,
+        aliasMappings,
+      }
+    );
 
     expect(afterAmbiguousAliasJoin.sessionParticipants).toHaveLength(3);
-    expect(afterAmbiguousAliasJoin.participantIdsByUUID.get('uuid-new')).not.toBe(
-      inactiveParticipantId
-    );
+    expect(
+      afterAmbiguousAliasJoin.participantIdsByUUID.get('uuid-new')
+    ).not.toBe(inactiveParticipantId);
   });
 
   it('does not stitch a new UUID onto an inactive duplicate when the same name is already active', () => {
     const duplicateObservation = buildRosterObservation(
-      [makeParticipant('uuid-old', 'Alex'), makeParticipant('uuid-active', 'Alex')],
+      [
+        makeParticipant('uuid-old', 'Alex'),
+        makeParticipant('uuid-active', 'Alex'),
+      ],
       '2026-03-27T10:00:00.000Z'
     );
     const duplicateApplied = applyRosterObservationToSessionParticipants({
@@ -367,7 +392,10 @@ describe('session-engine participant identity', () => {
     });
 
     const ambiguousRejoinObservation = buildRosterObservation(
-      [makeParticipant('uuid-active', 'Alex'), makeParticipant('uuid-new', 'Alex')],
+      [
+        makeParticipant('uuid-active', 'Alex'),
+        makeParticipant('uuid-new', 'Alex'),
+      ],
       '2026-03-27T10:06:00.000Z'
     );
     const ambiguousRejoin = applyRosterObservationToSessionParticipants({
@@ -379,8 +407,9 @@ describe('session-engine participant identity', () => {
     expect(ambiguousRejoin.participantIdsByUUID.get('uuid-new')).not.toBe(
       oldParticipantId
     );
-    expect(findParticipantByUUID(ambiguousRejoin.sessionParticipants, 'uuid-new'))
-      .toMatchObject({ hasAmbiguousName: true });
+    expect(
+      findParticipantByUUID(ambiguousRejoin.sessionParticipants, 'uuid-new')
+    ).toMatchObject({ hasAmbiguousName: true });
   });
 
   it('keeps tracking stable after an initially duplicated name later becomes unique', () => {
@@ -414,7 +443,9 @@ describe('session-engine participant identity', () => {
           type: 'join',
           timestamp: '2026-03-27T10:00:00.000Z',
           sessionParticipantId:
-            renamedApplied.participantIdsByUUID.get(participant.participantUUID) ?? '',
+            renamedApplied.participantIdsByUUID.get(
+              participant.participantUUID
+            ) ?? '',
         })
       ),
       sessionParticipants: renamedApplied.sessionParticipants,
@@ -424,7 +455,9 @@ describe('session-engine participant identity', () => {
     });
 
     const rows = deriveAttendanceRows(session, [], [], [makeProfile()]);
-    const benRow = rows.find((row) => row.sessionParticipantId === benParticipantId);
+    const benRow = rows.find(
+      (row) => row.sessionParticipantId === benParticipantId
+    );
 
     expect(renamedApplied.nameChangeEvents).toHaveLength(1);
     expect(benRow).toBeDefined();
@@ -476,8 +509,15 @@ describe('session-engine participant identity', () => {
       latestRoster: renamedObservation.participants,
     });
 
-    const rows = deriveAttendanceRows(session, rosterPeople, [], [makeProfile()]);
-    const matchedRow = rows.find((row) => row.sessionParticipantId === sessionParticipantId);
+    const rows = deriveAttendanceRows(
+      session,
+      rosterPeople,
+      [],
+      [makeProfile()]
+    );
+    const matchedRow = rows.find(
+      (row) => row.sessionParticipantId === sessionParticipantId
+    );
     const missingOldPersonRow = rows.find((row) => row.personId === 1);
 
     expect(matchedRow).toMatchObject({
@@ -545,33 +585,45 @@ describe('session-engine participant identity', () => {
   });
 
   it('keeps meeting id matching exact while topic keywords remain substring-based', () => {
-    const exactMeetingId = guessMeetingProfile('7492058316', 'Weekly Staff Sync', [
-      makeProfile({
-        id: 'meeting-id-exact',
-        meetingIds: ['7492058316'],
-        topicKeywords: [],
-        isDefault: false,
-      }),
-      makeProfile({ id: 'fallback', isDefault: true }),
-    ]);
-    const wildcardLikeMeetingId = guessMeetingProfile('7492058316', 'No Topic Match', [
-      makeProfile({
-        id: 'not-allowed-pattern',
-        meetingIds: ['8491*'],
-        topicKeywords: [],
-        isDefault: false,
-      }),
-      makeProfile({ id: 'fallback', isDefault: true }),
-    ]);
-    const topicMatch = guessMeetingProfile(undefined, 'April Town Hall Meeting', [
-      makeProfile({
-        id: 'topic-match',
-        meetingIds: [],
-        topicKeywords: ['Town Hall'],
-        isDefault: false,
-      }),
-      makeProfile({ id: 'fallback', isDefault: true }),
-    ]);
+    const exactMeetingId = guessMeetingProfile(
+      '7492058316',
+      'Weekly Staff Sync',
+      [
+        makeProfile({
+          id: 'meeting-id-exact',
+          meetingIds: ['7492058316'],
+          topicKeywords: [],
+          isDefault: false,
+        }),
+        makeProfile({ id: 'fallback', isDefault: true }),
+      ]
+    );
+    const wildcardLikeMeetingId = guessMeetingProfile(
+      '7492058316',
+      'No Topic Match',
+      [
+        makeProfile({
+          id: 'not-allowed-pattern',
+          meetingIds: ['8491*'],
+          topicKeywords: [],
+          isDefault: false,
+        }),
+        makeProfile({ id: 'fallback', isDefault: true }),
+      ]
+    );
+    const topicMatch = guessMeetingProfile(
+      undefined,
+      'April Town Hall Meeting',
+      [
+        makeProfile({
+          id: 'topic-match',
+          meetingIds: [],
+          topicKeywords: ['Town Hall'],
+          isDefault: false,
+        }),
+        makeProfile({ id: 'fallback', isDefault: true }),
+      ]
+    );
 
     expect(exactMeetingId.profileId).toBe('meeting-id-exact');
     expect(wildcardLikeMeetingId.profileId).toBe('fallback');
@@ -579,7 +631,10 @@ describe('session-engine participant identity', () => {
   });
 
   it('keeps correct roster matching behavior from alias and canonical', () => {
-    const rosterPeople = [makeRosterPerson(1, '张三'), makeRosterPerson(2, '李四')];
+    const rosterPeople = [
+      makeRosterPerson(1, '张三'),
+      makeRosterPerson(2, '李四'),
+    ];
     const aliasMappings = [
       { id: 1, zoomName: 'zs', personId: 1, notes: 'alias' },
       { id: 2, zoomName: 'Lisa', personId: 2, notes: 'alias' },
@@ -587,7 +642,11 @@ describe('session-engine participant identity', () => {
 
     const exact = matchZoomNameToRoster('张三', rosterPeople, aliasMappings);
     const alias = matchZoomNameToRoster('zs', rosterPeople, aliasMappings);
-    const unfamiliar = matchZoomNameToRoster('unknown', rosterPeople, aliasMappings);
+    const unfamiliar = matchZoomNameToRoster(
+      'unknown',
+      rosterPeople,
+      aliasMappings
+    );
 
     expect(exact.matchStatus).toBe('matched');
     expect(exact.person?.personId).toBe(1);
@@ -618,27 +677,66 @@ describe('session-engine participant identity', () => {
       makeRosterPerson(4, 'Ethan Miller'),
     ];
 
-    const sharedTokens = getSharedNameSplitCandidates('张三、李四', rosterPeople);
+    const sharedTokens = getSharedNameSplitCandidates(
+      '张三、李四',
+      rosterPeople
+    );
     expect(sharedTokens.map((p) => p.personId)).toEqual([1, 2]);
 
-    const chineseSpaceTokens = getSharedNameSplitCandidates('张三 李四', rosterPeople);
+    const chineseSpaceTokens = getSharedNameSplitCandidates(
+      '张三 李四',
+      rosterPeople
+    );
     expect(chineseSpaceTokens.map((p) => p.personId)).toEqual([1, 2]);
 
-    const backfill = getSharedNameSplitCandidates('Grace Morgan and Ethan Miller', rosterPeople);
+    const backfill = getSharedNameSplitCandidates(
+      'Grace Morgan and Ethan Miller',
+      rosterPeople
+    );
     expect(backfill.map((p) => p.personId)).toEqual([3, 4]);
 
-    const englishNoSplit = getSharedNameSplitCandidates('Grace Morgan', rosterPeople);
+    const englishNoSplit = getSharedNameSplitCandidates(
+      'Grace Morgan',
+      rosterPeople
+    );
     expect(englishNoSplit).toEqual([]);
   });
 
   it('identifies pending name changes from events and manual resolutions', () => {
     const session = makeSessionRecord({
       nameChangeEvents: [
-        { sessionParticipantId: 'p1', previousScreenName: '张三', nextScreenName: '张三改名', participantUUID: 'uuid-1', role: 'participant', timestamp: '2026-01-01T00:00:00.000Z', location: 'meeting', source: 'roster_observation', id: 'e1' },
-        { sessionParticipantId: 'p2', previousScreenName: '李四', nextScreenName: '李四改名', participantUUID: 'uuid-2', role: 'participant', timestamp: '2026-01-01T00:01:00.000Z', location: 'meeting', source: 'roster_observation', id: 'e2' },
+        {
+          sessionParticipantId: 'p1',
+          previousScreenName: '张三',
+          nextScreenName: '张三改名',
+          participantUUID: 'uuid-1',
+          role: 'participant',
+          timestamp: '2026-01-01T00:00:00.000Z',
+          location: 'meeting',
+          source: 'roster_observation',
+          id: 'e1',
+        },
+        {
+          sessionParticipantId: 'p2',
+          previousScreenName: '李四',
+          nextScreenName: '李四改名',
+          participantUUID: 'uuid-2',
+          role: 'participant',
+          timestamp: '2026-01-01T00:01:00.000Z',
+          location: 'meeting',
+          source: 'roster_observation',
+          id: 'e2',
+        },
       ],
       reconciliationDecisions: [
-        { id: 'd1', sessionParticipantId: 'p2', zoomName: '李四改名', zoomNameAtDecision: '李四改名', action: 'guest', createdAt: '2026-01-01T00:02:00.000Z' },
+        {
+          id: 'd1',
+          sessionParticipantId: 'p2',
+          zoomName: '李四改名',
+          zoomNameAtDecision: '李四改名',
+          action: 'guest',
+          createdAt: '2026-01-01T00:02:00.000Z',
+        },
       ],
     });
 
@@ -649,12 +747,49 @@ describe('session-engine participant identity', () => {
   it('treats keep and manual decisions as resolved in name change review', () => {
     const session = makeSessionRecord({
       nameChangeEvents: [
-        { sessionParticipantId: 'p1', previousScreenName: '张三', nextScreenName: '张三改名', participantUUID: 'uuid-1', role: 'participant', timestamp: '2026-01-01T00:00:00.000Z', location: 'meeting', source: 'roster_observation', id: 'e1' },
-        { sessionParticipantId: 'p2', previousScreenName: '李四', nextScreenName: '李四改名', participantUUID: 'uuid-2', role: 'participant', timestamp: '2026-01-01T00:01:00.000Z', location: 'meeting', source: 'roster_observation', id: 'e2' },
+        {
+          sessionParticipantId: 'p1',
+          previousScreenName: '张三',
+          nextScreenName: '张三改名',
+          participantUUID: 'uuid-1',
+          role: 'participant',
+          timestamp: '2026-01-01T00:00:00.000Z',
+          location: 'meeting',
+          source: 'roster_observation',
+          id: 'e1',
+        },
+        {
+          sessionParticipantId: 'p2',
+          previousScreenName: '李四',
+          nextScreenName: '李四改名',
+          participantUUID: 'uuid-2',
+          role: 'participant',
+          timestamp: '2026-01-01T00:01:00.000Z',
+          location: 'meeting',
+          source: 'roster_observation',
+          id: 'e2',
+        },
       ],
       reconciliationDecisions: [
-        { id: 'd1', sessionParticipantId: 'p1', zoomName: '张三改名', zoomNameAtDecision: '张三改名', action: 'name_change_keep_match', personId: 1, canonicalName: '张三', createdAt: '2026-01-01T00:02:00.000Z' },
-        { id: 'd2', sessionParticipantId: 'p2', zoomName: '李四改名', zoomNameAtDecision: '李四改名', action: 'split', splitPersonIds: [1, 2], createdAt: '2026-01-01T00:02:00.000Z' },
+        {
+          id: 'd1',
+          sessionParticipantId: 'p1',
+          zoomName: '张三改名',
+          zoomNameAtDecision: '张三改名',
+          action: 'name_change_keep_match',
+          personId: 1,
+          canonicalName: '张三',
+          createdAt: '2026-01-01T00:02:00.000Z',
+        },
+        {
+          id: 'd2',
+          sessionParticipantId: 'p2',
+          zoomName: '李四改名',
+          zoomNameAtDecision: '李四改名',
+          action: 'split',
+          splitPersonIds: [1, 2],
+          createdAt: '2026-01-01T00:02:00.000Z',
+        },
       ],
     });
 
@@ -675,7 +810,10 @@ describe('session-engine participant identity', () => {
       identityResolution: 'uuid_direct',
       hasAmbiguousName: false,
     };
-    const rosterPeople = [makeRosterPerson(1, '张三'), makeRosterPerson(2, '李四')];
+    const rosterPeople = [
+      makeRosterPerson(1, '张三'),
+      makeRosterPerson(2, '李四'),
+    ];
 
     const keepMatch = matchSessionParticipantToRoster(
       participant,
@@ -727,7 +865,11 @@ describe('session-engine participant identity', () => {
       ],
     });
 
-    const suggestions = getSplitSuggestionsForZoomName('张三、李四', session, rosterPeople);
+    const suggestions = getSplitSuggestionsForZoomName(
+      '张三、李四',
+      session,
+      rosterPeople
+    );
     expect(suggestions.map((p) => p.personId)).toEqual([1, 2]);
 
     const none = getSplitSuggestionsForZoomName('王五', session, rosterPeople);
@@ -770,49 +912,81 @@ describe('session-engine participant identity', () => {
       ],
       movementEvents: [
         buildMovementEvent({
-          participant: makeParticipant('uuid-shared', '刘志远 赵美玲', 'waiting-room'),
+          participant: makeParticipant(
+            'uuid-shared',
+            '刘志远 赵美玲',
+            'waiting-room'
+          ),
           type: 'waitingRoomJoinFromOutside',
           timestamp: '2026-03-27T10:00:00.000Z',
           sessionParticipantId: 'p-shared',
         }),
         buildMovementEvent({
-          participant: makeParticipant('uuid-shared', '刘志远 赵美玲', 'meeting'),
+          participant: makeParticipant(
+            'uuid-shared',
+            '刘志远 赵美玲',
+            'meeting'
+          ),
           type: 'join',
           timestamp: '2026-03-27T10:00:03.000Z',
           sessionParticipantId: 'p-shared',
         }),
         buildMovementEvent({
-          participant: makeParticipant('uuid-shared', '刘志远 赵美玲', 'waiting-room'),
+          participant: makeParticipant(
+            'uuid-shared',
+            '刘志远 赵美玲',
+            'waiting-room'
+          ),
           type: 'waitingRoomLeave',
           timestamp: '2026-03-27T10:00:03.000Z',
           sessionParticipantId: 'p-shared',
         }),
         buildMovementEvent({
-          participant: makeParticipant('uuid-shared', '刘志远 赵美玲', 'meeting'),
+          participant: makeParticipant(
+            'uuid-shared',
+            '刘志远 赵美玲',
+            'meeting'
+          ),
           type: 'leave',
           timestamp: '2026-03-27T10:05:00.000Z',
           sessionParticipantId: 'p-shared',
         }),
         buildMovementEvent({
-          participant: makeParticipant('uuid-shared', '刘志远 赵美玲', 'waiting-room'),
+          participant: makeParticipant(
+            'uuid-shared',
+            '刘志远 赵美玲',
+            'waiting-room'
+          ),
           type: 'waitingRoomJoinFromMeeting',
           timestamp: '2026-03-27T10:05:00.000Z',
           sessionParticipantId: 'p-shared',
         }),
         buildMovementEvent({
-          participant: makeParticipant('uuid-shared', '刘志远 赵美玲', 'meeting'),
+          participant: makeParticipant(
+            'uuid-shared',
+            '刘志远 赵美玲',
+            'meeting'
+          ),
           type: 'join',
           timestamp: '2026-03-27T10:05:10.000Z',
           sessionParticipantId: 'p-shared',
         }),
         buildMovementEvent({
-          participant: makeParticipant('uuid-shared', '刘志远 赵美玲', 'waiting-room'),
+          participant: makeParticipant(
+            'uuid-shared',
+            '刘志远 赵美玲',
+            'waiting-room'
+          ),
           type: 'waitingRoomLeave',
           timestamp: '2026-03-27T10:05:10.000Z',
           sessionParticipantId: 'p-shared',
         }),
         buildMovementEvent({
-          participant: makeParticipant('uuid-shared', '刘志远 赵美玲', 'meeting'),
+          participant: makeParticipant(
+            'uuid-shared',
+            '刘志远 赵美玲',
+            'meeting'
+          ),
           type: 'leave',
           timestamp: '2026-03-27T10:12:00.000Z',
           sessionParticipantId: 'p-shared',
@@ -835,7 +1009,11 @@ describe('session-engine participant identity', () => {
   });
 
   it('keeps absenceCount at zero for waiting-room admission transitions', () => {
-    const participant = makeParticipant('uuid-admit', 'Admission User', 'waiting-room');
+    const participant = makeParticipant(
+      'uuid-admit',
+      'Admission User',
+      'waiting-room'
+    );
     const sessionParticipant: SessionParticipant = {
       sessionParticipantId: 'p-admit',
       currentParticipantUUID: 'uuid-admit',
@@ -939,7 +1117,11 @@ describe('session-engine participant identity', () => {
   });
 
   it('tolerates delayed admission join within ±5 second window', () => {
-    const participant = makeParticipant('uuid-delayed', 'Delayed Admit User', 'waiting-room');
+    const participant = makeParticipant(
+      'uuid-delayed',
+      'Delayed Admit User',
+      'waiting-room'
+    );
     const sessionParticipant: SessionParticipant = {
       sessionParticipantId: 'p-delayed',
       currentParticipantUUID: 'uuid-delayed',
@@ -995,7 +1177,11 @@ describe('session-engine participant identity', () => {
   });
 
   it('counts join as true absence when delayed beyond tolerance window', () => {
-    const participant = makeParticipant('uuid-very-delayed', 'Very Delayed User', 'waiting-room');
+    const participant = makeParticipant(
+      'uuid-very-delayed',
+      'Very Delayed User',
+      'waiting-room'
+    );
     const sessionParticipant: SessionParticipant = {
       sessionParticipantId: 'p-very-delayed',
       currentParticipantUUID: 'uuid-very-delayed',
@@ -1051,7 +1237,11 @@ describe('session-engine participant identity', () => {
   });
 
   it('pairs admission correctly when join precedes waitingRoomLeave in global sort', () => {
-    const participant = makeParticipant('uuid-order', 'Order Test User', 'waiting-room');
+    const participant = makeParticipant(
+      'uuid-order',
+      'Order Test User',
+      'waiting-room'
+    );
     const sessionParticipant: SessionParticipant = {
       sessionParticipantId: 'p-order',
       currentParticipantUUID: 'uuid-order',
@@ -1109,7 +1299,7 @@ describe('session-engine participant identity', () => {
   it('pairs admission correctly with interleaved unrelated participant events', () => {
     const participantA = makeParticipant('uuid-a', 'User A', 'waiting-room');
     const participantB = makeParticipant('uuid-b', 'User B', 'meeting');
-    
+
     const sessionParticipantA: SessionParticipant = {
       sessionParticipantId: 'p-a',
       currentParticipantUUID: 'uuid-a',

@@ -62,7 +62,9 @@ function requireSessionId() {
   const runtime = requireRuntime();
   const sessionId = runtime.getCurrentSessionId();
   if (!sessionId) {
-    throw new Error(t('当前还没有正在进行的考勤记录。', 'No active attendance record found.'));
+    throw new Error(
+      t('当前还没有正在进行的考勤记录。', 'No active attendance record found.')
+    );
   }
 
   return sessionId;
@@ -122,7 +124,8 @@ export function mapMeetingParticipant(
   },
   location: ZoomParticipantRecord['location']
 ): ZoomParticipantRecord {
-  const screenName = participant.screenName?.trim() || t('未命名用户', 'Unnamed User');
+  const screenName =
+    participant.screenName?.trim() || t('未命名用户', 'Unnamed User');
   return {
     participantUUID:
       participant.participantUUID?.trim() ||
@@ -186,7 +189,10 @@ export async function refreshLatestRosterAction() {
   await checkAndHandleBlacklistAction();
 
   toast.success(
-    t('已刷新当前名单，共 {count} 人。', 'Roster refreshed with {count} participants.').replace('{count}', participants.length.toString())
+    t(
+      '已刷新当前名单，共 {count} 人。',
+      'Roster refreshed with {count} participants.'
+    ).replace('{count}', participants.length.toString())
   );
 }
 
@@ -202,8 +208,14 @@ export async function takeManualSnapshotAction() {
   const snapshot = await captureManualSnapshot(sessionId, participants);
 
   toast.success(
-    t('已记录手动考勤名单：{timestamp}，共 {count} 人。', 'Manual snapshot recorded: {timestamp}, {count} participants.')
-      .replace('{timestamp}', DateTime.fromISO(snapshot.timestamp).toFormat('yyyy-MM-dd HH:mm:ss'))
+    t(
+      '已记录手动考勤名单：{timestamp}，共 {count} 人。',
+      'Manual snapshot recorded: {timestamp}, {count} participants.'
+    )
+      .replace(
+        '{timestamp}',
+        DateTime.fromISO(snapshot.timestamp).toFormat('yyyy-MM-dd HH:mm:ss')
+      )
       .replace('{count}', snapshot.participants.length.toString())
   );
 }
@@ -217,12 +229,19 @@ export async function changeModeAction(mode: SessionMode) {
     mode,
   });
   if (mode === 'roster' && !runtime.hasRosterLoaded()) {
-    throw new Error(t('当前尚未导入花名册，不能切换到花名册模式。', 'Roster not loaded yet, cannot switch to roster mode.'));
+    throw new Error(
+      t(
+        '当前尚未导入花名册，不能切换到花名册模式。',
+        'Roster not loaded yet, cannot switch to roster mode.'
+      )
+    );
   }
 
   await setSessionMode(sessionId, mode);
   toast.success(
-    mode === 'roster' ? t('已切换到花名册模式。', 'Switched to roster mode.') : t('已切换到通用模式。', 'Switched to generic mode.')
+    mode === 'roster'
+      ? t('已切换到花名册模式。', 'Switched to roster mode.')
+      : t('已切换到通用模式。', 'Switched to generic mode.')
   );
 }
 
@@ -233,7 +252,11 @@ export async function changeProfileAction(profileId: string) {
     profileId,
   });
   await setSessionProfile(sessionId, profileId || undefined);
-  toast.success(profileId ? t('已更新考勤配置。', 'Attendance profile updated.') : t('已清除考勤配置。', 'Attendance profile cleared.'));
+  toast.success(
+    profileId
+      ? t('已更新考勤配置。', 'Attendance profile updated.')
+      : t('已清除考勤配置。', 'Attendance profile cleared.')
+  );
 }
 
 export async function matchSessionParticipantAction(
@@ -318,8 +341,7 @@ export async function checkAndHandleBlacklistAction() {
     const isBlacklisted = blacklist.some((name) =>
       participant.screenName.includes(name)
     );
-    const isMyself =
-      Boolean(myUUID) && participant.participantUUID === myUUID;
+    const isMyself = Boolean(myUUID) && participant.participantUUID === myUUID;
 
     if (isBlacklisted && !isMyself && participant.location === 'meeting') {
       try {
@@ -341,7 +363,12 @@ export async function checkAndHandleBlacklistAction() {
 
 export async function muteAllExceptSpecialParticipantsAction() {
   if (!enableProfileSpecialParticipants) {
-    toast.info(t('此功能在当前版本暂不可用。', 'This feature is not available in the current version.'));
+    toast.info(
+      t(
+        '此功能在当前版本暂不可用。',
+        'This feature is not available in the current version.'
+      )
+    );
     return;
   }
 
@@ -370,7 +397,12 @@ export async function muteAllExceptSpecialParticipantsAction() {
 
 export async function requestVideoExceptSpecialParticipantsAction() {
   if (!enableProfileSpecialParticipants) {
-    toast.info(t('此功能在当前版本暂不可用。', 'This feature is not available in the current version.'));
+    toast.info(
+      t(
+        '此功能在当前版本暂不可用。',
+        'This feature is not available in the current version.'
+      )
+    );
     return;
   }
 
@@ -394,12 +426,22 @@ export async function requestVideoExceptSpecialParticipantsAction() {
     });
   }
 
-  toast.success(t('已请求所有普通参与者开启视频。', 'Requested video from all regular participants.'));
+  toast.success(
+    t(
+      '已请求所有普通参与者开启视频。',
+      'Requested video from all regular participants.'
+    )
+  );
 }
 
 export async function moveBlacklistToWaitingRoomAction() {
   if (!enableProfileBlacklist) {
-    toast.info(t('此功能在当前版本暂不可用。', 'This feature is not available in the current version.'));
+    toast.info(
+      t(
+        '此功能在当前版本暂不可用。',
+        'This feature is not available in the current version.'
+      )
+    );
     return;
   }
 
@@ -414,8 +456,7 @@ export async function moveBlacklistToWaitingRoomAction() {
     const isBlacklisted = blacklist.some((name) =>
       participant.screenName.includes(name)
     );
-    const isMyself =
-      Boolean(myUUID) && participant.participantUUID === myUUID;
+    const isMyself = Boolean(myUUID) && participant.participantUUID === myUUID;
     if (isBlacklisted && !isMyself && participant.location === 'meeting') {
       try {
         await zoomSdk.putParticipantToWaitingRoom({
@@ -432,13 +473,26 @@ export async function moveBlacklistToWaitingRoomAction() {
   }
 
   toast.success(
-    movedCount > 0 ? t('已将黑名单人员移入等候室。', 'Blacklisted participants moved to waiting room.') : t('当前没有可处理的黑名单人员。', 'No blacklisted participants to process.')
+    movedCount > 0
+      ? t(
+          '已将黑名单人员移入等候室。',
+          'Blacklisted participants moved to waiting room.'
+        )
+      : t(
+          '当前没有可处理的黑名单人员。',
+          'No blacklisted participants to process.'
+        )
   );
 }
 
 export async function removeBlacklistAction() {
   if (!enableProfileBlacklist) {
-    toast.info(t('此功能在当前版本暂不可用。', 'This feature is not available in the current version.'));
+    toast.info(
+      t(
+        '此功能在当前版本暂不可用。',
+        'This feature is not available in the current version.'
+      )
+    );
     return;
   }
 
@@ -453,8 +507,7 @@ export async function removeBlacklistAction() {
     const isBlacklisted = blacklist.some((name) =>
       participant.screenName.includes(name)
     );
-    const isMyself =
-      Boolean(myUUID) && participant.participantUUID === myUUID;
+    const isMyself = Boolean(myUUID) && participant.participantUUID === myUUID;
     if (isBlacklisted && !isMyself && participant.location === 'meeting') {
       try {
         await zoomSdk.removeParticipant({
@@ -471,7 +524,15 @@ export async function removeBlacklistAction() {
   }
 
   toast.success(
-    removedCount > 0 ? t('已将黑名单人员移除会议。', 'Blacklisted participants removed from meeting.') : t('当前没有可处理的黑名单人员。', 'No blacklisted participants to process.')
+    removedCount > 0
+      ? t(
+          '已将黑名单人员移除会议。',
+          'Blacklisted participants removed from meeting.'
+        )
+      : t(
+          '当前没有可处理的黑名单人员。',
+          'No blacklisted participants to process.'
+        )
   );
 }
 
@@ -514,7 +575,9 @@ export async function stopSessionAction() {
   const session = runtime.getActiveSession();
 
   if (!session) {
-    throw new Error(t('当前还没有正在进行的考勤记录。', 'No active attendance record found.'));
+    throw new Error(
+      t('当前还没有正在进行的考勤记录。', 'No active attendance record found.')
+    );
   }
 
   if (!session.isActive) {
@@ -555,7 +618,9 @@ export async function startSessionAction() {
   ]);
 
   const meetingContext = (
-    meetingContextResult.status === 'fulfilled' ? meetingContextResult.value : {}
+    meetingContextResult.status === 'fulfilled'
+      ? meetingContextResult.value
+      : {}
   ) as {
     meetingID?: string;
     meetingId?: string;

@@ -8,10 +8,10 @@ import {
   queueExportArtifact,
 } from './export-queue';
 
-const DEFAULT_DOWNLOAD_WORKER_BASE_URL =
-  'https://api.attendflow.org/download';
+const DEFAULT_DOWNLOAD_WORKER_BASE_URL = 'https://api.attendflow.org/download';
 const DOWNLOAD_WORKER_BASE_URL =
-  import.meta.env.VITE_ZOOM_DOWNLOAD_WORKER_BASE_URL ?? DEFAULT_DOWNLOAD_WORKER_BASE_URL;
+  import.meta.env.VITE_ZOOM_DOWNLOAD_WORKER_BASE_URL ??
+  DEFAULT_DOWNLOAD_WORKER_BASE_URL;
 
 const log = createAppDebugLogger('file-transfer');
 
@@ -36,9 +36,10 @@ async function uploadTextContent(args: {
     }),
   });
 
-  const payload = (await response.json().catch(() => null)) as
-    | { url?: string; error?: string }
-    | null;
+  const payload = (await response.json().catch(() => null)) as {
+    url?: string;
+    error?: string;
+  } | null;
 
   if (!response.ok || !payload?.url) {
     throw new Error(payload?.error || `上传失败（${response.status}）`);
@@ -52,7 +53,10 @@ export async function openDownloadUrl(url: string) {
     await zoomSdk.openUrl({ url });
     return;
   } catch (error) {
-    log.debug('Unable to open export URL via Zoom SDK, falling back to browser open.', error);
+    log.debug(
+      'Unable to open export URL via Zoom SDK, falling back to browser open.',
+      error
+    );
   }
 
   if (typeof window !== 'undefined' && typeof window.open === 'function') {

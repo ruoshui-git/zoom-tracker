@@ -39,7 +39,10 @@ if (typeof window !== 'undefined') {
       }
     },
     error(error) {
-      console.error('[client-scale] Failed to read Settings panel scale from Dexie', error);
+      console.error(
+        '[client-scale] Failed to read Settings panel scale from Dexie',
+        error
+      );
     },
   });
 }

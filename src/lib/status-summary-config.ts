@@ -10,7 +10,15 @@
  * - "absent" is the display label for the internal `missing` LiveStatus (roster mode only).
  */
 
-export type SummaryStatKey = 'seen' | 'fullPresent' | 'late' | 'returned' | 'leftEarly' | 'absent' | 'ignored' | 'total';
+export type SummaryStatKey =
+  | 'seen'
+  | 'fullPresent'
+  | 'late'
+  | 'returned'
+  | 'leftEarly'
+  | 'absent'
+  | 'ignored'
+  | 'total';
 
 export interface SummaryStatConfig {
   key: SummaryStatKey;

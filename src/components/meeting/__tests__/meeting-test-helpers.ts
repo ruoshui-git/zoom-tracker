@@ -3,7 +3,10 @@ import { expect } from 'vitest';
 import Meeting from '../Meeting.svelte';
 import { ensureDefaultProfile } from '../../../lib/repository';
 import { uiLanguage } from '../../../lib/i18n-core';
-import { clearDatabase, seedRosterPeople } from '../../../lib/__tests__/recording-test-helpers';
+import {
+  clearDatabase,
+  seedRosterPeople,
+} from '../../../lib/__tests__/recording-test-helpers';
 import { userRole } from '../../../stores/zoom';
 
 export type MountedMeeting = ReturnType<typeof mount>;
@@ -42,7 +45,9 @@ export async function waitForCondition(
     : new Error('Timed out waiting for test condition');
 }
 
-export async function mountMeetingComponent(component: typeof Meeting = Meeting) {
+export async function mountMeetingComponent(
+  component: typeof Meeting = Meeting
+) {
   const target = document.createElement('div');
   document.body.innerHTML = '';
   document.body.appendChild(target);

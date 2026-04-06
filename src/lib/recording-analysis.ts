@@ -72,7 +72,13 @@ function collectPayloadPaths(
     }
     const firstItem = value[0];
     if (firstItem !== undefined && depth < maxDepth) {
-      collectPayloadPaths(firstItem, prefix ? `${prefix}[]` : '[]', depth + 1, maxDepth, paths);
+      collectPayloadPaths(
+        firstItem,
+        prefix ? `${prefix}[]` : '[]',
+        depth + 1,
+        maxDepth,
+        paths
+      );
     }
     return paths;
   }
@@ -175,7 +181,9 @@ export function detectRecordingWarnings(
   return warnings;
 }
 
-export function summarizeRecording(recording: RecordedSession): RecordingSummary {
+export function summarizeRecording(
+  recording: RecordedSession
+): RecordingSummary {
   const eventTypeCounts: Record<string, number> = {};
   const timelineTypeCounts: Record<string, number> = {};
   const burstMap = new Map<number, RecordingBurstSummary>();
@@ -198,10 +206,7 @@ export function summarizeRecording(recording: RecordedSession): RecordingSummary
   }
 
   for (const entry of recording.timeline ?? []) {
-    incrementCount(
-      timelineTypeCounts,
-      `${entry.category}:${entry.type}`
-    );
+    incrementCount(timelineTypeCounts, `${entry.category}:${entry.type}`);
   }
 
   return {
@@ -210,7 +215,9 @@ export function summarizeRecording(recording: RecordedSession): RecordingSummary
     timelineCount: recording.timeline?.length ?? 0,
     eventTypeCounts,
     timelineTypeCounts,
-    bursts: [...burstMap.values()].sort((left, right) => left.timestamp - right.timestamp),
+    bursts: [...burstMap.values()].sort(
+      (left, right) => left.timestamp - right.timestamp
+    ),
     warnings: detectRecordingWarnings(recording),
   };
 }

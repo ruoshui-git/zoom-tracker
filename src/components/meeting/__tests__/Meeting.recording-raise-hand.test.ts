@@ -84,9 +84,11 @@ describe('Meeting raise-hand replay from zoomsdk-recordings-1', () => {
     const entries = getLastRaiseHandEntries(session?.raiseHandEntries);
 
     expect(entries.map((entry) => entry.action)).toEqual(['raise', 'lower']);
-    expect(entries.every((entry) => entry.participantUUID === entries[0]?.participantUUID)).toBe(
-      true
-    );
+    expect(
+      entries.every(
+        (entry) => entry.participantUUID === entries[0]?.participantUUID
+      )
+    ).toBe(true);
   });
 
   it('keeps all raised hands distinct during a multi-person burst', async () => {
@@ -104,7 +106,9 @@ describe('Meeting raise-hand replay from zoomsdk-recordings-1', () => {
 
     const session = await db.sessions.toCollection().first();
     const entries = getLastRaiseHandEntries(session?.raiseHandEntries);
-    const participantUUIDs = new Set(entries.map((entry) => entry.participantUUID));
+    const participantUUIDs = new Set(
+      entries.map((entry) => entry.participantUUID)
+    );
 
     expect(entries.every((entry) => entry.action === 'raise')).toBe(true);
     expect(participantUUIDs.size).toBe(3);

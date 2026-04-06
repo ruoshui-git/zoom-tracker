@@ -6,7 +6,7 @@ description: Import, edit, validate, and export roster data.
 Define a roster of attendees to link attendance records to specific people. This allows you to quickly find out absent attendees.
 
 ![Roster Management page](../../../assets/gallery/6-roster.png)
-*Roster Management page*
+_Roster Management page_
 
 ## What you can do
 
@@ -43,4 +43,3 @@ You can, however, add a roster entry in the Roster Management page in the Settin
 - [Name Matching](/settings-panel/name-matching/) – Map Zoom names to canonical roster names.
 - [First-Time Setup Workflow](/workflows/first-time-setup/) – Complete setup including roster import.
 - [Technical Reference: Roster Import Fields](/technical-reference/roster-import-fields/) – Exact CSV column and field requirements.
-

@@ -18,7 +18,10 @@ import {
   mapActionsToSdkEvents,
   summarizeRecording,
 } from '../recording-analysis';
-import type { RecordedSession, ZoomSdkMockResponses } from '../zoom-sdk-wrapper';
+import type {
+  RecordedSession,
+  ZoomSdkMockResponses,
+} from '../zoom-sdk-wrapper';
 
 const ALL_TABLES = [
   db.sessions,
@@ -55,12 +58,8 @@ function responseAt<T>(responses: T[], index: number) {
 }
 
 function buildRosterSnapshot(args: {
-  meeting:
-    | ZoomSdkMockResponses['getMeetingParticipants']
-    | undefined;
-  waitingRoom:
-    | ZoomSdkMockResponses['getWaitingRoomParticipants']
-    | undefined;
+  meeting: ZoomSdkMockResponses['getMeetingParticipants'] | undefined;
+  waitingRoom: ZoomSdkMockResponses['getWaitingRoomParticipants'] | undefined;
 }): ZoomParticipantRecord[] {
   const mapParticipants = (
     participants:
@@ -70,7 +69,8 @@ function buildRosterSnapshot(args: {
     location: ZoomParticipantRecord['location']
   ) =>
     (participants ?? []).map((participant, index) => {
-      const screenName = participant.screenName?.trim() || `Unnamed ${location} ${index + 1}`;
+      const screenName =
+        participant.screenName?.trim() || `Unnamed ${location} ${index + 1}`;
       return {
         participantUUID:
           participant.participantUUID?.trim() ||
@@ -89,7 +89,10 @@ function buildRosterSnapshot(args: {
         return left.location === 'meeting' ? -1 : 1;
       }
 
-      return left.screenNamePinyin.localeCompare(right.screenNamePinyin, 'zh-CN');
+      return left.screenNamePinyin.localeCompare(
+        right.screenNamePinyin,
+        'zh-CN'
+      );
     });
 }
 
@@ -108,7 +111,9 @@ describe('recorded polling workflows', () => {
     const recording = loadRecording('rename-while-present-1775010591362.json');
     const replayDescriptor = describeRecordingForReplay(recording);
     const responses = deriveMockResponsesFromRecording(recording);
-    const meetingSnapshots = asSequentialResponses(responses.getMeetingParticipants);
+    const meetingSnapshots = asSequentialResponses(
+      responses.getMeetingParticipants
+    );
     const waitingRoomSnapshots = asSequentialResponses(
       responses.getWaitingRoomParticipants
     );
@@ -138,7 +143,10 @@ describe('recorded polling workflows', () => {
       sessionId,
       buildRosterSnapshot({
         meeting: responseAt(meetingSnapshots, meetingSnapshots.length - 1),
-        waitingRoom: responseAt(waitingRoomSnapshots, waitingRoomSnapshots.length - 1),
+        waitingRoom: responseAt(
+          waitingRoomSnapshots,
+          waitingRoomSnapshots.length - 1
+        ),
       })
     );
 
@@ -168,10 +176,14 @@ describe('recorded polling workflows', () => {
   });
 
   it('captures a manual snapshot from recorded snapshot responses', async () => {
-    const recording = loadRecording('manual-snapshot-during-meeting-1775011081473.json');
+    const recording = loadRecording(
+      'manual-snapshot-during-meeting-1775011081473.json'
+    );
     const replayDescriptor = describeRecordingForReplay(recording);
     const responses = deriveMockResponsesFromRecording(recording);
-    const meetingSnapshots = asSequentialResponses(responses.getMeetingParticipants);
+    const meetingSnapshots = asSequentialResponses(
+      responses.getMeetingParticipants
+    );
     const waitingRoomSnapshots = asSequentialResponses(
       responses.getWaitingRoomParticipants
     );
@@ -198,24 +210,33 @@ describe('recorded polling workflows', () => {
       sessionId,
       buildRosterSnapshot({
         meeting: responseAt(meetingSnapshots, meetingSnapshots.length - 1),
-        waitingRoom: responseAt(waitingRoomSnapshots, waitingRoomSnapshots.length - 1),
+        waitingRoom: responseAt(
+          waitingRoomSnapshots,
+          waitingRoomSnapshots.length - 1
+        ),
       })
     );
     const stored = await db.sessions.get(sessionId);
 
     expect(snapshot.participants).toHaveLength(8);
     expect(
-      snapshot.participants.some((participant) => participant.screenName === 'Random Guest')
+      snapshot.participants.some(
+        (participant) => participant.screenName === 'Random Guest'
+      )
     ).toBe(true);
     expect(
-      snapshot.participants.some((participant) => participant.screenName === 'Admin')
+      snapshot.participants.some(
+        (participant) => participant.screenName === 'Admin'
+      )
     ).toBe(true);
     expect(stored?.manualSnapshots).toHaveLength(1);
     expect(stored?.latestRoster).toHaveLength(8);
   });
 
   it('maps the recorded manual sync action to its SDK calls and message callback', async () => {
-    const recording = loadRecording('manual-sync-during-meeting-1775010951353.json');
+    const recording = loadRecording(
+      'manual-sync-during-meeting-1775010951353.json'
+    );
     const replayDescriptor = describeRecordingForReplay(recording);
     const actionMappings = mapActionsToSdkEvents(recording);
 
@@ -228,17 +249,18 @@ describe('recorded polling workflows', () => {
     expect(actionMappings).toHaveLength(1);
     expect(actionMappings[0]?.action.type).toBe('trigger_sync');
     expect(actionMappings[0]?.sdkCalls).toHaveLength(6);
-    expect([...new Set(actionMappings[0]?.sdkCalls.map((entry) => entry.type))]).toEqual([
-      'getMeetingParticipants',
-      'getWaitingRoomParticipants',
-    ]);
+    expect([
+      ...new Set(actionMappings[0]?.sdkCalls.map((entry) => entry.type)),
+    ]).toEqual(['getMeetingParticipants', 'getWaitingRoomParticipants']);
     expect(actionMappings[0]?.sdkEvents.map((entry) => entry.type)).toEqual([
       'onMessage',
     ]);
   });
 
   it('keeps the real same-timestamp admit recording flagged for ordering-sensitive replay', () => {
-    const recording = loadRecording('waiting-room-leave-plus-join-1775010058492.json');
+    const recording = loadRecording(
+      'waiting-room-leave-plus-join-1775010058492.json'
+    );
     const summary = summarizeRecording(recording);
 
     expect(summary.eventCount).toBe(2);

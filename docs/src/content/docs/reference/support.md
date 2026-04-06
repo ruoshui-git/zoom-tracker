@@ -15,7 +15,7 @@ When reporting issues, include:
 
 - Screenshot of the error state.
 - Sanitized sample CSV/JSON causing the issue.
-- Console logs from the app. 
+- Console logs from the app.
 
 :::tip
 You can access console logs by pressing F12 to open Developer Tools, then going to the Console tab. Set the log level to "Verbose" to capture all logs. Right click "Save As..." to save the logs to a text file and share it with us.

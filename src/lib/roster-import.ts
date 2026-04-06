@@ -58,7 +58,9 @@ function normalizeHeader(value: string): string {
   return value.trim().toLowerCase().replace(/\s+/g, '');
 }
 
-function remapRosterImportRow(row: Record<string, string>): ParsedRosterImportRow {
+function remapRosterImportRow(
+  row: Record<string, string>
+): ParsedRosterImportRow {
   const output: ParsedRosterImportRow = {};
   for (const [key, value] of Object.entries(row)) {
     const mappedKey = HEADER_ALIASES[normalizeHeader(key)];
@@ -69,7 +71,9 @@ function remapRosterImportRow(row: Record<string, string>): ParsedRosterImportRo
   return output;
 }
 
-function parseOptionalPositiveInteger(value: string | undefined): number | undefined | null {
+function parseOptionalPositiveInteger(
+  value: string | undefined
+): number | undefined | null {
   const normalized = String(value ?? '').trim();
   if (!normalized) {
     return undefined;
@@ -83,8 +87,12 @@ function parseOptionalPositiveInteger(value: string | undefined): number | undef
   return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
 }
 
-function parseOptionalBoolean(value: string | undefined): boolean | undefined | null {
-  const normalized = String(value ?? '').trim().toLowerCase();
+function parseOptionalBoolean(
+  value: string | undefined
+): boolean | undefined | null {
+  const normalized = String(value ?? '')
+    .trim()
+    .toLowerCase();
   if (!normalized) {
     return undefined;
   }
@@ -109,7 +117,9 @@ function hasRecordChanges(before: RosterPerson, after: RosterPerson): boolean {
   );
 }
 
-function countAliasesByPersonId(aliasMappings: AliasMapping[]): Map<number, number> {
+function countAliasesByPersonId(
+  aliasMappings: AliasMapping[]
+): Map<number, number> {
   const counts = new Map<number, number>();
   for (const alias of aliasMappings) {
     counts.set(alias.personId, (counts.get(alias.personId) ?? 0) + 1);
@@ -117,7 +127,10 @@ function countAliasesByPersonId(aliasMappings: AliasMapping[]): Map<number, numb
   return counts;
 }
 
-function createSummary(changes: RosterImportPreviewChange[], warningCount: number) {
+function createSummary(
+  changes: RosterImportPreviewChange[],
+  warningCount: number
+) {
   return {
     totalRows: changes.length,
     addCount: changes.filter((change) => change.action === 'add').length,
@@ -125,7 +138,8 @@ function createSummary(changes: RosterImportPreviewChange[], warningCount: numbe
     deleteCount: changes.filter((change) => change.action === 'delete').length,
     rejectCount: changes.filter((change) => change.action === 'reject').length,
     warningCount,
-    applicableCount: changes.filter((change) => change.action !== 'reject').length,
+    applicableCount: changes.filter((change) => change.action !== 'reject')
+      .length,
   };
 }
 
@@ -144,8 +158,12 @@ export function previewRosterImport(args: {
   const warnings: string[] = [];
   const changes: RosterImportPreviewChange[] = [];
   const operations: RosterImportCommitPlan['operations'] = [];
-  const existingById = new Map(args.existingRoster.map((person) => [person.personId, person]));
-  const resultingRoster = new Map(args.existingRoster.map((person) => [person.personId, person]));
+  const existingById = new Map(
+    args.existingRoster.map((person) => [person.personId, person])
+  );
+  const resultingRoster = new Map(
+    args.existingRoster.map((person) => [person.personId, person])
+  );
   const aliasCountsByPersonId = countAliasesByPersonId(args.aliasMappings);
   let remainingAliases = [...args.aliasMappings];
   const seenExplicitIds = new Set<number>();
@@ -161,13 +179,16 @@ export function previewRosterImport(args: {
     const activeValue = parseOptionalBoolean(row.active);
     const canonicalName = String(row.canonicalName ?? '').trim();
     const pinyin = String(row.pinyin ?? '').trim();
-    const group = row.group === undefined ? undefined : normalizeGroup(row.group);
+    const group =
+      row.group === undefined ? undefined : normalizeGroup(row.group);
 
     if (explicitId === null) {
       changes.push({
         rowIndex,
         action: 'reject',
-        notes: [translate('ID 必须是正整数。', 'ID must be a positive integer.')],
+        notes: [
+          translate('ID 必须是正整数。', 'ID must be a positive integer.'),
+        ],
       });
       continue;
     }
@@ -220,14 +241,20 @@ export function previewRosterImport(args: {
       seenExplicitIds.add(explicitId);
     }
 
-    const existing = explicitId !== undefined ? existingById.get(explicitId) : undefined;
+    const existing =
+      explicitId !== undefined ? existingById.get(explicitId) : undefined;
 
     if (deleteFlag) {
       if (explicitId === undefined) {
         changes.push({
           rowIndex,
           action: 'reject',
-          notes: [translate('删除行必须提供 ID。', 'Deletion rows must provide an ID.')],
+          notes: [
+            translate(
+              '删除行必须提供 ID。',
+              'Deletion rows must provide an ID.'
+            ),
+          ],
         });
         continue;
       }
@@ -274,7 +301,9 @@ export function previewRosterImport(args: {
       });
       operations.push({ action: 'delete', rowIndex, personId: explicitId });
       resultingRoster.delete(explicitId);
-      remainingAliases = remainingAliases.filter((alias) => alias.personId !== explicitId);
+      remainingAliases = remainingAliases.filter(
+        (alias) => alias.personId !== explicitId
+      );
       usedIds.delete(explicitId);
       continue;
     }
@@ -344,7 +373,12 @@ export function previewRosterImport(args: {
           personId: existing.personId,
           before: existing,
           after: nextRecord,
-          notes: [translate('当前行没有产生任何实际变更。', 'This row does not produce any actual change.')],
+          notes: [
+            translate(
+              '当前行没有产生任何实际变更。',
+              'This row does not produce any actual change.'
+            ),
+          ],
         });
         continue;
       }

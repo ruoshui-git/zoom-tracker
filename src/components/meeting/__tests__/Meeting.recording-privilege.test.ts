@@ -87,7 +87,9 @@ describe('Meeting privilege-transition replay from zoomsdk-recordings-1', () => 
       expect(session).toBeDefined();
       expect(
         (session?.movementEvents ?? []).some(
-          (event) => event.participant.participantUUID === '9A1A9EC7-FA40-303C-A249-D35DE65548F2'
+          (event) =>
+            event.participant.participantUUID ===
+            '9A1A9EC7-FA40-303C-A249-D35DE65548F2'
         )
       ).toBe(false);
     });
@@ -99,7 +101,9 @@ describe('Meeting privilege-transition replay from zoomsdk-recordings-1', () => 
       const session = await db.sessions.toCollection().first();
       expect(
         (session?.movementEvents ?? []).some(
-          (event) => event.participant.participantUUID === '9A1A9EC7-FA40-303C-A249-D35DE65548F2'
+          (event) =>
+            event.participant.participantUUID ===
+            '9A1A9EC7-FA40-303C-A249-D35DE65548F2'
         )
       ).toBe(true);
     });
@@ -164,9 +168,11 @@ describe('Meeting privilege-transition replay from zoomsdk-recordings-1', () => 
     await waitForCondition(async () => {
       const session = await db.sessions.toCollection().first();
       expect(session?.isActive).toBe(true);
-      expect(session?.sessionParticipants.some((participant) => participant.currentParticipantUUID === 'host-uuid')).toBe(
-        true
-      );
+      expect(
+        session?.sessionParticipants.some(
+          (participant) => participant.currentParticipantUUID === 'host-uuid'
+        )
+      ).toBe(true);
     });
   });
 });

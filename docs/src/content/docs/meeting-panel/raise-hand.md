@@ -6,7 +6,7 @@ description: Track raised hand events captured during the meeting.
 The **Raise Hand tab** logs every time a participant raises or lowers their hand during the meeting. This is useful for tracking participation, engagement, and question-asking patterns.
 
 ![Raise Hand tab](../../../assets/gallery/4-hand-raises.png)
-*Raise Hand tab showing hand raise events with timestamps*
+_Raise Hand tab showing hand raise events with timestamps_
 
 :::caution
 This tab only captures hand raise events that occur while AttendFlow is running in the meeting. If someone raised their hand before you launched AttendFlow, that event will not be captured.

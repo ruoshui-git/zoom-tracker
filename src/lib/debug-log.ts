@@ -83,9 +83,9 @@ export function toSerializableRecord(
 
     seen.add(value);
 
-    const serializedEntries = Object.entries(value as Record<string, unknown>).map(
-      ([key, entry]) => [key, toSerializableRecord(entry, seen)]
-    );
+    const serializedEntries = Object.entries(
+      value as Record<string, unknown>
+    ).map(([key, entry]) => [key, toSerializableRecord(entry, seen)]);
 
     seen.delete(value);
     return Object.fromEntries(serializedEntries);

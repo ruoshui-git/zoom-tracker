@@ -75,9 +75,9 @@ describe('prepareExampleConfigSeed', () => {
       now: '2026-03-28T09:00:00.000Z',
     });
 
-    expect(seed.rosterPeople.some((person) => person.canonicalName === '王晓彤')).toBe(
-      true
-    );
+    expect(
+      seed.rosterPeople.some((person) => person.canonicalName === '王晓彤')
+    ).toBe(true);
     expect(
       seed.meetingProfiles.some((profile) => profile.name === '我的个人会议')
     ).toBe(true);

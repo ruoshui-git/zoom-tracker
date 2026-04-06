@@ -8,16 +8,12 @@ describe('Download worker route fallback behavior', () => {
 		const response = await worker.fetch(request, env as unknown as Env);
 
 		expect(response.status).toBe(404);
-		expect(await response.text()).toMatchInlineSnapshot(
-			`"{\"error\":\"ROUTE_NOT_FOUND\",\"message\":\"No route matches this path.\"}"`,
-		);
+		expect(await response.text()).toMatchInlineSnapshot(`"{\"error\":\"ROUTE_NOT_FOUND\",\"message\":\"No route matches this path.\"}"`);
 	});
 
 	it('returns structured JSON 404 for unknown API routes (integration style)', async () => {
 		const response = await SELF.fetch('https://example.com/unknown');
 		expect(response.status).toBe(404);
-		expect(await response.text()).toMatchInlineSnapshot(
-			`"{\"error\":\"ROUTE_NOT_FOUND\",\"message\":\"No route matches this path.\"}"`,
-		);
+		expect(await response.text()).toMatchInlineSnapshot(`"{\"error\":\"ROUTE_NOT_FOUND\",\"message\":\"No route matches this path.\"}"`);
 	});
 });

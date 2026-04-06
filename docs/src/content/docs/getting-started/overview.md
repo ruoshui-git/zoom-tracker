@@ -25,14 +25,16 @@ AttendFlow is a Zoom app for hosts and co-hosts. It helps you track who attended
 This guide is organized by **where you work**:
 
 ### Meeting Panel
+
 When you're **in a live meeting**, you work in the **Meeting Panel**. This is where you see live participant statuses, take manual attendance records, and track entries/exits in real time. See [Meeting Panel Overview](/meeting-panel/overview/) to learn the four main tabs in Meeting Panel.
 
 ![Meeting Panel](../../../assets/getting-started/meeting-client.png)
-*Meeting Panel (Zoom Meeting runtime)*
-
+_Meeting Panel (Zoom Meeting runtime)_
 
 ### Settings Panel
+
 Before or after meetings, you work in the **Settings Panel** (the app's main interface outside of meetings). This is where you:
+
 - Upload and manage your roster.
 - Create Attendance Profiles (late threshold, expected groups, etc.).
 - Set up Name Matching to map Zoom names to roster names.
@@ -41,8 +43,7 @@ Before or after meetings, you work in the **Settings Panel** (the app's main int
 - Adjust defaults in Other Settings (language, UI size, filter defaults).
 
 ![Settings Panel](../../../assets/getting-started/main-client.png)
-*Settings Panel (Zoom Main Client runtime)*
-
+_Settings Panel (Zoom Main Client runtime)_
 
 See [Settings Panel Overview](/settings-panel/overview/) to learn the five main sections.
 

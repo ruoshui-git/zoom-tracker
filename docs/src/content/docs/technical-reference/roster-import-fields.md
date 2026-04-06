@@ -16,14 +16,14 @@ The importer accepts Chinese and English header variants that map to:
 
 ## Field rules
 
-| Field | Required | Accepted values | Notes |
-|---|---|---|---|
-| id | Optional | Positive integer | Required for updates and deletes. |
-| canonicalName | Usually yes | Any non-empty string | Must be unique after normalization. |
-| pinyin | Optional | Text | Auto-generated when canonicalName changes and pinyin is empty. |
-| group | Optional | Text | Normalized by group normalization logic. |
-| active | Optional | true/false, yes/no, y/n, 1/0, 是/否, 启用/停用 | Invalid boolean text causes reject. |
-| delete | Optional | true/false, yes/no, y/n, 1/0, 是/否 | Delete rows must include id. |
+| Field         | Required    | Accepted values                                | Notes                                                          |
+| ------------- | ----------- | ---------------------------------------------- | -------------------------------------------------------------- |
+| id            | Optional    | Positive integer                               | Required for updates and deletes.                              |
+| canonicalName | Usually yes | Any non-empty string                           | Must be unique after normalization.                            |
+| pinyin        | Optional    | Text                                           | Auto-generated when canonicalName changes and pinyin is empty. |
+| group         | Optional    | Text                                           | Normalized by group normalization logic.                       |
+| active        | Optional    | true/false, yes/no, y/n, 1/0, 是/否, 启用/停用 | Invalid boolean text causes reject.                            |
+| delete        | Optional    | true/false, yes/no, y/n, 1/0, 是/否            | Delete rows must include id.                                   |
 
 ## Action outcomes
 

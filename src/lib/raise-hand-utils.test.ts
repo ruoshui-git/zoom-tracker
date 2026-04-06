@@ -36,9 +36,7 @@ function makeParticipant(
 
 describe('raise-hand-utils', () => {
   it('treats a non-lowered raise as active', () => {
-    const entries = [
-      makeEntry({ participantUUID: 'uuid-1', action: 'raise' }),
-    ];
+    const entries = [makeEntry({ participantUUID: 'uuid-1', action: 'raise' })];
 
     expect(hasActiveRaisedHand(entries, 'uuid-1')).toBe(true);
   });

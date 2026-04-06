@@ -1,7 +1,16 @@
 import { describe, it, expect } from 'vitest';
 import { parseCsvToObjects, serializeCsv } from './csv';
-import type { RosterPerson, AliasMapping, MeetingProfile, SessionRecord } from './models';
-import { getRosterExportColumns, getAliasExportColumns, setExportLanguage } from './i18n-core';
+import type {
+  RosterPerson,
+  AliasMapping,
+  MeetingProfile,
+  SessionRecord,
+} from './models';
+import {
+  getRosterExportColumns,
+  getAliasExportColumns,
+  setExportLanguage,
+} from './i18n-core';
 import { previewRosterImport } from './roster-import';
 import { previewAliasImport } from './alias-import';
 import { buildSessionExportArtifactsForTest } from './repository';
@@ -31,7 +40,9 @@ function makeAliasMapping(overrides: Partial<AliasMapping> = {}): AliasMapping {
   };
 }
 
-function makeMeetingProfile(overrides: Partial<MeetingProfile> = {}): MeetingProfile {
+function makeMeetingProfile(
+  overrides: Partial<MeetingProfile> = {}
+): MeetingProfile {
   return {
     id: 'profile-1',
     name: '测试配置',
@@ -49,7 +60,9 @@ function makeMeetingProfile(overrides: Partial<MeetingProfile> = {}): MeetingPro
   };
 }
 
-function makeSessionRecord(overrides: Partial<SessionRecord> = {}): SessionRecord {
+function makeSessionRecord(
+  overrides: Partial<SessionRecord> = {}
+): SessionRecord {
   return {
     id: 1,
     sessionId: 'session-test-1',
@@ -182,12 +195,14 @@ describe('Export/Import Roundtrip', () => {
 
       // Export selected (IDs 1 and 3)
       const csvContent = serializeCsv(
-        people.filter(p => [1, 3].includes(p.personId)).map(p => ({ ...p, delete: '' })),
+        people
+          .filter((p) => [1, 3].includes(p.personId))
+          .map((p) => ({ ...p, delete: '' })),
         getRosterExportColumns() as any
       );
 
       // Verify it only has 2 people
-      const lines = csvContent.split('\n').filter(l => l.trim());
+      const lines = csvContent.split('\n').filter((l) => l.trim());
       expect(lines.length).toBe(3); // header + 2 data rows
     });
   });
@@ -202,13 +217,15 @@ describe('Export/Import Roundtrip', () => {
       });
 
       const csvContent = serializeCsv(
-        [{
-          personId: alias.personId,
-          canonicalName: '张三',
-          zoomName: alias.zoomName,
-          delete: '',
-          lastUsedAt: '',
-        }],
+        [
+          {
+            personId: alias.personId,
+            canonicalName: '张三',
+            zoomName: alias.zoomName,
+            delete: '',
+            lastUsedAt: '',
+          },
+        ],
         getAliasExportColumns() as any
       );
 
@@ -219,20 +236,24 @@ describe('Export/Import Roundtrip', () => {
     it('round-trips exported alias CSV in English mode', () => {
       setExportLanguage('en');
       const csvContent = serializeCsv(
-        [{
-          personId: 1,
-          canonicalName: '张三',
-          zoomName: '张三 Zoom',
-          delete: '',
-          lastUsedAt: '2026-03-22T10:00:00.000Z',
-        }],
+        [
+          {
+            personId: 1,
+            canonicalName: '张三',
+            zoomName: '张三 Zoom',
+            delete: '',
+            lastUsedAt: '2026-03-22T10:00:00.000Z',
+          },
+        ],
         getAliasExportColumns() as any
       );
 
       const preview = previewAliasImport({
         rawText: csvContent,
         existingAliases: [],
-        existingRoster: [makeRosterPerson({ personId: 1, canonicalName: '张三' })],
+        existingRoster: [
+          makeRosterPerson({ personId: 1, canonicalName: '张三' }),
+        ],
       });
 
       expect(preview.summary.addCount).toBe(1);
@@ -250,20 +271,24 @@ describe('Export/Import Roundtrip', () => {
     it('round-trips exported alias CSV in Chinese mode', () => {
       setExportLanguage('zh-CN');
       const csvContent = serializeCsv(
-        [{
-          personId: 1,
-          canonicalName: '张三',
-          zoomName: '张三 Zoom',
-          delete: '',
-          lastUsedAt: '2026-03-22T10:00:00.000Z',
-        }],
+        [
+          {
+            personId: 1,
+            canonicalName: '张三',
+            zoomName: '张三 Zoom',
+            delete: '',
+            lastUsedAt: '2026-03-22T10:00:00.000Z',
+          },
+        ],
         getAliasExportColumns() as any
       );
 
       const preview = previewAliasImport({
         rawText: csvContent,
         existingAliases: [],
-        existingRoster: [makeRosterPerson({ personId: 1, canonicalName: '张三' })],
+        existingRoster: [
+          makeRosterPerson({ personId: 1, canonicalName: '张三' }),
+        ],
       });
 
       expect(preview.summary.addCount).toBe(1);
@@ -320,10 +345,12 @@ describe('Export/Import Roundtrip', () => {
       ];
 
       // Export selected (IDs profile-1 and profile-3)
-      const selected = profiles.filter(p => ['profile-1', 'profile-3'].includes(p.id));
+      const selected = profiles.filter((p) =>
+        ['profile-1', 'profile-3'].includes(p.id)
+      );
       const jsonContent = JSON.stringify(selected);
       const parsed = JSON.parse(jsonContent);
-      
+
       expect(parsed.length).toBe(2);
     });
   });
@@ -353,7 +380,11 @@ describe('Export/Import Roundtrip', () => {
       const parsed = JSON.parse(jsonContent);
 
       expect(parsed.length).toBe(3);
-      expect(parsed.map((s: any) => s.sessionId)).toEqual(['session-1', 'session-2', 'session-3']);
+      expect(parsed.map((s: any) => s.sessionId)).toEqual([
+        'session-1',
+        'session-2',
+        'session-3',
+      ]);
     });
 
     it('handles session with all event types', () => {
@@ -506,10 +537,10 @@ describe('Export/Import Roundtrip', () => {
       ];
 
       // Export selected (IDs 1 and 3)
-      const selected = sessions.filter(s => s.id && [1, 3].includes(s.id));
+      const selected = sessions.filter((s) => s.id && [1, 3].includes(s.id));
       const jsonContent = JSON.stringify(selected);
       const parsed = JSON.parse(jsonContent);
-      
+
       expect(parsed.length).toBe(2);
     });
   });
@@ -520,21 +551,24 @@ describe('Export/Import Roundtrip', () => {
         makeSessionRecord({ id: 1, sessionId: 'session-1' }),
         makeSessionRecord({ id: 2, sessionId: 'session-2' }),
       ];
-      
+
       const jsonContent = JSON.stringify(sessions);
       const parsed = JSON.parse(jsonContent);
-      
+
       // Verify it's an array
       expect(Array.isArray(parsed)).toBe(true);
       expect(parsed.length).toBe(2);
     });
 
     it('handles wrapped format for sessions', () => {
-      const session = makeSessionRecord({ id: 1, sessionId: 'session-wrapped' });
-      
+      const session = makeSessionRecord({
+        id: 1,
+        sessionId: 'session-wrapped',
+      });
+
       const jsonContent = JSON.stringify({ session });
       const parsed = JSON.parse(jsonContent);
-      
+
       // Verify it has session wrapper
       expect(parsed.session).toBeDefined();
       expect(parsed.session.sessionId).toBe('session-wrapped');
@@ -542,10 +576,10 @@ describe('Export/Import Roundtrip', () => {
 
     it('handles single session object format', () => {
       const session = makeSessionRecord({ id: 1, sessionId: 'session-single' });
-      
+
       const jsonContent = JSON.stringify(session);
       const parsed = JSON.parse(jsonContent);
-      
+
       // Verify it's a single object (not array, not wrapped)
       expect(Array.isArray(parsed)).toBe(false);
       expect(parsed.session).toBeUndefined();
@@ -587,7 +621,9 @@ describe('Export/Import Roundtrip', () => {
         includeSummaryCsv: true,
         includeSnapshotCsv: false,
       });
-      const headerLine = summaryArtifact.content.replace(/^\uFEFF/, '').split('\n')[0];
+      const headerLine = summaryArtifact.content
+        .replace(/^\uFEFF/, '')
+        .split('\n')[0];
 
       expect(headerLine).toContain('#');
       expect(headerLine).toContain('zoomNameHistory');
@@ -723,7 +759,9 @@ describe('Export/Import Roundtrip', () => {
         includeSummaryCsv: true,
         includeSnapshotCsv: false,
       });
-      const rows = parseCsvToObjects<Record<string, string>>(summaryArtifact.content);
+      const rows = parseCsvToObjects<Record<string, string>>(
+        summaryArtifact.content
+      );
 
       expect(rows.map((row) => row['姓名'])).toEqual(['王五', '陈一', '赵四']);
       expect(rows.map((row) => row['#'])).toEqual(['1', '2', '3']);

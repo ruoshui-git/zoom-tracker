@@ -1,6 +1,6 @@
 /// <reference types="vitest" />
-import { configDefaults, defineConfig } from 'vitest/config'
-import { svelte } from '@sveltejs/vite-plugin-svelte'
+import { configDefaults, defineConfig } from 'vitest/config';
+import { svelte } from '@sveltejs/vite-plugin-svelte';
 
 export default defineConfig({
   plugins: [svelte()],
@@ -13,4 +13,4 @@ export default defineConfig({
     setupFiles: ['./src/lib/__tests__/setup.ts'],
     exclude: [...configDefaults.exclude, 'zoom-download-worker/**'],
   },
-})
+});

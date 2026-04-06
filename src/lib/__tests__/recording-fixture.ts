@@ -26,7 +26,9 @@ export interface ReplayRecordingDescriptor {
   sdkCallTypes: string[];
 }
 
-function getOrderedTimeline(recording: RecordedSession): RecordingTimelineEntry[] {
+function getOrderedTimeline(
+  recording: RecordedSession
+): RecordingTimelineEntry[] {
   return [...(recording.timeline ?? [])].sort((left, right) => {
     if (left.sequence !== right.sequence) {
       return left.sequence - right.sequence;
@@ -41,14 +43,14 @@ function collectSdkCallResponses<K extends ReplayResponseMethod>(
   method: K
 ): ZoomSdkMockResponses[K][] {
   return getOrderedTimeline(recording)
-    .filter(
-      (entry) => entry.category === 'sdk_call' && entry.type === method
-    )
+    .filter((entry) => entry.category === 'sdk_call' && entry.type === method)
     .map((entry) => {
       const payload = entry.payload as { response?: ZoomSdkMockResponses[K] };
       return payload.response;
     })
-    .filter((response): response is ZoomSdkMockResponses[K] => response !== undefined);
+    .filter(
+      (response): response is ZoomSdkMockResponses[K] => response !== undefined
+    );
 }
 
 function getStartupConfigResponses(
@@ -56,46 +58,48 @@ function getStartupConfigResponses(
 ): ZoomSdkMockResponses['config'][] {
   return getOrderedTimeline(recording)
     .filter(
-      (entry) => entry.category === 'startup' && entry.type === 'config_response'
+      (entry) =>
+        entry.category === 'startup' && entry.type === 'config_response'
     )
     .map((entry) => {
-      const payload = entry.payload as { response?: ZoomSdkMockResponses['config'] };
+      const payload = entry.payload as {
+        response?: ZoomSdkMockResponses['config'];
+      };
       return payload.response;
     })
     .filter(
-      (response): response is ZoomSdkMockResponses['config'] => response !== undefined
+      (response): response is ZoomSdkMockResponses['config'] =>
+        response !== undefined
     );
 }
 
-export function getTimelineAwareSdkCallResponses<K extends ReplayResponseMethod>(
-  recording: RecordedSession,
-  method: K
-): TimelineAwareSdkCall<K>[] {
+export function getTimelineAwareSdkCallResponses<
+  K extends ReplayResponseMethod,
+>(recording: RecordedSession, method: K): TimelineAwareSdkCall<K>[] {
   let sdkEventsSeen = 0;
 
-  return getOrderedTimeline(recording)
-    .flatMap((entry) => {
-      if (entry.category === 'sdk_event') {
-        sdkEventsSeen += 1;
-        return [];
-      }
+  return getOrderedTimeline(recording).flatMap((entry) => {
+    if (entry.category === 'sdk_event') {
+      sdkEventsSeen += 1;
+      return [];
+    }
 
-      if (entry.category !== 'sdk_call' || entry.type !== method) {
-        return [];
-      }
+    if (entry.category !== 'sdk_call' || entry.type !== method) {
+      return [];
+    }
 
-      const payload = entry.payload as { response?: ZoomSdkMockResponses[K] };
-      if (payload.response === undefined) {
-        return [];
-      }
+    const payload = entry.payload as { response?: ZoomSdkMockResponses[K] };
+    if (payload.response === undefined) {
+      return [];
+    }
 
-      return [
-        {
-          response: payload.response,
-          sdkEventsSeen,
-        } satisfies TimelineAwareSdkCall<K>,
-      ];
-    });
+    return [
+      {
+        response: payload.response,
+        sdkEventsSeen,
+      } satisfies TimelineAwareSdkCall<K>,
+    ];
+  });
 }
 
 function collapseResponses<T>(responses: T[]): T | T[] | undefined {
@@ -186,7 +190,10 @@ export function deriveMockResponsesFromRecording(
     responses.getMeetingContext = collapsedMeetingContext;
   }
 
-  const meetingUuidResponses = collectSdkCallResponses(recording, 'getMeetingUUID');
+  const meetingUuidResponses = collectSdkCallResponses(
+    recording,
+    'getMeetingUUID'
+  );
   const metadataMeetingUuid =
     typeof recording.metadata.meetingUUID === 'string'
       ? { meetingUUID: recording.metadata.meetingUUID }
@@ -200,7 +207,10 @@ export function deriveMockResponsesFromRecording(
     responses.getMeetingUUID = collapsedMeetingUuid;
   }
 
-  const userContextResponses = collectSdkCallResponses(recording, 'getUserContext');
+  const userContextResponses = collectSdkCallResponses(
+    recording,
+    'getUserContext'
+  );
   const collapsedUserContext = collapseResponses(userContextResponses);
   if (collapsedUserContext !== undefined) {
     responses.getUserContext = collapsedUserContext;
@@ -210,7 +220,9 @@ export function deriveMockResponsesFromRecording(
     recording,
     'getMeetingParticipants'
   );
-  const collapsedMeetingParticipants = collapseResponses(meetingParticipantResponses);
+  const collapsedMeetingParticipants = collapseResponses(
+    meetingParticipantResponses
+  );
   if (collapsedMeetingParticipants !== undefined) {
     responses.getMeetingParticipants = collapsedMeetingParticipants;
   }
@@ -238,7 +250,9 @@ export function describeRecordingForReplay(
         .map((entry) => entry.type)
     ),
   ];
-  const sdkEventTypes = [...new Set(recording.events.map((event) => event.type))];
+  const sdkEventTypes = [
+    ...new Set(recording.events.map((event) => event.type)),
+  ];
   const sdkCallTypes = [
     ...new Set(
       orderedTimeline

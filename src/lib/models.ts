@@ -252,7 +252,10 @@ export interface AliasMapping {
   lastUsedAt?: string;
 }
 
-export type SessionRecordSource = 'meeting_live' | 'main_import' | 'main_restore';
+export type SessionRecordSource =
+  | 'meeting_live'
+  | 'main_import'
+  | 'main_restore';
 
 export type SessionDisposition =
   | 'accepted'
@@ -289,8 +292,8 @@ export interface SessionRecord {
   privilegeAcquiredAt: string;
   guessedProfileId?: string;
   selectedProfileId?: string;
-  selectedIncludedSubgroups: string[];  // Captured from profile when selected
-  selectedGroupSortOrder?: string[];    // Captured from profile when selected
+  selectedIncludedSubgroups: string[]; // Captured from profile when selected
+  selectedGroupSortOrder?: string[]; // Captured from profile when selected
   movementEvents: MovementEvent[];
   sessionParticipants: SessionParticipant[];
   rosterObservations: RosterObservation[];
@@ -416,7 +419,8 @@ export const DEFAULT_LATE_AFTER_MINUTES = 10;
 export const FACTORY_DEFAULT_PROFILE: MeetingProfile = {
   id: 'default-all',
   name: 'System Initial Attendance Profile/系统初始考勤配制',
-  description: 'Profile that is used when no other attendance configuration is available/无其它考勤配置时使用的默认考勤配置',
+  description:
+    'Profile that is used when no other attendance configuration is available/无其它考勤配置时使用的默认考勤配置',
   includedSubgroups: [],
   lateAfterMinutes: DEFAULT_LATE_AFTER_MINUTES,
   returnWindowMinutes: DEFAULT_RETURN_WINDOW_MINUTES,

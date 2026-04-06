@@ -38,6 +38,7 @@ In Roster Mode, you have a predefined list of expected attendees (your roster). 
 - **Use case**: Classroom attendance, certification courses, required organizational meetings, or any formal context where you have a defined attendee list.
 
 **Example:**
+
 - **Generic Mode**: You see 50 people in the meeting. You export a list of all 50 with join/leave times.
 - **Roster Mode**: You have a roster of 60 expected attendees. After the meeting, you see that 48 were full present, 2 arrived late, 8 were absent, and 2 showed up but had no roster entry (unmatched guests).
 
@@ -52,10 +53,10 @@ See [Generic Mode Workflow](/workflows/generic-mode-workflow/) and [Roster Mode 
 Zoom display names are freeform—people type whatever they want. Your roster has clean, official names. Example:
 
 | Zoom Display Name | Canonical Name (Roster) | Match Status |
-|-------------------|-------------------------|--------------|
-| john roberts         | Johann Roberts               | Matched     |
-| 李明              | Li Ming                 | Unmatched   |
-| PM (Bob Smith)    | Bob Smith               | Unmatched   |
+| ----------------- | ----------------------- | ------------ |
+| john roberts      | Johann Roberts          | Matched      |
+| 李明              | Li Ming                 | Unmatched    |
+| PM (Bob Smith)    | Bob Smith               | Unmatched    |
 
 Without Name Matching, "john roberts" in Zoom and "Johann Roberts" in your roster look like two different people.
 
@@ -66,6 +67,7 @@ You create **Name Matching rules** (in the Settings Panel or in Meeting Panel wi
 ### Output
 
 Once Name Matching is configured, Attendance Records become much more accurate:
+
 - Matched entries show the canonical roster name + metadata (person ID, group, etc.).
 - Unmatched entries (no rule found) are flagged so you can review them and add rules if needed.
 
@@ -85,6 +87,7 @@ An **Attendance Profile** is a set of rules that define how attendance is calcul
 ### Example
 
 You might create a profile called "Weekly Team Standup" with:
+
 - Included subgroups: "Team A"
 - Late threshold: 5 minutes
 - Return window: 15 minutes
@@ -100,20 +103,21 @@ During a live meeting, participants have real-time statuses. Understanding these
 
 ### Status Types
 
-| Status       | Meaning | Next Steps |
-|--------------|---------|-----------|
-| **Full Present**  | Participant is in the meeting right now, is not late, has not been away beyond the return window. | None needed; standard observation. |
-| **Late**     | Participant joined after the meeting start time + late threshold. | Note the lateness; may affect attendance policy. |
-| **Absent**  | Participant was expected (roster) but has never appeared in this meeting. | Follow up during or after meeting. |
-| **Left Early** | Participant was present at some point but left before the meeting end and is not currently present. | Verify if early departure is expected. |
-| **Returned** | Participant was away for longer than the return window, then came back. | Note the re-attendance; may affect attendance policy. |
-| **Seen**     | Participant has been in the meeting at some point (even if currently absent). | Useful for tracking overall engagement. |
-| **Unmatched** | Participant is in the meeting but no Name Matching rule exists to connect their Zoom name to a roster entry. | Need to take action during the meeting and add Name Matching rule if needed. |
-| **Guest**    | Unmatched participant, then explicitly marked as a guest (out-of-scope attendee). | N/A |
+| Status           | Meaning                                                                                                      | Next Steps                                                                   |
+| ---------------- | ------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------- |
+| **Full Present** | Participant is in the meeting right now, is not late, has not been away beyond the return window.            | None needed; standard observation.                                           |
+| **Late**         | Participant joined after the meeting start time + late threshold.                                            | Note the lateness; may affect attendance policy.                             |
+| **Absent**       | Participant was expected (roster) but has never appeared in this meeting.                                    | Follow up during or after meeting.                                           |
+| **Left Early**   | Participant was present at some point but left before the meeting end and is not currently present.          | Verify if early departure is expected.                                       |
+| **Returned**     | Participant was away for longer than the return window, then came back.                                      | Note the re-attendance; may affect attendance policy.                        |
+| **Seen**         | Participant has been in the meeting at some point (even if currently absent).                                | Useful for tracking overall engagement.                                      |
+| **Unmatched**    | Participant is in the meeting but no Name Matching rule exists to connect their Zoom name to a roster entry. | Need to take action during the meeting and add Name Matching rule if needed. |
+| **Guest**        | Unmatched participant, then explicitly marked as a guest (out-of-scope attendee).                            | N/A                                                                          |
 
 ### Statuses in Generic Mode
 
 In Generic Mode (no roster), only simpler statuses apply:
+
 - Full Present
 - Late
 - Left Early

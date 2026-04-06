@@ -6,7 +6,7 @@ description: Settings Panel sections and daily operator responsibilities.
 The **Settings Panel** is your control center for all administrative tasks outside of live meetings. Here you manage rosters, configure Attendance Profiles, set up Name Matching, browse and export Attendance Records, and adjust defaults in **Other Settings**.
 
 ![Settings Panel](../../../assets/getting-started/main-client.png)
-*Settings Panel (Zoom Main Client runtime)*
+_Settings Panel (Zoom Main Client runtime)_
 
 ## When You Use the Settings Panel
 
@@ -19,7 +19,7 @@ The **Settings Panel** is your control center for all administrative tasks outsi
 ### 1. Roster Management
 
 ![Roster Management page](../../../assets/gallery/6-roster.png)
-*Roster Management page*
+_Roster Management page_
 
 **Purpose**: Create (import), edit, and maintain your roster of expected attendees.
 
@@ -28,11 +28,12 @@ The **Settings Panel** is your control center for all administrative tasks outsi
 ### 2. Attendance Profiles
 
 ![Attendance Profiles page](../../../assets/settings-panel/profile-page.png)
-*Attendance Profiles page*
+_Attendance Profiles page_
 
 **Purpose**: Create rules that define how attendance is calculated for specific meetings or meeting series.
 
 Each profile specifies:
+
 - **Included subgroups**: Which roster groups to expect (e.g., only "Team A" for a specific meeting).
 - **Late threshold**: How many minutes after start before someone is marked "Late".
 - **Return window**: How many minutes of absence before re-joining is marked "Returned".
@@ -43,8 +44,9 @@ Example: You have a "weekly team sync" that expects 8 people from "Team A", with
 **Link**: [Attendance Profiles](/settings-panel/meeting-profiles/)
 
 ### 3. Name Matching
+
 ![Name Matching page](../../../assets/settings-panel/name-matching-page.png)
-*Name Matching page*
+_Name Matching page_
 
 **Purpose**: Map Zoom display names (what people type in Zoom) to canonical roster names (your official records).
 
@@ -53,15 +55,16 @@ Example: You have a "weekly team sync" that expects 8 people from "Team A", with
 ### 4. Attendance Records
 
 ![Attendance Records page](../../../assets/gallery/5-view-historical-records.png)
-*Attendance Records page showing past meetings and records*
+_Attendance Records page showing past meetings and records_
 
 **Purpose**: Browse, review, and export past meeting Attendance Records.
 
 **Link**: [Attendance Records](/settings-panel/attendance-records/)
 
 ### 5. Other Settings
+
 ![Other Settings page](../../../assets/settings-panel/other-settings-page.png)
-*Other Settings page*
+_Other Settings page_
 
 **Purpose**: Configure system-wide defaults and maintenance actions, including export language, UI sizing, backup, and restore.
 
@@ -70,6 +73,7 @@ Example: You have a "weekly team sync" that expects 8 people from "Team A", with
 ## Other Features
 
 ### Sync Review (if applicable)
+
 If you manually apply a Name Match in the Meeting Panel that conflicts with existing Name Matching rules, that rule will not sync to the Settings Panel until you review and approve it in the Sync Review section. This is a safety mechanism to prevent accidental overwriting of Name Matching rules.
 
 :::note

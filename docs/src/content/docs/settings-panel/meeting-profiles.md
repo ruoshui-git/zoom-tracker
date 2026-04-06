@@ -59,7 +59,9 @@ Changing profiles or thresholds for an ended attendance record is not currently 
 :::
 
 ## Adding, editing, and deleting profiles
+
 You can:
+
 - Add, edit, or delete profiles in the profile editor.
 - Bulk edit or delete profiles in the editor.
 - Add, update, or delete profiles in bulk via JSON import.

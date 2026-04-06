@@ -1,7 +1,16 @@
 import type { AttendanceRow, SessionRecord } from './models';
-import { ATTENDANCE_TAGS, deriveAttendanceTags, type AttendanceTag } from './attendance-status';
+import {
+  ATTENDANCE_TAGS,
+  deriveAttendanceTags,
+  type AttendanceTag,
+} from './attendance-status';
 
-export type AttendanceGrade = 'excellent' | 'good' | 'moderate' | 'poor' | 'absent';
+export type AttendanceGrade =
+  | 'excellent'
+  | 'good'
+  | 'moderate'
+  | 'poor'
+  | 'absent';
 
 export interface AttendanceScoreResult {
   /** 0–100 percentage */
@@ -15,19 +24,50 @@ export interface AttendanceScoreResult {
   labelEn: string;
 }
 
-const ATTENDANCE_GRADE_CONFIG: Record<AttendanceGrade, { minPerc: number; colorVar: string; label: string; labelEn: string }> = {
-  excellent: { minPerc: 90, colorVar: '--haven-success', label: '优秀', labelEn: 'Excellent' },
-  good: { minPerc: 75, colorVar: '--haven-info', label: '良好', labelEn: 'Good' },
-  moderate: { minPerc: 50, colorVar: '--haven-warning', label: '一般', labelEn: 'Moderate' },
-  poor: { minPerc: 1, colorVar: '--haven-danger', label: '较差', labelEn: 'Poor' },
-  absent: { minPerc: 0, colorVar: '--haven-text-muted', label: '缺席', labelEn: 'Absent' },
+const ATTENDANCE_GRADE_CONFIG: Record<
+  AttendanceGrade,
+  { minPerc: number; colorVar: string; label: string; labelEn: string }
+> = {
+  excellent: {
+    minPerc: 90,
+    colorVar: '--haven-success',
+    label: '优秀',
+    labelEn: 'Excellent',
+  },
+  good: {
+    minPerc: 75,
+    colorVar: '--haven-info',
+    label: '良好',
+    labelEn: 'Good',
+  },
+  moderate: {
+    minPerc: 50,
+    colorVar: '--haven-warning',
+    label: '一般',
+    labelEn: 'Moderate',
+  },
+  poor: {
+    minPerc: 1,
+    colorVar: '--haven-danger',
+    label: '较差',
+    labelEn: 'Poor',
+  },
+  absent: {
+    minPerc: 0,
+    colorVar: '--haven-text-muted',
+    label: '缺席',
+    labelEn: 'Absent',
+  },
 };
 
 export function computeAttendanceScore(
   totalPresenceMinutes: number,
   sessionDurationMinutes: number
 ): AttendanceScoreResult {
-  if (!Number.isFinite(totalPresenceMinutes) || !Number.isFinite(sessionDurationMinutes)) {
+  if (
+    !Number.isFinite(totalPresenceMinutes) ||
+    !Number.isFinite(sessionDurationMinutes)
+  ) {
     throw new Error('Invalid numeric input');
   }
 
@@ -41,7 +81,10 @@ export function computeAttendanceScore(
     };
   }
 
-  const clampedPresence = Math.min(Math.max(totalPresenceMinutes, 0), sessionDurationMinutes);
+  const clampedPresence = Math.min(
+    Math.max(totalPresenceMinutes, 0),
+    sessionDurationMinutes
+  );
   const rawPct = (clampedPresence / sessionDurationMinutes) * 100;
   const percentage = Math.round(rawPct);
 
@@ -78,14 +121,14 @@ export interface PostSessionTagInfo {
   colorVar: string;
 }
 
-export const POST_SESSION_TAGS: PostSessionTagInfo[] = ATTENDANCE_TAGS
-  .filter((tag) => tag.id !== 'ignored')
-  .map((tag) => ({
-    id: tag.id as PostSessionTag,
-    zh: tag.zh,
-    en: tag.en,
-    colorVar: tag.colorVar,
-  }));
+export const POST_SESSION_TAGS: PostSessionTagInfo[] = ATTENDANCE_TAGS.filter(
+  (tag) => tag.id !== 'ignored'
+).map((tag) => ({
+  id: tag.id as PostSessionTag,
+  zh: tag.zh,
+  en: tag.en,
+  colorVar: tag.colorVar,
+}));
 
 export function derivePostSessionTags(
   row: AttendanceRow,

@@ -56,7 +56,11 @@ describe('deriveAttendanceTags', () => {
 
   it('keeps returned and left_early mutually exclusive', () => {
     const leftEarlyTags = deriveAttendanceTags(
-      makeRow({ currentStatus: 'leftEarly', isCurrentlyPresent: false, absenceCount: 2 }),
+      makeRow({
+        currentStatus: 'leftEarly',
+        isCurrentlyPresent: false,
+        absenceCount: 2,
+      }),
       'generic'
     );
     const returnedTags = deriveAttendanceTags(
@@ -90,11 +94,21 @@ describe('deriveAttendanceTags', () => {
 
   it('only marks full_present for present/on-time/no-absence rows', () => {
     const fullPresent = deriveAttendanceTags(
-      makeRow({ currentStatus: 'present', isCurrentlyPresent: true, wasLate: false, absenceCount: 0 }),
+      makeRow({
+        currentStatus: 'present',
+        isCurrentlyPresent: true,
+        wasLate: false,
+        absenceCount: 0,
+      }),
       'generic'
     );
     const notFullPresent = deriveAttendanceTags(
-      makeRow({ currentStatus: 'late', isCurrentlyPresent: true, wasLate: true, absenceCount: 0 }),
+      makeRow({
+        currentStatus: 'late',
+        isCurrentlyPresent: true,
+        wasLate: true,
+        absenceCount: 0,
+      }),
       'generic'
     );
 
@@ -139,9 +153,25 @@ describe('deriveAttendanceTags', () => {
 describe('computeAttendanceSummary', () => {
   it('counts returned from returnedAfterLongAbsence rows and excludes leftEarly rows', () => {
     const rows: AttendanceRow[] = [
-      makeRow({ zoomName: 'A', currentStatus: 'returnedAfterLongAbsence', isCurrentlyPresent: true, absenceCount: 1 }),
-      makeRow({ zoomName: 'B', currentStatus: 'leftEarly', isCurrentlyPresent: false, absenceCount: 2 }),
-      makeRow({ zoomName: 'C', currentStatus: 'late', isCurrentlyPresent: true, wasLate: true, absenceCount: 0 }),
+      makeRow({
+        zoomName: 'A',
+        currentStatus: 'returnedAfterLongAbsence',
+        isCurrentlyPresent: true,
+        absenceCount: 1,
+      }),
+      makeRow({
+        zoomName: 'B',
+        currentStatus: 'leftEarly',
+        isCurrentlyPresent: false,
+        absenceCount: 2,
+      }),
+      makeRow({
+        zoomName: 'C',
+        currentStatus: 'late',
+        isCurrentlyPresent: true,
+        wasLate: true,
+        absenceCount: 0,
+      }),
     ];
 
     const summary = computeAttendanceSummary(rows, 'generic');
@@ -152,8 +182,18 @@ describe('computeAttendanceSummary', () => {
 
   it('does not infer returned from absenceCount alone', () => {
     const rows: AttendanceRow[] = [
-      makeRow({ zoomName: 'A', currentStatus: 'leftEarly', isCurrentlyPresent: false, absenceCount: 3 }),
-      makeRow({ zoomName: 'B', currentStatus: 'present', isCurrentlyPresent: true, absenceCount: 2 }),
+      makeRow({
+        zoomName: 'A',
+        currentStatus: 'leftEarly',
+        isCurrentlyPresent: false,
+        absenceCount: 3,
+      }),
+      makeRow({
+        zoomName: 'B',
+        currentStatus: 'present',
+        isCurrentlyPresent: true,
+        absenceCount: 2,
+      }),
     ];
 
     const summary = computeAttendanceSummary(rows, 'generic');
@@ -172,7 +212,13 @@ describe('sortAttendanceTagsByPriority', () => {
       'left_early',
     ]);
 
-    expect(sorted).toEqual(['left_early', 'late', 'returned', 'full_present', 'seen']);
+    expect(sorted).toEqual([
+      'left_early',
+      'late',
+      'returned',
+      'full_present',
+      'seen',
+    ]);
   });
 });
 

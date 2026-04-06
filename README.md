@@ -89,12 +89,12 @@ No production credentials, domains, or deploys are needed for local testing.
 
 ### Dev services and ports
 
-| Service | Command | Port | Purpose |
-| --- | --- | --- | --- |
-| Vite app | `pnpm dev` | 5173 | App frontend |
-| Firebase emulators | `pnpm dev` (included) | 5001 (functions), 4000 (UI) | Install/redirect functions + Firestore |
-| Cloudflare worker | `pnpm dev:worker` | 8787 | Download/export file transfer |
-| ngrok tunnel | `pnpm dev:tunnel` | — | Expose emulator to internet for Zoom OAuth |
+| Service            | Command               | Port                        | Purpose                                    |
+| ------------------ | --------------------- | --------------------------- | ------------------------------------------ |
+| Vite app           | `pnpm dev`            | 5173                        | App frontend                               |
+| Firebase emulators | `pnpm dev` (included) | 5001 (functions), 4000 (UI) | Install/redirect functions + Firestore     |
+| Cloudflare worker  | `pnpm dev:worker`     | 8787                        | Download/export file transfer              |
+| ngrok tunnel       | `pnpm dev:tunnel`     | —                           | Expose emulator to internet for Zoom OAuth |
 
 ### First-time local setup
 
@@ -104,6 +104,7 @@ In [Zoom Marketplace](https://marketplace.zoom.us/), create a new app that is **
 It must be a different app with different credentials.
 
 Once created, configure:
+
 - **Home URL**: `https://<ngrok-host>` (your ngrok tunnel URL, pointing at port 5173)
 - **OAuth Redirect URL**: `https://<ngrok-host>/<firebase-project-id>/us-central1/redirectURL`  
   Example: `https://xxxx-xx-xx.ngrok-free.app/zoom-tracker-backend/us-central1/redirectURL`
@@ -114,6 +115,7 @@ You will need to update these URLs every time your ngrok tunnel URL rotates (fre
 **Step 2 — Create env files (never commit these)**
 
 Copy and fill in the function env for dev:
+
 ```bash
 cp functions/.env.sample functions/.env.local
 # Edit functions/.env.local:
@@ -123,6 +125,7 @@ cp functions/.env.sample functions/.env.local
 ```
 
 Copy and fill in the app env for dev:
+
 ```bash
 cp .env.local.sample .env.local
 # .env.local already points VITE_ZOOM_DOWNLOAD_WORKER_BASE_URL to localhost:8787
@@ -131,6 +134,7 @@ cp .env.local.sample .env.local
 **Step 3 — Configure ngrok**
 
 Fill in your authtoken in `ngrok-config/ngrok-example.yaml`:
+
 ```yaml
 authtoken: <your-authtoken>
 ```
@@ -140,6 +144,7 @@ The config starts two tunnels: one for the Vite app (5173) and one for the emula
 **Step 4 — Start services**
 
 In separate terminals:
+
 ```bash
 # Terminal 1 — Vite app + Firebase emulators
 pnpm dev
@@ -152,12 +157,14 @@ pnpm dev:tunnel
 ```
 
 After starting ngrok, copy the tunnel host and update:
+
 1. `functions/.env.local` → `ZM_REDIRECT_URL`
 2. Your dev Zoom app's **Home URL** and **OAuth Redirect URL** in Zoom Marketplace
 
 **Preflight check (optional)**
 
 Before testing, run this to confirm no production endpoints are configured:
+
 ```bash
 pnpm dev:check
 ```
@@ -173,9 +180,9 @@ pnpm dev:check
 
 Switching between local dev and production never requires code edits — only env files and Zoom app credentials.
 
-| Lane | Install API | Worker URL | Zoom App |
-| --- | --- | --- | --- |
-| Local dev | Firebase emulator (auto) | `http://localhost:8787` via `.env.local` | Dev Zoom app |
+| Lane       | Install API                                    | Worker URL                                      | Zoom App            |
+| ---------- | ---------------------------------------------- | ----------------------------------------------- | ------------------- |
+| Local dev  | Firebase emulator (auto)                       | `http://localhost:8787` via `.env.local`        | Dev Zoom app        |
 | Production | `https://install-api.attendflow.org` (default) | `https://api.attendflow.org/download` (default) | Production Zoom app |
 
 ## Zoom App Setup (Development)
@@ -183,6 +190,7 @@ Switching between local dev and production never requires code edits — only en
 See [Local Dev Environment](#local-dev-environment) above for the full setup guide.
 
 **Quick reference — Zoom Marketplace URLs:**
+
 - Home URL: `https://<ngrok-host>` (ngrok → port 5173)
 - OAuth Redirect URL: `https://<ngrok-host>/<firebase-project-id>/us-central1/redirectURL` (ngrok → port 5001)
 
@@ -200,19 +208,20 @@ Add OAuth allowlist entries for both ngrok tunnel hosts.
 
 App runtime variables (set in `.env.local` or CI):
 
-| Variable | Purpose | Default |
-| --- | --- | --- |
-| `VITE_DISPLAY_DESIGN_DEMO` | Enables Design System route in Settings panel router | `false` |
-| `VITE_AUTO_START_RECORDING` | Auto-starts recording after Zoom SDK config (dev/testing workflow) | `false` |
-| `VITE_ENABLE_RECORDING` | Enables recording features outside dev mode | `false` |
-| `VITE_DEBUG_RECORDING` | Extra recording debug logs | `false` |
-| `VITE_DEBUG_REPLAY` | Extra replay debug logs | `false` |
-| `VITE_INSTALL_API_URL` | Override install API origin (production default is compiled in; local dev uses emulator automatically) | `https://install-api.attendflow.org` |
-| `VITE_ZOOM_DOWNLOAD_WORKER_BASE_URL` | Download worker base URL | `https://api.attendflow.org/download` |
+| Variable                             | Purpose                                                                                                | Default                               |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------ | ------------------------------------- |
+| `VITE_DISPLAY_DESIGN_DEMO`           | Enables Design System route in Settings panel router                                                   | `false`                               |
+| `VITE_AUTO_START_RECORDING`          | Auto-starts recording after Zoom SDK config (dev/testing workflow)                                     | `false`                               |
+| `VITE_ENABLE_RECORDING`              | Enables recording features outside dev mode                                                            | `false`                               |
+| `VITE_DEBUG_RECORDING`               | Extra recording debug logs                                                                             | `false`                               |
+| `VITE_DEBUG_REPLAY`                  | Extra replay debug logs                                                                                | `false`                               |
+| `VITE_INSTALL_API_URL`               | Override install API origin (production default is compiled in; local dev uses emulator automatically) | `https://install-api.attendflow.org`  |
+| `VITE_ZOOM_DOWNLOAD_WORKER_BASE_URL` | Download worker base URL                                                                               | `https://api.attendflow.org/download` |
 
 See [`.env.sample`](.env.sample) and [`.env.local.sample`](.env.local.sample) for templates.
 
 Configuration source examples:
+
 - [src/config/app-config.ts](src/config/app-config.ts)
 - [src/lib/zoom-sdk-wrapper.ts](src/lib/zoom-sdk-wrapper.ts)
 - [src/lib/file-transfer.ts](src/lib/file-transfer.ts)
@@ -250,33 +259,33 @@ VITE_DEBUG_RECORDING=true pnpm svelte
 
 From repo root:
 
-| Command | Description |
-| --- | --- |
-| `pnpm dev` | Run Firebase emulators + Vite dev server (local dev lane) |
-| `pnpm dev:worker` | Run Cloudflare download worker locally on port 8787 |
-| `pnpm dev:tunnel` | Start ngrok tunnels for Vite (5173) and emulator functions (5001) |
-| `pnpm dev:check` | Verify no production endpoints are set in dev env variables |
-| `pnpm dev:www` | Run Astro dev server for website package |
-| `pnpm firebase` | Run Firebase emulators only |
-| `pnpm svelte` | Run Vite dev server only |
-| `pnpm check` | Run `svelte-check` type checking |
-| `pnpm test` | Run Vitest in watch mode |
-| `pnpm test:run` | Run Vitest once |
-| `pnpm build` | Build production bundle |
-| `pnpm deploy` | Build and deploy to Firebase |
-| `pnpm deploy:app` | Build app and deploy app hosting target |
-| `pnpm deploy:www` | Build website and deploy website hosting target |
-| `pnpm deploy:docs` | Build docs and deploy docs hosting target |
-| `pnpm deploy:sites` | Build app, website, docs and deploy all hosting targets |
-| `pnpm preview` / `pnpm serve` | Preview built app |
+| Command                       | Description                                                       |
+| ----------------------------- | ----------------------------------------------------------------- |
+| `pnpm dev`                    | Run Firebase emulators + Vite dev server (local dev lane)         |
+| `pnpm dev:worker`             | Run Cloudflare download worker locally on port 8787               |
+| `pnpm dev:tunnel`             | Start ngrok tunnels for Vite (5173) and emulator functions (5001) |
+| `pnpm dev:check`              | Verify no production endpoints are set in dev env variables       |
+| `pnpm dev:www`                | Run Astro dev server for website package                          |
+| `pnpm firebase`               | Run Firebase emulators only                                       |
+| `pnpm svelte`                 | Run Vite dev server only                                          |
+| `pnpm check`                  | Run `svelte-check` type checking                                  |
+| `pnpm test`                   | Run Vitest in watch mode                                          |
+| `pnpm test:run`               | Run Vitest once                                                   |
+| `pnpm build`                  | Build production bundle                                           |
+| `pnpm deploy`                 | Build and deploy to Firebase                                      |
+| `pnpm deploy:app`             | Build app and deploy app hosting target                           |
+| `pnpm deploy:www`             | Build website and deploy website hosting target                   |
+| `pnpm deploy:docs`            | Build docs and deploy docs hosting target                         |
+| `pnpm deploy:sites`           | Build app, website, docs and deploy all hosting targets           |
+| `pnpm preview` / `pnpm serve` | Preview built app                                                 |
 
 From `functions/`:
 
-| Command | Description |
-| --- | --- |
-| `npm run build` | Compile Cloud Functions TypeScript |
-| `npm run serve` | Build and run emulators for functions/hosting/firestore |
-| `npm run deploy` | Deploy hosting + functions |
+| Command          | Description                                             |
+| ---------------- | ------------------------------------------------------- |
+| `npm run build`  | Compile Cloud Functions TypeScript                      |
+| `npm run serve`  | Build and run emulators for functions/hosting/firestore |
+| `npm run deploy` | Deploy hosting + functions                              |
 
 ## Project Structure
 
@@ -295,10 +304,11 @@ From `functions/`:
 Replay/simulation testing infra is available and actively used.
 
 Start with:
+
 - [agent-tasks/mocking-tests/00-Instructions.md](agent-tasks/mocking-tests/00-Instructions.md)
 - [docs/console-recording.md](docs/console-recording.md)
 
-Recordings and fixtures live under test fixture folders in [src/lib/__tests__](src/lib/__tests__).
+Recordings and fixtures live under test fixture folders in [src/lib/**tests**](src/lib/__tests__).
 
 ## Design System
 

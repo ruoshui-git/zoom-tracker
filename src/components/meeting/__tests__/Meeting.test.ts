@@ -135,7 +135,10 @@ describe('Meeting replay integration', () => {
             ],
           },
         ],
-        getWaitingRoomParticipants: [{ participants: [] }, { participants: [] }],
+        getWaitingRoomParticipants: [
+          { participants: [] },
+          { participants: [] },
+        ],
       },
     });
 
@@ -159,17 +162,16 @@ describe('Meeting replay integration', () => {
         isCurrentlyPresent: true,
       });
     });
-    expect(mountedMeeting.target.querySelector('.mh-summary-strip')?.textContent).toContain('总');
+    expect(
+      mountedMeeting.target.querySelector('.mh-summary-strip')?.textContent
+    ).toContain('总');
   });
 
   it('preserves duration through same-timestamp waiting-room transitions during replay', async () => {
     await mock.loadRecording('./fixtures/meeting-replay-duration.json');
     await mock.setupMock({
       responses: {
-        getMeetingParticipants: [
-          { participants: [] },
-          { participants: [] },
-        ],
+        getMeetingParticipants: [{ participants: [] }, { participants: [] }],
         getWaitingRoomParticipants: [
           { participants: [] },
           { participants: [] },
@@ -301,7 +303,9 @@ describe('Meeting replay integration', () => {
   });
 
   it('replays a recorded direct join and leave flow from captured Zoom events', async () => {
-    await mock.loadRecording('./zoomsdk-recordings/direct-join-then-leave.json');
+    await mock.loadRecording(
+      './zoomsdk-recordings/direct-join-then-leave.json'
+    );
     await mock.setupMock();
 
     const mountedMeeting = await mountMeeting();
@@ -327,9 +331,7 @@ describe('Meeting replay integration', () => {
     });
   });
 
-  it(
-    'replays a recorded leave-then-rejoin flow under the same display name',
-    async () => {
+  it('replays a recorded leave-then-rejoin flow under the same display name', async () => {
     await mock.loadRecording(
       './zoomsdk-recordings/leave-then-rejoin-same-name-1775009576013.json'
     );
@@ -350,11 +352,12 @@ describe('Meeting replay integration', () => {
       expect(rows).toHaveLength(1);
       expect(rows[0]?.isCurrentlyPresent).toBe(true);
       expect(rows[0]?.currentStatus).toBe('present');
-      expect(rows[0]?.participantUUID).toBe('DE5339DC-9474-315D-8048-982F9A6DB25E');
+      expect(rows[0]?.participantUUID).toBe(
+        'DE5339DC-9474-315D-8048-982F9A6DB25E'
+      );
       expect(rows[0]?.absenceCount).toBeGreaterThanOrEqual(1);
     });
-    }
-  );
+  });
 
   it('replays a recorded waiting-room admit transition with same-timestamp events', async () => {
     await mock.loadRecording(
@@ -486,9 +489,7 @@ describe('Meeting replay integration', () => {
     });
   });
 
-  it(
-    'keeps duplicate display names as separate rows during recorded replay',
-    async () => {
+  it('keeps duplicate display names as separate rows during recorded replay', async () => {
     await mock.loadRecording(
       './zoomsdk-recordings/duplicate-display-names-1775010675841.json'
     );
@@ -513,8 +514,7 @@ describe('Meeting replay integration', () => {
       expect(participantIds.size).toBe(2);
       expect(rows.every((row) => row.isCurrentlyPresent)).toBe(true);
     });
-    }
-  );
+  });
 
   it('ends the active session when a recorded meeting-ended event is replayed', async () => {
     await mock.loadRecording(
@@ -560,10 +560,12 @@ describe('Meeting replay integration', () => {
 
       expect(snapshot).toBeDefined();
       expect(snapshot?.participants).toHaveLength(8);
-      expect(snapshot?.participants.some((p) => p.screenName === 'Random Guest')).toBe(
+      expect(
+        snapshot?.participants.some((p) => p.screenName === 'Random Guest')
+      ).toBe(true);
+      expect(snapshot?.participants.some((p) => p.screenName === 'Admin')).toBe(
         true
       );
-      expect(snapshot?.participants.some((p) => p.screenName === 'Admin')).toBe(true);
     });
   });
 });

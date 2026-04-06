@@ -10,23 +10,21 @@
 	"routes": [
 		{
 			"pattern": "api.attendflow.org/download/*",
-			"zone_name": "attendflow.org"
-		}
+			"zone_name": "attendflow.org",
+		},
 	],
 	"observability": {
-		"enabled": true
+		"enabled": true,
 	},
-	"compatibility_flags": [
-		"nodejs_compat"
-	],
+	"compatibility_flags": ["nodejs_compat"],
 	"kv_namespaces": [
 		{
 			"binding": "FILE_KV",
-			"id": "3556311c8efe485e85adf7a1a0ba99dd"
-		}
+			"id": "3556311c8efe485e85adf7a1a0ba99dd",
+		},
 	],
 	"vars": {
-		"ALLOWED_ORIGINS": "https://app.attendflow.org,https://www.attendflow.org,https://docs.attendflow.org,http://localhost:5173,http://localhost:8081"
+		"ALLOWED_ORIGINS": "https://app.attendflow.org,https://www.attendflow.org,https://docs.attendflow.org,http://localhost:5173,http://localhost:8081",
 	},
 
 	/**
@@ -38,10 +36,10 @@
 	"env": {
 		"dev": {
 			"vars": {
-				"ALLOWED_ORIGINS": "http://localhost:5173,http://localhost:8081,http://localhost:8787,https://*.ngrok-free.app,https://*.ngrok-free.dev"
-			}
-		}
-	}
+				"ALLOWED_ORIGINS": "http://localhost:5173,http://localhost:8081,http://localhost:8787,https://*.ngrok-free.app,https://*.ngrok-free.dev",
+			},
+		},
+	},
 
 	/**
 	 * Smart Placement

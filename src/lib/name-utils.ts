@@ -23,9 +23,17 @@ export function isUngroupedGroup(group: string | null | undefined): boolean {
   return normalizeGroup(group) === GROUP_UNGROUPED;
 }
 
-export function formatGroupLabel(group: string | null | undefined, zh = '未分组', en = 'Ungrouped'): string {
+export function formatGroupLabel(
+  group: string | null | undefined,
+  zh = '未分组',
+  en = 'Ungrouped'
+): string {
   const normalized = normalizeGroup(group);
-  return normalized === GROUP_UNGROUPED ? (zh && en ? `${zh} / ${en}` : zh) : normalized;
+  return normalized === GROUP_UNGROUPED
+    ? zh && en
+      ? `${zh} / ${en}`
+      : zh
+    : normalized;
 }
 
 const CHINESE_NAME_SPACE_PATTERN = /[\u4e00-\u9fff]+\s+[\u4e00-\u9fff]+/;
@@ -47,7 +55,8 @@ export function parseSharedNameTokens(value: string): string[] {
 
   // Split by common delimiters used in shared account names.
   // Keep Chinese and English variants, including optional surrounding whitespace.
-  const baseSeparatorRegex = /(?:\s*[、，,\/&|]\s*|\s+和\s+|\s+and\s+|\s+AND\s+|\s+And\s+)/g;
+  const baseSeparatorRegex =
+    /(?:\s*[、，,\/&|]\s*|\s+和\s+|\s+and\s+|\s+AND\s+|\s+And\s+)/g;
 
   let parts = value
     .split(baseSeparatorRegex)

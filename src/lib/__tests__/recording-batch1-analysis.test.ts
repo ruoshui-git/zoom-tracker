@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { describeRecordingForReplay, deriveMockResponsesFromRecording } from './recording-fixture';
+import {
+  describeRecordingForReplay,
+  deriveMockResponsesFromRecording,
+} from './recording-fixture';
 import { loadRecordedSession } from './recording-test-helpers';
-import { mapActionsToSdkEvents, summarizeRecording } from '../recording-analysis';
+import {
+  mapActionsToSdkEvents,
+  summarizeRecording,
+} from '../recording-analysis';
 
 describe('recording analysis for zoomsdk-recordings-1', () => {
   it('captures the privilege-gained recording as a role-change plus later start action', () => {

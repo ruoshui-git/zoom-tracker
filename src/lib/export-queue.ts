@@ -112,7 +112,12 @@ export function queueExportArtifact(args: {
 
 export function patchExportArtifact(
   id: string,
-  patch: Partial<Omit<ExportArtifactRecord, 'id' | 'createdAt' | 'filename' | 'mimeType' | 'content'>>
+  patch: Partial<
+    Omit<
+      ExportArtifactRecord,
+      'id' | 'createdAt' | 'filename' | 'mimeType' | 'content'
+    >
+  >
 ) {
   exportArtifactsStore.update((items) =>
     items.map((item) => (item.id === id ? { ...item, ...patch } : item))
@@ -150,15 +155,21 @@ export function markExportArtifactFailed(id: string, errorMessage: string) {
 }
 
 export function removeExportArtifact(id: string) {
-  exportArtifactsStore.update((items) => items.filter((item) => item.id !== id));
+  exportArtifactsStore.update((items) =>
+    items.filter((item) => item.id !== id)
+  );
 }
 
 export function clearPendingExportFiles() {
-  exportArtifactsStore.update((items) => items.filter((item) => item.status === 'opened'));
+  exportArtifactsStore.update((items) =>
+    items.filter((item) => item.status === 'opened')
+  );
 }
 
 export function clearCompletedExportFiles() {
-  exportArtifactsStore.update((items) => items.filter((item) => item.status !== 'opened'));
+  exportArtifactsStore.update((items) =>
+    items.filter((item) => item.status !== 'opened')
+  );
 }
 
 export function registerFailedExportAttempt(
@@ -176,7 +187,9 @@ export function registerFailedExportAttempt(
 }
 
 export function removeFailedExportAttempt(id: string) {
-  failedExportAttempts.update((items) => items.filter((item) => item.id !== id));
+  failedExportAttempts.update((items) =>
+    items.filter((item) => item.id !== id)
+  );
 }
 
 export function clearFailedExportAttempts() {

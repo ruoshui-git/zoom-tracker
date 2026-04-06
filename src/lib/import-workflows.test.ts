@@ -1,8 +1,21 @@
-import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 
 import { db } from '../database/db';
 import { setUiLanguage } from './i18n-core';
-import type { AliasMapping, MeetingProfile, RosterPerson, SessionRecord } from './models';
+import type {
+  AliasMapping,
+  MeetingProfile,
+  RosterPerson,
+  SessionRecord,
+} from './models';
 import {
   commitAppDataRestore,
   commitConfigImportText,
@@ -37,7 +50,9 @@ function makeAliasMapping(overrides: Partial<AliasMapping> = {}): AliasMapping {
   };
 }
 
-function makeMeetingProfile(overrides: Partial<MeetingProfile> = {}): MeetingProfile {
+function makeMeetingProfile(
+  overrides: Partial<MeetingProfile> = {}
+): MeetingProfile {
   return {
     id: 'profile-1',
     name: '测试配置',
@@ -55,7 +70,9 @@ function makeMeetingProfile(overrides: Partial<MeetingProfile> = {}): MeetingPro
   };
 }
 
-function makeSessionRecord(overrides: Partial<SessionRecord> = {}): SessionRecord {
+function makeSessionRecord(
+  overrides: Partial<SessionRecord> = {}
+): SessionRecord {
   return {
     id: 1,
     sessionId: 'session-test-1',
@@ -198,7 +215,10 @@ describe('Import workflow repository flows', () => {
 
     await commitSessionImport(preview.commitPlan!);
 
-    const stored = await db.sessions.where('originSessionKey').equals('origin-shared').first();
+    const stored = await db.sessions
+      .where('originSessionKey')
+      .equals('origin-shared')
+      .first();
     const policy = await db.sessionPolicies.get('origin-shared');
 
     expect(stored?.id).toBe(101);
@@ -279,7 +299,9 @@ describe('Import workflow repository flows', () => {
     });
 
     expect(zhPreview.summary.rejectCount).toBe(1);
-    expect(zhPreview.changes[0]?.notes[0]).toBe('JSON 解析失败，请检查内容格式。');
+    expect(zhPreview.changes[0]?.notes[0]).toBe(
+      'JSON 解析失败，请检查内容格式。'
+    );
 
     setUiLanguage('en');
     const enPreview = await previewSessionBundles({
@@ -287,7 +309,9 @@ describe('Import workflow repository flows', () => {
     });
 
     expect(enPreview.summary.rejectCount).toBe(1);
-    expect(enPreview.changes[0]?.notes[0]).toBe('Invalid JSON. Please check the format.');
+    expect(enPreview.changes[0]?.notes[0]).toBe(
+      'Invalid JSON. Please check the format.'
+    );
   });
 
   it('localizes profile preview parse errors by UI language', async () => {
@@ -364,9 +388,15 @@ describe('Import workflow repository flows', () => {
     });
 
     const storedProfiles = await db.meetingProfiles.orderBy('id').toArray();
-    const kept = storedProfiles.find((profile) => profile.id === 'profile-keep');
-    const updated = storedProfiles.find((profile) => profile.id === 'profile-existing');
-    const added = storedProfiles.find((profile) => profile.id === 'profile-new');
+    const kept = storedProfiles.find(
+      (profile) => profile.id === 'profile-keep'
+    );
+    const updated = storedProfiles.find(
+      (profile) => profile.id === 'profile-existing'
+    );
+    const added = storedProfiles.find(
+      (profile) => profile.id === 'profile-new'
+    );
 
     expect(storedProfiles).toHaveLength(3);
     expect(kept?.description).toBe('Keep me');
@@ -377,8 +407,12 @@ describe('Import workflow repository flows', () => {
   });
 
   it('restores a full backup atomically and rolls back if a write fails', async () => {
-    await db.rosterPeople.add(makeRosterPerson({ personId: 10, canonicalName: '原始成员' }));
-    await db.aliasMappings.add(makeAliasMapping({ id: 10, zoomName: '原始别名', personId: 10 }));
+    await db.rosterPeople.add(
+      makeRosterPerson({ personId: 10, canonicalName: '原始成员' })
+    );
+    await db.aliasMappings.add(
+      makeAliasMapping({ id: 10, zoomName: '原始别名', personId: 10 })
+    );
 
     const backup: AppDataBackup = {
       version: 3,
@@ -400,12 +434,24 @@ describe('Import workflow repository flows', () => {
           updatedAt: '2026-03-31T12:00:00.000Z',
         },
       ],
-      rosterPeople: [makeRosterPerson({ personId: 20, canonicalName: '备份成员' })],
-      aliasMappings: [makeAliasMapping({ id: 20, zoomName: '备份别名', personId: 20 })],
-      attendanceProfiles: [makeMeetingProfile({ id: 'profile-restore', name: '恢复配置' })],
+      rosterPeople: [
+        makeRosterPerson({ personId: 20, canonicalName: '备份成员' }),
+      ],
+      aliasMappings: [
+        makeAliasMapping({ id: 20, zoomName: '备份别名', personId: 20 }),
+      ],
+      attendanceProfiles: [
+        makeMeetingProfile({ id: 'profile-restore', name: '恢复配置' }),
+      ],
       aliasMutationReviewItems: [],
       processedAliasMutations: [],
-      appMeta: [{ key: 'test-meta', value: 'value', updatedAt: '2026-03-31T12:00:00.000Z' }],
+      appMeta: [
+        {
+          key: 'test-meta',
+          value: 'value',
+          updatedAt: '2026-03-31T12:00:00.000Z',
+        },
+      ],
     };
 
     const preview = await previewAppDataRestore({
@@ -423,25 +469,38 @@ describe('Import workflow repository flows', () => {
     );
     expect(bulkAddSpy).toHaveBeenCalledOnce();
 
-    const rosterAfterFailure = await db.rosterPeople.orderBy('personId').toArray();
+    const rosterAfterFailure = await db.rosterPeople
+      .orderBy('personId')
+      .toArray();
     const aliasesAfterFailure = await db.aliasMappings.orderBy('id').toArray();
 
-    expect(rosterAfterFailure.map((person) => person.canonicalName)).toEqual(['原始成员']);
-    expect(aliasesAfterFailure.map((alias) => alias.zoomName)).toEqual(['原始别名']);
+    expect(rosterAfterFailure.map((person) => person.canonicalName)).toEqual([
+      '原始成员',
+    ]);
+    expect(aliasesAfterFailure.map((alias) => alias.zoomName)).toEqual([
+      '原始别名',
+    ]);
 
     vi.restoreAllMocks();
 
     const counts = await commitAppDataRestore(preview.commitPlan!);
     const restoredRoster = await db.rosterPeople.orderBy('personId').toArray();
     const restoredAliases = await db.aliasMappings.orderBy('id').toArray();
-    const restoredSession = await db.sessions.where('originSessionKey').equals('origin-backup').first();
+    const restoredSession = await db.sessions
+      .where('originSessionKey')
+      .equals('origin-backup')
+      .first();
 
     expect(counts.sessions).toBe(1);
     expect(counts.rosterPeople).toBe(1);
     expect(counts.aliasMappings).toBe(1);
     expect(counts.attendanceProfiles).toBe(1);
-    expect(restoredRoster.map((person) => person.canonicalName)).toEqual(['备份成员']);
-    expect(restoredAliases.map((alias) => alias.zoomName)).toEqual(['备份别名']);
+    expect(restoredRoster.map((person) => person.canonicalName)).toEqual([
+      '备份成员',
+    ]);
+    expect(restoredAliases.map((alias) => alias.zoomName)).toEqual([
+      '备份别名',
+    ]);
     expect(restoredSession?.recordSource).toBe('main_restore');
   });
 });

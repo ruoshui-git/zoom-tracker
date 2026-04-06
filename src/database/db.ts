@@ -36,13 +36,17 @@ export class MySubClassedDexie extends Dexie {
       sessions:
         '++id, originSessionKey, sessionId, sessionRevision, recordSource, isActive, needsExport, startedAt, endedAt, meetingUUID, meetingId, selectedProfileId',
       rosterPeople: '&personId, canonicalName, pinyin, group, active',
-      aliasMappings: '++id, zoomName, personId, [zoomName+personId], lastUsedAt',
+      aliasMappings:
+        '++id, zoomName, personId, [zoomName+personId], lastUsedAt',
       meetingProfiles: '&id, name, active',
-      sessionPolicies: '&originSessionKey, effectiveDisposition, lastAcceptedRevision',
+      sessionPolicies:
+        '&originSessionKey, effectiveDisposition, lastAcceptedRevision',
       aliasMutationOutbox: '&mutationId, status, createdAt, baseConfigVersion',
-      aliasMutationReviewItems: '&mutationId, status, submittedAt, rejectionCode',
+      aliasMutationReviewItems:
+        '&mutationId, status, submittedAt, rejectionCode',
       processedAliasMutations: '&mutationId, processedAt',
-      sessionSyncAcks: '&originSessionKey, ackedRevision, cleanupEligibleRevision',
+      sessionSyncAcks:
+        '&originSessionKey, ackedRevision, cleanupEligibleRevision',
       appMeta: '&key',
     });
   }

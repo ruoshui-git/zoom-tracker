@@ -22,7 +22,7 @@ Make sure you have:
    - Click it to open the apps panel.
 
 ![Zoom Apps Panel Location](../../../assets/getting-started/meeting-apps-location.png)
-*Zoom meeting toolbar with Apps icon highlighted*
+_Zoom meeting toolbar with Apps icon highlighted_
 
 3. **Launch AttendFlow**:
    - Scroll through or search for "AttendFlow".
@@ -30,7 +30,7 @@ Make sure you have:
    - The app opens in a side panel on the right side of your meeting window.
 
 ![AttendFlow location](../../../assets/getting-started/attendflow-location.png)
-*AttendFlow in Zoom meeting side panel*
+_AttendFlow in Zoom meeting side panel_
 
 4. **Verify you can see the four tabs**:
    - At the top of the AttendFlow panel, you should see four tabs:
@@ -41,7 +41,7 @@ Make sure you have:
    - If you do not see these tabs, confirm that you are host or co-host and relaunch the app. See [Install and Launch](/getting-started/install-and-launch/) if you need to recheck role or launch steps.
 
 ![4 tabs on app top bar](../../../assets/getting-started/app-4-tabs.png)
-*AttendFlow Meeting Panel tabs*
+_AttendFlow Meeting Panel tabs_
 
 5. **Keep the app open** as you run the meeting.
 
@@ -53,10 +53,10 @@ Make sure you have:
    - This table updates in real time as participants join, leave, or change status.
 
 ![Meeting status table, Generic Mode](../../../assets/getting-started/meeting-status-table-generic.png)
-*Meeting status table, Generic Mode (no roster)*
+_Meeting status table, Generic Mode (no roster)_
 
 ![Meeting status table, Roster Mode](../../../assets/getting-started/meeting-status-table.png)
-*Meeting status table, Roster Mode*
+_Meeting status table, Roster Mode_
 
 2. **Invite or wait for participants to join**:
    - Simulate a real meeting by waiting a few minutes, or ask colleagues to join.
@@ -65,12 +65,13 @@ Make sure you have:
 
 3. **Take note of statuses**:
    - **Full Present**: Currently in the meeting and not late.
-   - **Late**: Joined after you set a late threshold (you can customize in the *Settings & Info* tab per meeting, or create an Attendance Profile for defaults).
+   - **Late**: Joined after you set a late threshold (you can customize in the _Settings & Info_ tab per meeting, or create an Attendance Profile for defaults).
    - **Left Early**: Was in the meeting but has left.
    - **Seen**: Participant has been in the meeting at some point (even if currently absent).
 
 In addition, you'll see these statuses in Roster Mode:
-   - **Absent**: Expected but never appeared (only visible in Roster Mode).
+
+- **Absent**: Expected but never appeared (only visible in Roster Mode).
 
 A participant can have multiple statuses at once (e.g., Seen and Late if they joined late but are currently in the meeting). The app calculates these based on your roster, attendance profile, and live data.
 
@@ -84,7 +85,7 @@ A participant can have multiple statuses at once (e.g., Seen and Late if they jo
    - These records are saved and can be exported separately from the main attendance record, which captures the full timeline.
 
 ![Manual attendance](../../../assets/getting-started/manual-attendance.png)
-*Manual Attendance tab with "Capture Attendance" button*
+_Manual Attendance tab with "Capture Attendance" button_
 
 ## Part 3: Explore Other Tabs
 
@@ -93,7 +94,6 @@ While the meeting is still running:
 1. **Entry/Exit tab**:
    - Shows a chronological list of all joins and leaves.
    - Useful for seeing when people arrived (for verifying late arrivals) or left (for verifying early departures).
-
 
 2. **Raise Hand tab**:
    - Shows any participants who raised their hands during the meeting.
@@ -111,15 +111,14 @@ Once the meeting ends and you're ready to view the attendance data:
    - You should see the Settings Panel interface.
 
 ![AttendFlow location in Settings Panel](../../../assets/getting-started/client-app-location.png)
-*AttendFlow in Zoom Main Client (Settings Panel)*
+_AttendFlow in Zoom Main Client (Settings Panel)_
 
 2. **Navigate to Attendance Records**:
    - Click "**Attendance Records**".
    - You'll see a list of past meeting records, with the most recent one at the top.
 
 ![View of past records](../../../assets/getting-started/records.png)
-*Attendance Records list in Settings Panel*
-
+_Attendance Records list in Settings Panel_
 
 3. **Find your meeting record**:
    - Look for the meeting you just completed. It should show:
@@ -131,9 +130,8 @@ Once the meeting ends and you're ready to view the attendance data:
      - Status (whether you have downloaded the record; or if the meeting is still in progress).
    - Click on it to show details.
 
-
 ![Detail view of an attendance record](../../../assets/getting-started/records-detail.png)
-*Detail view of an attendance record*
+_Detail view of an attendance record_
 
 :::note
 If the record still shows "In Progress" after you close the meeting, open a new Zoom Meeting (it can be a personal meeting room, or one that you're not the host), and wait for the sync to complete. The app cannot sync the records without both the Meeting Panel and the Settings Panel running. This is a known limitation.
@@ -155,7 +153,7 @@ If the record still shows "In Progress" after you close the meeting, open a new 
    - Save the JSON as a backup (don't need to open it, but keep it safe).
 
    :::note
-   It's important that you export and save important records after each meeting. If you don't export them, Zoom might clear them at unexpected times. 
+   It's important that you export and save important records after each meeting. If you don't export them, Zoom might clear them at unexpected times.
    :::
 
 ## Next Steps

@@ -16,6 +16,7 @@ The display name did not match roster Name Matching rules.
 In Settings Panel > Other Settings > Export Language.
 
 ## Why did all my Attendance Records disappear?
+
 If you re-installed (re-authenticate) AttendFlow, your local data might have been cleared. If you have a full backup, you can restore it to get your records back. Otherwise, new meetings will create new records, but old records cannot be recovered without a backup.
 
 Therefore it's recommended to regularly export full backups of your data, especially before making changes to your installation or settings. This way, you can ensure that you have a copy of your important attendance records and configurations in case of accidental data loss.

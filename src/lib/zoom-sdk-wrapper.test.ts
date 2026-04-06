@@ -20,7 +20,9 @@ describe('zoomSdkWrapper recording schema', () => {
     const recording = zoomSdkWrapper.stopRecording();
 
     expect(recording?.schemaVersion).toBe(2);
-    expect(recording?.timeline?.map((entry) => `${entry.category}:${entry.type}`)).toEqual([
+    expect(
+      recording?.timeline?.map((entry) => `${entry.category}:${entry.type}`)
+    ).toEqual([
       'startup:config_request',
       'startup:recording_started',
       'user_action:trigger_sync',
@@ -44,8 +46,8 @@ describe('zoomSdkWrapper recording schema', () => {
     ).rejects.toThrow('config rejected');
 
     const recording = zoomSdkWrapper.stopRecording();
-    expect(recording?.timeline?.map((entry) => `${entry.category}:${entry.type}`)).toContain(
-      'startup:config_error'
-    );
+    expect(
+      recording?.timeline?.map((entry) => `${entry.category}:${entry.type}`)
+    ).toContain('startup:config_error');
   });
 });

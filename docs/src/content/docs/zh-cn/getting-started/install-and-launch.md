@@ -36,7 +36,7 @@ description: 安装 AttendFlow 并在 Zoom 中打开。
    - 点击它打开应用面板。
 
 ![Zoom 应用面板位置](../../../../assets-zhCN/getting-started/meeting-apps-location.png)
-*Zoom 会议工具栏，已高亮显示应用图标*
+_Zoom 会议工具栏，已高亮显示应用图标_
 
 3. **找到并启动 AttendFlow**：
    - 在应用列表中滚动或搜索 "AttendFlow"。
@@ -44,20 +44,18 @@ description: 安装 AttendFlow 并在 Zoom 中打开。
    - 应用将在 Zoom 窗口右侧的侧边栏中打开。
 
 ![AttendFlow 位置](../../../../assets-zhCN/getting-started/attendflow-location.png)
-*AttendFlow 在 Zoom 会议侧边栏中*
+_AttendFlow 在 Zoom 会议侧边栏中_
 
 4. **浏览会议端各标签页**：
    - 您应该看到 AttendFlow 面板顶部有多个标签页：
-       - **自动考勤**：实时参会状态表格。
-       - **手动考勤**：记录现场人员名单。
-       - **进出记录**：进出时间线。
-       - **举手跟踪**：举手事件记录。
+     - **自动考勤**：实时参会状态表格。
+     - **手动考勤**：记录现场人员名单。
+     - **进出记录**：进出时间线。
+     - **举手跟踪**：举手事件记录。
    - 依次点击每个标签页，熟悉界面布局。
 
-
 ![会议端](../../../../assets-zhCN/getting-started/meeting-client.png)
-*会议端（Zoom 会议运行环境）*
-
+_会议端（Zoom 会议运行环境）_
 
 5. **关闭应用**：探索完成后，点击 X 或关闭侧边栏即可关闭应用。
 
@@ -65,8 +63,7 @@ description: 安装 AttendFlow 并在 Zoom 中打开。
 
 **设置端**是配置花名册、考勤配置、昵称匹配和导出数据的地方。您可以在 Zoom 主客户端应用（会议之外）中访问它。
 ![设置端（Zoom 主客户端）](../../../../assets-zhCN/getting-started/main-client.png)
-*设置端（Zoom 主客户端运行环境）*
-
+_设置端（Zoom 主客户端运行环境）_
 
 1. **在桌面上打开 Zoom 主客户端应用**（不要在会议中）。
    - 这是 Zoom 主应用窗口，不是 Web 浏览器。
@@ -77,8 +74,7 @@ description: 安装 AttendFlow 并在 Zoom 中打开。
    - 点击它打开设置端。
 
 ![设置端中 AttendFlow 的位置](../../../../assets-zhCN/getting-started/client-app-location.png)
-*AttendFlow 在 Zoom 主客户端中（设置端）*
-
+_AttendFlow 在 Zoom 主客户端中（设置端）_
 
 3. **浏览设置端各部分**：
    - **考勤记录**：浏览和导出历史考勤记录。
@@ -110,7 +106,7 @@ AttendFlow 需要特定角色才能使用全部功能。
 
 或者，您也可以直接在会议端右上角调整界面语言和界面大小，以便在会议中快速切换。
 ![直接在会议端调整界面语言/大小](../../../../assets-zhCN/getting-started/ui-quick-settings.png)
-*会议端中界面语言和大小的快速设置*
+_会议端中界面语言和大小的快速设置_
 
 设置端语言也可以从右上角切换。设置端的大小仍需要在**其他设置**中调整。
 
@@ -123,8 +119,8 @@ AttendFlow 需要特定角色才能使用全部功能。
 
 ### 权限被拒绝的提示
 
-![受限模式（无主持或联席主持权限）](../../../../assets-zhCN/getting-started/limited-mode(perm-denied).png)
-*非主持人或联席主持人时的受限模式*
+![受限模式（无主持或联席主持权限）](<../../../../assets-zhCN/getting-started/limited-mode(perm-denied).png>)
+_非主持人或联席主持人时的受限模式_
 
 - **解决方案**：确保您的 Zoom 账户角色为主持人或联席主持人，而非参与者或来宾。
 

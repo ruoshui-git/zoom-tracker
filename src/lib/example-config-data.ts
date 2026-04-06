@@ -35,8 +35,7 @@ export const EXAMPLE_PROFILE_EDITOR_PLACEHOLDERS: Record<
 > = {
   en: {
     name: 'e.g., Staff Meeting',
-    description:
-      'e.g., Count only this group. No lateness rules.',
+    description: 'e.g., Count only this group. No lateness rules.',
     includedSubgroups: 'e.g., Staff-* (wildcards supported)',
     meetingIds: 'e.g., 1234567890',
     topicKeywords: 'e.g., All Hands, Weekly',

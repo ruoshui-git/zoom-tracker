@@ -15,7 +15,7 @@ Most imports use a **preview before commit** flow:
 4. You confirm before local data is changed.
 
 ![Roster Import showing a Reject, Add, and Update in preview panel](../../../assets/settings-panel/import-process-roster.png)
-*Example of roster CSV import preview showing planned changes before commit.*
+_Example of roster CSV import preview showing planned changes before commit._
 
 ## Config data imports
 

@@ -40,7 +40,9 @@ function summarizeRecording(recording) {
   for (const [timestamp, eventTypes] of burstMap.entries()) {
     const distinctTypes = [...new Set(eventTypes)];
     if (distinctTypes.length > 1) {
-      warnings.push(`Multiple event types share timestamp ${timestamp}: ${distinctTypes.join(', ')}`);
+      warnings.push(
+        `Multiple event types share timestamp ${timestamp}: ${distinctTypes.join(', ')}`
+      );
     }
   }
 
@@ -137,9 +139,11 @@ function buildReport(recording) {
 
 function parseReport(report) {
   const lines = report.split('\n');
-  const eventsLine = lines.find((line) => line.startsWith('Events: ')) ?? 'Events: 0';
+  const eventsLine =
+    lines.find((line) => line.startsWith('Events: ')) ?? 'Events: 0';
   const timelineLine =
-    lines.find((line) => line.startsWith('Timeline entries: ')) ?? 'Timeline entries: 0';
+    lines.find((line) => line.startsWith('Timeline entries: ')) ??
+    'Timeline entries: 0';
 
   const warnings = [];
   let warningsSection = false;
@@ -169,7 +173,9 @@ async function main() {
   const targetDirectory =
     process.argv[2] ?? 'src/lib/__tests__/zoomsdk-recordings';
   const absoluteDirectory = path.resolve(process.cwd(), targetDirectory);
-  const directoryEntries = await fs.readdir(absoluteDirectory, { withFileTypes: true });
+  const directoryEntries = await fs.readdir(absoluteDirectory, {
+    withFileTypes: true,
+  });
   const jsonFiles = directoryEntries
     .filter((entry) => entry.isFile() && entry.name.endsWith('.json'))
     .map((entry) => entry.name)

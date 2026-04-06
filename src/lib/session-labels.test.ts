@@ -15,7 +15,9 @@ describe('session-labels', () => {
     expect(getLiveStatusLabel('missing', 'zh-CN')).toBe('缺席');
     expect(getLiveStatusLabel('late', 'zh-CN')).toBe('迟到');
     expect(getLiveStatusLabel('leftEarly', 'zh-CN')).toBe('早退');
-    expect(getLiveStatusLabel('returnedAfterLongAbsence', 'zh-CN')).toBe('返回');
+    expect(getLiveStatusLabel('returnedAfterLongAbsence', 'zh-CN')).toBe(
+      '返回'
+    );
     expect(getLiveStatusLabel('guest', 'zh-CN')).toBe('来宾');
     expect(getLiveStatusLabel('unmatched', 'zh-CN')).toBe('未匹配');
   });
@@ -55,8 +57,17 @@ describe('session-labels', () => {
   });
 
   it('returns record source text and variant', () => {
-    expect(getRecordSourceLabel('meeting_live', 'zh-CN')).toEqual({ label: '实时采集', variant: 'info' });
-    expect(getRecordSourceLabel('main_import', 'zh-CN')).toEqual({ label: '导入', variant: 'neutral' });
-    expect(getRecordSourceLabel('main_restore', 'zh-CN')).toEqual({ label: '恢复', variant: 'warning' });
+    expect(getRecordSourceLabel('meeting_live', 'zh-CN')).toEqual({
+      label: '实时采集',
+      variant: 'info',
+    });
+    expect(getRecordSourceLabel('main_import', 'zh-CN')).toEqual({
+      label: '导入',
+      variant: 'neutral',
+    });
+    expect(getRecordSourceLabel('main_restore', 'zh-CN')).toEqual({
+      label: '恢复',
+      variant: 'warning',
+    });
   });
 });

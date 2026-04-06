@@ -67,7 +67,9 @@ function makeSession(overrides: Partial<SessionRecord> = {}): SessionRecord {
   };
 }
 
-function makeUpsert(overrides: Partial<SessionRecord> = {}): SessionUpsertMessage {
+function makeUpsert(
+  overrides: Partial<SessionRecord> = {}
+): SessionUpsertMessage {
   return {
     session: makeSession(overrides),
   };
@@ -123,7 +125,9 @@ describe('sync-policy', () => {
   });
 
   it('blocks deleting live meeting sessions', () => {
-    expect(shouldBlockSessionDelete(makeSession({ isActive: true }))).toBe(true);
+    expect(shouldBlockSessionDelete(makeSession({ isActive: true }))).toBe(
+      true
+    );
     expect(
       shouldBlockSessionDelete(
         makeSession({ isActive: false, recordSource: 'main_import' })

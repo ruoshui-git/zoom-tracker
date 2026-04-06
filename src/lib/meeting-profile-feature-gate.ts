@@ -20,5 +20,7 @@ export function sanitizeMeetingProfileForFeatureGate(
 export function sanitizeMeetingProfilesForFeatureGate(
   profiles: MeetingProfile[]
 ): MeetingProfile[] {
-  return profiles.map((profile) => sanitizeMeetingProfileForFeatureGate(profile));
+  return profiles.map((profile) =>
+    sanitizeMeetingProfileForFeatureGate(profile)
+  );
 }

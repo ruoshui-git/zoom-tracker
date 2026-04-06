@@ -36,7 +36,7 @@ The **Meeting Panel** is where you monitor attendance during a live meeting.
    - Click it to open the apps panel.
 
 ![Zoom Apps Panel Location](../../../assets/getting-started/meeting-apps-location.png)
-*Zoom meeting toolbar with Apps icon highlighted*
+_Zoom meeting toolbar with Apps icon highlighted_
 
 3. **Find and launch AttendFlow**:
    - Scroll through the apps list or search for "AttendFlow".
@@ -44,20 +44,18 @@ The **Meeting Panel** is where you monitor attendance during a live meeting.
    - The app will open in a side panel on the right side of your Zoom window.
 
 ![AttendFlow location](../../../assets/getting-started/attendflow-location.png)
-*AttendFlow in Zoom meeting side panel*
+_AttendFlow in Zoom meeting side panel_
 
 4. **Explore the Meeting Panel tabs**:
    - You should see several tabs at the top of the AttendFlow panel:
-       - **Auto Attendance**: Live participant status table.
-       - **Manual Attendance**: Take manual attendance records.
-       - **Entry/Exit**: Chronological timeline of joins and leaves.
-       - **Raise Hand**: Track raised hand events.
+     - **Auto Attendance**: Live participant status table.
+     - **Manual Attendance**: Take manual attendance records.
+     - **Entry/Exit**: Chronological timeline of joins and leaves.
+     - **Raise Hand**: Track raised hand events.
    - Click through each tab to get familiar with the layout.
 
-
 ![Meeting Panel](../../../assets/getting-started/meeting-client.png)
-*Meeting Panel (Zoom Meeting runtime)*
-
+_Meeting Panel (Zoom Meeting runtime)_
 
 5. **Close the app** by clicking the X or closing the side panel when you're done exploring.
 
@@ -65,8 +63,7 @@ The **Meeting Panel** is where you monitor attendance during a live meeting.
 
 The **Settings Panel** is where you configure rosters, profiles, Name Matching, and export data. You access it from the Zoom Main Client app (outside of a meeting).
 ![Settings Panel (Zoom Main Client)](../../../assets/getting-started/main-client.png)
-*Settings Panel (Zoom Main Client runtime)*
-
+_Settings Panel (Zoom Main Client runtime)_
 
 1. **Open the Zoom Main Client app** on your desktop (not during a meeting).
    - This is the main Zoom application window, not the web browser.
@@ -77,8 +74,7 @@ The **Settings Panel** is where you configure rosters, profiles, Name Matching, 
    - Click it to open the Settings Panel.
 
 ![AttendFlow location in Settings Panel](../../../assets/getting-started/client-app-location.png)
-*AttendFlow in Zoom Main Client (Settings Panel)*
-
+_AttendFlow in Zoom Main Client (Settings Panel)_
 
 3. **Explore the Settings Panel sections**:
    - **Attendance Records**: Browse and export past attendance records.
@@ -110,7 +106,7 @@ These settings are one-time configurations that apply to all future meetings.
 
 Alternatively, adjust Meeting Panel UI language and UI size directly on the top right corner of the Meeting Panel for a quick change during meetings.
 ![Adjust UI language/size directly in Meeting Panel](../../../assets/getting-started/ui-quick-settings.png)
-*Quick settings for UI language and size in Meeting Panel*
+_Quick settings for UI language and size in Meeting Panel_
 
 Settings Panel language can also be changed from top right corner. Settings Panel sizing still needs to be changed in **Other Settings**.
 
@@ -123,8 +119,8 @@ Settings Panel language can also be changed from top right corner. Settings Pane
 
 ### Permission denied messages
 
-![Limited Mode (no host or co-host permission)](../../../assets/getting-started/limited-mode(perm-denied).png)
-*Limited Mode when user is not host or co-host*
+![Limited Mode (no host or co-host permission)](<../../../assets/getting-started/limited-mode(perm-denied).png>)
+_Limited Mode when user is not host or co-host_
 
 - **Solution**: Make sure your Zoom account role is host or co-host, not participant or guest.
 

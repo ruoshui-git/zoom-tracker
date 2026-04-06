@@ -46,9 +46,7 @@ const chunkBuffers = new Map<
   { chunks: string[]; received: boolean[]; timeoutId: number }
 >();
 
-async function sendEnvelope<T>(
-  envelope: SyncEnvelope<T>
-): Promise<void> {
+async function sendEnvelope<T>(envelope: SyncEnvelope<T>): Promise<void> {
   const messageStr = JSON.stringify(envelope);
 
   if (messageStr.length < MAX_MESSAGE_SIZE) {

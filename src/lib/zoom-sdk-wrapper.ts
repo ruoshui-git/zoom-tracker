@@ -95,7 +95,10 @@ export interface ZoomSdkMockResponses {
 type MockResponseValue<T> =
   | T
   | T[]
-  | ((context: { callCount: number; method: MockMethodName }) => T | Promise<T>);
+  | ((context: {
+      callCount: number;
+      method: MockMethodName;
+    }) => T | Promise<T>);
 
 export interface ZoomSdkMockConfig {
   events?: ZoomEvent[];
@@ -105,7 +108,10 @@ export interface ZoomSdkMockConfig {
   }>;
 }
 
-type PendingTimelineEntry = Omit<RecordingTimelineEntry, 'sequence' | 'relativeMs'>;
+type PendingTimelineEntry = Omit<
+  RecordingTimelineEntry,
+  'sequence' | 'relativeMs'
+>;
 
 const ENABLE_RECORDING =
   import.meta.env.DEV || import.meta.env.VITE_ENABLE_RECORDING === 'true';
@@ -513,9 +519,7 @@ class ZoomSdkWrapper {
     });
   }
 
-  setMockResponses(
-    responses: ZoomSdkMockConfig['responses']
-  ) {
+  setMockResponses(responses: ZoomSdkMockConfig['responses']) {
     this.mockResponses = responses ?? {};
     this.resetMockCallCounts();
   }
@@ -621,11 +625,7 @@ class ZoomSdkWrapper {
     this.eventSubject?.next(event);
   }
 
-  private recordSdkCall(
-    method: string,
-    request: unknown,
-    response: unknown
-  ) {
+  private recordSdkCall(method: string, request: unknown, response: unknown) {
     this.appendTimelineEntry('sdk_call', method, {
       request: toSerializableRecord(request),
       response: toSerializableRecord(response),
@@ -701,7 +701,11 @@ class ZoomSdkWrapper {
     };
     const listeners = this.eventListeners.get(event.type) || [];
 
-    this.appendTimelineEntry('sdk_event', normalizedEvent.type, normalizedEvent.data);
+    this.appendTimelineEntry(
+      'sdk_event',
+      normalizedEvent.type,
+      normalizedEvent.data
+    );
     this.eventSubject?.next(normalizedEvent);
 
     for (const callback of listeners) {

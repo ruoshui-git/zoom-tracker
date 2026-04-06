@@ -6,7 +6,7 @@ description: Capture manual attendance records and point-in-time attendance.
 The **Manual Attendance tab** lets you capture point-in-time attendance records. This is useful when you have scheduled check-in moments or want to record attendance state at specific milestones.
 
 ![Manual Attendance tab](../../../assets/gallery/2-manual-attendance.png)
-*Manual Attendance tab*
+_Manual Attendance tab_
 
 ## How to Capture a Manual Attendance Record
 
@@ -19,6 +19,7 @@ The **Manual Attendance tab** lets you capture point-in-time attendance records.
 ## What a Manual Attendance Record Includes
 
 Each manual attendance record captures:
+
 - **Timestamp** (e.g., "14:31:00").
 - **All present participants** at that moment.
 - **Location** (Meeting or Waiting Room).
@@ -26,6 +27,7 @@ Each manual attendance record captures:
 ## Manual Attendance Record Export
 
 When you export Attendance Records, manual attendance records are included in:
+
 - **JSON export**: Full attendance record with manual attendance data embedded.
 - **Manual attendance record CSV**: Separate CSV file with manual attendance record-specific data (one row per person per manual attendance record).
 
@@ -38,7 +40,6 @@ After the meeting, you can review manual attendance records in Settings Panel:
 3. Look for a "Manual attendance records" section or tab.
 4. You'll see a list of all manual attendance records taken during that meeting (with timestamps).
 5. Click each manual attendance record to see the detailed participant state at that time.
-
 
 ## Related Links
 

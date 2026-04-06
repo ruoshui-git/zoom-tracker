@@ -46,7 +46,10 @@ const matchStatusLabels: Record<MatchStatus, { zh: string; en: string }> = {
   split: { zh: '多人共用', en: 'Shared' },
 };
 
-const participantLocationLabels: Record<ParticipantLocation, { zh: string; en: string }> = {
+const participantLocationLabels: Record<
+  ParticipantLocation,
+  { zh: string; en: string }
+> = {
   meeting: { zh: '会议中', en: 'Meeting' },
   'waiting-room': { zh: '等候室', en: 'Waiting Room' },
 };
@@ -69,7 +72,9 @@ export function getLiveStatusLabel(
   language?: UiLanguage | Readable<UiLanguage>
 ) {
   const label = liveStatusLabels[value as LiveStatus];
-  return label ? pickText(resolveLanguage(language), label.zh, label.en) : value;
+  return label
+    ? pickText(resolveLanguage(language), label.zh, label.en)
+    : value;
 }
 
 export function getMatchStatusLabel(
@@ -77,7 +82,9 @@ export function getMatchStatusLabel(
   language?: UiLanguage | Readable<UiLanguage>
 ) {
   const label = matchStatusLabels[value];
-  return label ? pickText(resolveLanguage(language), label.zh, label.en) : value;
+  return label
+    ? pickText(resolveLanguage(language), label.zh, label.en)
+    : value;
 }
 
 export function getParticipantLocationLabel(
@@ -89,7 +96,9 @@ export function getParticipantLocationLabel(
   }
 
   const label = participantLocationLabels[value];
-  return label ? pickText(resolveLanguage(language), label.zh, label.en) : value;
+  return label
+    ? pickText(resolveLanguage(language), label.zh, label.en)
+    : value;
 }
 
 export function getSessionModeLabel(
@@ -97,7 +106,9 @@ export function getSessionModeLabel(
   language?: UiLanguage | Readable<UiLanguage>
 ) {
   const label = sessionModeLabels[value];
-  return label ? pickText(resolveLanguage(language), label.zh, label.en) : value;
+  return label
+    ? pickText(resolveLanguage(language), label.zh, label.en)
+    : value;
 }
 
 export function getLiveStatusVariant(status: LiveStatus): BadgeVariant {
@@ -183,7 +194,9 @@ export function getRecordSourceLabel(
   }
 }
 
-export function getLocationVariant(location?: ParticipantLocation): BadgeVariant {
+export function getLocationVariant(
+  location?: ParticipantLocation
+): BadgeVariant {
   if (!location) {
     return 'muted';
   }
