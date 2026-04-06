@@ -46,15 +46,23 @@
     if (rawSaved === 'zh') localStorage.setItem(STORAGE_KEY, 'zh-cn');
 
     const saved = localStorage.getItem(STORAGE_KEY);
-    const desiredLang =
-      saved === 'en' || saved === 'zh-cn' ? saved : getBrowserPreferredLang();
     const current = currentLang(window.location.pathname);
 
-    if (desiredLang !== current) {
-      const targetPath = toTargetPath(window.location.pathname, desiredLang);
-      const targetUrl = `${targetPath}${window.location.search}${window.location.hash}`;
-      window.location.replace(targetUrl);
-      return;
+    // Explicit locale in URL takes precedence over saved/browser preference.
+    if (current === 'zh-cn') {
+      if (saved !== 'zh-cn') {
+        localStorage.setItem(STORAGE_KEY, 'zh-cn');
+      }
+    } else {
+      const desiredLang =
+        saved === 'en' || saved === 'zh-cn' ? saved : getBrowserPreferredLang();
+
+      if (desiredLang !== current) {
+        const targetPath = toTargetPath(window.location.pathname, desiredLang);
+        const targetUrl = `${targetPath}${window.location.search}${window.location.hash}`;
+        window.location.replace(targetUrl);
+        return;
+      }
     }
 
     document.addEventListener('click', (event) => {
