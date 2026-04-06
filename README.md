@@ -89,12 +89,12 @@ No production credentials, domains, or deploys are needed for local testing.
 
 ### Dev services and ports
 
-| Service            | Command               | Port                        | Purpose                                    |
-| ------------------ | --------------------- | --------------------------- | ------------------------------------------ |
-| Vite app           | `pnpm dev`            | 5173                        | App frontend                               |
-| Firebase emulators | `pnpm dev` (included) | 5001 (functions), 4000 (UI) | Install/redirect functions + Firestore     |
-| Cloudflare worker  | `pnpm dev:worker`     | 8787                        | Download/export file transfer              |
-| ngrok tunnel       | `pnpm dev:tunnel`     | —                           | Expose emulator to internet for Zoom OAuth |
+| Service            | Command             | Port                        | Purpose                                    |
+| ------------------ | ------------------- | --------------------------- | ------------------------------------------ |
+| Vite app           | `pnpm dev:svelte`   | 5173                        | App frontend                               |
+| Firebase emulators | `pnpm dev:firebase` | 5001 (functions), 4000 (UI) | Install/redirect functions + Firestore     |
+| Cloudflare worker  | `pnpm dev:worker`   | 8787                        | Download/export file transfer              |
+| ngrok tunnel       | `pnpm dev:tunnel`   | —                           | Expose emulator to internet for Zoom OAuth |
 
 ### First-time local setup
 
