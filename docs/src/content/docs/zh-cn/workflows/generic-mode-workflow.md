@@ -22,7 +22,7 @@ description: 在没有花名册的情况下运行考勤追踪。
 
 ## 相关链接
 
-- [核心概念](/getting-started/key-concepts/) – 了解通用模式与花名册模式的区别。
-- [花名册模式工作流](/workflows/roster-mode-workflow/) – 与基于花名册的追踪对比。
-- [会议端概览](/meeting-panel/overview/) – 查看可用的标签页。
-- [考勤记录](/settings-panel/attendance-records/) – 会后导出。
+- [核心概念](/zh-cn/getting-started/key-concepts/) – 了解通用模式与花名册模式的区别。
+- [花名册模式工作流](/zh-cn/workflows/roster-mode-workflow/) – 与基于花名册的追踪对比。
+- [会议端概览](/zh-cn/meeting-panel/overview/) – 查看可用的标签页。
+- [考勤记录](/zh-cn/settings-panel/attendance-records/) – 会后导出。

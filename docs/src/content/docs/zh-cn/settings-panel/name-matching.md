@@ -28,6 +28,6 @@ description: 将 Zoom 显示名称映射到花名册标准姓名。
 
 ## 相关链接
 
-- [昵称匹配工作流](/workflows/name-matching-workflow/) – 了解会前、会中和会后的完整流程。
-- [花名册管理](/settings-panel/roster-management/) – 先准备好花名册标准条目。
-- [昵称匹配导入字段](/technical-reference/name-matching-import-fields/) – 查看精确的 CSV 字段规则。
+- [昵称匹配工作流](/zh-cn/workflows/name-matching-workflow/) – 了解会前、会中和会后的完整流程。
+- [花名册管理](/zh-cn/settings-panel/roster-management/) – 先准备好花名册标准条目。
+- [昵称匹配导入字段](/zh-cn/technical-reference/name-matching-import-fields/) – 查看精确的 CSV 字段规则。

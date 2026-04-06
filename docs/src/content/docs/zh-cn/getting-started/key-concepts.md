@@ -17,7 +17,7 @@ AttendFlow 使用了几个关键术语和概念。理解这些概念将帮助您
 
 会议结束后，您可以以 JSON 格式（机器可读，用于导入或归档）或 CSV 格式（电子表格可用，用于汇报）导出考勤记录。
 
-有关浏览和导出，请参阅[考勤记录管理](/settings-panel/attendance-records/)。有关精确字段和列定义，请参阅[考勤记录 JSON 字段](/technical-reference/attendance-records-json-fields/)和[考勤记录 CSV 列](/technical-reference/attendance-records-csv-columns/)。
+有关浏览和导出，请参阅[考勤记录管理](/zh-cn/settings-panel/attendance-records/)。有关精确字段和列定义，请参阅[考勤记录 JSON 字段](/zh-cn/technical-reference/attendance-records-json-fields/)和[考勤记录 CSV 列](/zh-cn/technical-reference/attendance-records-csv-columns/)。
 
 ## 运行模式：通用模式与花名册模式
 
@@ -41,7 +41,7 @@ AttendFlow 的"自动考勤"功能有两种运行模式，取决于您是否使�
 - **通用模式**：您看到会议中有 50 人。导出一份包含所有 50 人的进出时间列表。
 - **花名册模式**：您有一份 60 人的预期花名册。会议结束后，您看到 48 人全程到场，2 人迟到，8 人缺席，2 人以非花名册身份到场（未匹配的来宾）。
 
-有关每种模式的设置和使用方法，请参阅[通用模式工作流](/workflows/generic-mode-workflow/)和[花名册模式工作流](/workflows/roster-mode-workflow/)。
+有关每种模式的设置和使用方法，请参阅[通用模式工作流](/zh-cn/workflows/generic-mode-workflow/)和[花名册模式工作流](/zh-cn/workflows/roster-mode-workflow/)。
 
 ## 昵称匹配
 
@@ -69,7 +69,7 @@ Zoom 显示名称是自由填写的——人们可以输入任何内容。而您
 - 已匹配条目显示花名册标准姓名及元数据（人员编号、分组等）。
 - 未匹配条目（未找到规则）会被标记，方便您审查并在需要时添加规则。
 
-有关设置和优化规则的方法，请参阅[昵称匹配工作流](/workflows/name-matching-workflow/)。有关 CSV 格式详情，请参阅[技术参考：昵称匹配导入字段](/technical-reference/name-matching-import-fields/)。
+有关设置和优化规则的方法，请参阅[昵称匹配工作流](/zh-cn/workflows/name-matching-workflow/)。有关 CSV 格式详情，请参阅[技术参考：昵称匹配导入字段](/zh-cn/technical-reference/name-matching-import-fields/)。
 
 ## 考勤配置
 
@@ -92,7 +92,7 @@ Zoom 显示名称是自由填写的——人们可以输入任何内容。而您
 
 此后每次运行标题中包含"站会"或"每周"的会议时，此配置自动生效——A 组中超过 5 分钟加入的人被标记为"迟到"，离开超过 15 分钟后重新加入的人被标记为"返回"。
 
-有关创建和编辑配置的方法，请参阅[考勤配置页面](/settings-panel/meeting-profiles/)。有关将配置应用到会议的方法，请参阅[工作流](/workflows/first-time-setup/)。
+有关创建和编辑配置的方法，请参阅[考勤配置页面](/zh-cn/settings-panel/meeting-profiles/)。有关将配置应用到会议的方法，请参阅[工作流](/zh-cn/workflows/first-time-setup/)。
 
 ## 实时状态语义
 
@@ -137,6 +137,6 @@ Zoom 显示名称是自由填写的——人们可以输入任何内容。而您
 
 ## 下一步
 
-- 如果尚未安装应用，请参阅[安装与启动](/getting-started/install-and-launch/)。
-- 如果要完成一次端到端的完整工作流，请参阅[第一次会议快速上手](/getting-started/first-meeting-quick-run/)。
-- 如需快速查阅定义，请参阅[术语表](/reference/glossary/)。
+- 如果尚未安装应用，请参阅[安装与启动](/zh-cn/getting-started/install-and-launch/)。
+- 如果要完成一次端到端的完整工作流，请参阅[第一次会议快速上手](/zh-cn/getting-started/first-meeting-quick-run/)。
+- 如需快速查阅定义，请参阅[术语表](/zh-cn/reference/glossary/)。

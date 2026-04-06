@@ -38,8 +38,8 @@ description: 导入、编辑、验证和导出花名册数据。
 
 ## 相关链接
 
-- [设置端概览](/settings-panel/overview/) – 了解所有五个设置部分。
-- [考勤配置](/settings-panel/meeting-profiles/) – 为花名册配置考勤规则。
-- [昵称匹配](/settings-panel/name-matching/) – 将 Zoom 名称映射到花名册标准姓名。
-- [首次设置工作流](/workflows/first-time-setup/) – 完成包括花名册导入在内的设置。
-- [技术参考：花名册导入字段](/technical-reference/roster-import-fields/) – 精确的 CSV 列和字段要求。
+- [设置端概览](/zh-cn/settings-panel/overview/) – 了解所有五个设置部分。
+- [考勤配置](/zh-cn/settings-panel/meeting-profiles/) – 为花名册配置考勤规则。
+- [昵称匹配](/zh-cn/settings-panel/name-matching/) – 将 Zoom 名称映射到花名册标准姓名。
+- [首次设置工作流](/zh-cn/workflows/first-time-setup/) – 完成包括花名册导入在内的设置。
+- [技术参考：花名册导入字段](/zh-cn/technical-reference/roster-import-fields/) – 精确的 CSV 列和字段要求。

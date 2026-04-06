@@ -70,29 +70,6 @@
       }
     });
 
-    document.addEventListener('click', (event) => {
-      const target = event.target;
-      if (!(target instanceof Element)) {
-        return;
-      }
-
-      const anchor = target.closest('a[href]');
-      if (!(anchor instanceof HTMLAnchorElement)) {
-        return;
-      }
-
-      const href = anchor.getAttribute('href');
-      if (!href || !href.startsWith('/')) {
-        return;
-      }
-
-      const targetLang = href.startsWith('/zh-cn/') || href === '/zh-cn' ? 'zh-cn' : 'root';
-      const cur = currentLang(window.location.pathname);
-
-      if (targetLang !== cur) {
-        localStorage.setItem(STORAGE_KEY, targetLang);
-      }
-    });
   } catch {
     // Ignore storage or navigation errors and keep current language route.
   }

@@ -99,8 +99,8 @@ AttendFlow 还支持从其他设置中进行的更广泛的备份和恢复流程
 
 ## 相关链接
 
-- [导入导出考勤记录](/settings-panel/import-export-attendance-records/) – 操作员视角的考勤记录导入导出工作流。
-- [其他设置](/settings-panel/global-settings/) – 导出语言、完整备份、恢复和本地数据工具。
-- [花名册导入字段](/technical-reference/roster-import-fields/) – 精确的花名册 CSV 字段要求。
-- [昵称匹配导入字段](/technical-reference/name-matching-import-fields/) – 精确的昵称匹配 CSV 字段要求。
-- [考勤记录 JSON 字段](/technical-reference/attendance-records-json-fields/) – JSON 字段级参考。
+- [导入导出考勤记录](/zh-cn/settings-panel/import-export-attendance-records/) – 操作员视角的考勤记录导入导出工作流。
+- [其他设置](/zh-cn/settings-panel/global-settings/) – 导出语言、完整备份、恢复和本地数据工具。
+- [花名册导入字段](/zh-cn/technical-reference/roster-import-fields/) – 精确的花名册 CSV 字段要求。
+- [昵称匹配导入字段](/zh-cn/technical-reference/name-matching-import-fields/) – 精确的昵称匹配 CSV 字段要求。
+- [考勤记录 JSON 字段](/zh-cn/technical-reference/attendance-records-json-fields/) – JSON 字段级参考。

@@ -3,7 +3,7 @@ title: 导入导出考勤记录
 description: 以 JSON 和 CSV 文件格式导入导出考勤记录。
 ---
 
-当您已确定需要移动或导出考勤记录时，请使用此页面。对于日常操作视图，请先从[考勤记录](/settings-panel/attendance-records/)开始。
+当您已确定需要移动或导出考勤记录时，请使用此页面。对于日常操作视图，请先从[考勤记录](/zh-cn/settings-panel/attendance-records/)开始。
 
 ## 导入考勤记录
 
@@ -50,6 +50,6 @@ CSV 导出语言可以在**其他设置**中配置为英文或中文。文件内
 
 ## 相关链接
 
-- [考勤记录](/settings-panel/attendance-records/) – 浏览记录并选择要导出的内容。
-- [导入导出行为](/technical-reference/import-and-export-behavior/) – 导入预览、导出、备份和恢复规则。
-- [考勤记录 JSON 字段](/technical-reference/attendance-records-json-fields/) – JSON 字段级参考。
+- [考勤记录](/zh-cn/settings-panel/attendance-records/) – 浏览记录并选择要导出的内容。
+- [导入导出行为](/zh-cn/technical-reference/import-and-export-behavior/) – 导入预览、导出、备份和恢复规则。
+- [考勤记录 JSON 字段](/zh-cn/technical-reference/attendance-records-json-fields/) – JSON 字段级参考。

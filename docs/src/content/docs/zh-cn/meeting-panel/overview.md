@@ -27,7 +27,7 @@ AttendFlow 提供四个标签页，分别对应考勤监控的不同方面：
 - 识别异常来宾或昵称匹配问题。
 - 监控会议结束前早退的人员。
 
-**了解更多**：[自动考勤标签页](/meeting-panel/auto-attendance/)
+**了解更多**：[自动考勤标签页](/zh-cn/meeting-panel/auto-attendance/)
 
 ### 2. 手动考勤（快照标签页）
 
@@ -47,7 +47,7 @@ AttendFlow 提供四个标签页，分别对应考勤监控的不同方面：
 - 重要讨论后：记录关键讨论点后的参与情况。
 - 休息前：在长时间休息前锁定考勤。
 
-**了解更多**：[手动考勤标签页](/meeting-panel/manual-attendance/)
+**了解更多**：[手动考勤标签页](/zh-cn/meeting-panel/manual-attendance/)
 
 ### 3. 进出记录（时间线标签页）
 
@@ -64,7 +64,7 @@ AttendFlow 提供四个标签页，分别对应考勤监控的不同方面：
 - **会议中**：需要验证精确加入时间时（例如"他是在 2:05 之前还是之后到达的？"）。
 - **会议后**：用于后续跟进或对账（例如"X 究竟是什么时候离开的？"）。
 
-**了解更多**：[进出记录标签页](/meeting-panel/entry-and-exit-log/)
+**了解更多**：[进出记录标签页](/zh-cn/meeting-panel/entry-and-exit-log/)
 
 ### 4. 举手跟踪（参与标签页）
 
@@ -80,7 +80,7 @@ AttendFlow 提供四个标签页，分别对应考勤监控的不同方面：
 - **会议中**：追踪发言轮流或提问参与情况时。
 - **会议后**：分析参与模式或参与度指标。
 
-**了解更多**：[举手跟踪标签页](/meeting-panel/raise-hand/)
+**了解更多**：[举手跟踪标签页](/zh-cn/meeting-panel/raise-hand/)
 
 ## 典型会议操作员日常流程
 
@@ -111,16 +111,16 @@ AttendFlow 提供四个标签页，分别对应考勤监控的不同方面：
 
 会议端遇到问题？
 
-- 如果缺少标签页或似乎没有主持/联席主持访问权限，请重新检查[安装与启动](/getting-started/install-and-launch/)。
-- 如果面板大小或导出语言默认值需要调整，请使用[其他设置](/settings-panel/global-settings/)。
-- 如需关于权限、导出和同步行为的简短回答，请使用[常见问题](/reference/faq/)。
+- 如果缺少标签页或似乎没有主持/联席主持访问权限，请重新检查[安装与启动](/zh-cn/getting-started/install-and-launch/)。
+- 如果面板大小或导出语言默认值需要调整，请使用[其他设置](/zh-cn/settings-panel/global-settings/)。
+- 如需关于权限、导出和同步行为的简短回答，请使用[常见问题](/zh-cn/reference/faq/)。
 
 ## 相关链接
 
-- [自动考勤标签页](/meeting-panel/auto-attendance/) – 监控实时状态。
-- [手动考勤标签页](/meeting-panel/manual-attendance/) – 捕获现场人员名单。
-- [进出记录标签页](/meeting-panel/entry-and-exit-log/) – 查看精确进出时间。
-- [举手跟踪标签页](/meeting-panel/raise-hand/) – 追踪参与情况。
-- [考勤记录](/settings-panel/attendance-records/) – 会后审查和导出会议结果。
-- [设置端概览](/settings-panel/overview/) – 会前/会后管理数据。
-- [第一次会议快速上手](/getting-started/first-meeting-quick-run/) – 首次体验 AttendFlow。
+- [自动考勤标签页](/zh-cn/meeting-panel/auto-attendance/) – 监控实时状态。
+- [手动考勤标签页](/zh-cn/meeting-panel/manual-attendance/) – 捕获现场人员名单。
+- [进出记录标签页](/zh-cn/meeting-panel/entry-and-exit-log/) – 查看精确进出时间。
+- [举手跟踪标签页](/zh-cn/meeting-panel/raise-hand/) – 追踪参与情况。
+- [考勤记录](/zh-cn/settings-panel/attendance-records/) – 会后审查和导出会议结果。
+- [设置端概览](/zh-cn/settings-panel/overview/) – 会前/会后管理数据。
+- [第一次会议快速上手](/zh-cn/getting-started/first-meeting-quick-run/) – 首次体验 AttendFlow。

@@ -42,8 +42,8 @@ description: 捕获手动考勤记录和特定时间点的考勤状态。
 
 ## 相关链接
 
-- [会议端概览](/meeting-panel/overview/) – 了解所有四个标签页。
-- [自动考勤标签页](/meeting-panel/auto-attendance/) – 监控实时状态。
-- [进出记录标签页](/meeting-panel/entry-and-exit-log/) – 查看精确进出时间。
-- [考勤记录管理](/settings-panel/attendance-records/) – 会后浏览和导出手动考勤记录。
-- [考勤记录 CSV 列](/technical-reference/attendance-records-csv-columns/) – 手动考勤记录 CSV 格式详情。
+- [会议端概览](/zh-cn/meeting-panel/overview/) – 了解所有四个标签页。
+- [自动考勤标签页](/zh-cn/meeting-panel/auto-attendance/) – 监控实时状态。
+- [进出记录标签页](/zh-cn/meeting-panel/entry-and-exit-log/) – 查看精确进出时间。
+- [考勤记录管理](/zh-cn/settings-panel/attendance-records/) – 会后浏览和导出手动考勤记录。
+- [考勤记录 CSV 列](/zh-cn/technical-reference/attendance-records-csv-columns/) – 手动考勤记录 CSV 格式详情。

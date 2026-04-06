@@ -68,10 +68,10 @@ _考勤配置编辑器，显示考勤逻辑和配置匹配行为的字段_
 
 ## 相关链接
 
-- [设置端概览](/settings-panel/overview/) – 了解所有设置部分。
-- [核心概念](/getting-started/key-concepts/) – 了解配置和状态。
-- [首次设置工作流](/workflows/first-time-setup/) – 作为设置的一部分创建配置。
-- [花名册管理](/settings-panel/roster-management/) – 上传花名册以配合配置使用。
-- [技术参考：导入导出行为](/technical-reference/import-and-export-behavior/) – 配置如何影响记录。
+- [设置端概览](/zh-cn/settings-panel/overview/) – 了解所有设置部分。
+- [核心概念](/zh-cn/getting-started/key-concepts/) – 了解配置和状态。
+- [首次设置工作流](/zh-cn/workflows/first-time-setup/) – 作为设置的一部分创建配置。
+- [花名册管理](/zh-cn/settings-panel/roster-management/) – 上传花名册以配合配置使用。
+- [技术参考：导入导出行为](/zh-cn/technical-reference/import-and-export-behavior/) – 配置如何影响记录。
 - 返回窗口影响"返回"与"早退"的语义。
 - 包含的子组改变预期与超出范围的计数。

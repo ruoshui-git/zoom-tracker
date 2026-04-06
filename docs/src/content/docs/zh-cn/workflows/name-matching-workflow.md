@@ -38,8 +38,8 @@ description: 在会前、会中和会后清理未匹配的名称。
 
 ## 相关链接
 
-- [昵称匹配](/settings-panel/name-matching/) – 管理已保存的匹配规则。
-- [花名册管理](/settings-panel/roster-management/) – 首先确保花名册标准条目已就绪。
-- [自动考勤](/meeting-panel/auto-attendance/) – 在实时会议中使用昵称匹配子标签页。
-- [花名册模式工作流](/workflows/roster-mode-workflow/) – 查看完整的基于花名册的会议流程。
-- [昵称匹配导入字段](/technical-reference/name-matching-import-fields/) – 检查精确的 CSV 字段。
+- [昵称匹配](/zh-cn/settings-panel/name-matching/) – 管理已保存的匹配规则。
+- [花名册管理](/zh-cn/settings-panel/roster-management/) – 首先确保花名册标准条目已就绪。
+- [自动考勤](/zh-cn/meeting-panel/auto-attendance/) – 在实时会议中使用昵称匹配子标签页。
+- [花名册模式工作流](/zh-cn/workflows/roster-mode-workflow/) – 查看完整的基于花名册的会议流程。
+- [昵称匹配导入字段](/zh-cn/technical-reference/name-matching-import-fields/) – 检查精确的 CSV 字段。
