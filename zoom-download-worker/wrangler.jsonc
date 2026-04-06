@@ -27,7 +27,22 @@
 	],
 	"vars": {
 		"ALLOWED_ORIGINS": "https://app.attendflow.org,https://www.attendflow.org,https://docs.attendflow.org,http://localhost:5173,http://localhost:8081"
+	},
+
+	/**
+	 * Dev environment overrides.
+	 * Used when running: wrangler dev  (pnpm dev:worker)
+	 * ALLOWED_ORIGINS is expanded to include ngrok tunnels and the emulator hosting port.
+	 * Add your active ngrok host here when testing Zoom OAuth callbacks locally.
+	 */
+	"env": {
+		"dev": {
+			"vars": {
+				"ALLOWED_ORIGINS": "http://localhost:5173,http://localhost:8081,http://localhost:8787,https://*.ngrok-free.app,https://*.ngrok-free.dev"
+			}
+		}
 	}
+
 	/**
 	 * Smart Placement
 	 * https://developers.cloudflare.com/workers/configuration/smart-placement/#smart-placement

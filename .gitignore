@@ -3,6 +3,7 @@
 .env.*
 
 !.env.sample
+!.env.local.sample
 
 firebase.config.js
 

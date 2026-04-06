@@ -10,13 +10,18 @@
   import LanguageToggle from './common/LanguageToggle.svelte';
   import { pickText, uiLanguage } from '../lib/i18n-core';
 
-  const functions = getFunctions(getApp(), 'https://install-api.attendflow.org');
+  // In production this must be the deployed install-api domain.
+  // Override via VITE_INSTALL_API_URL when pointing at a different host (e.g. staging).
+  // In local dev (NODE_ENV !== 'production') the emulator is connected below and this value is ignored.
+  const installApiOrigin =
+    import.meta.env.VITE_INSTALL_API_URL ?? 'https://install-api.attendflow.org';
+  const functions = getFunctions(getApp(), installApiOrigin);
   const install: HttpsCallable<void, string> = httpsCallable(
     functions,
     'install'
   );
 
-  if (process.env.NODE_ENV !== 'production')
+  if (import.meta.env.DEV)
     connectFunctionsEmulator(functions, 'localhost', 5001);
 
   // Files under /public are served from the site root in Vite builds.
@@ -45,6 +50,10 @@
     return pickText($uiLanguage, zh, en);
   }
 </script>
+
+<svelte:head>
+  <title>{t('安装Zoom出勤助手', 'Install AttendFlow')}</title>
+</svelte:head>
 
 <div class="install-wrapper">
   <header class="install-header">
