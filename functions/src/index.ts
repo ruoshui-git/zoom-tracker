@@ -55,6 +55,7 @@ type LoggerLike = {
 type RedirectDeps = {
   firestoreDb: FirestoreLike;
   exchangeCodeForToken: (code: string, verifier: string) => Promise<string>;
+  exchangeCodeForTokenStateless: (code: string) => Promise<string>;
   fetchDeeplink: (token: string) => Promise<string>;
   logger: LoggerLike;
   now: () => number;
@@ -133,6 +134,34 @@ const getToken = async (code: string, verifier: string) => {
       code,
       redirect_uri: redirectUrl,
       code_verifier: verifier,
+      grant_type: 'authorization_code',
+    }).toString(),
+    headers: {
+      'Content-Type': 'application/x-www-form-urlencoded',
+    },
+    auth: {
+      username: clientId,
+      password: clientSecret,
+    },
+  });
+
+  if (!data?.access_token || typeof data.access_token !== 'string') {
+    throw new Error('Zoom token response did not include an access token.');
+  }
+
+  return data.access_token;
+};
+
+// Used when no code_challenge was sent in the authorization URL (stateless/direct URL flow).
+const getTokenStateless = async (code: string) => {
+  const { oauthBaseUrl, redirectUrl, clientId, clientSecret } = getConfig();
+  const { data } = await axios({
+    method: 'POST',
+    baseURL: oauthBaseUrl,
+    url: '/oauth/token',
+    data: new URLSearchParams({
+      code,
+      redirect_uri: redirectUrl,
       grant_type: 'authorization_code',
     }).toString(),
     headers: {
@@ -431,12 +460,24 @@ export const createRedirectHandler = (deps: RedirectDeps) => {
       );
     }
 
+    // Stateless path: no state parameter means the authorization URL was used
+    // directly without going through the install() callable. No PKCE or CSRF
+    // validation is possible, but this is acceptable since the user controlled
+    // the entire browser flow themselves.
     if (!stateQuery) {
-      return htmlError(
-        400,
-        'Authentication Error',
-        'Missing query parameter "state".'
-      );
+      try {
+        const accessToken = await deps.exchangeCodeForTokenStateless(code);
+        const deeplink = await deps.fetchDeeplink(accessToken);
+        return { redirectUrl: deeplink };
+      } catch (error) {
+        deps.logger.error(
+          'Zoom OAuth redirect failed (stateless)',
+          serializeAxiosError(error)
+        );
+        const fallbackMessage =
+          'Zoom completed the install, but the app launch handoff failed. Please try again or review the function logs for the upstream Zoom error.';
+        return htmlError(502, 'Unable To Open Zoom', fallbackMessage);
+      }
     }
 
     const parsedState = parseStateUid(stateQuery);
@@ -551,6 +592,7 @@ export const install = onCall(async (req: CallableRequest) => {
 const redirectHandler = createRedirectHandler({
   firestoreDb: firestore as FirestoreLike,
   exchangeCodeForToken: getToken,
+  exchangeCodeForTokenStateless: getTokenStateless,
   fetchDeeplink: getDeeplink,
   logger: functions.logger,
   now: () => Date.now(),
