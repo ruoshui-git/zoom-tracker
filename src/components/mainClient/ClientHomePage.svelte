@@ -131,6 +131,19 @@
     </a>
   {/if}
 
+  <div class="backup-reminder">
+    <div class="backup-reminder-icon">⚠</div>
+    <div class="backup-reminder-content">
+      <strong>{t('数据备份提醒', 'Data Backup Reminder')}</strong>
+      <p>
+        {t(
+          '请定期导出或备份软件数据。Zoom可能会在意想不到的时候清除数据。',
+          'Please export or back up your data periodically. Zoom can clear your data at unexpected times.'
+        )}
+      </p>
+    </div>
+  </div>
+
   {#if pendingReviewCount > 0}
     <a href="/client/config/sync-review" class="review-alert" use:link>
       <strong>{t('同步复核待处理', 'Sync Review Pending')}</strong>
@@ -348,6 +361,43 @@
     color: var(--haven-text-secondary);
   }
 
+  .backup-reminder {
+    display: flex;
+    gap: 0.75rem;
+    padding: 1rem 1.125rem;
+    border: 1px solid var(--haven-warning-border);
+    border-left: 4px solid var(--haven-warning);
+    border-radius: var(--haven-radius-lg);
+    background: var(--haven-warning-bg);
+    align-items: flex-start;
+    font-size: 14px;
+  }
+
+  .backup-reminder-icon {
+    font-size: 1.25rem;
+    color: var(--haven-warning);
+    flex-shrink: 0;
+    line-height: 1.4;
+  }
+
+  .backup-reminder-content {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    flex: 1;
+  }
+
+  .backup-reminder-content strong {
+    font-weight: 600;
+    color: var(--haven-warning);
+  }
+
+  .backup-reminder-content p {
+    margin: 0;
+    color: var(--haven-text-secondary);
+    line-height: 1.5;
+  }
+
   .home-footer {
     margin-top: 0.25rem;
     display: flex;
@@ -374,24 +424,33 @@
   }
 
   .home-footer-link {
-    border: 1px solid var(--haven-primary);
-    border-radius: var(--haven-radius-sm);
-    background: var(--haven-bg);
+    border: 1.5px solid transparent;
+    border-radius: var(--haven-radius);
     color: var(--haven-primary);
-    font-size: 13px;
+    font-size: var(--haven-font-caption);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    font-family: inherit;
     font-weight: 600;
-    padding: 0.35rem 0.65rem;
+    line-height: 1;
     cursor: pointer;
     transition:
-      color var(--haven-transition),
       background var(--haven-transition),
-      border-color var(--haven-transition);
+      border-color var(--haven-transition),
+      box-shadow var(--haven-transition);
+    white-space: nowrap;
+    background: transparent;
+  }
+
+  .home-footer-link:focus-visible {
+    outline: 2px solid var(--haven-primary);
+    outline-offset: 2px;
   }
 
   .home-footer-link:hover {
-    color: var(--haven-primary-hover);
     background: var(--haven-primary-wash);
-    border-color: var(--haven-primary-hover);
   }
 
   .active-meeting-strip strong {
