@@ -19,7 +19,7 @@
       return '/';
     }
     if (pathname.startsWith('/zh-cn/')) {
-      const withoutPrefix = pathname.slice(7);
+      const withoutPrefix = pathname.slice('/zh-cn'.length);
       return withoutPrefix.length > 0 ? withoutPrefix : '/';
     }
     return pathname;
