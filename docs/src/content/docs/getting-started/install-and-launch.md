@@ -11,7 +11,14 @@ Before you install AttendFlow, make sure you have:
 - A Zoom meeting to test with (or you can use a personal meeting room).
 - Host or co-host role in the meeting (guest and participant roles cannot access all features).
 
-## Step 1: Install AttendFlow from Zoom Marketplace
+## Step 1 (method 1): Install AttendFlow from main website
+
+1. Go to the AttendFlow app install page: <a href="https://app.attendflow.org/" target="_blank" rel="noopener noreferrer">https://app.attendflow.org/</a>.
+2. Click the **Install Zoom App** button.
+3. You'll be redirected to the app authorization page. Review the requested permissions.
+4. Click **Authorize** to approve and complete installation.
+
+## Step 1 (method 2): Install AttendFlow from Zoom Marketplace
 
 1. Go to <a href="https://marketplace.zoom.us/" target="_blank" rel="noopener noreferrer">Zoom App Marketplace</a>.
 2. Sign in with your Zoom account (use the account that has app installation permissions).

@@ -11,15 +11,22 @@ description: 安装 AttendFlow 并在 Zoom 中打开。
 - 一个可用于测试的 Zoom 会议（或使用您的个人会议室）。
 - 会议中的主持人或联席主持人角色（来宾和参与者角色无法使用全部功能）。
 
-## 第一步：从 Zoom Marketplace 安装 AttendFlow
+## 第一步（方法一）：从 AttendFlow 官网安装 AttendFlow
+
+1. 访问 AttendFlow 应用安装页面：<a href="https://app.attendflow.org/" target="_blank" rel="noopener noreferrer">https://app.attendflow.org/</a>。
+2. 点击 **安装 Zoom 应用** 按钮。
+3. 您将被重定向到应用授权页面，请查看所请求的权限。
+4. 点击 **Authorize（授权）** 完成安装。
+
+## 第一步（方法二）：从 Zoom Marketplace 安装 AttendFlow
 
 1. 访问 <a href="https://marketplace.zoom.us/" target="_blank" rel="noopener noreferrer">Zoom App Marketplace</a>。
 2. 使用您的 Zoom 账户登录（请使用具有应用安装权限的账户）。
 3. 在 Marketplace 搜索栏中搜索 "AttendFlow"。
 4. 点击 AttendFlow 的搜索结果，进入应用详情页面。
-5. 点击 **Get Started** 按钮。
+5. 点击 **Get Started（开始使用）** （或类似的）按钮。
 6. 您将看到权限请求对话框，请查看所请求的权限。
-7. 点击 **Authorize** 授权并完成安装。
+7. 点击 **Authorize（授权）** 完成安装。
 
 应用现已安装到您的 Zoom 工作区。工作区中的所有用户均可访问。
 
