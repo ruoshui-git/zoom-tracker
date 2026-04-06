@@ -1,0 +1,320 @@
+{
+  "version": 3,
+  "backedUpAt": "2026-04-06T21:31:33.386Z",
+  "sessions": [],
+  "sessionPolicies": [],
+  "rosterPeople": [
+    {
+      "personId": 1,
+      "canonicalName": "王晓彤",
+      "pinyin": "wangxiaotong",
+      "group": "员工-行政",
+      "active": true,
+      "createdAt": "2026-04-06T21:31:26.357Z",
+      "updatedAt": "2026-04-06T21:31:26.357Z"
+    },
+    {
+      "personId": 2,
+      "canonicalName": "李文静",
+      "pinyin": "liwenjing",
+      "group": "员工-行政",
+      "active": true,
+      "createdAt": "2026-04-06T21:31:26.357Z",
+      "updatedAt": "2026-04-06T21:31:26.357Z"
+    },
+    {
+      "personId": 3,
+      "canonicalName": "陈雅婷",
+      "pinyin": "chenyating",
+      "group": "员工-教师",
+      "active": true,
+      "createdAt": "2026-04-06T21:31:26.357Z",
+      "updatedAt": "2026-04-06T21:31:26.357Z"
+    },
+    {
+      "personId": 4,
+      "canonicalName": "刘志远",
+      "pinyin": "liuzhiyuan",
+      "group": "员工-教师",
+      "active": true,
+      "createdAt": "2026-04-06T21:31:26.357Z",
+      "updatedAt": "2026-04-06T21:31:26.357Z"
+    },
+    {
+      "personId": 5,
+      "canonicalName": "张国强",
+      "pinyin": "zhangguoqiang",
+      "group": "员工-后勤",
+      "active": true,
+      "createdAt": "2026-04-06T21:31:26.357Z",
+      "updatedAt": "2026-04-06T21:31:26.357Z"
+    },
+    {
+      "personId": 6,
+      "canonicalName": "赵美玲",
+      "pinyin": "zhaomeiling",
+      "group": "员工-后勤",
+      "active": true,
+      "createdAt": "2026-04-06T21:31:26.357Z",
+      "updatedAt": "2026-04-06T21:31:26.357Z"
+    },
+    {
+      "personId": 7,
+      "canonicalName": "王子涵",
+      "pinyin": "wangzihan",
+      "group": "学生-高中",
+      "active": true,
+      "createdAt": "2026-04-06T21:31:26.357Z",
+      "updatedAt": "2026-04-06T21:31:26.357Z"
+    },
+    {
+      "personId": 8,
+      "canonicalName": "陈雨桐",
+      "pinyin": "chenyutong",
+      "group": "学生-高中",
+      "active": true,
+      "createdAt": "2026-04-06T21:31:26.357Z",
+      "updatedAt": "2026-04-06T21:31:26.357Z"
+    },
+    {
+      "personId": 9,
+      "canonicalName": "李浩然",
+      "pinyin": "lihaoran",
+      "group": "学生-初中",
+      "active": true,
+      "createdAt": "2026-04-06T21:31:26.357Z",
+      "updatedAt": "2026-04-06T21:31:26.357Z"
+    },
+    {
+      "personId": 10,
+      "canonicalName": "张欣怡",
+      "pinyin": "zhangxinyi",
+      "group": "学生-初中",
+      "active": true,
+      "createdAt": "2026-04-06T21:31:26.357Z",
+      "updatedAt": "2026-04-06T21:31:26.357Z"
+    },
+    {
+      "personId": 11,
+      "canonicalName": "刘晨曦",
+      "pinyin": "liuchenxi",
+      "group": "学生-小学",
+      "active": true,
+      "createdAt": "2026-04-06T21:31:26.357Z",
+      "updatedAt": "2026-04-06T21:31:26.357Z"
+    },
+    {
+      "personId": 12,
+      "canonicalName": "赵一诺",
+      "pinyin": "zhaoyinuo",
+      "group": "学生-小学",
+      "active": true,
+      "createdAt": "2026-04-06T21:31:26.357Z",
+      "updatedAt": "2026-04-06T21:31:26.357Z"
+    }
+  ],
+  "aliasMappings": [
+    {
+      "zoomName": "王晓彤-电脑",
+      "personId": 1,
+      "notes": "",
+      "id": 24
+    },
+    {
+      "zoomName": "李文静-iPad",
+      "personId": 2,
+      "notes": "",
+      "id": 25
+    },
+    {
+      "zoomName": "陈雅婷老师",
+      "personId": 3,
+      "notes": "",
+      "id": 26
+    },
+    {
+      "zoomName": "刘志远-平板",
+      "personId": 4,
+      "notes": "",
+      "id": 27
+    },
+    {
+      "zoomName": "张国强-后勤",
+      "personId": 5,
+      "notes": "",
+      "id": 28
+    },
+    {
+      "zoomName": "赵美玲-手机",
+      "personId": 6,
+      "notes": "",
+      "id": 29
+    },
+    {
+      "zoomName": "王子涵-学生端",
+      "personId": 7,
+      "notes": "",
+      "id": 30
+    },
+    {
+      "zoomName": "陈雨桐-家里",
+      "personId": 8,
+      "notes": "",
+      "id": 31
+    },
+    {
+      "zoomName": "李浩然-初中部",
+      "personId": 9,
+      "notes": "",
+      "id": 32
+    },
+    {
+      "zoomName": "张欣怡-平板",
+      "personId": 10,
+      "notes": "",
+      "id": 33
+    },
+    {
+      "zoomName": "刘晨曦-家长手机",
+      "personId": 11,
+      "notes": "",
+      "id": 34
+    },
+    {
+      "zoomName": "赵一诺-客厅设备",
+      "personId": 12,
+      "notes": "",
+      "id": 35
+    }
+  ],
+  "attendanceProfiles": [
+    {
+      "id": "default-all",
+      "name": "System Initial Attendance Profile/系统初始考勤配制",
+      "description": "Profile that is used when no other attendance configuration is available/无其它考勤配置时使用的默认考勤配置",
+      "includedSubgroups": [],
+      "lateAfterMinutes": 10,
+      "returnWindowMinutes": 8,
+      "meetingIds": [],
+      "topicKeywords": [],
+      "specialParticipants": [],
+      "blacklist": [],
+      "groupSortOrder": [],
+      "active": true,
+      "isDefault": true
+    },
+    {
+      "id": "example-all-personnel-zh",
+      "name": "全员会议",
+      "description": "统计所有人员。启用迟到规则。",
+      "includedSubgroups": [
+        "*"
+      ],
+      "lateAfterMinutes": 5,
+      "returnWindowMinutes": 5,
+      "meetingIds": [],
+      "topicKeywords": [
+        "全体",
+        "全员",
+        "大会"
+      ],
+      "specialParticipants": [],
+      "blacklist": [],
+      "groupSortOrder": [
+        "员工-*",
+        "学生-*"
+      ],
+      "active": true,
+      "isDefault": false
+    },
+    {
+      "id": "example-personal-meeting-zh",
+      "name": "我的个人会议",
+      "description": "会议 ID 匹配会优先于主题关键词。这里使用的是虚构 Zoom 会议号示例，不是 App 会话 ID。",
+      "includedSubgroups": [
+        "*"
+      ],
+      "lateAfterMinutes": 5,
+      "returnWindowMinutes": 5,
+      "meetingIds": [
+        "7492058316"
+      ],
+      "topicKeywords": [],
+      "specialParticipants": [],
+      "blacklist": [],
+      "groupSortOrder": [],
+      "active": true,
+      "isDefault": false
+    },
+    {
+      "id": "example-staff-meetings-zh",
+      "name": "员工会议",
+      "description": "仅统计员工出席，不统计学生。不启用严格迟到规则。",
+      "includedSubgroups": [
+        "员工-*"
+      ],
+      "lateAfterMinutes": 15,
+      "returnWindowMinutes": 10,
+      "meetingIds": [],
+      "topicKeywords": [
+        "员工"
+      ],
+      "specialParticipants": [],
+      "blacklist": [],
+      "groupSortOrder": [
+        "员工-行政",
+        "员工-教师",
+        "员工-后勤"
+      ],
+      "active": true,
+      "isDefault": false
+    },
+    {
+      "id": "example-student-meeting-zh",
+      "name": "学生会议",
+      "description": "仅统计学生和教师，其他分组不纳入考勤。启用迟到规则。",
+      "includedSubgroups": [
+        "员工-教师",
+        "学生-*"
+      ],
+      "lateAfterMinutes": 5,
+      "returnWindowMinutes": 5,
+      "meetingIds": [],
+      "topicKeywords": [
+        "学生"
+      ],
+      "specialParticipants": [],
+      "blacklist": [],
+      "groupSortOrder": [
+        "学生-高中",
+        "学生-初中",
+        "学生-小学"
+      ],
+      "active": true,
+      "isDefault": false
+    }
+  ],
+  "aliasMutationReviewItems": [],
+  "processedAliasMutations": [],
+  "appMeta": [
+    {
+      "key": "config-dirty-state",
+      "value": {
+        "roster": true,
+        "aliases": true,
+        "profiles": true
+      },
+      "updatedAt": "2026-04-06T21:31:26.361Z"
+    },
+    {
+      "key": "configVersion",
+      "value": 1,
+      "updatedAt": "2026-04-06T21:31:26.361Z"
+    },
+    {
+      "key": "next-roster-person-id",
+      "value": 13,
+      "updatedAt": "2026-04-06T21:31:26.360Z"
+    }
+  ]
+}

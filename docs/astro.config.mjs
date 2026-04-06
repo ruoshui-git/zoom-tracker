@@ -149,6 +149,11 @@ export default defineConfig({
               slug: 'workflows/first-time-setup',
             },
             {
+              label: 'Import an App Preset or Backup File',
+              translations: { 'zh-CN': '导入应用预设或备份文件' },
+              slug: 'workflows/import-backup-preset',
+            },
+            {
               label: 'Generic Mode Workflow',
               translations: { 'zh-CN': '通用模式流程' },
               slug: 'workflows/generic-mode-workflow',
