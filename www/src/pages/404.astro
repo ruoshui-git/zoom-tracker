@@ -1,0 +1,176 @@
+---
+import SiteLayout from '../layouts/SiteLayout.astro';
+
+const dictionary = {
+  en: {
+    title: '404 | AttendFlow',
+    badge: '404',
+    heading: 'This page wandered off during roll call.',
+    body: 'We checked every breakout room and even the waiting room. No luck.',
+    hint: 'Try one of these trusted routes:',
+    links: {
+      home: { label: 'Home', href: '/' },
+      docs: { label: 'Docs Home', href: 'https://docs.attendflow.org/' },
+      support: { label: 'Support', href: '/support/' },
+      install: { label: 'Install App', href: 'https://app.attendflow.org' },
+    },
+  },
+  'zh-cn': {
+    title: '404 | AttendFlow',
+    badge: '404',
+    heading: '这个页面在点名时偷偷溜走了。',
+    body: '我们连等候室都找过了，还是没找到它。',
+    hint: '先走这些稳妥路线：',
+    links: {
+      home: { label: 'Home', href: '/zh-cn/' },
+      docs: { label: 'Docs Home', href: 'https://docs.attendflow.org/zh-cn/' },
+      support: { label: 'Support', href: '/zh-cn/support/' },
+      install: { label: 'Install App', href: 'https://app.attendflow.org' },
+    },
+  },
+};
+
+Astro.response.status = 404;
+---
+
+<SiteLayout title={dictionary.en.title} description={dictionary.en.body}>
+  <section class="nf" data-nf-root>
+    <p class="nf-badge" data-nf-key="badge">{dictionary.en.badge}</p>
+    <h1 data-nf-key="heading">{dictionary.en.heading}</h1>
+    <p class="lead" data-nf-key="body">{dictionary.en.body}</p>
+    <p class="nf-hint" data-nf-key="hint">{dictionary.en.hint}</p>
+
+    <div class="button-row">
+      <a
+        class="button primary"
+        data-nf-link="home"
+        href={dictionary.en.links.home.href}>{dictionary.en.links.home.label}</a
+      >
+      <a
+        class="button secondary"
+        data-nf-link="docs"
+        href={dictionary.en.links.docs.href}
+        target="_blank"
+        rel="noopener noreferrer">{dictionary.en.links.docs.label}</a
+      >
+      <a
+        class="button secondary"
+        data-nf-link="support"
+        href={dictionary.en.links.support.href}
+        >{dictionary.en.links.support.label}</a
+      >
+      <a
+        class="button secondary"
+        data-nf-link="install"
+        href={dictionary.en.links.install.href}
+        target="_blank"
+        rel="noopener noreferrer">{dictionary.en.links.install.label}</a
+      >
+    </div>
+  </section>
+</SiteLayout>
+
+<script>
+  (() => {
+    const STORAGE_KEY = 'attendflow-www-language';
+    const messages = {
+      en: {
+        title: '404 | AttendFlow',
+        badge: '404',
+        heading: 'This page wandered off during roll call.',
+        body: 'We checked every breakout room and even the waiting room. No luck.',
+        hint: 'Try one of these trusted routes:',
+        links: {
+          home: { label: 'Home', href: '/' },
+          docs: { label: 'Docs Home', href: 'https://docs.attendflow.org/' },
+          support: { label: 'Support', href: '/support/' },
+          install: { label: 'Install App', href: 'https://app.attendflow.org' },
+        },
+      },
+      'zh-cn': {
+        title: '404 | AttendFlow',
+        badge: '404',
+        heading: '这个页面在点名时偷偷溜走了。',
+        body: '我们连等候室都找过了，还是没找到它。',
+        hint: '先走这些稳妥路线：',
+        links: {
+          home: { label: 'Home', href: '/zh-cn/' },
+          docs: {
+            label: 'Docs Home',
+            href: 'https://docs.attendflow.org/zh-cn/',
+          },
+          support: { label: 'Support', href: '/zh-cn/support/' },
+          install: { label: 'Install App', href: 'https://app.attendflow.org' },
+        },
+      },
+    };
+
+    const fromPath =
+      window.location.pathname === '/zh-cn' ||
+      window.location.pathname.startsWith('/zh-cn/')
+        ? 'zh-cn'
+        : 'en';
+    const saved = localStorage.getItem(STORAGE_KEY);
+    const fromSaved = saved === 'zh-cn' || saved === 'en' ? saved : null;
+    const fromBrowser = Array.isArray(navigator.languages)
+      ? navigator.languages.some(
+          (item) =>
+            typeof item === 'string' && item.toLowerCase().startsWith('zh')
+        )
+      : (navigator.language || '').toLowerCase().startsWith('zh');
+
+    const locale =
+      fromPath === 'zh-cn'
+        ? 'zh-cn'
+        : fromSaved || (fromBrowser ? 'zh-cn' : 'en');
+    const t = messages[locale];
+
+    document.documentElement.lang = locale === 'zh-cn' ? 'zh-CN' : 'en';
+    document.title = t.title;
+
+    document.querySelectorAll('[data-nf-key]').forEach((node) => {
+      const key = node.getAttribute('data-nf-key');
+      if (!key || !(key in t)) {
+        return;
+      }
+      // @ts-ignore
+      node.textContent = t[key];
+    });
+
+    document.querySelectorAll('[data-nf-link]').forEach((node) => {
+      const key = node.getAttribute('data-nf-link');
+      if (!key || !(key in t.links) || !(node instanceof HTMLAnchorElement)) {
+        return;
+      }
+      // @ts-ignore
+      node.textContent = t.links[key].label;
+      // @ts-ignore
+      node.href = t.links[key].href;
+    });
+  })();
+</script>
+
+<style>
+  .nf {
+    text-align: center;
+    padding: 12px 4px 6px;
+  }
+
+  .nf-badge {
+    display: inline-block;
+    margin: 0 0 10px;
+    padding: 6px 12px;
+    border-radius: 999px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    color: var(--accent-strong);
+    border: 1px solid var(--border);
+    background: #ecfbf7;
+  }
+
+  .nf-hint {
+    margin-top: 14px;
+    color: var(--muted);
+    font-weight: 600;
+  }
+</style>

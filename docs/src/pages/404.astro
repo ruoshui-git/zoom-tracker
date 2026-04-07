@@ -1,0 +1,244 @@
+---
+Astro.response.status = 404;
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>404 | AttendFlow Docs</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        font-family: 'Noto Sans SC', 'Noto Sans', sans-serif;
+        background:
+          radial-gradient(
+            circle at 10% 0%,
+            rgba(22, 163, 163, 0.13),
+            transparent 35%
+          ),
+          radial-gradient(
+            circle at 90% 0%,
+            rgba(234, 179, 8, 0.12),
+            transparent 32%
+          ),
+          #f7fafc;
+        color: #0f172a;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 18px;
+      }
+
+      .panel {
+        width: min(760px, 100%);
+        border-radius: 18px;
+        border: 1px solid #dbe5f0;
+        background: #ffffff;
+        box-shadow: 0 18px 40px rgba(14, 35, 66, 0.12);
+        padding: 28px;
+      }
+
+      .badge {
+        display: inline-block;
+        margin: 0 0 10px;
+        padding: 6px 12px;
+        border-radius: 999px;
+        border: 1px solid #a7d7d6;
+        color: #0f766e;
+        background: #ecfeff;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+      }
+
+      h1 {
+        margin: 0;
+        line-height: 1.25;
+      }
+
+      .lead {
+        margin: 10px 0 0;
+        color: #334155;
+        font-size: 1.04rem;
+      }
+
+      .hint {
+        margin: 18px 0 0;
+        color: #475569;
+        font-weight: 600;
+      }
+
+      .actions {
+        margin-top: 18px;
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+
+      .actions a {
+        text-decoration: none;
+        font-weight: 700;
+        border-radius: 10px;
+        padding: 10px 14px;
+      }
+
+      .actions a.primary {
+        background: #0b766f;
+        color: #fff;
+      }
+
+      .actions a.secondary {
+        border: 1px solid #dbe5f0;
+        color: #0f172a;
+        background: #fff;
+      }
+
+      @media (max-width: 640px) {
+        .panel {
+          padding: 18px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="panel" data-nf-root>
+      <p class="badge" data-nf-key="badge">404</p>
+      <h1 data-nf-key="heading">
+        The docs page took an unscheduled coffee break.
+      </h1>
+      <p class="lead" data-nf-key="body">
+        We searched every section in the manual and it is still out of office.
+      </p>
+      <p class="hint" data-nf-key="hint">Try one of these safe paths:</p>
+      <nav class="actions" aria-label="Recovery links">
+        <a
+          class="primary"
+          data-nf-link="home"
+          href="https://www.attendflow.org/">Home</a
+        >
+        <a class="secondary" data-nf-link="docs" href="/">Docs Home</a>
+        <a
+          class="secondary"
+          data-nf-link="support"
+          href="https://www.attendflow.org/support/">Support</a
+        >
+        <a
+          class="secondary"
+          data-nf-link="install"
+          href="https://app.attendflow.org"
+          target="_blank"
+          rel="noopener noreferrer">Install App</a
+        >
+      </nav>
+    </main>
+
+    <script>
+      (() => {
+        const STORAGE_KEY = 'attendflow-docs-language';
+        const messages = {
+          en: {
+            title: '404 | AttendFlow Docs',
+            badge: '404',
+            heading: 'The docs page took an unscheduled coffee break.',
+            body: 'We searched every section in the manual and it is still out of office.',
+            hint: 'Try one of these safe paths:',
+            links: {
+              home: { label: 'Home', href: 'https://www.attendflow.org/' },
+              docs: { label: 'Docs Home', href: '/' },
+              support: {
+                label: 'Support',
+                href: 'https://www.attendflow.org/support/',
+              },
+              install: {
+                label: 'Install App',
+                href: 'https://app.attendflow.org',
+              },
+            },
+          },
+          'zh-cn': {
+            title: '404 | AttendFlow 使用文档',
+            badge: '404',
+            heading: '这页文档临时去开会了。',
+            body: '我们把整本手册翻了个遍，它到现在还没回来。',
+            hint: '试试这些入口：',
+            links: {
+              home: {
+                label: 'Home',
+                href: 'https://www.attendflow.org/zh-cn/',
+              },
+              docs: { label: 'Docs Home', href: '/zh-cn/' },
+              support: {
+                label: 'Support',
+                href: 'https://www.attendflow.org/zh-cn/support/',
+              },
+              install: {
+                label: 'Install App',
+                href: 'https://app.attendflow.org',
+              },
+            },
+          },
+        };
+
+        const fromPath =
+          window.location.pathname === '/zh-cn' ||
+          window.location.pathname.startsWith('/zh-cn/')
+            ? 'zh-cn'
+            : 'en';
+
+        const savedRaw = localStorage.getItem(STORAGE_KEY);
+        const saved =
+          savedRaw === 'zh-cn' ? 'zh-cn' : savedRaw === 'root' ? 'en' : null;
+
+        const browserZh = Array.isArray(navigator.languages)
+          ? navigator.languages.some(
+              (item) =>
+                typeof item === 'string' && item.toLowerCase().startsWith('zh')
+            )
+          : (navigator.language || '').toLowerCase().startsWith('zh');
+
+        const locale =
+          fromPath === 'zh-cn'
+            ? 'zh-cn'
+            : saved || (browserZh ? 'zh-cn' : 'en');
+        const t = messages[locale];
+
+        document.documentElement.lang = locale === 'zh-cn' ? 'zh-CN' : 'en';
+        document.title = t.title;
+
+        document.querySelectorAll('[data-nf-key]').forEach((node) => {
+          const key = node.getAttribute('data-nf-key');
+          if (!key || !(key in t)) {
+            return;
+          }
+          // @ts-ignore
+          node.textContent = t[key];
+        });
+
+        document.querySelectorAll('[data-nf-link]').forEach((node) => {
+          const key = node.getAttribute('data-nf-link');
+          if (
+            !key ||
+            !(key in t.links) ||
+            !(node instanceof HTMLAnchorElement)
+          ) {
+            return;
+          }
+          // @ts-ignore
+          node.textContent = t.links[key].label;
+          // @ts-ignore
+          node.href = t.links[key].href;
+        });
+      })();
+    </script>
+  </body>
+</html>

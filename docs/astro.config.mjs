@@ -30,6 +30,7 @@ export default defineConfig({
       head: [
         { tag: 'script', attrs: { src: '/lang-redirect.js', defer: true } },
       ],
+      disable404Route: true,
       sidebar: [
         {
           label: 'Getting Started',
