@@ -9,6 +9,7 @@ import {
   onCall,
   onRequest,
   type CallableRequest,
+  type Request,
 } from 'firebase-functions/v2/https';
 
 const DEFAULT_ZOOM_OAUTH_BASE_URL = 'https://zoom.us';
@@ -23,6 +24,13 @@ type BrowserResponse = {
   redirectUrl?: string;
   statusCode?: number;
   html?: string;
+};
+
+type BrowserResponseWriter = {
+  status(code: number): BrowserResponseWriter;
+  set(field: string, value: string): BrowserResponseWriter;
+  contentType(contentType: string): BrowserResponseWriter;
+  send(body: string): void;
 };
 
 type StoredInstallState = {
@@ -448,7 +456,7 @@ export const buildInstallUrl = (args: {
 };
 
 export const createRedirectHandler = (deps: RedirectDeps) => {
-  return async (req: functions.Request): Promise<BrowserResponse> => {
+  return async (req: Request): Promise<BrowserResponse> => {
     const code = getQueryString(req.query.code);
     const stateQuery = getQueryString(req.query.state);
 
@@ -537,13 +545,13 @@ export const createRedirectHandler = (deps: RedirectDeps) => {
 
 const sendBrowserResponse = (
   browserResponse: BrowserResponse,
-  res: functions.Response<unknown>
+  res: BrowserResponseWriter
 ) => {
   if (browserResponse.redirectUrl) {
     res
       .status(303)
       .set('Location', browserResponse.redirectUrl)
-      .send(htmlZoomLaunchFallback(browserResponse.redirectUrl).html);
+      .send(htmlZoomLaunchFallback(browserResponse.redirectUrl).html || '');
     return;
   }
 
