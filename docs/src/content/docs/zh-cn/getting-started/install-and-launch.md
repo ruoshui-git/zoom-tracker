@@ -105,9 +105,9 @@ AttendFlow 需要特定角色才能使用全部功能。
 
 在您的第一次正式会议之前，建议配置：
 
-1. **界面语言**：中文或英文（请参阅[全局设置](/zh-cn/getting-started/global-settings/)）。
-2. **界面大小**：如果文字太小或太大，可调整缩放比例（请参阅[全局设置](/zh-cn/getting-started/global-settings/)）。
-3. **导出语言**：CSV 表头语言（请参阅[全局设置](/zh-cn/getting-started/global-settings/)）。
+1. **界面语言**：中文或英文（请参阅[全局设置](/getting-started/global-settings/)）。
+2. **界面大小**：如果文字太小或太大，可调整缩放比例（请参阅[全局设置](/getting-started/global-settings/)）。
+3. **导出语言**：CSV 表头语言（请参阅[全局设置](/getting-started/global-settings/)）。
 
 这些设置只需配置一次，对所有未来会议生效。
 
@@ -133,17 +133,17 @@ _非主持人或联席主持人时的受限模式_
 
 ### 界面太小
 
-- **解决方案**：前往[全局设置](/zh-cn/getting-started/global-settings/)，调整会议界面大小。
+- **解决方案**：前往[全局设置](/getting-started/global-settings/)，调整会议界面大小。
 
 ## 下一步
 
 确认安装和启动正常后：
 
-1. 前往[全局设置](/zh-cn/getting-started/global-settings/)，配置语言和界面偏好。
-2. 前往[核心概念](/zh-cn/getting-started/key-concepts/)，了解核心术语。
-3. 前往[第一次会议快速上手](/zh-cn/getting-started/first-meeting-quick-run/)，完成端到端的第一次会议操作。
+1. 前往[全局设置](/getting-started/global-settings/)，配置语言和界面偏好。
+2. 前往[核心概念](/getting-started/key-concepts/)，了解核心术语。
+3. 前往[第一次会议快速上手](/getting-started/first-meeting-quick-run/)，完成端到端的第一次会议操作。
 
 ## 相关链接
 
-- [全局设置](/zh-cn/getting-started/global-settings/) – 配置语言和界面。
-- [支持](/zh-cn/reference/support/) – 联系支持以解决其他问题。
+- [全局设置](/getting-started/global-settings/) – 配置语言和界面。
+- [支持](/reference/support/) – 联系支持以解决其他问题。

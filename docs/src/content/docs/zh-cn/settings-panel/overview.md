@@ -23,7 +23,7 @@ _花名册管理页面_
 
 **用途**：创建（导入）、编辑和维护预期参会者花名册。
 
-**链接**：[花名册管理](/zh-cn/settings-panel/roster-management/)
+**链接**：[花名册管理](/settings-panel/roster-management/)
 
 ### 2. 考勤配置
 
@@ -41,7 +41,7 @@ _考勤配置页面_
 
 示例：您有一个"每周团队同步"会议，预期"A 组"8 人参加，迟到阈值为 5 分钟。为这个会议系列创建一个配置，此后每次启动标题中包含"每周团队同步"的会议时，AttendFlow 会自动应用该配置。
 
-**链接**：[考勤配置](/zh-cn/settings-panel/meeting-profiles/)
+**链接**：[考勤配置](/settings-panel/meeting-profiles/)
 
 ### 3. 昵称匹配
 
@@ -50,7 +50,7 @@ _昵称匹配页面_
 
 **用途**：将 Zoom 显示名称（参与者在 Zoom 中输入的内容）映射到花名册标准姓名（正式记录）。
 
-**链接**：[昵称匹配](/zh-cn/settings-panel/name-matching/)
+**链接**：[昵称匹配](/settings-panel/name-matching/)
 
 ### 4. 考勤记录
 
@@ -59,7 +59,7 @@ _考勤记录页面，显示过去的会议和记录_
 
 **用途**：浏览、审查和导出历史会议的考勤记录。
 
-**链接**：[考勤记录](/zh-cn/settings-panel/attendance-records/)
+**链接**：[考勤记录](/settings-panel/attendance-records/)
 
 ### 5. 其他设置
 
@@ -68,7 +68,7 @@ _其他设置页面_
 
 **用途**：配置系统级默认值和维护操作，包括导出语言、界面大小、备份和恢复。
 
-**链接**：[其他设置](/zh-cn/settings-panel/global-settings/)
+**链接**：[其他设置](/settings-panel/global-settings/)
 
 ## 其他功能
 
@@ -82,10 +82,10 @@ _其他设置页面_
 
 ## 相关链接
 
-- [开始使用概览](/zh-cn/getting-started/overview/) – 了解 AttendFlow 的功能。
-- [首次设置工作流](/zh-cn/workflows/first-time-setup/) – 首日端到端检查清单。
-- [花名册模式工作流](/zh-cn/workflows/roster-mode-workflow/) – 使用花名册获得准确的考勤。
-- [考勤记录](/zh-cn/settings-panel/attendance-records/) – 了解会后导出的内容。
-- [导入导出考勤记录](/zh-cn/settings-panel/import-export-attendance-records/) – 选择合适的导出格式。
-- [导入导出行为](/zh-cn/technical-reference/import-and-export-behavior/) – 了解预览、备份和恢复规则。
-- [会议端概览](/zh-cn/meeting-panel/overview/) – 了解实时会议操作。
+- [开始使用概览](/getting-started/overview/) – 了解 AttendFlow 的功能。
+- [首次设置工作流](/workflows/first-time-setup/) – 首日端到端检查清单。
+- [花名册模式工作流](/workflows/roster-mode-workflow/) – 使用花名册获得准确的考勤。
+- [考勤记录](/settings-panel/attendance-records/) – 了解会后导出的内容。
+- [导入导出考勤记录](/settings-panel/import-export-attendance-records/) – 选择合适的导出格式。
+- [导入导出行为](/technical-reference/import-and-export-behavior/) – 了解预览、备份和恢复规则。
+- [会议端概览](/meeting-panel/overview/) – 了解实时会议操作。

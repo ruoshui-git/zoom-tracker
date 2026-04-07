@@ -50,8 +50,8 @@ _进出记录筛选：按事件类型筛选或按姓名/拼音搜索_
 
 ## 相关链接
 
-- [会议端概览](/zh-cn/meeting-panel/overview/) – 了解所有四个标签页。
-- [自动考勤标签页](/zh-cn/meeting-panel/auto-attendance/) – 查看当前状态（与时间线对比）。
-- [手动考勤标签页](/zh-cn/meeting-panel/manual-attendance/) – 捕获手动现场人员名单。
-- [考勤记录导出](/zh-cn/settings-panel/attendance-records/) – 会后导出完整日志。
-- [技术参考：JSON 字段](/zh-cn/technical-reference/attendance-records-json-fields/) – 进出记录日志的 JSON 结构。
+- [会议端概览](/meeting-panel/overview/) – 了解所有四个标签页。
+- [自动考勤标签页](/meeting-panel/auto-attendance/) – 查看当前状态（与时间线对比）。
+- [手动考勤标签页](/meeting-panel/manual-attendance/) – 捕获手动现场人员名单。
+- [考勤记录导出](/settings-panel/attendance-records/) – 会后导出完整日志。
+- [技术参考：JSON 字段](/technical-reference/attendance-records-json-fields/) – 进出记录日志的 JSON 结构。

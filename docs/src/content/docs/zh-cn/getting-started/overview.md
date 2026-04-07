@@ -26,7 +26,7 @@ AttendFlow 是一款 Zoom 应用，专为会议主持人和联席主持人设计
 
 ### 会议端
 
-**会议进行中**，您在**会议端**操作。在这里您可以查看实时参会状态、手动记录考勤、追踪进出记录。请参阅[会议端概览](/zh-cn/meeting-panel/overview/)了解会议端的四个主要标签页。
+**会议进行中**，您在**会议端**操作。在这里您可以查看实时参会状态、手动记录考勤、追踪进出记录。请参阅[会议端概览](/meeting-panel/overview/)了解会议端的四个主要标签页。
 
 ![会议端](../../../../assets-zhCN/getting-started/meeting-client.png)
 _会议端（Zoom 会议运行环境）_
@@ -45,7 +45,7 @@ _会议端（Zoom 会议运行环境）_
 ![设置端](../../../../assets-zhCN/getting-started/main-client.png)
 _设置端（Zoom 主客户端运行环境）_
 
-请参阅[设置端概览](/zh-cn/settings-panel/overview/)了解设置端的五个主要部分。
+请参阅[设置端概览](/settings-panel/overview/)了解设置端的五个主要部分。
 
 ## 运行环境命名说明
 
@@ -66,16 +66,16 @@ _设置端（Zoom 主客户端运行环境）_
 ## 下一步
 
 1. **首次使用 AttendFlow？**
-   → 前往[安装与启动](/zh-cn/getting-started/install-and-launch/)，将应用添加到您的 Zoom 账户。
+   → 前往[安装与启动](/getting-started/install-and-launch/)，将应用添加到您的 Zoom 账户。
 
 2. **准备开始配置？**
-   → 前往[全局设置](/zh-cn/getting-started/global-settings/)，在其他设置中配置语言和界面大小。
+   → 前往[全局设置](/getting-started/global-settings/)，在其他设置中配置语言和界面大小。
 
 3. **想了解工作原理？**
-   → 前往[核心概念](/zh-cn/getting-started/key-concepts/)，学习术语和功能。
+   → 前往[核心概念](/getting-started/key-concepts/)，学习术语和功能。
 
 4. **现在就要开第一次会议？**
-   → 前往[第一次会议快速上手](/zh-cn/getting-started/first-meeting-quick-run/)，获取端到端快速指南。
+   → 前往[第一次会议快速上手](/getting-started/first-meeting-quick-run/)，获取端到端快速指南。
 
 5. **需要卸载应用？**
-   → 前往[卸载 AttendFlow](/zh-cn/getting-started/uninstalling/)，获取操作说明。
+   → 前往[卸载 AttendFlow](/getting-started/uninstalling/)，获取操作说明。

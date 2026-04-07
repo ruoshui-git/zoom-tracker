@@ -9,7 +9,7 @@ description: 从启动到导出的端到端首次使用指南。
 
 请确保您已：
 
-- 安装 AttendFlow（请参阅[安装与启动](/zh-cn/getting-started/install-and-launch/)）。
+- 安装 AttendFlow（请参阅[安装与启动](/getting-started/install-and-launch/)）。
 - 准备好一个 Zoom 会议（启动个人会议室或加入您作为主持/联席主持的预定会议）。
 
 ## 第一部分：在会议中启动
@@ -38,7 +38,7 @@ _AttendFlow 在 Zoom 会议侧边栏中_
      2. **手动考勤** – 捕获现场人员名单。
      3. **进出记录** – 进出时间线。
      4. **举手跟踪** – 举手事件记录。
-   - 如果没有看到这些标签页，请确认您是主持或联席主持后重新打开应用。如需重新检查角色或启动步骤，请参阅[安装与启动](/zh-cn/getting-started/install-and-launch/)。
+   - 如果没有看到这些标签页，请确认您是主持或联席主持后重新打开应用。如需重新检查角色或启动步骤，请参阅[安装与启动](/getting-started/install-and-launch/)。
 
 ![应用顶栏的 4 个标签页](../../../../assets-zhCN/getting-started/app-4-tabs.png)
 _AttendFlow 会议端标签页_
@@ -160,8 +160,8 @@ _考勤记录详情视图_
 
 您现在已经完成了一次基本的 AttendFlow 端到端操作。
 
-- 如需更广泛的设置清单，请参阅[首次设置](/zh-cn/workflows/first-time-setup/)。
-- 如需日常操作视图，请参阅[考勤记录](/zh-cn/settings-panel/attendance-records/)。
-- 如需格式详情和文件命名规则，请参阅[导入导出考勤记录](/zh-cn/settings-panel/import-export-attendance-records/)。
-- 如需查阅不熟悉的术语，请参阅[术语表](/zh-cn/reference/glossary/)。
-- 如需常见问题的解答，请参阅[常见问题](/zh-cn/reference/faq/)。
+- 如需更广泛的设置清单，请参阅[首次设置](/workflows/first-time-setup/)。
+- 如需日常操作视图，请参阅[考勤记录](/settings-panel/attendance-records/)。
+- 如需格式详情和文件命名规则，请参阅[导入导出考勤记录](/settings-panel/import-export-attendance-records/)。
+- 如需查阅不熟悉的术语，请参阅[术语表](/reference/glossary/)。
+- 如需常见问题的解答，请参阅[常见问题](/reference/faq/)。

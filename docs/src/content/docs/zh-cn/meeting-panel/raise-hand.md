@@ -20,8 +20,8 @@ _举手跟踪标签页，显示带时间戳的举手事件_
 
 ## 相关链接
 
-- [会议端概览](/zh-cn/meeting-panel/overview/) – 了解所有四个标签页。
-- [自动考勤标签页](/zh-cn/meeting-panel/auto-attendance/) – 与出勤情况一起监控参与度。
-- [手动考勤标签页](/zh-cn/meeting-panel/manual-attendance/) – 捕获手动现场人员名单。
-- [考勤记录导出](/zh-cn/settings-panel/attendance-records/) – 导出参与数据。
-- [常见问题](/zh-cn/reference/faq/) – 关于参与度追踪的常见问题。
+- [会议端概览](/meeting-panel/overview/) – 了解所有四个标签页。
+- [自动考勤标签页](/meeting-panel/auto-attendance/) – 与出勤情况一起监控参与度。
+- [手动考勤标签页](/meeting-panel/manual-attendance/) – 捕获手动现场人员名单。
+- [考勤记录导出](/settings-panel/attendance-records/) – 导出参与数据。
+- [常见问题](/reference/faq/) – 关于参与度追踪的常见问题。

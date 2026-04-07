@@ -33,6 +33,6 @@ _其他设置页面，用于语言、界面大小和本地数据管理_
 
 ## 相关链接
 
-- [全局设置](/zh-cn/getting-started/global-settings/) – 日常使用前了解这些默认值的概念指南。
-- [导入导出行为](/zh-cn/technical-reference/import-and-export-behavior/) – 导出语言、备份、恢复和导入预览规则的参考。
-- [常见问题](/zh-cn/reference/faq/) – 关于权限、导出和恢复限制的常见操作员问题。
+- [全局设置](/getting-started/global-settings/) – 日常使用前了解这些默认值的概念指南。
+- [导入导出行为](/technical-reference/import-and-export-behavior/) – 导出语言、备份、恢复和导入预览规则的参考。
+- [常见问题](/reference/faq/) – 关于权限、导出和恢复限制的常见操作员问题。

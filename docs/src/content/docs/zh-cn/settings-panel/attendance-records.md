@@ -62,6 +62,6 @@ _考勤记录列表，显示过去的会议和记录_
 
 ## 相关链接
 
-- [导入导出考勤记录](/zh-cn/settings-panel/import-export-attendance-records/) – 格式选项和文件命名。
-- [考勤记录 JSON 字段](/zh-cn/technical-reference/attendance-records-json-fields/) – 字段级参考。
-- [考勤记录 CSV 列](/zh-cn/technical-reference/attendance-records-csv-columns/) – 精确的 CSV 列。
+- [导入导出考勤记录](/settings-panel/import-export-attendance-records/) – 格式选项和文件命名。
+- [考勤记录 JSON 字段](/technical-reference/attendance-records-json-fields/) – 字段级参考。
+- [考勤记录 CSV 列](/technical-reference/attendance-records-csv-columns/) – 精确的 CSV 列。

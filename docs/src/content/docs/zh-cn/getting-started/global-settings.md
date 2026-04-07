@@ -31,7 +31,7 @@ _设置端中的界面语言切换_
 - **中文**：CSV 表头为中文（例如：姓名、分组、启用）。适用于中文优先的汇报场景。
 - **英文**：CSV 表头为英文（例如：canonicalName、group、active）。
 
-各语言下的精确表头名称，请参阅[考勤记录 CSV 列](/zh-cn/technical-reference/attendance-records-csv-columns/)。
+各语言下的精确表头名称，请参阅[考勤记录 CSV 列](/technical-reference/attendance-records-csv-columns/)。
 
 在设置端 > 其他设置 > 导出语言中访问此设置。
 
@@ -84,6 +84,6 @@ _设置端中的界面语言切换_
 
 ## 相关链接
 
-- [其他设置](/zh-cn/settings-panel/global-settings/) – 使用设置端页面进行这些控制。
-- [核心概念](/zh-cn/getting-started/key-concepts/) – 了解考勤记录、模式和匹配。
-- [第一次会议快速上手](/zh-cn/getting-started/first-meeting-quick-run/) – 完成端到端的第一次会议操作。
+- [其他设置](/settings-panel/global-settings/) – 使用设置端页面进行这些控制。
+- [核心概念](/getting-started/key-concepts/) – 了解考勤记录、模式和匹配。
+- [第一次会议快速上手](/getting-started/first-meeting-quick-run/) – 完成端到端的第一次会议操作。

@@ -184,20 +184,20 @@ _设置与信息子标签页，显示会议信息和设置_
 | -------------------- | -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
 | 参与者未出现         | 他们尚未加入，或 Zoom 尚未将数据同步到应用。 | 等待几秒；列表每几秒更新一次。                                                                                         |
 | 状态未更新           | 应用可能已停滞或失去连接。                   | 点击表格上方的刷新按钮。                                                                                               |
-| 所有人都显示"未匹配" | 昵称匹配规则未加载，或应用处于通用模式。     | 检查[设置端](/zh-cn/settings-panel/overview/)确认昵称匹配规则已配置。                                                  |
-| 表格太小难以阅读     | 界面大小设置需要调整。                       | 使用会议端顶部工具栏上的按钮调整界面大小。前往[其他设置](/zh-cn/settings-panel/global-settings/)设置默认会议界面大小。 |
+| 所有人都显示"未匹配" | 昵称匹配规则未加载，或应用处于通用模式。     | 检查[设置端](/settings-panel/overview/)确认昵称匹配规则已配置。                                                  |
+| 表格太小难以阅读     | 界面大小设置需要调整。                       | 使用会议端顶部工具栏上的按钮调整界面大小。前往[其他设置](/settings-panel/global-settings/)设置默认会议界面大小。 |
 
 ## 下一步
 
-- **想要手动记录考勤？** → [手动考勤标签页](/zh-cn/meeting-panel/manual-attendance/)
-- **需要精确的加入/离开时间？** → [进出记录标签页](/zh-cn/meeting-panel/entry-and-exit-log/)
-- **追踪举手？** → [举手跟踪标签页](/zh-cn/meeting-panel/raise-hand/)
-- **会议结束后，导出记录** → [考勤记录](/zh-cn/settings-panel/attendance-records/)
+- **想要手动记录考勤？** → [手动考勤标签页](/meeting-panel/manual-attendance/)
+- **需要精确的加入/离开时间？** → [进出记录标签页](/meeting-panel/entry-and-exit-log/)
+- **追踪举手？** → [举手跟踪标签页](/meeting-panel/raise-hand/)
+- **会议结束后，导出记录** → [考勤记录](/settings-panel/attendance-records/)
 
 ## 相关链接
 
-- [会议端概览](/zh-cn/meeting-panel/overview/) – 了解所有四个标签页。
-- [手动考勤标签页](/zh-cn/meeting-panel/manual-attendance/) – 捕获现场人员名单。
-- [进出记录标签页](/zh-cn/meeting-panel/entry-and-exit-log/) – 查看精确进出时间。
-- [昵称匹配工作流](/zh-cn/workflows/name-matching-workflow/) – 建立准确的姓名映射。
-- [其他设置](/zh-cn/settings-panel/global-settings/) – 调整界面大小和导出默认值。
+- [会议端概览](/meeting-panel/overview/) – 了解所有四个标签页。
+- [手动考勤标签页](/meeting-panel/manual-attendance/) – 捕获现场人员名单。
+- [进出记录标签页](/meeting-panel/entry-and-exit-log/) – 查看精确进出时间。
+- [昵称匹配工作流](/workflows/name-matching-workflow/) – 建立准确的姓名映射。
+- [其他设置](/settings-panel/global-settings/) – 调整界面大小和导出默认值。

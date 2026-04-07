@@ -14,6 +14,6 @@ description: 快速定义及深入页面的链接。
 
 ## 参见
 
-- [核心概念](/zh-cn/getting-started/key-concepts/)
-- [考勤配置](/zh-cn/settings-panel/meeting-profiles/)
-- [导入导出行为](/zh-cn/technical-reference/import-and-export-behavior/)
+- [核心概念](/getting-started/key-concepts/)
+- [考勤配置](/settings-panel/meeting-profiles/)
+- [导入导出行为](/technical-reference/import-and-export-behavior/)
