@@ -7,6 +7,8 @@
   "scripts": {
     "serve": "vite preview",
     "build": "vite build",
+    "build:companion": "vite build --mode companion",
+    "dev:companion": "vite --mode companion",
     "dev:tunnel": "ngrok http 5173 --config ngrok-config/ngrok2.yaml",
     "dev:firebase": "firebase emulators:start --only hosting,functions,firestore",
     "dev:worker": "pnpm --filter @zoom-tracker/zoom-download-worker dev",

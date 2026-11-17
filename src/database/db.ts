@@ -31,7 +31,10 @@ export class MySubClassedDexie extends Dexie {
   constructor() {
     // The session schema was reset for the session-participant rewrite, so a
     // fresh database name keeps old local archives from being misread.
-    super('trackerDatabaseV5');
+    const isCompanionMeeting =
+      import.meta.env.VITE_ZOOM_BACKEND === 'companion' &&
+      new URLSearchParams(location.search).get('surface') === 'meeting';
+    super(isCompanionMeeting ? 'trackerDatabaseV5-companion-meeting' : 'trackerDatabaseV5');
     this.version(1).stores({
       sessions:
         '++id, originSessionKey, sessionId, sessionRevision, recordSource, isActive, needsExport, startedAt, endedAt, meetingUUID, meetingId, selectedProfileId',

@@ -19,6 +19,8 @@
   } from '../../lib/raise-hand-utils';
   import {
     activeSessionQuery,
+    ensureActiveSession,
+    getActiveLiveSessionForMeeting,
     appendRaiseHandEntry,
     appendSessionEvents,
     finalizeSession,
@@ -37,6 +39,7 @@
   } from '../../lib/dexie-sync';
   import { createAppDebugLogger } from '../../lib/debug-log';
   import { userRole } from '../../stores/zoom';
+  import { COMPANION_BACKEND, canCaptureWithBackend } from '../../lib/companion-backend';
   import { toast } from '../../stores/toast';
   import {
     effectiveConnection,
@@ -85,6 +88,7 @@
 
   const ROSTER_REFRESH_DEBOUNCE_MS = 1000;
   const ROSTER_POLL_INTERVAL_MS = 10000;
+  const canCapture = $derived(canCaptureWithBackend($userRole, COMPANION_BACKEND));
   const meetingTabs = [
     {
       href: '/tracker/status',
@@ -116,6 +120,7 @@
   let hasRegisteredListeners = false;
   let currentSessionId = $state<number | null>(null);
   let pendingEvents: SessionEvent[] = $state([]);
+  let pendingCompanionSequence = 0;
   let rosterRefreshTimeoutId: ReturnType<typeof setTimeout> | null = null;
   let rosterPollIntervalId: ReturnType<typeof setInterval> | null = null;
   let raiseHandSequence = $state(0);
@@ -331,6 +336,11 @@
     return zoomSdk.getReplayReferenceTime() ?? new Date().toISOString();
   }
 
+  function noteCompanionSequence(event: unknown) {
+    const sequence = Number((event as any)?.sequence ?? 0);
+    if (COMPANION_BACKEND && sequence > pendingCompanionSequence) pendingCompanionSequence = sequence;
+  }
+
   function buildParticipantChangeEvents(args: {
     timestampSeconds: number;
     participants: Array<{
@@ -360,13 +370,38 @@
       timestamp: new Date().toISOString(),
     });
 
-    const referenceTime = getReplayReferenceTime();
     const metadata = await getMeetingMetadata();
-    const participants = await getCurrentMeetingParticipants();
-    const session = await startNewSession({
-      ...metadata,
-      startedAt: referenceTime,
-    });
+    let referenceTime = getReplayReferenceTime();
+    let participants: ZoomParticipantRecord[];
+    let session;
+    let replaySeedAt: string | undefined;
+    let replaySeedSequence = 0;
+
+    if (COMPANION_BACKEND) {
+      const existing = await getActiveLiveSessionForMeeting(metadata.meetingUUID);
+      if (existing) {
+        session = existing;
+        zoomSdk.bindCompanionSession(existing.originSessionKey);
+        if (metadata.meetingUUID) zoomSdk.subscribeCompanionResume(metadata.meetingUUID, existing.originSessionKey);
+        participants = await getCurrentMeetingParticipants();
+      } else {
+        zoomSdk.startCompanionReplayFromStart();
+        const seed = await zoomSdk.getCompanionReplaySeed();
+        replaySeedSequence = seed?.seq ?? 0;
+        referenceTime = getReplayReferenceTime() ?? new Date().toISOString();
+        replaySeedAt = seed?.at ? new Date(seed.at).toISOString() : referenceTime;
+        session = await ensureActiveSession({ ...metadata, startedAt: referenceTime });
+        const seedUsers = seed?.users ?? [];
+        participants = seedUsers.map((user: any) => mapMeetingParticipant({
+          participantUUID: `${metadata.meetingUUID}:${user.userId}`,
+          screenName: user.name,
+          role: user.host ? 'host' : '',
+        }, user.waitingRoom ? 'waiting-room' : 'meeting'));
+      }
+    } else {
+      participants = await getCurrentMeetingParticipants();
+      session = await startNewSession({ ...metadata, startedAt: referenceTime });
+    }
 
     log.debug('[Meeting.svelte] New session created:', {
       sessionId: session.id,
@@ -375,6 +410,9 @@
     });
 
     currentSessionId = Number(session.id);
+    if (COMPANION_BACKEND) {
+      zoomSdk.bindCompanionSession(session.originSessionKey);
+    }
 
     // Auto-select roster mode if roster is loaded
     if (hasRosterLoaded()) {
@@ -386,7 +424,7 @@
       session.rosterObservations.length === 0 &&
       session.latestRoster.length === 0;
     const initialEvents = shouldSeedSession
-      ? buildInitialEvents(participants, referenceTime)
+      ? buildInitialEvents(participants, replaySeedAt ?? referenceTime)
       : [];
     if (shouldSeedSession && initialEvents.length > 0) {
       await appendSessionEvents({
@@ -397,6 +435,7 @@
     } else {
       await replaceLatestRoster(Number(session.id), participants);
     }
+    if (COMPANION_BACKEND && replaySeedSequence > 0) zoomSdk.acknowledgeCompanionSequence(replaySeedSequence);
 
     log.debug('[Meeting.svelte] bootstrapNewSession() completed:', {
       currentSessionId,
@@ -425,7 +464,7 @@
       return;
     }
 
-    if ($userRole !== 'host' && $userRole !== 'coHost') {
+    if (!canCapture) {
       return;
     }
 
@@ -439,6 +478,7 @@
     }
 
     const eventsToSave = [...pendingEvents];
+    const companionSequenceToSave = pendingCompanionSequence;
     let latestRoster: ZoomParticipantRecord[] | undefined;
 
     if (!options?.skipRosterRefresh) {
@@ -459,6 +499,10 @@
         events: eventsToSave,
         latestRoster,
       });
+      if (COMPANION_BACKEND && companionSequenceToSave > 0) {
+        zoomSdk.acknowledgeCompanionSequence(companionSequenceToSave);
+        pendingCompanionSequence = Math.max(0, pendingCompanionSequence > companionSequenceToSave ? pendingCompanionSequence : 0);
+      }
 
       const consumedEventIds = new Set(eventsToSave.map((event) => event.id));
       pendingEvents = pendingEvents.filter(
@@ -561,7 +605,7 @@
       return;
     }
 
-    if ($userRole !== 'host' && $userRole !== 'coHost') {
+    if (!canCapture) {
       return;
     }
 
@@ -591,7 +635,7 @@
   }
 
   function schedulePendingFlush() {
-    if ($userRole !== 'host' && $userRole !== 'coHost') {
+    if (!canCapture) {
       return;
     }
 
@@ -636,6 +680,7 @@
         ) {
           return;
         }
+        noteCompanionSequence(event);
 
         isFinalizingFromMeeting = true;
         const endedAt =
@@ -648,6 +693,7 @@
           // teardown, so this path must only persist already-buffered facts.
           await flushPendingParticipantEvents({ skipRosterRefresh: true });
           await finalizeSession(currentSessionId, endedAt);
+          zoomSdk.acknowledgeCompanionSequence(Number((event as any).sequence ?? 0));
         } catch (error) {
           console.error(
             '[Meeting.svelte] Failed to finalize session from onMeeting:',
@@ -679,6 +725,12 @@
         }
 
         try {
+          noteCompanionSequence(event);
+          if (event.participants.some((participant: any) => participant.status === 'update')) {
+            await refreshLatestRosterSnapshot();
+            zoomSdk.acknowledgeCompanionSequence(Number((event as any).sequence ?? 0));
+            return;
+          }
           const timestamp = new Date(event.timestamp * 1000).toISOString();
           const events: SessionEvent[] = event.participants.map(
             (participant) => {
@@ -711,6 +763,7 @@
         }
 
         try {
+          noteCompanionSequence(event);
           const timestamp = new Date(event.timestamp * 1000).toISOString();
 
           // If participant was put from main meeting to waiting room, fire a leave event first
@@ -750,6 +803,7 @@
         }
 
         try {
+          noteCompanionSequence(event);
           const events = buildParticipantChangeEvents({
             timestampSeconds: event.timestamp,
             participants: [event.participant],
@@ -768,6 +822,7 @@
     zoomSdk.onFeedbackReaction((event) => {
       void queueRaiseHandMutation(async () => {
         try {
+          noteCompanionSequence(event);
           if (!currentSessionId) {
             return;
           }
@@ -785,6 +840,7 @@
 
           if (event.feedback === 'raiseHand') {
             if (hasActiveHand) {
+              zoomSdk.acknowledgeCompanionSequence(Number((event as any).sequence ?? 0));
               return;
             }
 
@@ -800,11 +856,13 @@
             };
 
             await appendRaiseHandEntry(currentSessionId, entry);
+            zoomSdk.acknowledgeCompanionSequence(Number((event as any).sequence ?? 0));
             raiseHandEntriesCache = [...currentEntries, entry];
             return;
           }
 
           if (!hasActiveHand) {
+            zoomSdk.acknowledgeCompanionSequence(Number((event as any).sequence ?? 0));
             return;
           }
 
@@ -820,6 +878,7 @@
           };
 
           await appendRaiseHandEntry(currentSessionId, entry);
+          zoomSdk.acknowledgeCompanionSequence(Number((event as any).sequence ?? 0));
           raiseHandEntriesCache = [...currentEntries, entry];
         } catch (error) {
           console.error(
@@ -833,12 +892,14 @@
     zoomSdk.onRemoveFeedbackReaction((event) => {
       void queueRaiseHandMutation(async () => {
         try {
+          noteCompanionSequence(event);
           if (!currentSessionId) {
             return;
           }
 
           const currentEntries = getRaiseHandEntriesSource();
           if (!hasActiveRaisedHand(currentEntries, event.participantUUID)) {
+            zoomSdk.acknowledgeCompanionSequence(Number((event as any).sequence ?? 0));
             return;
           }
 
@@ -858,6 +919,7 @@
           };
 
           await appendRaiseHandEntry(currentSessionId, entry);
+          zoomSdk.acknowledgeCompanionSequence(Number((event as any).sequence ?? 0));
           raiseHandEntriesCache = [...currentEntries, entry];
         } catch (error) {
           console.error(
@@ -869,6 +931,7 @@
     });
 
     hasRegisteredListeners = true;
+    if (COMPANION_BACKEND) zoomSdk.flushCompanionBufferedEvents();
   }
 
   async function startTracking() {
@@ -879,7 +942,7 @@
       timestamp: new Date().toISOString(),
     });
 
-    if ($userRole !== 'host' && $userRole !== 'coHost') {
+    if (!canCapture) {
       log.debug(
         '[Meeting.svelte] startTracking() waiting for host/coHost role:',
         {
@@ -931,7 +994,7 @@
   }
 
   $effect(() => {
-    if (!currentSessionId || ($userRole !== 'host' && $userRole !== 'coHost')) {
+    if (!currentSessionId || !canCapture) {
       if (rosterPollIntervalId) {
         clearInterval(rosterPollIntervalId);
         rosterPollIntervalId = null;
@@ -1013,7 +1076,7 @@
   $effect(() => {
     // For host/cohost: Start capturing meeting data
     if (
-      ($userRole === 'host' || $userRole === 'coHost') &&
+      canCapture &&
       !hasStartedSession &&
       !currentSessionId &&
       !isStarting
@@ -1022,8 +1085,7 @@
     }
     // For non-host: Just mark as initialized to show sync UI
     else if (
-      $userRole !== 'host' &&
-      $userRole !== 'coHost' &&
+      !canCapture &&
       $userRole !== '' &&
       !initDone
     ) {
@@ -1186,7 +1248,11 @@
         class:mh-connected={$effectiveConnection}
       ></span>
       <span class="mh-connection-text">
-        {#if $userRole !== 'host' && $userRole !== 'coHost'}
+        {#if COMPANION_BACKEND}
+          <Tooltip content={t('角色来自当前 Zoom 会议', 'Role reported by the current Zoom meeting')}>
+            <span>{t('伴侣模式 · ', 'Companion · ')}{$userRole}</span>
+          </Tooltip>
+        {:else if !canCapture}
           <Tooltip
             content={t(
               '受限模式：可同步配置数据，但需要 Host/Co-Host 权限才能记录考勤',
@@ -1298,7 +1364,7 @@
     </div>
   </div>
 
-  {#if $userRole === 'host' || $userRole === 'coHost'}
+  {#if canCapture}
     {#if initDone}
       <!-- Underline tab navigation (32px) — only show when session is active -->
       {#if $activeSession?.isActive}

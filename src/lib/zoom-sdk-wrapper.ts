@@ -27,6 +27,15 @@ import zoomSdk, {
 } from '@zoom/appssdk';
 import { Subject } from 'rxjs';
 import { createDebugLogger, toSerializableRecord } from './debug-log';
+import { COMPANION_BACKEND, companionBackend, mapCompanionParticipant } from './companion-backend';
+import { postCompanionSurfaceMessage, subscribeCompanionSurfaceMessages } from './companion-surface-bus';
+
+function companionUserId(participantUUID?: string) {
+  const id = participantUUID?.split(':').pop();
+  if (id === undefined) return undefined;
+  const numericId = Number(id);
+  return Number.isNaN(numericId) ? id : numericId;
+}
 
 export interface ZoomEvent {
   type: string;
@@ -177,7 +186,10 @@ class ZoomSdkWrapper {
     try {
       const response = this.mockMode
         ? await this.resolveMockResponse('config')
-        : await zoomSdk.config(options);
+        : COMPANION_BACKEND
+          ? { runningContext: new URLSearchParams(location.search).get('surface') === 'main' ? 'inMainClient' : 'inMeeting' }
+          : await zoomSdk.config(options);
+      if (COMPANION_BACKEND) companionBackend?.connect();
       this.recordStartup('config_response', { response });
       this.recordSdkCall('config', { options }, response);
       return response;
@@ -195,7 +207,7 @@ class ZoomSdkWrapper {
       return response;
     }
 
-    const response = await zoomSdk.connect();
+    const response = COMPANION_BACKEND ? undefined : await zoomSdk.connect();
     this.recordSdkCall('connect', undefined, response);
     return response;
   }
@@ -207,7 +219,9 @@ class ZoomSdkWrapper {
       return response;
     }
 
-    const response = await zoomSdk.getMeetingContext();
+    const response = COMPANION_BACKEND
+      ? await companionBackend!.getState().then((state) => ({ meetingID: state.meeting?.meetingNumber, meetingTopic: state.meeting?.topic }))
+      : await zoomSdk.getMeetingContext();
     this.recordSdkCall('getMeetingContext', undefined, response);
     return response;
   }
@@ -219,7 +233,9 @@ class ZoomSdkWrapper {
       return response;
     }
 
-    const response = await zoomSdk.getMeetingUUID();
+    const response = COMPANION_BACKEND
+      ? await companionBackend!.getState().then((state) => ({ meetingUUID: state.meeting?.instanceId }))
+      : await zoomSdk.getMeetingUUID();
     this.recordSdkCall('getMeetingUUID', undefined, response);
     return response;
   }
@@ -231,7 +247,9 @@ class ZoomSdkWrapper {
       return response;
     }
 
-    const response = await zoomSdk.getUserContext();
+    const response = COMPANION_BACKEND
+      ? await companionBackend!.getState().then((state) => ({ role: state.meeting?.isHost ? 'host' : 'attendee', participantUUID: state.meeting?.myself && state.meeting?.instanceId ? `${state.meeting.instanceId}:${state.meeting.myself.userId}` : undefined }))
+      : await zoomSdk.getUserContext();
     this.recordSdkCall('getUserContext', undefined, response);
     return response;
   }
@@ -243,7 +261,9 @@ class ZoomSdkWrapper {
       return response;
     }
 
-    const response = await zoomSdk.getMeetingParticipants();
+    const response = COMPANION_BACKEND
+      ? await companionBackend!.request('getParticipants').then((result) => { const users = result as any[]; return { participants: users.filter((user) => !user.waitingRoom).map((user) => ({ ...mapCompanionParticipant(user, companionBackend?.meeting?.instanceId ?? ''), status: 'join' })) }; })
+      : await zoomSdk.getMeetingParticipants();
     this.recordSdkCall('getMeetingParticipants', undefined, response);
     return response;
   }
@@ -257,52 +277,73 @@ class ZoomSdkWrapper {
       return response;
     }
 
-    const response = await zoomSdk.getWaitingRoomParticipants();
+    const response = COMPANION_BACKEND
+      ? await companionBackend!.request('getWaitingRoom').then((result) => { const users = result as any[]; return { participants: users.map((user) => ({ ...mapCompanionParticipant(user, companionBackend?.meeting?.instanceId ?? '', true), status: 'join' })) }; })
+      : await zoomSdk.getWaitingRoomParticipants();
     this.recordSdkCall('getWaitingRoomParticipants', undefined, response);
     return response;
   }
 
   async expandApp(options: ExpandAppOptions) {
+    if (COMPANION_BACKEND) { window.dispatchEvent(new CustomEvent('attendflow-companion-expand', { detail: options })); return; }
     return zoomSdk.expandApp(options);
   }
 
   async appPopout(options: AppPopoutOptions) {
+    if (COMPANION_BACKEND) { window.dispatchEvent(new CustomEvent('attendflow-companion-popout', { detail: options })); return; }
     return zoomSdk.appPopout(options);
   }
 
   async postMessage(options: JSONObject) {
+    if (COMPANION_BACKEND) { postCompanionSurfaceMessage(options); return; }
     return zoomSdk.postMessage(options);
   }
 
   async openUrl(options: OpenUrlOptions) {
+    if (COMPANION_BACKEND) { const url = (options as any).url; if (url) window.open(url, '_blank', 'noopener'); return; }
     return zoomSdk.openUrl(options);
   }
 
   async putParticipantToWaitingRoom(
     options: PutParticipantToWaitingRoomOptions
   ) {
+    if (COMPANION_BACKEND) return companionBackend?.request('putIntoWaitingRoom', { userId: companionUserId((options as any).participantUUID) });
     return zoomSdk.putParticipantToWaitingRoom(options);
+  }
+
+  async admitParticipantFromWaitingRoom(options: { participantUUID?: string }) {
+    if (COMPANION_BACKEND) return companionBackend?.request('admit', { userId: companionUserId(options.participantUUID) });
+    return (zoomSdk as any).admitParticipantFromWaitingRoom(options);
+  }
+
+  async admitAllWaitingRoomParticipants() {
+    if (COMPANION_BACKEND) return companionBackend?.request('admitAll');
+    return (zoomSdk as any).admitAllWaitingRoomParticipants();
   }
 
   async toggleParticipantMediaAudio(
     options: ToggleParticipantMediaAudioOptions
   ) {
+    if (COMPANION_BACKEND) throw new Error('toggleParticipantMediaAudio is not supported in companion mode.');
     return zoomSdk.toggleParticipantMediaAudio(options);
   }
 
   async toggleParticipantMediaVideo(
     options: ToggleParticipantMediaVideoOptions
   ) {
+    if (COMPANION_BACKEND) throw new Error('toggleParticipantMediaVideo is not supported in companion mode.');
     return zoomSdk.toggleParticipantMediaVideo(options);
   }
 
   async removeParticipant(options: RemoveParticipantOptions) {
+    if (COMPANION_BACKEND) return companionBackend?.request('expel', { userId: companionUserId((options as any).participantUUID) });
     return zoomSdk.removeParticipant(options);
   }
 
   onMeeting(callback: GenericEventHandler<OnMeetingEvent>) {
     this.addListener('onMeeting', callback);
-    if (!this.mockMode) {
+    if (COMPANION_BACKEND) companionBackend?.on('onMeeting', callback);
+    else if (!this.mockMode) {
       zoomSdk.onMeeting((event) => {
         this.recordEvent('onMeeting', event);
         callback(event);
@@ -312,7 +353,8 @@ class ZoomSdkWrapper {
 
   onParticipantChange(callback: GenericEventHandler<OnParticipantChangeEvent>) {
     this.addListener('onParticipantChange', callback);
-    if (!this.mockMode) {
+    if (COMPANION_BACKEND) companionBackend?.on('onParticipantChange', callback);
+    else if (!this.mockMode) {
       zoomSdk.onParticipantChange((event) => {
         this.recordEvent('onParticipantChange', event);
         callback(event);
@@ -324,7 +366,8 @@ class ZoomSdkWrapper {
     callback: GenericEventHandler<OnWaitingRoomParticipantJoinEvent>
   ) {
     this.addListener('onWaitingRoomParticipantJoin', callback);
-    if (!this.mockMode) {
+    if (COMPANION_BACKEND) companionBackend?.on('onWaitingRoomParticipantJoin', callback);
+    else if (!this.mockMode) {
       zoomSdk.onWaitingRoomParticipantJoin((event) => {
         this.recordEvent('onWaitingRoomParticipantJoin', event);
         callback(event);
@@ -336,7 +379,8 @@ class ZoomSdkWrapper {
     callback: GenericEventHandler<OnWaitingRoomParticipantLeaveEvent>
   ) {
     this.addListener('onWaitingRoomParticipantLeave', callback);
-    if (!this.mockMode) {
+    if (COMPANION_BACKEND) companionBackend?.on('onWaitingRoomParticipantLeave', callback);
+    else if (!this.mockMode) {
       zoomSdk.onWaitingRoomParticipantLeave((event) => {
         this.recordEvent('onWaitingRoomParticipantLeave', event);
         callback(event);
@@ -346,7 +390,8 @@ class ZoomSdkWrapper {
 
   onFeedbackReaction(callback: GenericEventHandler<OnFeedbackReactionEvent>) {
     this.addListener('onFeedbackReaction', callback);
-    if (!this.mockMode) {
+    if (COMPANION_BACKEND) companionBackend?.on('onFeedbackReaction', callback);
+    else if (!this.mockMode) {
       zoomSdk.onFeedbackReaction((event) => {
         this.recordEvent('onFeedbackReaction', event);
         callback(event);
@@ -358,7 +403,8 @@ class ZoomSdkWrapper {
     callback: GenericEventHandler<OnRemoveFeedbackReactionEvent>
   ) {
     this.addListener('onRemoveFeedbackReaction', callback);
-    if (!this.mockMode) {
+    if (COMPANION_BACKEND) companionBackend?.on('onRemoveFeedbackReaction', callback);
+    else if (!this.mockMode) {
       zoomSdk.onRemoveFeedbackReaction((event) => {
         this.recordEvent('onRemoveFeedbackReaction', event);
         callback(event);
@@ -370,7 +416,8 @@ class ZoomSdkWrapper {
     callback: GenericEventHandler<OnMyUserContextChangeEvent>
   ) {
     this.addListener('onMyUserContextChange', callback);
-    if (!this.mockMode) {
+    if (COMPANION_BACKEND) companionBackend?.on('onMyUserContextChange', callback);
+    else if (!this.mockMode) {
       zoomSdk.onMyUserContextChange((event) => {
         this.recordEvent('onMyUserContextChange', event);
         callback(event);
@@ -380,7 +427,10 @@ class ZoomSdkWrapper {
 
   onConnect(callback: GenericEventHandler<OnConnectEvent>) {
     this.addListener('onConnect', callback);
-    if (!this.mockMode) {
+    if (COMPANION_BACKEND) {
+      companionBackend?.on('companionConnectionChange', (event) => callback({ type: 'connected', ...event } as any));
+      if (companionBackend?.isConnected) callback({ type: 'connected' } as any);
+    } else if (!this.mockMode) {
       zoomSdk.onConnect((event) => {
         this.recordEvent('onConnect', event);
         callback(event);
@@ -390,7 +440,8 @@ class ZoomSdkWrapper {
 
   onMessage(callback: GenericEventHandler<OnMessageEvent>) {
     this.addListener('onMessage', callback);
-    if (!this.mockMode) {
+    if (COMPANION_BACKEND) subscribeCompanionSurfaceMessages((message) => callback({ message: JSON.stringify(message) } as any));
+    else if (!this.mockMode) {
       zoomSdk.onMessage((event) => {
         this.recordEvent('onMessage', event);
         callback(event);
@@ -400,7 +451,7 @@ class ZoomSdkWrapper {
 
   onExpandApp(callback: GenericEventHandler<OnExpandAppEvent>) {
     this.addListener('onExpandApp', callback);
-    if (!this.mockMode) {
+    if (!COMPANION_BACKEND && !this.mockMode) {
       zoomSdk.onExpandApp((event) => {
         this.recordEvent('onExpandApp', event);
         callback(event);
@@ -410,7 +461,7 @@ class ZoomSdkWrapper {
 
   onAppPopout(callback: GenericEventHandler<OnAppPopoutEvent>) {
     this.addListener('onAppPopout', callback);
-    if (!this.mockMode) {
+    if (!COMPANION_BACKEND && !this.mockMode) {
       zoomSdk.onAppPopout((event) => {
         this.recordEvent('onAppPopout', event);
         callback(event);
@@ -542,8 +593,28 @@ class ZoomSdkWrapper {
   }
 
   getReplayReferenceTime() {
+    if (COMPANION_BACKEND) {
+      const startedAt = companionBackend?.meeting?.startedAt;
+      return startedAt ? new Date(startedAt).toISOString() : undefined;
+    }
     return this.mockSessionStartedAt;
   }
+
+  getCompanionReplaySeed() {
+    return companionBackend?.getReplaySeed();
+  }
+
+  startCompanionReplayFromStart() {
+    return companionBackend?.subscribeFromStart();
+  }
+
+  subscribeCompanionResume(instanceId: string, sessionKey: string) {
+    return companionBackend?.subscribeSinceSeq(instanceId, sessionKey);
+  }
+
+  bindCompanionSession(sessionKey: string) { companionBackend?.bindSession(sessionKey); }
+  acknowledgeCompanionSequence(sequence: number) { companionBackend?.acknowledgeSequence(sequence); }
+  flushCompanionBufferedEvents() { companionBackend?.flushBufferedEvents(); }
 
   async playMockEvents(options: { count?: number } = {}) {
     const count =

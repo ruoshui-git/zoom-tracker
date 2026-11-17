@@ -2109,6 +2109,7 @@ export async function ensureActiveSession(args: {
   meetingUUID?: string;
   meetingId?: string;
   meetingTopic?: string;
+  startedAt?: string;
 }) {
   const sessions = await db.sessions.toArray();
   const currentActive = sessions.find((session) => session.isActive);
@@ -2159,7 +2160,7 @@ export async function ensureActiveSession(args: {
     }
   }
 
-  const now = new Date().toISOString();
+  const now = args.startedAt ?? new Date().toISOString();
 
   const session: SessionRecord = {
     sessionId: `session-${Date.now()}`,
@@ -2198,6 +2199,13 @@ export async function ensureActiveSession(args: {
     throw new Error('Unable to create session.');
   }
   return saveSession(created);
+}
+
+export async function getActiveLiveSessionForMeeting(meetingUUID?: string) {
+  if (!meetingUUID) return undefined;
+  return (await db.sessions.toArray()).find(
+    (session) => session.isActive && session.recordSource === 'meeting_live' && session.meetingUUID === meetingUUID
+  );
 }
 
 export async function startNewSession(args: {

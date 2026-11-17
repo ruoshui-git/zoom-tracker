@@ -23,7 +23,19 @@ const csp =
 const emulatorPath = `/${firebaseConfig.projectId}`;
 
 // https://vitejs.dev/config/
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
+  define: {
+    'import.meta.env.VITE_ZOOM_BACKEND': JSON.stringify(mode === 'companion' ? 'companion' : ''),
+  },
+  base: mode === 'companion' ? '/' : undefined,
+  resolve: {
+    alias: mode === 'companion'
+      ? { '@zoom/appssdk': path.resolve(process.cwd(), 'src/lib/zoom-sdk-companion-stub.ts') }
+      : {},
+  },
+  build: {
+    outDir: mode === 'companion' ? 'dist-companion' : 'dist',
+  },
   server: {
     proxy: {
       [emulatorPath]: {
@@ -35,4 +47,4 @@ export default defineConfig({
     hmr: false,
   },
   plugins: [svelte()],
-});
+}));

@@ -25,6 +25,7 @@
   import ExportTray from './components/common/ExportTray.svelte';
   import { APP_CONFIG } from './config/app-config';
   import { clientScale } from './stores/client-scale';
+  import { COMPANION_BACKEND, companionBackend } from './lib/companion-backend';
 
   type RecordingAwareZoomSdk = typeof zoomSdk & {
     recordStartup?: (type: string, payload: unknown) => void;
@@ -110,6 +111,8 @@
   let isZoom = $state<boolean | undefined>(undefined);
   let isMainClient = $state(false);
   let isConnected = $state(false);
+  let companionConnected = $state(false);
+  let companionHasMeeting = $state(false);
   let peerContext = $state<string | undefined>(undefined);
   let syncStatus = $state<{ state: string; errorCode?: string }>({
     state: 'idle',
@@ -305,6 +308,10 @@
 
   // Update connection status when dependencies change
   $effect(() => {
+    if (COMPANION_BACKEND) {
+      effectiveConnection = companionConnected;
+      return;
+    }
     // For Main Client, check heartbeat reception
     if (isMainClient) {
       const hasRecentHeartbeat = lastHeartbeatAt
@@ -336,6 +343,19 @@
   });
 
   onMount(() => {
+    const companionPoll = COMPANION_BACKEND ? setInterval(() => {
+      companionConnected = Boolean(companionBackend?.isConnected);
+      if (companionConnected && !companionBackend?.currentState.meeting) {
+        void companionBackend?.getState().then((state) => {
+          companionHasMeeting = Boolean(state.meeting?.instanceId);
+          if (state.meeting) userRole.set(state.meeting.isHost ? 'host' : 'attendee');
+        }).catch(() => {});
+      }
+      companionHasMeeting = Boolean(companionBackend?.currentState.meeting?.instanceId);
+      if (companionBackend?.currentState.meeting) {
+        userRole.set(companionBackend.currentState.meeting.isHost ? 'host' : 'attendee');
+      }
+    }, 400) : null;
     // Load Dexie persistence for export language (side-effect-only import)
     void import('./lib/i18n');
 
@@ -459,6 +479,10 @@
           throw configError;
         }
         isZoom = true;
+        if (COMPANION_BACKEND) {
+          companionConnected = Boolean(companionBackend?.isConnected);
+          companionHasMeeting = Boolean(companionBackend?.currentState.meeting?.instanceId);
+        }
 
         context = configResponse.runningContext;
         safeRecordStartup('config_context_resolved', {
@@ -532,7 +556,13 @@
           replace('/tracker/status');
         }
       } catch (e) {
-        isZoom = false;
+        if (COMPANION_BACKEND) {
+          isZoom = true;
+          isMainClient = new URLSearchParams(location.search).get('surface') === 'main';
+          context = isMainClient ? 'inMainClient' : 'inMeeting';
+          userRole.set('attendee');
+          replace(isMainClient ? '/client' : '/tracker/status');
+        } else isZoom = false;
         log.warn('App bootstrap failed', {
           error: e,
         });
@@ -541,6 +571,7 @@
 
     // Cleanup on unmount
     return () => {
+      if (companionPoll) clearInterval(companionPoll);
       if (recordingWindow) {
         delete recordingWindow.zoomTrackerRecording;
       }
@@ -1089,7 +1120,13 @@
     <ExportTray />
   {/if}
 
-  {#if isZoom !== undefined}
+  {#if COMPANION_BACKEND && (!companionConnected || !companionHasMeeting)}
+    <section class="companion-state" aria-live="polite">
+      <strong>{companionConnected ? 'Companion connected' : 'Companion not connected'}</strong>
+      <span>{companionConnected ? 'Join a Zoom meeting to start live attendance capture.' : 'Start zoom-companion serve, then join a Zoom meeting.'}</span>
+      <small>{companionConnected ? 'Waiting for an active meeting…' : 'The browser will reconnect automatically.'}</small>
+    </section>
+  {:else if isZoom !== undefined}
     <Router {routes} {onRouteLoading} {onRouteLoaded} />
     {#if isRouteLoading}
       <div class="route-loading-overlay" transition:fade={{ duration: 140 }}>
@@ -1158,4 +1195,6 @@
     max-width: none;
     margin: 0 auto;
   }
+  .companion-state { min-height: 70vh; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; color:var(--haven-text); }
+  .companion-state small { color:var(--haven-text-muted); }
 </style>
