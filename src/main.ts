@@ -1,5 +1,6 @@
 import './app.css';
 import { mount } from 'svelte';
+import App from './App.svelte';
 
 import { get } from 'svelte/store';
 
@@ -34,13 +35,15 @@ if (!target) {
 }
 
 const surface = new URLSearchParams(location.search).get('surface');
-const app = await (async () => {
-  if (companionBuild && surface !== 'main' && surface !== 'meeting') {
-    const { default: CompanionShell } = await import('./components/CompanionShell.svelte');
-    return mount(CompanionShell, { target });
-  }
-  const { default: App } = await import('./App.svelte');
-  return mount(App, { target });
-})();
+// The Zoom App build keeps a static App import (unchanged startup); only the
+// companion build may mount the two-surface shell instead.
+let app: ReturnType<typeof mount> | undefined;
+if (companionBuild && surface !== 'main' && surface !== 'meeting') {
+  void import('./components/CompanionShell.svelte').then(({ default: CompanionShell }) => {
+    app = mount(CompanionShell, { target });
+  });
+} else {
+  app = mount(App, { target });
+}
 
 export default app;

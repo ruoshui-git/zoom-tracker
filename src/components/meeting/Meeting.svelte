@@ -726,7 +726,7 @@
 
         try {
           noteCompanionSequence(event);
-          if (event.participants.some((participant: any) => participant.status === 'update')) {
+          if (COMPANION_BACKEND && event.participants.some((participant: any) => participant.status === 'update')) {
             await refreshLatestRosterSnapshot();
             zoomSdk.acknowledgeCompanionSequence(Number((event as any).sequence ?? 0));
             return;
