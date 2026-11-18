@@ -233,6 +233,17 @@ export default defineConfig({
             },
           ],
         },
+        {
+          label: 'AttendFlow Desktop',
+          translations: { 'zh-CN': 'AttendFlow Desktop' },
+          items: [
+            {
+              label: 'Install, Use and Remove',
+              translations: { 'zh-CN': '安装、使用与卸载' },
+              slug: 'desktop/install-use-remove',
+            },
+          ],
+        },
       ],
     }),
   ],

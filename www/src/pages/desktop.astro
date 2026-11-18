@@ -1,0 +1,93 @@
+---
+import SiteLayout from '../layouts/SiteLayout.astro';
+import { desktopStoreUrl, desktopZipUrl, desktopGuideUrl } from '../lib/desktop';
+---
+
+<SiteLayout
+  title="AttendFlow Desktop | Zoom attendance for any participant"
+  description="AttendFlow Desktop is a free Windows app that records Zoom meeting attendance on your own computer, even when you are not the host."
+>
+  <h1>AttendFlow Desktop</h1>
+  <p class="lead">
+    Attendance for your Zoom meetings, recorded on your own computer, even when you are not the host.
+  </p>
+  <p>
+    AttendFlow Desktop is a free Windows app that runs next to the Zoom app (Zoom Workplace).
+    While you are in a meeting it records who joined, when they left, and when they came back.
+    Match names against your roster, review each meeting afterwards, and export the record to CSV or JSON.
+    Everything stays on your computer: no AttendFlow account, no uploads, no tracking.
+  </p>
+
+  <div class="button-row">
+    {desktopStoreUrl && (
+      <a class="button primary" href={desktopStoreUrl} target="_blank" rel="noopener noreferrer">Get it from Microsoft Store</a>
+    )}
+    {desktopZipUrl && (
+      <a class="button secondary" href={desktopZipUrl}>Download (zip)</a>
+    )}
+    <a class="button secondary" href={desktopGuideUrl} target="_blank" rel="noopener noreferrer">Install, use and remove guide</a>
+  </div>
+  {!desktopStoreUrl && !desktopZipUrl && (
+    <p>
+      AttendFlow Desktop is in early access. To try it, email
+      <a href="mailto:support@attendflow.org">support@attendflow.org</a>.
+    </p>
+  )}
+
+  <div class="card-grid" role="list" aria-label="Core capabilities">
+    <article class="card" role="listitem">
+      <h2>Works as a participant</h2>
+      <p>
+        You do not need to be the host or co-host. The app reads the participant list
+        that the Zoom app already shows you.
+      </p>
+    </article>
+    <article class="card" role="listitem">
+      <h2>Captures in the background</h2>
+      <p>
+        Join a meeting as usual. Joins, leaves and returns are recorded automatically,
+        with one record per meeting.
+      </p>
+    </article>
+    <article class="card" role="listitem">
+      <h2>Local and exportable</h2>
+      <p>
+        Records, rosters and settings are stored only on your computer. Export to CSV or JSON
+        whenever you need them.
+      </p>
+    </article>
+  </div>
+
+  <section class="section">
+    <h2>Requirements</h2>
+    <ul>
+      <li>Windows 10 or 11 (64-bit).</li>
+      <li>The Zoom app (Zoom Workplace) for Windows, version 7.0.2 or later, signed in to your Zoom account.</li>
+      <li>A Zoom account. The first time, you sign in with Zoom in your browser and allow AttendFlow Desktop to connect to the Zoom app.</li>
+    </ul>
+  </section>
+
+  <section class="section">
+    <h2>How it works</h2>
+    <ol>
+      <li>Install AttendFlow Desktop and open it.</li>
+      <li>Click <b>Sign in with Zoom</b> and approve access in your browser. Use the same Zoom account that is signed in to the Zoom app.</li>
+      <li>Join a meeting in the Zoom app. The Live page shows attendance as it happens.</li>
+      <li>After the meeting, open <b>Records</b> to review and export it.</li>
+    </ol>
+    <p>
+      AttendFlow Desktop only asks Zoom for one permission: to connect to the Zoom app on the same computer.
+      It cannot read your meetings, recordings or contacts through the Zoom website.
+    </p>
+  </section>
+
+  <section class="section">
+    <h2>Removing the app</h2>
+    <p>
+      In AttendFlow Desktop, open <b>Settings</b> and click <b>Sign out of Zoom</b>. This revokes the app's
+      access and removes it from your Zoom account. Then uninstall it from Windows Settings &gt; Apps.
+      See the <a href={desktopGuideUrl} target="_blank" rel="noopener noreferrer">guide</a> for how your local
+      data is handled.
+    </p>
+  </section>
+</SiteLayout>

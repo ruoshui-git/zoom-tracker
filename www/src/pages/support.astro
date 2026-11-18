@@ -12,6 +12,7 @@ import SiteLayout from '../layouts/SiteLayout.astro';
       <li>Email support: <a href="mailto:support@attendflow.org">support@attendflow.org</a></li>
       <li>Documentation: <a href="https://docs.attendflow.org" target="_blank" rel="noopener noreferrer">docs.attendflow.org</a></li>
       <li>Zoom setup and removal guide: <a href="https://docs.attendflow.org/zoom/install-use-remove" target="_blank" rel="noopener noreferrer">Install / Use / Remove Guide</a></li>
+      <li>AttendFlow Desktop guide: <a href="https://docs.attendflow.org/desktop/install-use-remove/" target="_blank" rel="noopener noreferrer">Install / Use / Remove AttendFlow Desktop</a></li>
     </ul>
   </section>
 
@@ -20,6 +21,11 @@ import SiteLayout from '../layouts/SiteLayout.astro';
     <p>
       Include your organization name, meeting date/time, timezone, and a short description of what happened.
       If available, attach exported records or screenshots to speed up triage.
+    </p>
+    <p>
+      For AttendFlow Desktop, also attach the log file
+      <code>%LOCALAPPDATA%\zoom-companion\logs\app.log</code>. The log contains meeting
+      and participant names, so review it before sending.
     </p>
   </section>
 

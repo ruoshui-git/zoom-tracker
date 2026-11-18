@@ -43,3 +43,6 @@ dist-ssr
 *.sw?
 .firebase/hosting.ZGlzdA.cache
 tsconfig.tsbuildinfo
+
+# AttendFlow Desktop release zips copied in for deployment (not committed)
+www/public/downloads/

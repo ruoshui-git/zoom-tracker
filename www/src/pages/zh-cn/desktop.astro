@@ -1,0 +1,81 @@
+---
+import SiteLayout from '../../layouts/SiteLayout.astro';
+import { desktopStoreUrl, desktopZipUrl, desktopGuideUrlZh } from '../../lib/desktop';
+---
+
+<SiteLayout
+  lang="zh-cn"
+  title="AttendFlow Desktop | 不是主持人也能记录 Zoom 考勤"
+  description="AttendFlow Desktop 是一款免费的 Windows 应用，在你自己的电脑上记录 Zoom 会议考勤，即使你不是主持人。"
+>
+  <h1>AttendFlow Desktop</h1>
+  <p class="lead">在你自己的电脑上记录 Zoom 会议考勤，即使你不是主持人。</p>
+  <p>
+    AttendFlow Desktop 是一款免费的 Windows 应用，与 Zoom 客户端（Zoom Workplace）一起运行。
+    你参加会议时，它会记录谁加入了会议、何时离开、何时返回。你可以与花名册匹配姓名，会后查看每场会议，
+    并导出为 CSV 或 JSON。所有数据都保存在你的电脑上：无需 AttendFlow 账号，不上传，不追踪。
+  </p>
+
+  <div class="button-row">
+    {desktopStoreUrl && (
+      <a class="button primary" href={desktopStoreUrl} target="_blank" rel="noopener noreferrer">从 Microsoft Store 获取</a>
+    )}
+    {desktopZipUrl && (
+      <a class="button secondary" href={desktopZipUrl}>下载（zip）</a>
+    )}
+    <a class="button secondary" href={desktopGuideUrlZh} target="_blank" rel="noopener noreferrer">安装、使用与卸载指南</a>
+  </div>
+  {!desktopStoreUrl && !desktopZipUrl && (
+    <p>
+      AttendFlow Desktop 正处于抢先体验阶段。如需试用，请发送邮件至
+      <a href="mailto:support@attendflow.org">support@attendflow.org</a>。
+    </p>
+  )}
+
+  <div class="card-grid" role="list" aria-label="核心功能">
+    <article class="card" role="listitem">
+      <h2>参会者也能使用</h2>
+      <p>无需成为主持人或联席主持人。应用读取的是 Zoom 客户端已经向你显示的参会者列表。</p>
+    </article>
+    <article class="card" role="listitem">
+      <h2>后台自动记录</h2>
+      <p>照常加入会议即可。加入、离开和返回都会自动记录，每场会议一条记录。</p>
+    </article>
+    <article class="card" role="listitem">
+      <h2>本地保存，随时导出</h2>
+      <p>记录、花名册和设置只保存在你的电脑上。需要时可导出为 CSV 或 JSON。</p>
+    </article>
+  </div>
+
+  <section class="section">
+    <h2>系统要求</h2>
+    <ul>
+      <li>Windows 10 或 11（64 位）。</li>
+      <li>Windows 版 Zoom 客户端（Zoom Workplace）7.0.2 或更高版本，并已登录你的 Zoom 账号。</li>
+      <li>一个 Zoom 账号。首次使用时，需要在浏览器中使用 Zoom 登录，并允许 AttendFlow Desktop 连接 Zoom 客户端。</li>
+    </ul>
+  </section>
+
+  <section class="section">
+    <h2>使用方式</h2>
+    <ol>
+      <li>安装并打开 AttendFlow Desktop。</li>
+      <li>点击<b>使用 Zoom 登录</b>，在浏览器中允许访问。请使用与 Zoom 客户端相同的 Zoom 账号。</li>
+      <li>在 Zoom 客户端中加入会议。“出勤”页面会实时显示考勤。</li>
+      <li>会后打开<b>考勤记录</b>查看并导出。</li>
+    </ol>
+    <p>
+      AttendFlow Desktop 只向 Zoom 申请一项权限：连接同一台电脑上的 Zoom 客户端。
+      它无法通过 Zoom 网站读取你的会议、录制或联系人。
+    </p>
+  </section>
+
+  <section class="section">
+    <h2>卸载</h2>
+    <p>
+      在 AttendFlow Desktop 中打开<b>其他设置</b>，点击<b>退出 Zoom 登录</b>。这会撤销应用的访问权限，
+      并将其从你的 Zoom 账号中移除。然后在 Windows“设置 &gt; 应用”中卸载。本地数据的处理方式见
+      <a href={desktopGuideUrlZh} target="_blank" rel="noopener noreferrer">指南</a>。
+    </p>
+  </section>
+</SiteLayout>
