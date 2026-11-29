@@ -4,7 +4,7 @@ import SiteLayout from '../../layouts/SiteLayout.astro';
 
 <SiteLayout lang="zh-cn" title="AttendFlow 隐私政策" description="AttendFlow Zoom 应用隐私政策。">
   <h1>隐私政策</h1>
-  <p class="lead">生效日期：2026 年 11 月 18 日</p>
+  <p class="lead">生效日期：2026 年 11 月 28 日</p>
 
   <section class="section">
     <h2>我们是谁</h2>
@@ -21,14 +21,14 @@ import SiteLayout from '../../layouts/SiteLayout.astro';
       本节说明它如何处理数据；与本政策其他部分不同之处，以本节为准。
     </p>
     <ul>
-      <li><b>处理的数据：</b>你参加的会议的会议号和主题，参会者的显示名称和 Zoom 用户 ID，主持人/联席主持人及等候室标记，举手，以及加入/离开时间。还包括你输入的花名册、别名、配置和设置，以及诊断日志。</li>
+      <li><b>处理的数据：</b>会议号和主题；参会者的显示名称和 Zoom 用户 ID；主持人/联席主持人及等候室标记；举手；加入/离开时间；摄像头开关、麦克风静音/取消静音状态及音频类型；表情反应和非语言反馈；你捕获的截图证明（Zoom 会议窗口图像，可能显示参会者视频）及当时的参会者列表。还包括你创建的花名册、别名、配置、设置和诊断日志。</li>
       <li><b>Zoom 登录：</b>你通过 Zoom 登录（OAuth 2.0 + PKCE）。应用只申请一项权限 <code>plugin_sdk:read:connection_meta</code>，仅用于连接你电脑上的 Zoom 客户端。获得的令牌使用 Windows DPAPI 按你的 Windows 用户加密，只会发送到 Zoom 自己的 OAuth 接口。</li>
       <li><b>数据存储位置：</b>仅在你的电脑上，位于你的 Windows 用户目录（<code>%LOCALAPPDATA%\zoom-companion</code>）。AttendFlow Desktop 没有服务器：不会向 AttendFlow 或任何第三方发送考勤数据、姓名、令牌或使用统计。</li>
       <li><b>网络使用：</b>应用仅在登录、刷新和撤销令牌时访问 <code>zoom.us</code>，并通过 Zoom 的本地接口与你电脑上的 Zoom 客户端通信。界面由本机提供，不从互联网加载任何内容。</li>
-      <li><b>保留与删除：</b>记录会一直保留，直到你删除。<b>其他设置 &gt; 清除本地记录</b>会删除考勤记录。<b>其他设置 &gt; 退出 Zoom 登录</b>会在 Zoom 撤销应用的访问权限并删除已保存的令牌。卸载应用并删除上述文件夹即可移除所有剩余数据。</li>
+      <li><b>保留与删除：</b>记录会一直保留，直到你删除。删除记录时，其截图也会一并删除。<b>其他设置 &gt; 清空本地数据</b>会删除所有本地数据。<b>其他设置 &gt; 退出 Zoom 登录</b>会在 Zoom 撤销应用的访问权限并删除已保存的令牌。卸载应用并删除上述文件夹即可移除所有剩余数据。</li>
       <li><b>导出：</b>CSV/JSON 导出文件由你保存和控制。</li>
     </ul>
-    <p>在记录参会者考勤前，你有责任告知参会者并取得法律要求的同意。</p>
+    <p>在记录参会者考勤或捕获可能显示其视频的截图前，你有责任告知参会者并取得法律要求的同意。</p>
   </section>
 
   <section class="section">
