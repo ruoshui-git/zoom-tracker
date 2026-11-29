@@ -1,0 +1,45 @@
+name: Deploy Zoom App
+
+on:
+  push:
+    branches: [production]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  app:
+    if: github.ref == 'refs/heads/production'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: deploy-app
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Write Firebase web configuration
+        shell: bash
+        env:
+          FIREBASE_WEB_CONFIG_JS: ${{ secrets.FIREBASE_WEB_CONFIG_JS }}
+        run: |
+          if [[ -z "$FIREBASE_WEB_CONFIG_JS" ]]; then
+            echo "::error::Set the FIREBASE_WEB_CONFIG_JS repository secret to the full contents of firebase.config.js."
+            exit 1
+          fi
+          printf '%s' "$FIREBASE_WEB_CONFIG_JS" > firebase.config.js
+      - run: pnpm test:run
+      - run: pnpm run build
+      - uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_ZOOM_TRACKER_BACKEND }}
+          projectId: zoom-tracker-backend
+          channelId: live
+          target: app

@@ -1,0 +1,41 @@
+name: Restore desktop downloads
+description: Add the desktop ZIP assets from a private GitHub release to the website.
+inputs:
+  release-tag:
+    description: Release tag in ruoshui-git/attendflow-downloads.
+    required: false
+  token:
+    description: GitHub token with read access to the downloads repository.
+    required: false
+
+runs:
+  using: composite
+  steps:
+    - name: Download desktop ZIPs
+      shell: bash
+      env:
+        RELEASE_TAG: ${{ inputs.release-tag }}
+        GH_TOKEN: ${{ inputs.token }}
+      run: |
+        if [[ -z "$RELEASE_TAG" ]]; then
+          echo "::notice::DESKTOP_DOWNLOADS_RELEASE is unset. Skipping desktop downloads."
+          exit 0
+        fi
+        if [[ -z "$GH_TOKEN" ]]; then
+          echo "::error::Set the DOWNLOADS_REPO_TOKEN repository secret to restore desktop downloads."
+          exit 1
+        fi
+
+        download_dir="$(mktemp -d)"
+        gh release download --repo ruoshui-git/attendflow-downloads \
+          --pattern '*.zip' --dir "$download_dir" -- "$RELEASE_TAG"
+
+        shopt -s nullglob
+        archives=("$download_dir"/*.zip)
+        if (( ${#archives[@]} == 0 )); then
+          echo "::error::The configured desktop downloads release contains no ZIP assets."
+          exit 1
+        fi
+
+        mkdir -p www/public/downloads
+        cp -- "${archives[@]}" www/public/downloads/

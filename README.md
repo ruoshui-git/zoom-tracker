@@ -287,6 +287,10 @@ From `functions/`:
 | `npm run serve`  | Build and run emulators for functions/hosting/firestore |
 | `npm run deploy` | Deploy hosting + functions                              |
 
+## Deploying
+
+See [Deploying](dev-docs/deploying.md) for release steps and Firebase setup.
+
 ## Project Structure
 
 - [src/App.svelte](src/App.svelte): runtime detection, top-level routing, cross-panel sync wiring

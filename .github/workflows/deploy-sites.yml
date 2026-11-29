@@ -1,0 +1,95 @@
+name: Deploy public sites
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      www: ${{ steps.filter.outputs.www }}
+      docs: ${{ steps.filter.outputs.docs }}
+    steps:
+      - if: github.event_name == 'push'
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - if: github.event_name == 'push'
+        uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          base: main
+          filters: |
+            www:
+              - &shared
+                - 'package.json'
+                - 'pnpm-lock.yaml'
+                - 'pnpm-workspace.yaml'
+                - 'firebase.json'
+                - '.firebaserc'
+                - '.github/workflows/deploy-sites.yml'
+                - '.github/actions/restore-desktop-downloads/**'
+              - 'www/**'
+            docs:
+              - *shared
+              - 'docs/**'
+
+  www:
+    needs: changes
+    if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.www == 'true'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: deploy-www
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/restore-desktop-downloads
+        with:
+          release-tag: ${{ vars.DESKTOP_DOWNLOADS_RELEASE }}
+          token: ${{ secrets.DOWNLOADS_REPO_TOKEN }}
+      - run: pnpm --filter @zoom-tracker/www build
+      - uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_ZOOM_TRACKER_BACKEND }}
+          projectId: zoom-tracker-backend
+          channelId: live
+          target: www
+
+  docs:
+    needs: changes
+    if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.docs == 'true'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: deploy-docs
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @zoom-tracker/docs build
+      - uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_ZOOM_TRACKER_BACKEND }}
+          projectId: zoom-tracker-backend
+          channelId: live
+          target: docs
