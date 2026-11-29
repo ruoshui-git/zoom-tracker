@@ -23,7 +23,7 @@ import SiteLayout from '../../layouts/SiteLayout.astro';
     <ul>
       <li><b>处理的数据：</b>会议号和主题；参会者的显示名称和 Zoom 用户 ID；主持人/联席主持人及等候室标记；举手；加入/离开时间；摄像头开关、麦克风静音/取消静音状态及音频类型；表情反应和非语言反馈；你捕获的截图证明（Zoom 会议窗口图像，可能显示参会者视频）及当时的参会者列表。还包括你创建的花名册、别名、配置、设置和诊断日志。</li>
       <li><b>Zoom 登录：</b>你通过 Zoom 登录（OAuth 2.0 + PKCE）。应用只申请一项权限 <code>plugin_sdk:read:connection_meta</code>，仅用于连接你电脑上的 Zoom 客户端。获得的令牌使用 Windows DPAPI 按你的 Windows 用户加密，只会发送到 Zoom 自己的 OAuth 接口。</li>
-      <li><b>数据存储位置：</b>仅在你的电脑上，位于你的 Windows 用户目录（<code>%LOCALAPPDATA%\zoom-companion</code>）。AttendFlow Desktop 没有服务器：不会向 AttendFlow 或任何第三方发送考勤数据、姓名、令牌或使用统计。</li>
+      <li><b>数据存储位置：</b>仅在你的电脑上，位于你的 Windows 用户目录（<code>%LOCALAPPDATA%\AttendFlowDesktop</code>）。AttendFlow Desktop 没有服务器：不会向 AttendFlow 或任何第三方发送考勤数据、姓名、令牌或使用统计。</li>
       <li><b>网络使用：</b>应用仅在登录、刷新和撤销令牌时访问 <code>zoom.us</code>，并通过 Zoom 的本地接口与你电脑上的 Zoom 客户端通信。界面由本机提供，不从互联网加载任何内容。</li>
       <li><b>保留与删除：</b>记录会一直保留，直到你删除。删除记录时，其截图和事件日志也会一并删除。<b>其他设置 &gt; 清空本地数据</b>会删除所有记录（包括其截图和事件日志）、花名册、别名和考勤配置；语言等应用设置会保留。<b>其他设置 &gt; 退出 Zoom 登录</b>会在 Zoom 撤销应用的访问权限并删除已保存的令牌。卸载应用并删除上述文件夹即可移除所有剩余数据。</li>
       <li><b>导出：</b>CSV/JSON 导出文件由你保存和控制。</li>

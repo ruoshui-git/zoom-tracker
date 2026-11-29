@@ -1123,7 +1123,7 @@
   {#if COMPANION_BACKEND && (!companionConnected || !companionHasMeeting)}
     <section class="companion-state" aria-live="polite">
       <strong>{companionConnected ? 'Companion connected' : 'Companion not connected'}</strong>
-      <span>{companionConnected ? 'Join a Zoom meeting to start live attendance capture.' : 'Start zoom-companion serve, then join a Zoom meeting.'}</span>
+      <span>{companionConnected ? 'Join a Zoom meeting to start live attendance capture.' : 'Start attendflow-cli serve, then join a Zoom meeting.'}</span>
       <small>{companionConnected ? 'Waiting for an active meeting…' : 'The browser will reconnect automatically.'}</small>
     </section>
   {:else if isZoom !== undefined}

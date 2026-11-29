@@ -50,7 +50,7 @@ AttendFlow 桌面版（出勤助手桌面版）是一款 Windows 应用，可记
 
 ### 数据处理方式
 
-桌面版没有服务器，因此没有 AttendFlow 账户或需要删除的在线数据副本。所有内容都保存在电脑的 `%LOCALAPPDATA%\zoom-companion` 文件夹中：
+桌面版没有服务器，因此没有 AttendFlow 账户或需要删除的在线数据副本。所有内容都保存在电脑的 `%LOCALAPPDATA%\AttendFlowDesktop` 文件夹中：
 
 | 内容 | 移除方式 |
 |---|---|
@@ -58,6 +58,8 @@ AttendFlow 桌面版（出勤助手桌面版）是一款 Windows 应用，可记
 | 记录（包括其截图和事件日志）、花名册、名称匹配、考勤配置 | 在其他设置中**清空本地数据** |
 | 某条记录及其截图证明和事件日志 | 删除该记录 |
 | 某场会议的摄像头、麦克风、反应与反馈数据 | 删除该记录 |
-| 其他文件和诊断日志 | 删除 `%LOCALAPPDATA%\zoom-companion` 文件夹 |
+| 其他文件和诊断日志 | 删除 `%LOCALAPPDATA%\AttendFlowDesktop` 文件夹 |
+
+早期测试版使用的是 `%LOCALAPPDATA%\zoom-companion` 文件夹；AttendFlow Desktop 首次启动时会自动将其移到新名称下。
 
 卸载时该文件夹可能会保留，以便重新安装后继续使用记录。若要全部删除，请先导出需要保留的内容，再卸载应用并删除该文件夹。您自行导出的文件不会受影响。

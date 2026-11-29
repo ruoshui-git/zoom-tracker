@@ -99,7 +99,7 @@ On the **Live** page, choose **Capture proof**. AttendFlow Desktop:
 4. switches your Zoom view back.
 
 Other participants do not see anything change. The screenshots are stored only on your
-computer (in `%LOCALAPPDATA%\zoom-companion\captures`) and are deleted when you delete the
+computer (in `%LOCALAPPDATA%\AttendFlowDesktop\captures`) and are deleted when you delete the
 record. They can show participants' faces and video: tell participants before you capture,
 and get their consent where your organization or local law requires it.
 

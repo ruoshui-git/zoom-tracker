@@ -63,7 +63,7 @@ Open Windows **Settings** > **Apps** > **Installed apps**, find **AttendFlow Des
 ### What happens to your data
 
 AttendFlow Desktop has no server, so there is no AttendFlow account or online copy of your data to delete.
-Everything is stored on your computer in `%LOCALAPPDATA%\zoom-companion`:
+Everything is stored on your computer in `%LOCALAPPDATA%\AttendFlowDesktop`:
 
 | What | Removed by |
 |---|---|
@@ -71,7 +71,10 @@ Everything is stored on your computer in `%LOCALAPPDATA%\zoom-companion`:
 | Records (with their screenshots and event logs), roster, name matching, profiles | **Clear Local Data** in Settings |
 | One record, its proof screenshots and its event log | Deleting that record |
 | Camera, microphone, reactions and feedback for a meeting | Deleting that record |
-| Other files and diagnostic logs | Deleting the `%LOCALAPPDATA%\zoom-companion` folder |
+| Other files and diagnostic logs | Deleting the `%LOCALAPPDATA%\AttendFlowDesktop` folder |
+
+Early test builds used the folder `%LOCALAPPDATA%\zoom-companion`; AttendFlow Desktop moves it to the new name
+the first time it starts.
 
 Uninstalling may leave this folder in place so that your records survive a reinstall. To remove everything,
 export anything you want to keep, uninstall the app, then delete the folder. Files you exported yourself

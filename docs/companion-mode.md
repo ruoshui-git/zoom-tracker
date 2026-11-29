@@ -1,15 +1,15 @@
 # AttendFlow companion mode
 
-Companion mode runs AttendFlow in a normal browser and reads live meeting data from `zoom-companion serve` over its local WebSocket bridge. The Zoom Apps build and its host/co-host capture rules are unchanged.
+Companion mode runs AttendFlow in a normal browser and reads live meeting data from `attendflow-cli serve` over its local WebSocket bridge. The Zoom Apps build and its host/co-host capture rules are unchanged.
 
 ## Build and run
 
 ```sh
 pnpm build:companion
-zoom-companion serve --ui dist-companion
+attendflow-cli serve --ui dist-companion
 ```
 
-Open the local page served by `zoom-companion`, join a meeting in the Zoom desktop client, and keep the companion running. It serves the app and its `/bridge` socket on the same origin. The page reconnects automatically when the bridge or SDK connection returns.
+Open the local page served by `attendflow-cli`, join a meeting in the Zoom desktop client, and keep the companion running. It serves the app and its `/bridge` socket on the same origin. The page reconnects automatically when the bridge or SDK connection returns.
 
 For Vite development, run `pnpm dev:companion` and the companion with `--allow-origin http://localhost:5173`. Point the app to the companion socket with `?bridge=ws://127.0.0.1:47812/bridge`.
 

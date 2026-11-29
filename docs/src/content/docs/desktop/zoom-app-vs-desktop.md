@@ -9,7 +9,7 @@ description: Compare the two AttendFlow versions.
 | Who can use it | Meeting host or co-host | Anyone in the meeting, including a regular participant |
 | Computer | Zoom desktop app on Windows or macOS where Zoom Apps are supported | 64-bit Windows 10/11 and Zoom Workplace for Windows 7.0.2+ |
 | Recording | Meeting panel must stay open | Records in the background while Desktop runs |
-| Data | On your computer, in Zoom app storage | On your computer, in `%LOCALAPPDATA%\zoom-companion` |
+| Data | On your computer, in Zoom app storage | On your computer, in `%LOCALAPPDATA%\AttendFlowDesktop` |
 | Account | No AttendFlow account | No AttendFlow account; sign in with Zoom once |
 
 ## Which one should I use?

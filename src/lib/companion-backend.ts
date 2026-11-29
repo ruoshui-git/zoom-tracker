@@ -194,7 +194,7 @@ export class CompanionBackendClient {
   }
 
   async request(method: string, params: Record<string, unknown> = {}) {
-    if (!this.connected || !this.socket) throw new Error('Companion is not connected. Start zoom-companion serve and join a meeting.');
+    if (!this.connected || !this.socket) throw new Error('Companion is not connected. Start attendflow-cli serve and join a meeting.');
     const id = `attendflow-${++this.requestId}`;
     const response = new Promise((resolve, reject) => this.pending.set(id, { resolve, reject }));
     this.socket.send(JSON.stringify({ type: 'request', id, method, params }));
