@@ -25,19 +25,19 @@ description: 比较 AttendFlow 的两个版本。
 
 ## 桌面版专属功能
 
-- [以普通参会者身份使用](./desktop-features/#普通参会者)
-- [在后台记录](./desktop-features/#后台记录)
-- [使用紧凑模式和置顶窗口](./desktop-features/#紧凑模式和置顶窗口)
-- [查看摄像头和麦克风活动](./desktop-features/#摄像头和麦克风)
-- [按摄像头使用情况筛选](./desktop-features/#摄像头筛选)
-- [查看反应与反馈](./desktop-features/#反应与反馈)
-- [重命名记录](./desktop-features/#重命名记录)
-- [在会议期间开始新记录](./desktop-features/#开始新记录)
-- [查看主持人和联席主持人备注](./desktop-features/#主持人和联席主持人备注)
-- [截图证明](./desktop-features/#截图证明)
-- [在应用中登录或退出 Zoom](./desktop-features/#登录和退出-zoom)
-- [导入备份、预设和记录](./desktop-features/#导入数据)
-- [清除本地数据](./desktop-features/#清除本地数据)
+- [以普通参会者身份使用](../desktop-features/#普通参会者)
+- [在后台记录](../desktop-features/#后台记录)
+- [使用紧凑模式和置顶窗口](../desktop-features/#紧凑模式和置顶窗口)
+- [查看摄像头和麦克风活动](../desktop-features/#摄像头和麦克风)
+- [按摄像头使用情况筛选](../desktop-features/#摄像头筛选)
+- [查看反应与反馈](../desktop-features/#反应与反馈)
+- [重命名记录](../desktop-features/#重命名记录)
+- [在会议期间开始新记录](../desktop-features/#开始新记录)
+- [查看主持人和联席主持人备注](../desktop-features/#主持人和联席主持人备注)
+- [截图证明](../desktop-features/#截图证明)
+- [在应用中登录或退出 Zoom](../desktop-features/#登录和退出-zoom)
+- [导入备份、预设和记录](../desktop-features/#导入数据)
+- [清除本地数据](../desktop-features/#清除本地数据)
 
 ## 桌面版没有的功能
 

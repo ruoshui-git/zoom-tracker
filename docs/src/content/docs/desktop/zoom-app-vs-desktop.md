@@ -25,19 +25,19 @@ Both versions support attendance rules, roster and generic modes, rosters, name 
 
 ## Only in Desktop
 
-- [Use it as a regular participant](./desktop-features/#regular-participant).
-- [Record in the background](./desktop-features/#background-recording).
-- [Use Compact view and Keep window on top](./desktop-features/#compact-view-and-keep-window-on-top).
-- [Review camera and microphone activity](./desktop-features/#camera-and-microphone).
-- [Filter by camera use](./desktop-features/#camera-filter).
-- [Review reactions and feedback](./desktop-features/#reactions-and-feedback).
-- [Rename a record](./desktop-features/#rename-a-record).
-- [Start a new record during a meeting](./desktop-features/#start-a-new-record).
-- [See host and co-host notes](./desktop-features/#host-and-co-host-notes).
-- [Capture proof screenshots](./desktop-features/#proof-screenshots).
-- [Sign in or out of Zoom in the app](./desktop-features/#zoom-sign-in-and-sign-out).
-- [Import backups, presets, and records](./desktop-features/#import-data).
-- [Clear local data](./desktop-features/#clear-local-data).
+- [Use it as a regular participant](../desktop-features/#regular-participant).
+- [Record in the background](../desktop-features/#background-recording).
+- [Use Compact view and Keep window on top](../desktop-features/#compact-view-and-keep-window-on-top).
+- [Review camera and microphone activity](../desktop-features/#camera-and-microphone).
+- [Filter by camera use](../desktop-features/#camera-filter).
+- [Review reactions and feedback](../desktop-features/#reactions-and-feedback).
+- [Rename a record](../desktop-features/#rename-a-record).
+- [Start a new record during a meeting](../desktop-features/#start-a-new-record).
+- [See host and co-host notes](../desktop-features/#host-and-co-host-notes).
+- [Capture proof screenshots](../desktop-features/#proof-screenshots).
+- [Sign in or out of Zoom in the app](../desktop-features/#zoom-sign-in-and-sign-out).
+- [Import backups, presets, and records](../desktop-features/#import-data).
+- [Clear local data](../desktop-features/#clear-local-data).
 
 ## Not in Desktop
 

@@ -25,4 +25,4 @@ description: 如何报告问题以提供足够的诊断信息。
 
 - [AttendFlow 网站](https://www.attendflow.org)
 - [AttendFlow 应用安装](https://app.attendflow.org)
-- [文档首页](../)
+- [文档首页](/zh-cn/)

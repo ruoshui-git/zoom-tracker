@@ -18,17 +18,18 @@ leave and return times, using the participant list the Zoom app already shows yo
 AttendFlow Desktop records while it is open, even when its window is minimized or behind
 other windows. You do not need to click anything to start: each meeting becomes one record.
 
-If you close AttendFlow Desktop or restart your computer during a meeting, open it again:
-it continues the same record. Joins and leaves that happen while it is closed are not seen,
-so keep it open for the whole meeting.
+If you close AttendFlow Desktop or restart your computer during a meeting, open it again
+within 15 minutes: it continues the same record. After a longer gap it starts a new record.
+Joins and leaves that happen while it is closed are not seen, so keep it open for the whole
+meeting.
 
 ## Compact view and Keep window on top
 
 At the top right of the window:
 
 - **Compact view** switches to a small window with the same live tabs, the summary counts
-  shown as one-letter badges, and a **⋯** menu for actions. Choose **Expand to full window**
-  to go back.
+  shown as one-letter badges, and a **⋯** menu for actions (**Capture proof** and
+  **Start new record** are in that menu). Choose **Expand to full window** to go back.
 - **Keep window on top** keeps AttendFlow Desktop above other windows, including Zoom.
   Choose **Stop keeping on top** to undo it.
 
@@ -92,7 +93,7 @@ Zoom layout.
 On the **Live** page, choose **Capture proof**. AttendFlow Desktop:
 
 1. switches your own Zoom view to gallery view for a moment,
-2. takes a screenshot of each gallery page of the Zoom meeting window,
+2. takes a screenshot of each gallery page of the Zoom meeting window (at most 20 pages),
 3. saves the screenshots in the record together with the participant list and camera states
    at that moment,
 4. switches your Zoom view back.
@@ -105,22 +106,25 @@ and get their consent where your organization or local law requires it.
 ## Zoom sign-in and sign-out
 
 The first time, click **Sign in with Zoom** and allow access in your browser. To disconnect,
-open **Settings** and click **Sign out of Zoom**: this removes AttendFlow Desktop's access
-from your Zoom account and deletes the sign-in stored on your computer. See
+open **Settings** and click **Sign out of Zoom**: this asks Zoom to remove AttendFlow
+Desktop's access from your Zoom account and deletes the sign-in stored on your computer. If
+Zoom cannot be reached at that moment, remove the app from the Zoom App Marketplace as well. See
 [Install, use and remove](../install-use-remove/).
 
 ## Import data
 
 - **Settings > Restore Full Backup:** replaces all Desktop data with an AttendFlow full
   backup, after a preview.
-- **Settings > Import Configuration Preset:** replaces only the roster, name matching and
-  attendance profiles, after a preview. Records are kept.
+- **Settings > Import Configuration Preset:** replaces the roster, name matching and
+  attendance profiles (and app settings, if the file includes them), after a preview.
+  Records are kept.
 - **Records > Import:** adds attendance records exported from AttendFlow (JSON).
 
 See [Move from the Zoom App to Desktop](../move-from-zoom-app/).
 
 ## Clear local data
 
-**Settings > Clear Local Data** deletes everything: records, roster, name matching and
-attendance profiles. It cannot be undone, so export a full backup first. To delete only some
+**Settings > Clear Local Data** deletes all records (with their screenshots and event logs),
+the roster, name matching and attendance profiles. App settings such as language and UI size
+are kept. It cannot be undone, so export a full backup first. To delete only some
 records, select them in **Records** and delete them.
