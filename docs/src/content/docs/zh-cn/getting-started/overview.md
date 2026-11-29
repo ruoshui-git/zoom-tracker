@@ -5,6 +5,8 @@ description: AttendFlow 的功能简介及本指南的适用对象。
 
 ## 什么是 AttendFlow？
 
+AttendFlow 提供 Zoom 应用版和 AttendFlow 桌面版（出勤助手桌面版）。“开始使用”、“会议端”和“设置端”页面介绍的是 Zoom 应用版；Windows 版本请参阅[桌面版概览](/zh-cn/desktop/overview/)和[Zoom 应用版与桌面版对比](/zh-cn/desktop/zoom-app-vs-desktop/)。
+
 AttendFlow 是一款 Zoom 应用，专为会议主持人和联席主持人设计。它帮助您追踪参会人员的到场情况以及进出时间。会议结束后，您可以导出一份详细的考勤记录，用于汇报、合规审查或后续跟进。其他实用功能还包括举手记录。
 
 **核心功能：**

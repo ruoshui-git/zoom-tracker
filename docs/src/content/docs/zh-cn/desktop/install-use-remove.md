@@ -1,67 +1,63 @@
 ---
-title: 安装、使用与卸载 AttendFlow Desktop
-description: 如何在 Windows 和 Zoom 账号中添加 AttendFlow Desktop、在会议中使用，以及如何卸载（包括数据如何处理）。
+title: 安装、使用和卸载 AttendFlow 桌面版
+description: 在 Windows 和 Zoom 账户中添加、使用并移除 AttendFlow 桌面版，以及了解数据处理方式。
 ---
 
-AttendFlow Desktop 是一款 Windows 应用，即使你不是主持人或联席主持人，也能记录你参加的 Zoom 会议的考勤。
-它与 Zoom 客户端（Zoom Workplace）一起运行，所有数据都保存在你的电脑上。
+AttendFlow 桌面版（出勤助手桌面版）是一款 Windows 应用，可记录您参加的 Zoom 会议考勤，即使您不是主持人或联席主持人也可以使用。它与 Zoom 应用（Zoom Workplace）并行运行，所有数据都保存在您的电脑上。请参阅[桌面版概览](/zh-cn/desktop/overview/)，了解其与 Zoom 应用版的区别。
 
 ## 系统要求
 
-- Windows 10 或 11（64 位）。
-- Windows 版 Zoom 客户端（Zoom Workplace）7.0.2 或更高版本。
-- 一个 Zoom 账号。AttendFlow Desktop 必须与 Zoom 客户端登录**同一个 Zoom 账号**。
+- 64 位 Windows 10 或 11。
+- Windows 版 Zoom 应用（Zoom Workplace）7.0.2 或更高版本。
+- Zoom 账户。桌面版必须使用**与 Zoom 应用相同的 Zoom 账户**登录。
 
 ## 添加应用
 
-1. 通过 [attendflow.org/zh-cn/desktop](https://www.attendflow.org/zh-cn/desktop) 上的链接安装 AttendFlow Desktop，然后从开始菜单打开。
-2. 如果 Zoom 客户端没有运行，请打开并登录。
-3. 在 AttendFlow Desktop 中点击**使用 Zoom 登录**。浏览器会打开 Zoom 登录页面。
-4. 使用与 Zoom 客户端相同的 Zoom 账号登录，查看权限说明后点击**允许**。
-5. 回到 AttendFlow Desktop。左下角的状态会变为**已连接 Zoom**。
+1. 从 [attendflow.org/desktop](https://www.attendflow.org/desktop) 的链接安装桌面版，然后从“开始”菜单打开。
+2. 打开 Zoom 应用；如果尚未运行，请登录。
+3. 在桌面版中点击**使用 Zoom 登录**。浏览器会打开 Zoom 登录页面。
+4. 使用与 Zoom 应用相同的 Zoom 账户登录，查看权限请求并点击**允许**。
+5. 返回桌面版。左下角状态会变为**已连接到 Zoom**。
 
-AttendFlow Desktop 只申请一项权限 `plugin_sdk:read:connection_meta`，仅用于连接你电脑上的 Zoom 客户端。
-它无法访问 Zoom 网站上的会议、录制、联系人或账号设置。
+桌面版只请求一项权限：`plugin_sdk:read:connection_meta`。此权限仅允许应用连接到您电脑上的 Zoom 应用，不会访问 Zoom 网站上的会议、录制内容、联系人或账户设置。
 
 ## 使用应用
 
-- **出勤：**照常在 Zoom 客户端中加入会议。“出勤”页面会列出参会者及其加入、离开和返回时间。
-  AttendFlow Desktop 打开期间会在后台记录，无需保持在前台。
-- **名称匹配：**配置花名册（考勤配置 > 花名册）后，可将 Zoom 显示名称与花名册姓名匹配。
-- **考勤记录：**会后打开记录，查看考勤、举手记录和改名记录，并导出为 CSV 或 JSON。
-- **其他设置：**语言、备份和 Zoom 账号。
+- **出勤：**像平常一样在 Zoom 应用中加入会议。出勤页面会列出参会者及其加入、离开和重新加入时间。桌面版会在后台运行并记录，无需将窗口保持在最前面。
+- **名称匹配：**使用花名册（考勤配置 > 花名册）将 Zoom 显示名称匹配到花名册姓名。
+- **考勤记录：**会议结束后，打开记录查看考勤、举手历史和名称变更，并导出为 CSV 或 JSON。
+- **其他设置：**语言、备份和 Zoom 账户设置。
 
-如果应用显示**Zoom 账号不一致**或**Zoom 客户端没有响应**，请确认 Zoom 客户端已打开，并且登录的账号与 AttendFlow Desktop 相同。
+如果应用显示**Zoom 账户不同**或**Zoom 应用无响应**，请确认 Zoom 应用已打开，并且登录的账户与您在桌面版中使用的账户相同。
 
-## 卸载应用
+## 移除应用
 
-### 1. 从 Zoom 账号中移除 AttendFlow Desktop
+### 1. 从 Zoom 账户中移除 AttendFlow 桌面版
 
-在 AttendFlow Desktop 中打开**其他设置**，点击**退出 Zoom 登录**并确认。
-这会在 Zoom 撤销应用的访问权限（它会从你 Zoom 账号的已添加应用中消失），并删除保存在电脑上的登录令牌。
+在桌面版中打开**其他设置**，点击**退出 Zoom 登录**并确认。此操作会在 Zoom 处撤销应用访问权限（它将从 Zoom 账户的已添加应用中消失），并删除保存在电脑上的登录令牌。
 
-也可以在 Zoom 网站上移除：
+您也可以在 Zoom 网站上移除：
 
-1. 登录 [Zoom App Marketplace](https://marketplace.zoom.us/)。
+1. 登录 [Zoom 应用市场](https://marketplace.zoom.us/)。
 2. 点击**管理** > **已添加的应用**。
-3. 找到 **AttendFlow Desktop**，点击**移除**。
+3. 找到 **AttendFlow Desktop** 并点击**移除**。
 
-移除后，AttendFlow Desktop 将不再连接 Zoom 客户端，直到你再次登录。
+移除后，桌面版将停止连接 Zoom 应用，直到您再次登录。
 
 ### 2. 卸载 Windows 应用
 
-打开 Windows **设置** > **应用** > **已安装的应用**，找到 **AttendFlow Desktop**，点击**卸载**。
+打开 Windows **设置** > **应用** > **已安装的应用**，找到 **AttendFlow Desktop** 并点击**卸载**。
 
-### 你的数据如何处理
+### 数据处理方式
 
-AttendFlow Desktop 没有服务器，因此没有需要删除的 AttendFlow 账号或在线数据副本。所有数据都保存在你电脑上的
-`%LOCALAPPDATA%\zoom-companion`：
+桌面版没有服务器，因此没有 AttendFlow 账户或需要删除的在线数据副本。所有内容都保存在电脑的 `%LOCALAPPDATA%\zoom-companion` 文件夹中：
 
-| 内容 | 删除方式 |
+| 内容 | 移除方式 |
 |---|---|
-| Zoom 登录令牌（已加密） | **退出 Zoom 登录**，或在 Zoom 网站上移除应用（令牌随即失效） |
-| 考勤记录 | **其他设置 > 清除本地记录** |
-| 花名册、别名、配置、设置、日志 | 删除 `%LOCALAPPDATA%\zoom-companion` 文件夹 |
+| Zoom 登录令牌（已加密） | **退出 Zoom 登录**，或在 Zoom 网站移除应用（令牌会失效） |
+| 所有本地数据（记录、花名册、名称匹配、配置） | 在其他设置中**清空本地数据** |
+| 某条记录的截图证明 | 删除该记录 |
+| 某场会议的摄像头、麦克风、反应与反馈数据 | 删除该记录 |
+| 其他文件和诊断日志 | 删除 `%LOCALAPPDATA%\zoom-companion` 文件夹 |
 
-卸载后此文件夹可能仍会保留，以便重新安装后记录仍在。如需删除全部数据，请先导出需要保留的内容，卸载应用，再删除该文件夹。
-你自己导出的文件不受影响。
+卸载时该文件夹可能会保留，以便重新安装后继续使用记录。若要全部删除，请先导出需要保留的内容，再卸载应用并删除该文件夹。您自行导出的文件不会受影响。
