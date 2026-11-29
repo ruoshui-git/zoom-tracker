@@ -235,13 +235,17 @@ export default defineConfig({
         },
         {
           label: 'AttendFlow Desktop',
-          translations: { 'zh-CN': 'AttendFlow Desktop' },
+          translations: { 'zh-CN': 'AttendFlow 桌面版' },
           items: [
+            { label: 'Overview', translations: { 'zh-CN': '概览' }, slug: 'desktop/overview' },
+            { label: 'Zoom App vs Desktop', translations: { 'zh-CN': 'Zoom 应用与桌面版对比' }, slug: 'desktop/zoom-app-vs-desktop' },
             {
               label: 'Install, Use and Remove',
-              translations: { 'zh-CN': '安装、使用与卸载' },
+              translations: { 'zh-CN': '安装、使用与移除' },
               slug: 'desktop/install-use-remove',
             },
+            { label: 'Desktop-only features', translations: { 'zh-CN': '桌面版独有功能' }, slug: 'desktop/desktop-features' },
+            { label: 'Move from the Zoom App', translations: { 'zh-CN': '从 Zoom 应用迁移到桌面版' }, slug: 'desktop/move-from-zoom-app' },
           ],
         },
       ],

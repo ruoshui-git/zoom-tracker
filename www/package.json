@@ -10,8 +10,8 @@
     "astro": "astro"
   },
   "dependencies": {
-    "astro": "^6.0.1",
-    "sharp": "^0.34.2"
+    "astro": "^7.4.13",
+    "sharp": "^0.35.6"
   },
   "devDependencies": {
     "vite": "^7.1.12"

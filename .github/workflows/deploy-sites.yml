@@ -1,0 +1,106 @@
+name: Deploy public sites
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      www: ${{ steps.filter.outputs.www }}
+      docs: ${{ steps.filter.outputs.docs }}
+    steps:
+      - if: github.event_name == 'push'
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - if: github.event_name == 'push'
+        uses: dorny/paths-filter@0e4a8c6effa4802afeda77dc8d303f8176d7dfad # v3.0.4
+        id: filter
+        with:
+          base: main
+          filters: |
+            www:
+              - &shared
+                - 'package.json'
+                - 'pnpm-lock.yaml'
+                - 'pnpm-workspace.yaml'
+                - 'firebase.json'
+                - '.firebaserc'
+                - '.github/workflows/deploy-sites.yml'
+                - '.github/actions/restore-desktop-downloads/**'
+              - 'www/**'
+            docs:
+              - *shared
+              - 'docs/**'
+
+  www:
+    needs: changes
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || needs.changes.outputs.www == 'true')
+    runs-on: ubuntu-latest
+    concurrency:
+      group: deploy-www
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: '24'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/restore-desktop-downloads
+        with:
+          release-tag: ${{ vars.DESKTOP_DOWNLOADS_RELEASE }}
+          required-files: ${{ vars.DESKTOP_DOWNLOADS_FILES }}
+          token: ${{ secrets.DOWNLOADS_REPO_TOKEN }}
+      - run: pnpm --filter @zoom-tracker/www build
+      - name: Check required downloads are in the build
+        shell: bash
+        env:
+          REQUIRED_FILES: ${{ vars.DESKTOP_DOWNLOADS_FILES }}
+        run: |
+          for name in $REQUIRED_FILES; do
+            [[ -f "www/dist/downloads/$name" ]] || { echo "::error::www/dist/downloads/$name is missing"; exit 1; }
+          done
+      - uses: FirebaseExtended/action-hosting-deploy@500ac625ca2dd40cbd15f7659af953801858032a # v0.11.0
+        with:
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_ZOOM_TRACKER_BACKEND }}
+          projectId: zoom-tracker-backend
+          firebaseToolsVersion: '15.37.0'
+          channelId: live
+          target: www
+
+  docs:
+    needs: changes
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || needs.changes.outputs.docs == 'true')
+    runs-on: ubuntu-latest
+    concurrency:
+      group: deploy-docs
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: '24'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @zoom-tracker/docs build
+      - uses: FirebaseExtended/action-hosting-deploy@500ac625ca2dd40cbd15f7659af953801858032a # v0.11.0
+        with:
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_ZOOM_TRACKER_BACKEND }}
+          projectId: zoom-tracker-backend
+          firebaseToolsVersion: '15.37.0'
+          channelId: live
+          target: docs

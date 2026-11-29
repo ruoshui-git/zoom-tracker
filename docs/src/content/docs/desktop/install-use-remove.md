@@ -5,7 +5,8 @@ description: How to add AttendFlow Desktop to Windows and your Zoom account, use
 
 AttendFlow Desktop is a Windows app that records attendance for the Zoom meetings you attend,
 even when you are not the host or co-host. It runs next to the Zoom app (Zoom Workplace) and keeps
-all data on your computer.
+all data on your computer. See the [AttendFlow Desktop overview](/desktop/overview/) for a comparison
+with the Zoom App version.
 
 ## Requirements
 
@@ -67,8 +68,10 @@ Everything is stored on your computer in `%LOCALAPPDATA%\zoom-companion`:
 | What | Removed by |
 |---|---|
 | Zoom sign-in tokens (encrypted) | **Sign out of Zoom**, or removing the app on the Zoom website (the tokens stop working) |
-| Attendance records | **Settings > Clear local records** |
-| Rosters, aliases, profiles, settings, logs | Deleting the `%LOCALAPPDATA%\zoom-companion` folder |
+| Records (with their screenshots and event logs), roster, name matching, profiles | **Clear Local Data** in Settings |
+| One record, its proof screenshots and its event log | Deleting that record |
+| Camera, microphone, reactions and feedback for a meeting | Deleting that record |
+| Other files and diagnostic logs | Deleting the `%LOCALAPPDATA%\zoom-companion` folder |
 
 Uninstalling may leave this folder in place so that your records survive a reinstall. To remove everything,
 export anything you want to keep, uninstall the app, then delete the folder. Files you exported yourself
