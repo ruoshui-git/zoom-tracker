@@ -46,3 +46,24 @@ tsconfig.tsbuildinfo
 
 # AttendFlow Desktop release zips copied in for deployment (not committed)
 www/public/downloads/
+
+# Private material kept only in the owner's checkout (removed from public history 2026-11-28)
+agent-tasks/
+migration-tasks/
+dev-docs/zoom-listing/
+user-docs/zoom-listing/
+AGENT_HANDOFF*.md
+AGENTS_HANDOFF*.md
+zoom-download-worker-usage.md
+ngrok.yaml
+# Raw Zoom SDK captures with real meeting/participant identifiers go here, never committed
+src/lib/__tests__/raw-recordings/
+# Credentials
+**/.secret.*
+!**/.secret.sample
+**/service-account*.json
+**/*-firebase-adminsdk-*.json
+*.pem
+*.key
+*.p12
+*.pfx
