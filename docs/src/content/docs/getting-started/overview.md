@@ -5,6 +5,8 @@ description: What AttendFlow does and who this guide is for.
 
 ## What is AttendFlow?
 
+AttendFlow is available as a Zoom App and as AttendFlow Desktop. The Getting Started, Meeting Panel, and Settings Panel pages describe the Zoom App; see the [Desktop overview](/desktop/overview/) and [Zoom App vs Desktop comparison](/desktop/zoom-app-vs-desktop/) for the Windows version.
+
 AttendFlow is a Zoom app for hosts and co-hosts. It helps you track who attended your meeting, and when they arrived or left. When the meeting ends, you export a detailed record of attendance for reporting, compliance, or follow-up actions. Other helpful features including tracking hand raises.
 
 **Key capabilities:**
