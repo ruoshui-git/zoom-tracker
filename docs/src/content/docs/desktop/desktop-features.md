@@ -58,7 +58,7 @@ The filter only changes which rows you see. It never changes anyone's attendance
 ## Reactions and feedback
 
 Open a record and choose the **Reactions & feedback** tab. It lists each emoji reaction and
-each nonverbal feedback (Yes, No, Faster, Slower, Away) with the person and time, and counts
+each nonverbal feedback (Yes, No, Faster, Slower, I'm away) with the person and time, and counts
 how many people answered **Yes**, which is handy for a quick "click Yes if you can hear me"
 check-in. Feedback that someone set before AttendFlow Desktop connected is not visible.
 
