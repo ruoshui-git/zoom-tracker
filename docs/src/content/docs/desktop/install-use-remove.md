@@ -70,7 +70,7 @@ Everything is stored on your computer in `%LOCALAPPDATA%\zoom-companion`:
 | Zoom sign-in tokens (encrypted) | **Sign out of Zoom**, or removing the app on the Zoom website (the tokens stop working) |
 | All local data (records, roster, name matching, profiles) | **Clear Local Data** in Settings |
 | Proof screenshots for a record | Deleting that record |
-| Camera, microphone, reactions, feedback, and screenshot data | Stored with the local meeting record |
+| Camera, microphone, reactions and feedback for a meeting | Deleting that record |
 | Other files and diagnostic logs | Deleting the `%LOCALAPPDATA%\zoom-companion` folder |
 
 Uninstalling may leave this folder in place so that your records survive a reinstall. To remove everything,

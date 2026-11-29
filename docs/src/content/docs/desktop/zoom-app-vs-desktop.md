@@ -9,15 +9,15 @@ description: Compare the two AttendFlow versions.
 | Who can use it | Meeting host or co-host | Anyone in the meeting, including a regular participant |
 | Computer | Zoom desktop app on Windows or macOS where Zoom Apps are supported | 64-bit Windows 10/11 and Zoom Workplace for Windows 7.0.2+ |
 | Recording | Meeting panel must stay open | Records in the background while Desktop runs |
-| Data | On your computer, in Zoom app storage | On your computer, in `%LOCALAPPDATA%\\zoom-companion` |
+| Data | On your computer, in Zoom app storage | On your computer, in `%LOCALAPPDATA%\zoom-companion` |
 | Account | No AttendFlow account | No AttendFlow account; sign in with Zoom once |
 
 ## Which one should I use?
 
 - Use the Zoom App if you use a Mac or need to open AttendFlow inside Zoom.
 - Use Desktop if you are on Windows and want to record as a regular participant.
-- Use Desktop if you need background recording while its window is closed.
-- Keep using the Zoom App if your workflow depends on its meeting panel controls.
+- Use Desktop if you want recording to keep going while you work in other windows.
+- Keep using the Zoom App if you rely on its **Stop** / **Start** recording controls in the meeting panel.
 
 ## The same in both
 
@@ -35,7 +35,7 @@ Both versions support attendance rules, roster and generic modes, rosters, name 
 - [Start a new record during a meeting](./desktop-features/#start-a-new-record).
 - [See host and co-host notes](./desktop-features/#host-and-co-host-notes).
 - [Capture proof screenshots](./desktop-features/#proof-screenshots).
-- [Sign in or out of Zoom in the app](./desktop-features/#zoom-sign-in-and-out).
+- [Sign in or out of Zoom in the app](./desktop-features/#zoom-sign-in-and-sign-out).
 - [Import backups, presets, and records](./desktop-features/#import-data).
 - [Clear local data](./desktop-features/#clear-local-data).
 

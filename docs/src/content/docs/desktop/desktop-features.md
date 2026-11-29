@@ -1,58 +1,126 @@
 ---
 title: Desktop-only features
-description: How to use features available only in AttendFlow Desktop.
+description: How to use the features that only AttendFlow Desktop has.
 ---
+
+These features are only in AttendFlow Desktop. Everything else (rosters, name matching,
+attendance profiles, records and exports) works like the Zoom App; see
+[Zoom App vs Desktop](../zoom-app-vs-desktop/).
 
 ## Regular participant
 
-Join a meeting in Zoom Workplace and run Desktop. You can see the participant list and join/leave activity without being host or co-host.
+You do not need to be the host or co-host. Join the meeting in the Zoom app as usual while
+AttendFlow Desktop is open: the **Live** page lists everyone in the meeting with their join,
+leave and return times, using the participant list the Zoom app already shows you.
 
 ## Background recording
 
-Keep AttendFlow Desktop running during the meeting. Its window can be closed and reopened; one record continues across window closing, interface reloads, and app restarts.
+AttendFlow Desktop records while it is open, even when its window is minimized or behind
+other windows. You do not need to click anything to start: each meeting becomes one record.
+
+If you close AttendFlow Desktop or restart your computer during a meeting, open it again:
+it continues the same record. Joins and leaves that happen while it is closed are not seen,
+so keep it open for the whole meeting.
 
 ## Compact view and Keep window on top
 
-Open the window actions and choose **Compact view** for a smaller window with the same live tabs. Choose **Keep window on top** to pin it above other windows. Desktop remembers window size, position, and pin state.
+At the top right of the window:
+
+- **Compact view** switches to a small window with the same live tabs, the summary counts
+  shown as one-letter badges, and a **⋯** menu for actions. Choose **Expand to full window**
+  to go back.
+- **Keep window on top** keeps AttendFlow Desktop above other windows, including Zoom.
+  Choose **Stop keeping on top** to undo it.
+
+AttendFlow Desktop remembers the window size, position, view and pin for next time.
 
 ## Camera and microphone
 
-Open a record to review camera-on and camera-off minutes, camera-on percentage, microphone unmute count and unmuted minutes, and audio markers such as no audio or phone. Unmuted time does not prove that someone spoke. Manual attendance CSV also includes a Camera column.
+- **Live:** the attendance table shows each person's camera state, and the header shows how
+  many people have their camera off. Turn on **Show mic** to add microphone columns.
+- **Records:** the attendance table and the summary CSV show minutes with camera on and off,
+  the share of time with camera on, how many times someone unmuted, and minutes unmuted.
+  People who joined without audio or by phone are marked.
+
+Unmuted time only means the microphone was on; it does not prove that someone spoke.
+The manual attendance CSV also has a **Camera** column.
 
 ## Camera filter
 
-Use **Camera filter** in the live view to show people whose cameras are on or off now. In records, filter for people who ever turned a camera on or never did. This only filters the list and never changes attendance status.
+In the filter panel of the attendance table, the **Camera** section shows or hides people by
+camera:
+
+- **Live:** camera on or off right now.
+- **Records:** camera ever turned on, or never turned on.
+
+The filter only changes which rows you see. It never changes anyone's attendance status.
 
 ## Reactions and feedback
 
-Open the reactions and feedback view to review emoji reactions and Yes, No, Faster, Slower, or Away feedback by person. The Yes tally can help with a quick check-in.
+Open a record and choose the **Reactions & feedback** tab. It lists each emoji reaction and
+each nonverbal feedback (Yes, No, Faster, Slower, Away) with the person and time, and counts
+how many people answered **Yes**, which is handy for a quick "click Yes if you can hear me"
+check-in. Feedback that someone set before AttendFlow Desktop connected is not visible.
 
 ## Rename a record
 
-Open a record and change its custom name. The original meeting title remains visible.
+Click **Rename record** next to the meeting title, on the **Live** page or in a record.
+The new name is used in the Records list and in export file names; the original meeting
+title stays visible below it.
 
 ## Start a new record
 
-During a meeting, choose **Start new record** and confirm. Desktop starts a separate record for the remainder of the meeting.
+On the **Live** page, choose **Start new record** and confirm. The current record ends at
+that moment and a new record starts for the same meeting. Everyone present is counted as
+already in the meeting in the new record. Use this, for example, to split a morning and an
+afternoon session held in one Zoom meeting.
 
 ## Host and co-host notes
 
-The record shows whether and when you had host or co-host privilege. Waiting-room names and time are available only while you have that privilege. Waiting-room time is separate from attendance.
+A record shows whether you were host or co-host, and from when. Only the host and co-hosts
+can see the waiting room, so while you are a regular participant the app tells you that
+waiting-room names and waiting time are not recorded. Waiting time is always shown
+separately and never counts as attendance.
 
 ## Proof screenshots
 
-:::caution[EXPERIMENTAL]
-Choose **Capture proof** to switch your own Zoom view to gallery, capture each page of the Zoom meeting window on your computer, and then switch your view back. Each image is stored with the participant list and camera states in that meeting record, under `%LOCALAPPDATA%\\zoom-companion\\captures`. Images remain on your computer and are deleted when you delete the record. Participants' video may appear in the images: tell participants and get consent where required. This has not been tested in large meetings.
+:::caution[Experimental]
+This feature is new and has not been tested in large meetings. It may not work in every
+Zoom layout.
 :::
 
-## Zoom sign-in and out
+On the **Live** page, choose **Capture proof**. AttendFlow Desktop:
 
-Use **Sign in with Zoom** or **Sign out of Zoom** in Settings. Signing out revokes the app's access at Zoom.
+1. switches your own Zoom view to gallery view for a moment,
+2. takes a screenshot of each gallery page of the Zoom meeting window,
+3. saves the screenshots in the record together with the participant list and camera states
+   at that moment,
+4. switches your Zoom view back.
+
+Other participants do not see anything change. The screenshots are stored only on your
+computer (in `%LOCALAPPDATA%\zoom-companion\captures`) and are deleted when you delete the
+record. They can show participants' faces and video: tell participants before you capture,
+and get their consent where your organization or local law requires it.
+
+## Zoom sign-in and sign-out
+
+The first time, click **Sign in with Zoom** and allow access in your browser. To disconnect,
+open **Settings** and click **Sign out of Zoom**: this removes AttendFlow Desktop's access
+from your Zoom account and deletes the sign-in stored on your computer. See
+[Install, use and remove](../install-use-remove/).
 
 ## Import data
 
-In Settings, use **Restore Full Backup** to replace Desktop data with an AttendFlow backup. Use **Import Configuration Preset** to preview and import roster, name matching, and profiles while keeping records. In **Records**, import exported attendance records in JSON format.
+- **Settings > Restore Full Backup:** replaces all Desktop data with an AttendFlow full
+  backup, after a preview.
+- **Settings > Import Configuration Preset:** replaces only the roster, name matching and
+  attendance profiles, after a preview. Records are kept.
+- **Records > Import:** adds attendance records exported from AttendFlow (JSON).
+
+See [Move from the Zoom App to Desktop](../move-from-zoom-app/).
 
 ## Clear local data
 
-In Settings, choose **Clear Local Data** to delete records, roster, name matching, and profiles. To delete only records, select them in **Records** and delete them.
+**Settings > Clear Local Data** deletes everything: records, roster, name matching and
+attendance profiles. It cannot be undone, so export a full backup first. To delete only some
+records, select them in **Records** and delete them.
