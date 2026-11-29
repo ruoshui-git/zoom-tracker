@@ -8,3 +8,8 @@ packages:
 allowBuilds:
   protobufjs: false
   svelte-preprocess: false
+
+# Supply-chain hardening (Semgrep package_managers rules)
+minimumReleaseAge: 10080
+blockExoticSubdeps: true
+trustPolicy: no-downgrade
