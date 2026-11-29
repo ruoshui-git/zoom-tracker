@@ -21,7 +21,7 @@
     "axios": "^1.21.1",
     "firebase-admin": "^14.5.1",
     "firebase-functions": "^7.4.0",
-    "qs": "^6.11.0"
+    "qs": "^6.16.1"
   },
   "devDependencies": {
     "@types/luxon": "^3.3.0",
@@ -32,7 +32,6 @@
     "eslint": "^8.0.0",
     "eslint-config-google": "^0.14.0",
     "eslint-plugin-import": "^2.25.4",
-    "firebase-functions-test": "^3.0.0",
     "typescript": "^6.0.2"
   },
   "private": true
