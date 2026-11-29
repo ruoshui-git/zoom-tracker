@@ -1,4 +1,5 @@
 import { derived, writable } from 'svelte/store';
+import { randomSuffix } from './random-id';
 
 export type ExportArtifactStatus =
   | 'uploading'
@@ -97,7 +98,7 @@ export function queueExportArtifact(args: {
   content: string;
 }) {
   const item: ExportArtifactRecord = {
-    id: `export-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    id: `export-${Date.now()}-${randomSuffix(6)}`,
     filename: args.filename,
     mimeType: args.mimeType,
     content: args.content,
@@ -176,7 +177,7 @@ export function registerFailedExportAttempt(
   args: Omit<FailedExportAttempt, 'id' | 'createdAt'>
 ) {
   const item: FailedExportAttempt = {
-    id: `export-failed-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    id: `export-failed-${Date.now()}-${randomSuffix(6)}`,
     createdAt: new Date().toISOString(),
     ...args,
   };

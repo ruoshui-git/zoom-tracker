@@ -25,6 +25,7 @@ import {
   parseSharedNameTokens,
 } from './name-utils';
 import { profileIncludesGroup } from './profile-patterns';
+import { randomSuffix } from './random-id';
 import { createAppDebugLogger } from './debug-log';
 
 const log = createAppDebugLogger('session-engine');
@@ -342,7 +343,7 @@ export function matchSessionParticipantToRoster(
 }
 
 function makeSessionParticipantId() {
-  return `participant-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  return `participant-${Date.now()}-${randomSuffix(6)}`;
 }
 
 function cloneParticipant(participant: SessionParticipant): SessionParticipant {
@@ -659,7 +660,7 @@ export function applyRosterObservationToSessionParticipants(args: {
       previousParticipant.currentScreenName !== participant.screenName
     ) {
       nameChangeEvents.push({
-        id: `name-change-${updated.sessionParticipantId}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        id: `name-change-${updated.sessionParticipantId}-${Date.now()}-${randomSuffix(4)}`,
         timestamp: args.observation.timestamp,
         sessionParticipantId: updated.sessionParticipantId,
         participantUUID: participant.participantUUID,
@@ -1385,7 +1386,7 @@ export function buildRosterObservation(
   timestamp = new Date().toISOString()
 ): RosterObservation {
   return {
-    id: `observation-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    id: `observation-${Date.now()}-${randomSuffix(4)}`,
     timestamp,
     participants,
   };
@@ -1398,7 +1399,7 @@ export function buildMovementEvent(args: {
   sessionParticipantId: string;
 }): MovementEvent {
   return {
-    id: `${args.type}-${args.participant.participantUUID}-${args.timestamp}-${Math.random().toString(36).slice(2, 8)}`,
+    id: `${args.type}-${args.participant.participantUUID}-${args.timestamp}-${randomSuffix(6)}`,
     timestamp: args.timestamp,
     type: args.type,
     sessionParticipantId: args.sessionParticipantId,

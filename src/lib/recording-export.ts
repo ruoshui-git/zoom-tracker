@@ -1,5 +1,6 @@
 import type { RecordedSession } from './zoom-sdk-wrapper';
 import { downloadTextFile } from './file-transfer';
+import { randomSuffix } from './random-id';
 
 const SAVED_RECORDINGS_STORAGE_KEY = 'zoom-tracker.saved-recordings';
 
@@ -62,7 +63,7 @@ export async function downloadRecordedSession(recording: RecordedSession) {
 
 export function persistRecordedSession(recording: RecordedSession) {
   const entry: SavedRecordingEntry = {
-    id: `saved-recording-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    id: `saved-recording-${Date.now()}-${randomSuffix(6)}`,
     sessionId: recording.sessionId,
     savedAt: new Date().toISOString(),
     eventCount: recording.events.length,

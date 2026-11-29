@@ -1,4 +1,5 @@
 import { zoomSdkWrapper as zoomSdk } from '../../lib/zoom-sdk-wrapper';
+import { randomSuffix } from '../../lib/random-id';
 import { get } from 'svelte/store';
 import {
   enableProfileBlacklist,
@@ -129,7 +130,7 @@ export function mapMeetingParticipant(
   return {
     participantUUID:
       participant.participantUUID?.trim() ||
-      `${location}-${screenName}-${Math.random().toString(36).slice(2, 8)}`,
+      `${location}-${screenName}-${randomSuffix(6)}`,
     screenName,
     screenNamePinyin: buildPinyin(screenName),
     role: participant.role ?? '',
@@ -681,7 +682,7 @@ export async function startSessionAction() {
   // Seed initial participant events
   const timestamp = referenceTime;
   const initialEvents = participants.map((participant) => ({
-    id: `initial-${participant.participantUUID}-${timestamp}-${Math.random().toString(36).slice(2, 8)}`,
+    id: `initial-${participant.participantUUID}-${timestamp}-${randomSuffix(6)}`,
     timestamp,
     type:
       participant.location === 'meeting'

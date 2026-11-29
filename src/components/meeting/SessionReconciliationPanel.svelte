@@ -9,6 +9,7 @@
     SessionRecord,
   } from '../../lib/models';
   import { pickText, uiLanguage } from '../../lib/i18n-core';
+  import { randomSuffix } from '../../lib/random-id';
   import { toast } from '../../stores/toast';
   import {
     matchSessionParticipantToRoster,
@@ -284,7 +285,7 @@
           pendingSplitRows = {
             ...pendingSplitRows,
             [participantId]: item.match.people.map((person) => ({
-              rowId: `row-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+              rowId: `row-${Date.now()}-${randomSuffix(6)}`,
               personId: person.personId,
               auto: true,
             })),
@@ -293,7 +294,7 @@
           pendingSplitRows = {
             ...pendingSplitRows,
             [participantId]: item.suggestedSplitPeople.map((person) => ({
-              rowId: `row-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+              rowId: `row-${Date.now()}-${randomSuffix(6)}`,
               personId: person.personId,
               auto: true,
             })),
@@ -321,7 +322,7 @@
             pendingSplitRows = {
               ...pendingSplitRows,
               [participantId]: Object.values(suggestedSplitPeople).map((person) => ({
-                rowId: `row-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+                rowId: `row-${Date.now()}-${randomSuffix(6)}`,
                 personId: person.personId,
                 auto: true,
               })),
@@ -360,7 +361,7 @@
       [participantId]: [
         ...current,
         {
-          rowId: `row-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+          rowId: `row-${Date.now()}-${randomSuffix(6)}`,
           auto: false,
         },
       ],

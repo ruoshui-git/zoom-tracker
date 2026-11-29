@@ -1,5 +1,6 @@
 import { writable, get } from 'svelte/store';
 import type { ToastMessage, ToastType } from '../components/common/toast-types';
+import { randomSuffix } from '../lib/random-id';
 
 interface ToastWithTimer {
   id: string;
@@ -47,7 +48,7 @@ function createToastStore() {
       type: ToastMessage['type'] = 'info',
       duration: number = 5000
     ) {
-      const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+      const id = `toast-${Date.now()}-${randomSuffix(7)}`;
 
       const toast: ToastWithTimer = {
         id,

@@ -7,6 +7,7 @@ import { db } from '../database/db';
 // - Meeting owns live session capture and sessionRevision progression
 // - Sync payload transport is delegated to dexie-sync; acceptance policy is in sync-policy
 import { serializeCsv } from './csv';
+import { randomSuffix } from './random-id';
 import { createAppDebugLogger } from './debug-log';
 import {
   findAliasCollisionWithCanonicalName,
@@ -577,7 +578,7 @@ export async function bumpConfigVersion(): Promise<number> {
 }
 
 function makeOriginSessionKey() {
-  return `origin-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+  return `origin-${Date.now()}-${randomSuffix(8)}`;
 }
 
 function touchSessionRevision(session: SessionRecord) {
@@ -1819,7 +1820,7 @@ function markSessionChangedForReexport(session: SessionRecord) {
 }
 
 function makeDecisionId() {
-  return `decision-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  return `decision-${Date.now()}-${randomSuffix(6)}`;
 }
 
 function upsertDecision(
@@ -1845,7 +1846,7 @@ function clearParticipantDecisions(
 }
 
 function makeAliasMutationId() {
-  return `alias-mutation-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  return `alias-mutation-${Date.now()}-${randomSuffix(6)}`;
 }
 
 export async function queueAliasMutation(args: {

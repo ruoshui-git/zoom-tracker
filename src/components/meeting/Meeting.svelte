@@ -1,5 +1,6 @@
 <script lang="ts">
   import { zoomSdkWrapper as zoomSdk } from '../../lib/zoom-sdk-wrapper';
+  import { randomSuffix } from '../../lib/random-id';
   import { link, router } from 'svelte-spa-router';
   import type {
     RaiseHandEntry,
@@ -314,7 +315,7 @@
     participantUUID: string,
     timestamp: string
   ) {
-    return `${prefix}-${participantUUID}-${timestamp}-${Math.random().toString(36).slice(2, 8)}`;
+    return `${prefix}-${participantUUID}-${timestamp}-${randomSuffix(6)}`;
   }
 
   function buildInitialEvents(

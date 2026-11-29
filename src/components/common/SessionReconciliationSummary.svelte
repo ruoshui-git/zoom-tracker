@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { RosterPerson, SessionRecord, ReconciliationDecision } from '../../lib/models';
   import { pickText, uiLanguage } from '../../lib/i18n-core';
+  import { randomSuffix } from '../../lib/random-id';
   import StatusBadge from './StatusBadge.svelte';
 
   type Props = {
@@ -101,7 +102,7 @@
       if (row.matchStatus !== 'unmatched') {
         continue;
       }
-      const participantId = row.sessionParticipantId ?? row.participantUUID ?? `${row.zoomName}-${Math.random()}`;
+      const participantId = row.sessionParticipantId ?? row.participantUUID ?? `${row.zoomName}-${randomSuffix(10)}`;
       if (decidedIds.has(row.sessionParticipantId ?? '')) {
         continue;
       }
