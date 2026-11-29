@@ -41,5 +41,6 @@ jobs:
         with:
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_ZOOM_TRACKER_BACKEND }}
           projectId: zoom-tracker-backend
+          firebaseToolsVersion: '15.37.0'
           channelId: live
           target: app

@@ -42,7 +42,7 @@ jobs:
 
   www:
     needs: changes
-    if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.www == 'true'
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || needs.changes.outputs.www == 'true')
     runs-on: ubuntu-latest
     concurrency:
       group: deploy-www
@@ -60,18 +60,28 @@ jobs:
       - uses: ./.github/actions/restore-desktop-downloads
         with:
           release-tag: ${{ vars.DESKTOP_DOWNLOADS_RELEASE }}
+          required-files: ${{ vars.DESKTOP_DOWNLOADS_FILES }}
           token: ${{ secrets.DOWNLOADS_REPO_TOKEN }}
       - run: pnpm --filter @zoom-tracker/www build
+      - name: Check required downloads are in the build
+        shell: bash
+        env:
+          REQUIRED_FILES: ${{ vars.DESKTOP_DOWNLOADS_FILES }}
+        run: |
+          for name in $REQUIRED_FILES; do
+            [[ -f "www/dist/downloads/$name" ]] || { echo "::error::www/dist/downloads/$name is missing"; exit 1; }
+          done
       - uses: FirebaseExtended/action-hosting-deploy@500ac625ca2dd40cbd15f7659af953801858032a # v0.11.0
         with:
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_ZOOM_TRACKER_BACKEND }}
           projectId: zoom-tracker-backend
+          firebaseToolsVersion: '15.37.0'
           channelId: live
           target: www
 
   docs:
     needs: changes
-    if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.docs == 'true'
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || needs.changes.outputs.docs == 'true')
     runs-on: ubuntu-latest
     concurrency:
       group: deploy-docs
@@ -91,5 +101,6 @@ jobs:
         with:
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_ZOOM_TRACKER_BACKEND }}
           projectId: zoom-tracker-backend
+          firebaseToolsVersion: '15.37.0'
           channelId: live
           target: docs

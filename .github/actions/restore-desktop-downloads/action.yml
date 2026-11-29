@@ -1,8 +1,18 @@
 name: Restore desktop downloads
-description: Add the desktop ZIP assets from a private GitHub release to the website.
+description: >-
+  Add the desktop ZIP assets from a private GitHub release to the website before a live
+  deploy. Every Firebase deploy replaces the whole site, so a deploy without this step
+  removes https://www.attendflow.org/downloads/*.
 inputs:
   release-tag:
-    description: Release tag in ruoshui-git/attendflow-downloads.
+    description: >-
+      Release tag in ruoshui-git/attendflow-downloads (repository variable
+      DESKTOP_DOWNLOADS_RELEASE). Set it to "none" to deploy without downloads on purpose.
+    required: false
+  required-files:
+    description: >-
+      Space-separated file names that must be present (repository variable
+      DESKTOP_DOWNLOADS_FILES), e.g. the zip named in the Zoom review test plan.
     required: false
   token:
     description: GitHub token with read access to the downloads repository.
@@ -15,11 +25,16 @@ runs:
       shell: bash
       env:
         RELEASE_TAG: ${{ inputs.release-tag }}
+        REQUIRED_FILES: ${{ inputs.required-files }}
         GH_TOKEN: ${{ inputs.token }}
       run: |
-        if [[ -z "$RELEASE_TAG" ]]; then
-          echo "::notice::DESKTOP_DOWNLOADS_RELEASE is unset. Skipping desktop downloads."
+        if [[ "$RELEASE_TAG" == "none" ]]; then
+          echo "::notice::DESKTOP_DOWNLOADS_RELEASE is 'none'. Deploying without desktop downloads."
           exit 0
+        fi
+        if [[ -z "$RELEASE_TAG" ]]; then
+          echo "::error::Set the repository variable DESKTOP_DOWNLOADS_RELEASE (or 'none' to deploy without downloads). A live deploy without it removes the desktop download from attendflow.org."
+          exit 1
         fi
         if [[ -z "$GH_TOKEN" ]]; then
           echo "::error::Set the DOWNLOADS_REPO_TOKEN repository secret to restore desktop downloads."
@@ -36,6 +51,13 @@ runs:
           echo "::error::The configured desktop downloads release contains no ZIP assets."
           exit 1
         fi
+        for name in $REQUIRED_FILES; do
+          if [[ ! -f "$download_dir/$name" ]]; then
+            echo "::error::Required download $name is not attached to release $RELEASE_TAG."
+            exit 1
+          fi
+        done
 
         mkdir -p www/public/downloads
         cp -- "${archives[@]}" www/public/downloads/
+        echo "Restored: $(cd "$download_dir" && ls)"

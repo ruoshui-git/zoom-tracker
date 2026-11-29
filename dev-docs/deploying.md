@@ -4,11 +4,11 @@
 | --- | --- | --- |
 | `www` | Push to `main` with changes in `www/` or shared deployment files, or a manual run of **Deploy public sites** | Live |
 | `docs` | Push to `main` with changes in `docs/` or shared deployment files, or a manual run of **Deploy public sites** | Live |
-| `www`, `docs` | Same-repository pull request with changes to the relevant site or shared deployment files. The workflow comments with each site's preview URL. | Preview, expires seven days after the latest deploy |
+| `www`, `docs` | Same-repository pull request with changes to the relevant site or shared deployment files. The workflow comments with each site's preview URL. Previews never include the desktop downloads. | Preview, expires seven days after the latest deploy |
 | `app` | Push to `production`, or a manual run of **Deploy Zoom App** on `production`. The workflow runs the root tests before building. | Live |
 | `install-api` and Cloud Functions | Run `pnpm deploy:functions` from the repository root when these services are ready to release. | Live |
 
-In GitHub Actions, select the `main` branch when manually running **Deploy public sites** to redeploy both public sites. Shared deployment files include the root package manifest, workspace and lockfile, Firebase Hosting configuration, the relevant workflow, and the desktop downloads action.
+A manual run of **Deploy public sites** deploys only from `main`; on any other branch its jobs are skipped. Shared deployment files include the root package manifest, workspace and lockfile, Firebase Hosting configuration, the relevant workflow, and the desktop downloads action.
 
 ## Release the Zoom App
 
@@ -34,9 +34,15 @@ Check the **Deploy Zoom App** run in GitHub Actions for the deployment result.
 
    ```bash
    gh variable set DESKTOP_DOWNLOADS_RELEASE --body desktop-downloads
+   gh variable set DESKTOP_DOWNLOADS_FILES --body AttendFlowDesktop-0.1.0-x64.zip
    ```
 
-Once the release tag is set, each website deployment restores the release ZIPs before building. An unset tag skips the download. A live deploy replaces the site's files, so configure the release before deploying any version that must serve the reviewer ZIP. After updating the release assets, manually run **Deploy public sites** to publish the updated ZIPs.
+   `DESKTOP_DOWNLOADS_FILES` lists (space-separated) the files that must be served, such as
+   the zip named in the Zoom review test plan; the deploy fails if one is missing.
+   `scripts/publish-download.ps1` in the AttendFlow Desktop repository builds the zip,
+   uploads it to the release and starts this workflow.
+
+Once the release tag is set, each live website deployment restores the release ZIPs before building. **An unset `DESKTOP_DOWNLOADS_RELEASE` fails the live `www` deploy**, so a deploy can never silently remove the reviewer download; set it to `none` to deploy without downloads on purpose. A live deploy replaces the site's files, so configure the release before deploying any version that must serve the reviewer ZIP. After updating the release assets, manually run **Deploy public sites** to publish the updated ZIPs.
 
 ## Roll back Hosting
 

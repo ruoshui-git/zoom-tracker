@@ -62,16 +62,13 @@ jobs:
           node-version: '24'
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - uses: ./.github/actions/restore-desktop-downloads
-        with:
-          release-tag: ${{ vars.DESKTOP_DOWNLOADS_RELEASE }}
-          token: ${{ secrets.DOWNLOADS_REPO_TOKEN }}
       - run: pnpm --filter @zoom-tracker/www build
       - uses: FirebaseExtended/action-hosting-deploy@500ac625ca2dd40cbd15f7659af953801858032a # v0.11.0
         with:
           repoToken: ${{ secrets.GITHUB_TOKEN }}
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_ZOOM_TRACKER_BACKEND }}
           projectId: zoom-tracker-backend
+          firebaseToolsVersion: '15.37.0'
           expires: 7d
           target: www
 
@@ -99,5 +96,6 @@ jobs:
           repoToken: ${{ secrets.GITHUB_TOKEN }}
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_ZOOM_TRACKER_BACKEND }}
           projectId: zoom-tracker-backend
+          firebaseToolsVersion: '15.37.0'
           expires: 7d
           target: docs
