@@ -204,8 +204,16 @@ export function getNameChangeReviewParticipantIds(
       .map((decision) => decision.sessionParticipantId)
   );
 
+  // Imported sessions may not store renames in order, so pick the earliest by time.
   const firstEventByParticipant = new Map<string, string>();
-  for (const event of session.nameChangeEvents || []) {
+  const orderedEvents = (session.nameChangeEvents || [])
+    .map((event, index) => ({ event, index, time: Date.parse(event.timestamp || '') }))
+    .sort((a, b) =>
+      Number.isFinite(a.time) && Number.isFinite(b.time) && a.time !== b.time
+        ? a.time - b.time
+        : a.index - b.index
+    );
+  for (const { event } of orderedEvents) {
     if (!firstEventByParticipant.has(event.sessionParticipantId)) {
       firstEventByParticipant.set(
         event.sessionParticipantId,

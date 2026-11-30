@@ -885,6 +885,17 @@ describe('session-engine participant identity', () => {
     expect(getNameChangeReviewParticipantIds(session, [makeRosterPerson(1, '张三'), makeRosterPerson(2, '李四')], []).size).toBe(0);
   });
 
+  it('picks the earliest rename by timestamp when events are stored out of order', () => {
+    const session = makeSessionRecord({
+      nameChangeEvents: [
+        { sessionParticipantId: 'p1', previousScreenName: '李四', nextScreenName: 'final', participantUUID: 'u1', role: 'participant', timestamp: '2026-01-01T00:01:00.000Z', location: 'meeting', source: 'roster_observation', id: 'e2' },
+        { sessionParticipantId: 'p1', previousScreenName: '张三', nextScreenName: 'temp', participantUUID: 'u1', role: 'participant', timestamp: '2026-01-01T00:00:00.000Z', location: 'meeting', source: 'roster_observation', id: 'e1' },
+      ],
+      derivedRows: [makeDerivedRow('p1', 1)],
+    });
+    expect(getNameChangeReviewParticipantIds(session, [makeRosterPerson(1, '张三'), makeRosterPerson(2, '李四')], []).size).toBe(0);
+  });
+
   it('respects name_change_keep_match in participant matching', () => {
     const participant: SessionParticipant = {
       sessionParticipantId: 'p1',
