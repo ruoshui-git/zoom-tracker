@@ -190,12 +190,10 @@ export function getSharedNameSplitCandidates(
 }
 
 export function getNameChangeReviewParticipantIds(
-  session: SessionRecord
+  session: SessionRecord,
+  rosterPeople: RosterPerson[],
+  aliasMappings: AliasMapping[]
 ): Set<string> {
-  const pendingNameChangeIds = new Set(
-    (session.nameChangeEvents || []).map((event) => event.sessionParticipantId)
-  );
-
   const resolvedIds = new Set(
     (session.reconciliationDecisions || [])
       .filter((decision) =>
@@ -206,10 +204,39 @@ export function getNameChangeReviewParticipantIds(
       .map((decision) => decision.sessionParticipantId)
   );
 
-  for (const id of resolvedIds) {
-    pendingNameChangeIds.delete(id);
+  const firstEventByParticipant = new Map<string, string>();
+  for (const event of session.nameChangeEvents || []) {
+    if (!firstEventByParticipant.has(event.sessionParticipantId)) {
+      firstEventByParticipant.set(
+        event.sessionParticipantId,
+        event.previousScreenName
+      );
+    }
   }
 
+  const currentIdsByParticipant = new Map<string, Set<number>>();
+  for (const row of session.derivedRows || []) {
+    if (!row.sessionParticipantId) continue;
+    const ids = currentIdsByParticipant.get(row.sessionParticipantId) || new Set<number>();
+    if (typeof row.personId === 'number') ids.add(row.personId);
+    for (const id of row.splitPersonIds || []) ids.add(id);
+    currentIdsByParticipant.set(row.sessionParticipantId, ids);
+  }
+
+  const pendingNameChangeIds = new Set<string>();
+  for (const [participantId, previousName] of firstEventByParticipant) {
+    if (resolvedIds.has(participantId)) continue;
+    const previousMatch = matchZoomNameToRoster(
+      previousName,
+      rosterPeople,
+      aliasMappings
+    );
+    if (previousMatch.matchStatus !== 'matched' || !previousMatch.person) continue;
+    const currentIds = currentIdsByParticipant.get(participantId) || new Set<number>();
+    if (!currentIds.has(previousMatch.person.personId)) {
+      pendingNameChangeIds.add(participantId);
+    }
+  }
   return pendingNameChangeIds;
 }
 

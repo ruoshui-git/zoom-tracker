@@ -101,6 +101,26 @@ function makeSessionRecord(
   };
 }
 
+function makeDerivedRow(sessionParticipantId: string, personId?: number, splitPersonIds?: number[]) {
+  return {
+    entityId: `row-${sessionParticipantId}`,
+    sessionParticipantId,
+    zoomName: 'current name',
+    zoomNames: ['current name'],
+    personId,
+    splitPersonIds,
+    matchStatus: personId || splitPersonIds?.length ? 'matched' : 'unmatched',
+    isExpected: false,
+    hasBeenSeen: true,
+    isCurrentlyPresent: true,
+    currentStatus: 'present',
+    wasLate: false,
+    totalPresenceMinutes: 1,
+    absenceCount: 0,
+    sharedName: false,
+  } as SessionRecord['derivedRows'][number];
+}
+
 function findParticipantByUUID(
   participants: SessionParticipant[],
   participantUUID: string
@@ -740,7 +760,11 @@ describe('session-engine participant identity', () => {
       ],
     });
 
-    const pending = getNameChangeReviewParticipantIds(session);
+    const pending = getNameChangeReviewParticipantIds(
+      session,
+      [makeRosterPerson(1, '张三'), makeRosterPerson(2, '李四')],
+      []
+    );
     expect(Array.from(pending)).toEqual(['p1']);
   });
 
@@ -793,8 +817,72 @@ describe('session-engine participant identity', () => {
       ],
     });
 
-    const pending = getNameChangeReviewParticipantIds(session);
+    const pending = getNameChangeReviewParticipantIds(
+      session,
+      [makeRosterPerson(1, '张三'), makeRosterPerson(2, '李四')],
+      []
+    );
     expect(Array.from(pending)).toEqual([]);
+  });
+
+  it('does not review an unmatched to matched rename', () => {
+    const session = makeSessionRecord({
+      nameChangeEvents: [{ sessionParticipantId: 'p1', previousScreenName: '许根生 许', nextScreenName: '许根生', participantUUID: 'u1', role: 'participant', timestamp: '2026-01-01T00:00:00.000Z', location: 'meeting', source: 'roster_observation', id: 'e1' }],
+      derivedRows: [makeDerivedRow('p1', 1)],
+    });
+    expect(getNameChangeReviewParticipantIds(session, [makeRosterPerson(1, '许根生')], []).size).toBe(0);
+  });
+
+  it('reviews a rename from roster person A to roster person B', () => {
+    const session = makeSessionRecord({
+      nameChangeEvents: [{ sessionParticipantId: 'p1', previousScreenName: '张三', nextScreenName: '李四', participantUUID: 'u1', role: 'participant', timestamp: '2026-01-01T00:00:00.000Z', location: 'meeting', source: 'roster_observation', id: 'e1' }],
+      derivedRows: [makeDerivedRow('p1', 2)],
+    });
+    expect(getNameChangeReviewParticipantIds(session, [makeRosterPerson(1, '张三'), makeRosterPerson(2, '李四')], []).has('p1')).toBe(true);
+  });
+
+  it('reviews a rename to an unmatched name and counts the participant once', () => {
+    const session = makeSessionRecord({
+      nameChangeEvents: [{ sessionParticipantId: 'p1', previousScreenName: '张三', nextScreenName: 'Zoom User', participantUUID: 'u1', role: 'participant', timestamp: '2026-01-01T00:00:00.000Z', location: 'meeting', source: 'roster_observation', id: 'e1' }],
+      derivedRows: [makeDerivedRow('p1')],
+    });
+    const pending = getNameChangeReviewParticipantIds(session, [makeRosterPerson(1, '张三')], []);
+    expect(pending.has('p1')).toBe(true);
+    expect(new Set([...pending, 'p1']).size).toBe(1);
+  });
+
+  it('uses roster pinyin and aliases when matching the previous name', () => {
+    const person = { ...makeRosterPerson(1, '张三'), pinyin: 'zhang san' };
+    for (const [previousScreenName, aliases] of [
+      ['zhang san', []],
+      ['A alias', [{ id: 1, zoomName: 'A alias', personId: 1, notes: '', lastUsedAt: undefined }]],
+    ] as const) {
+      const session = makeSessionRecord({
+        nameChangeEvents: [{ sessionParticipantId: 'p1', previousScreenName, nextScreenName: 'new name', participantUUID: 'u1', role: 'participant', timestamp: '2026-01-01T00:00:00.000Z', location: 'meeting', source: 'roster_observation', id: 'e1' }],
+        derivedRows: [makeDerivedRow('p1', 1)],
+      });
+      expect(getNameChangeReviewParticipantIds(session, [person], [...aliases]).size).toBe(0);
+    }
+  });
+
+  it('does not review a rename resolved with name_change_keep_match', () => {
+    const session = makeSessionRecord({
+      nameChangeEvents: [{ sessionParticipantId: 'p1', previousScreenName: '张三', nextScreenName: '李四', participantUUID: 'u1', role: 'participant', timestamp: '2026-01-01T00:00:00.000Z', location: 'meeting', source: 'roster_observation', id: 'e1' }],
+      derivedRows: [makeDerivedRow('p1', 2)],
+      reconciliationDecisions: [{ id: 'd1', sessionParticipantId: 'p1', zoomName: '李四', zoomNameAtDecision: '李四', action: 'name_change_keep_match', personId: 1, createdAt: '2026-01-01T00:01:00.000Z' }],
+    });
+    expect(getNameChangeReviewParticipantIds(session, [makeRosterPerson(1, '张三'), makeRosterPerson(2, '李四')], []).size).toBe(0);
+  });
+
+  it('uses the first rename event previous name', () => {
+    const session = makeSessionRecord({
+      nameChangeEvents: [
+        { sessionParticipantId: 'p1', previousScreenName: '张三', nextScreenName: 'temp', participantUUID: 'u1', role: 'participant', timestamp: '2026-01-01T00:00:00.000Z', location: 'meeting', source: 'roster_observation', id: 'e1' },
+        { sessionParticipantId: 'p1', previousScreenName: '李四', nextScreenName: 'final', participantUUID: 'u1', role: 'participant', timestamp: '2026-01-01T00:01:00.000Z', location: 'meeting', source: 'roster_observation', id: 'e2' },
+      ],
+      derivedRows: [makeDerivedRow('p1', 1)],
+    });
+    expect(getNameChangeReviewParticipantIds(session, [makeRosterPerson(1, '张三'), makeRosterPerson(2, '李四')], []).size).toBe(0);
   });
 
   it('respects name_change_keep_match in participant matching', () => {

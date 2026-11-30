@@ -1,6 +1,6 @@
 ﻿<script lang="ts">
   import {  router, replace } from 'svelte-spa-router';
-  import { activeSessionQuery, rosterPeopleQuery } from '../../../lib/repository';
+  import { activeSessionQuery, aliasMappingsQuery, rosterPeopleQuery } from '../../../lib/repository';
   import { pickText, uiLanguage } from '../../../lib/i18n-core';
   import { getSessionModeLabel } from '../../../lib/session-labels';
   import Tooltip from '../../common/Tooltip.svelte';
@@ -14,6 +14,7 @@
 
   const activeSession = activeSessionQuery;
   const rosterPeople = rosterPeopleQuery;
+  const aliasMappings = aliasMappingsQuery;
 
   function t(zh: string, en: string) {
     return pickText($uiLanguage, zh, en);
@@ -56,7 +57,11 @@
       }
     }
 
-    const nameChangeIds = getNameChangeReviewParticipantIds(currentSession);
+    const nameChangeIds = getNameChangeReviewParticipantIds(
+      currentSession,
+      $rosterPeople ?? [],
+      $aliasMappings ?? []
+    );
     return new Set([...pendingParticipantIds, ...nameChangeIds]).size;
   });
 

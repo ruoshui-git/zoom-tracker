@@ -106,7 +106,7 @@
         .map((d) => d.sessionParticipantId)
     );
 
-    const pendingRenameParticipantIds = getNameChangeReviewParticipantIds(session);
+    const pendingRenameParticipantIds = getNameChangeReviewParticipantIds(session, rosterPeople, aliasMappings);
 
     const nameBuckets = new Map<string, string[]>();
     for (const row of session.derivedRows || []) {
@@ -195,7 +195,7 @@
   });
 
   const nameChangeItems = $derived.by(() => {
-    const pendingNameChangeIds = getNameChangeReviewParticipantIds(session);
+    const pendingNameChangeIds = getNameChangeReviewParticipantIds(session, rosterPeople, aliasMappings);
 
     const grouped = new Map<string, NameChangeItem>();
     for (const event of session.nameChangeEvents || []) {
