@@ -64,6 +64,7 @@
   ] as const;
   type OptionalColumn = (typeof optionalColumns)[number]['id'];
   type ColumnId = 'index' | 'name' | OptionalColumn;
+  type SortColumn = 'name' | 'firstJoin' | 'lastSeen' | 'minutes';
 
   let isBusy = $state(false);
   let liveStatusSearch = $state('');
@@ -79,7 +80,8 @@
   let expectationChipOrder = $state<string[]>([...DEFAULT_EXPECTATION_ORDER]);
   let groupChipOrder = $state<string[]>([]);
   let filterSectionOrder = $state<string[]>([...DEFAULT_FILTER_SECTION_ORDER]);
-  let pinyinSortAscending = $state(true);
+  let sortColumn = $state<SortColumn>('name');
+  let sortAscending = $state(true);
   let showFilters = $state(!$filterDefaults.allClosed);
   let isFlashing = $state(false);
   let tableElement: HTMLTableElement | null = $state(null);
@@ -127,6 +129,17 @@
     ...availableColumns.filter(({ id }) => !hiddenColumns.includes(id))
       .map(({ id, zh, en }) => ({ id, label: t(zh, en) })),
   ]);
+  let sortColumnInfo = $derived(optionalColumns.find(({ id }) => id === sortColumn));
+  let sortArrow = $derived(sortAscending ? '↑' : '↓');
+
+  function isSortColumn(id: ColumnId): id is SortColumn {
+    return id === 'name' || id === 'firstJoin' || id === 'lastSeen' || id === 'minutes';
+  }
+
+  function toggleSort(column: SortColumn) {
+    sortAscending = sortColumn === column ? !sortAscending : column !== 'minutes';
+    sortColumn = column;
+  }
 
   function readHiddenColumns(): OptionalColumn[] {
     try {
@@ -262,8 +275,7 @@
 
   let sortedRows = $derived.by(() => {
     const rows = [...matchedRows];
-    // Default status sort order for visual grouping (not chip-based)
-    const statusOrder = ['present', 'late', 'returnedAfterLongAbsence', 'leftEarly', 'missing'];
+    const direction = sortAscending ? 1 : -1;
     return rows.sort((left, right) => {
       for (const sectionId of filterSectionOrder) {
         if (sectionId === 'expectation' && isRosterMode && hasUnexpectedRosterParticipants && expectationFilterActive) {
@@ -298,17 +310,23 @@
         }
       }
 
-      // Always group by status (present first, then late, returned, leftEarly, missing)
-      const leftStatusIndex = statusOrder.indexOf(left.currentStatus);
-      const rightStatusIndex = statusOrder.indexOf(right.currentStatus);
-      if (leftStatusIndex !== rightStatusIndex) {
-        return (leftStatusIndex === -1 ? 999 : leftStatusIndex) - (rightStatusIndex === -1 ? 999 : rightStatusIndex);
+      if (sortColumn === 'minutes') {
+        const difference = left.totalPresenceMinutes - right.totalPresenceMinutes;
+        if (difference !== 0) return difference * direction;
+      } else if (sortColumn === 'firstJoin' || sortColumn === 'lastSeen') {
+        const field = sortColumn === 'firstJoin' ? 'firstJoinAt' : 'lastSeenAt';
+        const leftTime = Date.parse(left[field] ?? '');
+        const rightTime = Date.parse(right[field] ?? '');
+        const leftMissing = Number.isNaN(leftTime);
+        const rightMissing = Number.isNaN(rightTime);
+        if (leftMissing !== rightMissing) return leftMissing ? 1 : -1;
+        if (!leftMissing && leftTime !== rightTime) return (leftTime - rightTime) * direction;
       }
 
       const leftPinyin = left.pinyin || buildPinyin(left.canonicalName || left.zoomName);
       const rightPinyin = right.pinyin || buildPinyin(right.canonicalName || right.zoomName);
       const compare = leftPinyin.localeCompare(rightPinyin, 'zh-CN');
-      return pinyinSortAscending ? compare : -compare;
+      return sortColumn === 'name' ? compare * direction : compare;
     });
   });
 
@@ -499,6 +517,8 @@
     selectedExpectationScopes = [...DEFAULT_EXPECTATION_SELECTION];
     expectationChipOrder = [...DEFAULT_EXPECTATION_ORDER];
     filterSectionOrder = [...DEFAULT_FILTER_SECTION_ORDER];
+    sortColumn = 'name';
+    sortAscending = true;
   }
 
   function expandAllFilters() {
@@ -624,7 +644,7 @@
         aria-expanded={showFilters}
         tabindex="0"
         onkeydown={(event: KeyboardEvent) => {
-          if (event.key === 'Enter' || event.key === ' ') {
+          if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) {
             event.preventDefault();
             showFilters = !showFilters;
           }
@@ -638,7 +658,7 @@
         <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
         <div class="filter-section-actions" role="group" onclick={(event) => event.stopPropagation()}>
           <Tooltip content={t('全部重置', 'Reset All')}>
-            <button type="button" class="filter-section-btn" onclick={resetAllFilters}>↺</button>
+            <button type="button" class="filter-section-btn" aria-label={t('全部重置', 'Reset All')} onclick={resetAllFilters}>↺</button>
           </Tooltip>
           <Tooltip content={t('全部展开', 'Expand All')}>
             <button type="button" class="filter-section-btn" onclick={expandAllFilters}>⊞</button>
@@ -668,9 +688,9 @@
                 >✕</button>
               {/if}
             </div>
-            <Tooltip content={t('切换姓名排序方向', 'Toggle name sort direction')}>
-              <button type="button" class="sort-dir-btn" onclick={() => { pinyinSortAscending = !pinyinSortAscending; }}>
-                {pinyinSortAscending ? 'A→Z' : 'Z→A'}
+            <Tooltip content={t('切换排序方向', 'Toggle sort direction')}>
+              <button type="button" class="sort-dir-btn" onclick={() => toggleSort(sortColumn)}>
+                {sortColumnInfo ? `${t(sortColumnInfo.zh, sortColumnInfo.en)} ${sortArrow}` : sortAscending ? 'A→Z' : 'Z→A'}
               </button>
             </Tooltip>
           </div>
@@ -792,13 +812,21 @@
             {#each visibleColumns as { id, label } (id)}
               <th
                 scope="col"
+                aria-sort={id === sortColumn ? (sortAscending ? 'ascending' : 'descending') : undefined}
                 class="th-resizable"
                 class:sticky-index={id === 'index'}
                 class:sticky-name={id === 'name'}
                 style:--column-width={columnWidths[id] === undefined ? undefined : `${columnWidths[id]}px`}
                 {@attach id === 'index' ? trackIndexWidth : undefined}
               >
-                <span class="cell-content" data-tooltip={label}>{label}</span>
+                {#if isSortColumn(id)}
+                  <button type="button" class="sort-header" onclick={() => toggleSort(id)}>
+                    <span class="cell-content" data-tooltip={label}>{label}</span>
+                    <span class="sort-indicator" class:sort-indicator-active={id === sortColumn} aria-hidden="true">{id === sortColumn ? sortArrow : '↕'}</span>
+                  </button>
+                {:else}
+                  <span class="cell-content" data-tooltip={label}>{label}</span>
+                {/if}
                 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
                 <div class="th-resize-handle" onmousedown={(event) => startColumnResize(id, event)} role="separator" aria-label={t('调整列宽', 'Resize column')}></div>
               </th>
@@ -1086,6 +1114,10 @@
     color: var(--haven-primary);
   }
 
+  .sort-dir-btn {
+    white-space: nowrap;
+  }
+
   .filter-name-search {
     display: flex;
     align-items: center;
@@ -1098,6 +1130,7 @@
   .filter-name-input-wrap {
     position: relative;
     flex: 1;
+    min-width: 0;
   }
 
   .filter-name-input {
@@ -1307,6 +1340,36 @@
 
   .th-resizable > span {
     user-select: text;
+  }
+
+  .sort-header {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    max-width: calc(var(--column-width) - 2 * var(--cell-padding) - 5px);
+    margin-inline-end: 4px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+    text-transform: inherit;
+    vertical-align: top;
+    cursor: pointer;
+  }
+
+  .sort-header:hover {
+    color: var(--haven-primary);
+  }
+
+  .sort-indicator {
+    flex: none;
+    color: var(--haven-text-muted);
+  }
+
+  .sort-indicator-active {
+    color: var(--haven-primary);
   }
 
   .th-resize-handle {

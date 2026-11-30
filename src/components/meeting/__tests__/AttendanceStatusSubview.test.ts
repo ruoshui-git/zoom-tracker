@@ -23,7 +23,7 @@ const participant: AttendanceRow = {
   sharedName: false,
 };
 
-describe('Live attendance column picker', () => {
+describe('Live attendance table', () => {
   let view: ReturnType<typeof mount> | undefined;
   let target: HTMLDivElement;
 
@@ -46,16 +46,71 @@ describe('Live attendance column picker', () => {
   }
 
   function tableHeaders() {
-    return [...target.querySelectorAll('thead th')].map((header) => header.textContent?.trim());
+    return [...target.querySelectorAll('thead th .cell-content')].map((label) => label.textContent?.trim());
   }
 
   function tableCells() {
     return [...target.querySelectorAll('tbody td')].map((cell) => cell.textContent?.trim());
   }
 
+  function rowNames() {
+    return [...target.querySelectorAll('tbody .sticky-name strong')].map((name) => name.textContent);
+  }
+
+  function sortHeader(label: string) {
+    return [...target.querySelectorAll<HTMLButtonElement>('thead th button')]
+      .find((button) => button.querySelector('.cell-content')?.textContent === label)!;
+  }
+
+  async function clickSortHeader(label: string) {
+    sortHeader(label).click();
+    await tick();
+  }
+
+  function expectActiveSort(label: string, direction: 'ascending' | 'descending') {
+    const sortedHeaders = [...target.querySelectorAll('thead th[aria-sort]')];
+    expect(sortedHeaders).toEqual([sortHeader(label).closest('th')]);
+    expect(sortedHeaders[0].getAttribute('aria-sort')).toBe(direction);
+  }
+
   async function mountStatus() {
     view = mount(AttendanceStatusSubview, { target });
     await vi.waitFor(() => expect(columnsButton()).toBeDefined());
+  }
+
+  async function mountGroupedRows() {
+    const rows = [
+      { canonicalName: 'Alice', group: 'A', totalPresenceMinutes: 20, currentStatus: 'present' },
+      { canonicalName: 'Betty', group: 'A', totalPresenceMinutes: 45, currentStatus: 'late' },
+      { canonicalName: 'Clara', group: 'B', totalPresenceMinutes: 70, currentStatus: 'present' },
+      { canonicalName: 'Evan', group: 'B', totalPresenceMinutes: 45, currentStatus: 'present' },
+      { canonicalName: 'Drew', group: 'B', totalPresenceMinutes: 45, currentStatus: 'present' },
+    ] as const;
+    await seedRosterPeople(rows.map((row, index) => ({ ...row, personId: index + 1 })));
+    const session = await startNewSession({});
+    await db.sessions.put({
+      ...session,
+      mode: 'roster',
+      derivedRows: rows.map((row, index) => ({
+        ...participant,
+        ...row,
+        entityId: row.canonicalName,
+        personId: index + 1,
+        zoomName: row.canonicalName,
+        zoomNames: [row.canonicalName],
+        matchStatus: 'matched',
+      })),
+    });
+    await mountStatus();
+    await vi.waitFor(() => expect(rowNames()).toEqual(['Alice', 'Betty', 'Clara', 'Drew', 'Evan']));
+  }
+
+  async function openFilters() {
+    const filterBar = target.querySelector<HTMLElement>('.filter-section-bar')!;
+    if (filterBar.getAttribute('aria-expanded') === 'false') {
+      filterBar.click();
+      await tick();
+    }
   }
 
   beforeEach(async () => {
@@ -142,5 +197,95 @@ describe('Live attendance column picker', () => {
     target.querySelector<HTMLTableCellElement>('tbody td')!.click();
     await tick();
     expect(columnOptions()).toHaveLength(0);
+  });
+
+  it('sorts Minutes Present within each roster group in both directions, with name ascending for ties', async () => {
+    await mountGroupedRows();
+    expectActiveSort('Name', 'ascending');
+    expect(sortHeader('Minutes Present').textContent).toContain('↕');
+
+    await clickSortHeader('Minutes Present');
+    expect(rowNames()).toEqual(['Betty', 'Alice', 'Clara', 'Drew', 'Evan']);
+    expectActiveSort('Minutes Present', 'descending');
+    expect(sortHeader('Minutes Present').textContent).toContain('↓');
+
+    await clickSortHeader('Minutes Present');
+    expect(rowNames()).toEqual(['Alice', 'Betty', 'Drew', 'Evan', 'Clara']);
+    expectActiveSort('Minutes Present', 'ascending');
+    expect(sortHeader('Minutes Present').textContent).toContain('↑');
+  });
+
+  it('ranks Minutes Present across roster groups when Groups is switched off', async () => {
+    await mountGroupedRows();
+    await openFilters();
+    const groups = [...target.querySelectorAll('.chip-header')]
+      .find((header) => header.querySelector('.chip-title')?.textContent === 'Groups')!;
+    const groupSwitch = groups.querySelector<HTMLButtonElement>('.active-toggle-btn')!;
+    expect(groupSwitch.textContent?.trim()).toBe('On');
+    groupSwitch.click();
+    await tick();
+    expect(groupSwitch.textContent?.trim()).toBe('Off');
+
+    await clickSortHeader('Minutes Present');
+    expect(rowNames()).toEqual(['Clara', 'Betty', 'Drew', 'Evan', 'Alice']);
+  });
+
+  it('keeps rows with missing times last in both directions for First Join and Last Entry/Exit', async () => {
+    const session = await startNewSession({});
+    const times = [
+      { zoomName: 'Alice' },
+      { zoomName: 'Marty', firstJoinAt: '2026-03-31T19:42:00Z', lastSeenAt: '2026-03-31T19:44:00Z' },
+      { zoomName: 'Zoe', firstJoinAt: '2026-03-31T19:41:00Z', lastSeenAt: '2026-03-31T19:45:00Z' },
+    ];
+    await db.sessions.put({
+      ...session,
+      mode: 'generic',
+      derivedRows: times.map((row) => ({
+        ...participant,
+        ...row,
+        entityId: row.zoomName,
+        zoomNames: [row.zoomName],
+      })),
+    });
+    await mountStatus();
+
+    await clickSortHeader('First Join');
+    expect(rowNames()).toEqual(['Zoe', 'Marty', 'Alice']);
+    expectActiveSort('First Join', 'ascending');
+    await clickSortHeader('First Join');
+    expect(rowNames()).toEqual(['Marty', 'Zoe', 'Alice']);
+    expectActiveSort('First Join', 'descending');
+
+    await clickSortHeader('Last Entry/Exit');
+    expect(rowNames()).toEqual(['Marty', 'Zoe', 'Alice']);
+    expectActiveSort('Last Entry/Exit', 'ascending');
+    await clickSortHeader('Last Entry/Exit');
+    expect(rowNames()).toEqual(['Zoe', 'Marty', 'Alice']);
+    expectActiveSort('Last Entry/Exit', 'descending');
+  });
+
+  it('reflects and reverses the active sort in the direction button and resets to Name A→Z', async () => {
+    await mountGroupedRows();
+    await openFilters();
+    const direction = target.querySelector<HTMLButtonElement>('.sort-dir-btn')!;
+    expect(direction.textContent?.trim()).toBe('A→Z');
+    direction.click();
+    await tick();
+    expect(direction.textContent?.trim()).toBe('Z→A');
+    expectActiveSort('Name', 'descending');
+
+    await clickSortHeader('Minutes Present');
+    expect(direction.textContent?.trim()).toBe('Minutes Present ↓');
+    direction.click();
+    await tick();
+    expect(direction.textContent?.trim()).toBe('Minutes Present ↑');
+    expectActiveSort('Minutes Present', 'ascending');
+    expect(rowNames()).toEqual(['Alice', 'Betty', 'Drew', 'Evan', 'Clara']);
+
+    target.querySelector<HTMLButtonElement>('button[aria-label="Reset All"]')!.click();
+    await tick();
+    expect(direction.textContent?.trim()).toBe('A→Z');
+    expectActiveSort('Name', 'ascending');
+    expect(rowNames()).toEqual(['Alice', 'Betty', 'Clara', 'Drew', 'Evan']);
   });
 });
