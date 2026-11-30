@@ -276,6 +276,7 @@
   let sortedRows = $derived.by(() => {
     const rows = [...matchedRows];
     const direction = sortAscending ? 1 : -1;
+    const DEFAULT_STATUS_ORDER = ['present', 'late', 'returnedAfterLongAbsence', 'leftEarly', 'missing'];
     return rows.sort((left, right) => {
       for (const sectionId of filterSectionOrder) {
         if (sectionId === 'expectation' && isRosterMode && hasUnexpectedRosterParticipants && expectationFilterActive) {
@@ -310,7 +311,14 @@
         }
       }
 
-      if (sortColumn === 'minutes') {
+      if (sortColumn === 'name') {
+        // Default view keeps the status grouping (present, late, returned, left early, absent).
+        const leftStatusIndex = DEFAULT_STATUS_ORDER.indexOf(left.currentStatus);
+        const rightStatusIndex = DEFAULT_STATUS_ORDER.indexOf(right.currentStatus);
+        if (leftStatusIndex !== rightStatusIndex) {
+          return (leftStatusIndex === -1 ? 999 : leftStatusIndex) - (rightStatusIndex === -1 ? 999 : rightStatusIndex);
+        }
+      } else if (sortColumn === 'minutes') {
         const difference = left.totalPresenceMinutes - right.totalPresenceMinutes;
         if (difference !== 0) return difference * direction;
       } else if (sortColumn === 'firstJoin' || sortColumn === 'lastSeen') {
@@ -1253,6 +1261,8 @@
     display: inline-flex;
     align-items: center;
     gap: 5px;
+    max-width: 100%;
+    overflow: hidden;
   }
 
   .status-chip-tag {
