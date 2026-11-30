@@ -152,6 +152,11 @@
 
   function setColumnVisible(id: OptionalColumn, visible: boolean) {
     hiddenColumns = visible ? hiddenColumns.filter((column) => column !== id) : [...hiddenColumns, id];
+    // A hidden column can't show its sort arrow, so fall back to the default Name sort.
+    if (!visible && (id as string) === sortColumn) {
+      sortColumn = 'name';
+      sortAscending = true;
+    }
     try {
       localStorage.setItem(LIVE_COLUMNS_STORAGE_KEY, JSON.stringify(hiddenColumns));
     } catch {
@@ -319,8 +324,12 @@
           return (leftStatusIndex === -1 ? 999 : leftStatusIndex) - (rightStatusIndex === -1 ? 999 : rightStatusIndex);
         }
       } else if (sortColumn === 'minutes') {
-        const difference = left.totalPresenceMinutes - right.totalPresenceMinutes;
-        if (difference !== 0) return difference * direction;
+        const leftMinutes = Number(left.totalPresenceMinutes);
+        const rightMinutes = Number(right.totalPresenceMinutes);
+        const leftMissing = !Number.isFinite(leftMinutes);
+        const rightMissing = !Number.isFinite(rightMinutes);
+        if (leftMissing !== rightMissing) return leftMissing ? 1 : -1;
+        if (!leftMissing && leftMinutes !== rightMinutes) return (leftMinutes - rightMinutes) * direction;
       } else if (sortColumn === 'firstJoin' || sortColumn === 'lastSeen') {
         const field = sortColumn === 'firstJoin' ? 'firstJoinAt' : 'lastSeenAt';
         const leftTime = Date.parse(left[field] ?? '');
@@ -894,7 +903,7 @@
                     {@const time = timestamp ? DateTime.fromISO(timestamp).toFormat('HH:mm:ss') : ''}
                     <span class="cell-content" data-tooltip={time}>{time}</span>
                   {:else}
-                    <span class="cell-content" data-tooltip={row.totalPresenceMinutes.toString()}>{row.totalPresenceMinutes}</span>
+                    <span class="cell-content" data-tooltip={String(row.totalPresenceMinutes ?? '')}>{row.totalPresenceMinutes ?? ''}</span>
                   {/if}
                 </td>
               {/each}
@@ -1257,11 +1266,16 @@
     vertical-align: top;
   }
 
+  /* Keep the sticky name narrow enough that the scrolling headers stay reachable in Zoom's side panel. */
+  td.sticky-name .cell-content,
+  th.sticky-name .cell-content {
+    max-width: calc(var(--column-width, min(240px, 45vw)) - 2 * var(--cell-padding) - 1px);
+  }
+
   .status-chip-list {
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    max-width: 100%;
     overflow: hidden;
   }
 
