@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onDestroy } from 'svelte';
   import { DateTime } from 'luxon';
   import {
     activeSessionQuery,
@@ -52,6 +53,17 @@
   const DEFAULT_EXPECTATION_SELECTION = ['expected', 'unexpected'];
   const DEFAULT_EXPECTATION_ORDER = ['expected', 'unexpected'];
   const DEFAULT_FILTER_SECTION_ORDER = ['expectation', 'group'];
+  const LIVE_COLUMNS_STORAGE_KEY = 'attendflow.liveColumns.v1';
+  const optionalColumns = [
+    { id: 'status', zh: '状态', en: 'Status' },
+    { id: 'location', zh: '位置', en: 'Location' },
+    { id: 'group', zh: '组别', en: 'Group' },
+    { id: 'firstJoin', zh: '首次进入', en: 'First Join' },
+    { id: 'lastSeen', zh: '最后进入/退出', en: 'Last Entry/Exit' },
+    { id: 'minutes', zh: '在线分钟', en: 'Minutes Present' },
+  ] as const;
+  type OptionalColumn = (typeof optionalColumns)[number]['id'];
+  type ColumnId = 'index' | 'name' | OptionalColumn;
 
   let isBusy = $state(false);
   let liveStatusSearch = $state('');
@@ -71,19 +83,17 @@
   let showFilters = $state(!$filterDefaults.allClosed);
   let isFlashing = $state(false);
   let tableElement: HTMLTableElement | null = $state(null);
-  let columnWidths = $state<Record<string, string>>({
-    index: '4ch',
-    name: '8ch',
-    status: '10ch',
-    location: '10ch',
-    group: '12ch',
-    firstJoin: '10ch',
-    lastSeen: '12ch',
-    minutes: '10ch',
-  });
-  let resizingColumn = $state<string | null>(null);
+  let hiddenColumns = $state(readHiddenColumns());
+  let columnPickerOpen = $state(false);
+  let columnPicker = $state<HTMLDivElement>();
+  let columnPickerButton = $state<HTMLButtonElement>();
+  const columnPickerId = $props.id();
+  let indexWidth = $state(0);
+  let columnWidths = $state<Partial<Record<ColumnId, number>>>({});
+  let resizingColumn: ColumnId | null = null;
   let resizeStartX = 0;
   let resizeStartWidth = 0;
+  let resizeScale = 1;
 
   const MIN_INDEX_COLUMN_WIDTH = 20;
   const MIN_TABLE_COLUMN_WIDTH = 60;
@@ -110,6 +120,53 @@
     () => session?.mode === 'roster' && ($rosterPeople?.length ?? 0) > 0
   );
   let meetingMode = $derived.by(() => (session?.mode ?? 'generic'));
+  let availableColumns = $derived(optionalColumns.filter(({ id }) => id !== 'group' || isRosterMode));
+  let visibleColumns = $derived([
+    { id: 'index' as const, label: '#' },
+    { id: 'name' as const, label: isRosterMode ? t('姓名', 'Name') : t('Zoom 名称', 'Zoom Name') },
+    ...availableColumns.filter(({ id }) => !hiddenColumns.includes(id))
+      .map(({ id, zh, en }) => ({ id, label: t(zh, en) })),
+  ]);
+
+  function readHiddenColumns(): OptionalColumn[] {
+    try {
+      const saved: unknown = JSON.parse(localStorage.getItem(LIVE_COLUMNS_STORAGE_KEY) ?? '[]');
+      return Array.isArray(saved) ? optionalColumns.map(({ id }) => id).filter((id) => saved.includes(id)) : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function setColumnVisible(id: OptionalColumn, visible: boolean) {
+    hiddenColumns = visible ? hiddenColumns.filter((column) => column !== id) : [...hiddenColumns, id];
+    try {
+      localStorage.setItem(LIVE_COLUMNS_STORAGE_KEY, JSON.stringify(hiddenColumns));
+    } catch {
+      // The picker still works for this mount if storage is unavailable.
+    }
+  }
+
+  function closeColumnPickerOnOutsideClick(event: MouseEvent) {
+    if (columnPickerOpen && columnPicker && !event.composedPath().includes(columnPicker)) {
+      columnPickerOpen = false;
+    }
+  }
+
+  function closeColumnPickerOnEscape(event: KeyboardEvent) {
+    if (columnPickerOpen && event.key === 'Escape') {
+      columnPickerOpen = false;
+      columnPickerButton?.focus();
+    }
+  }
+
+  function trackIndexWidth(node: HTMLElement) {
+    indexWidth = node.offsetWidth;
+    const observer = new ResizeObserver(([entry]) => {
+      indexWidth = entry.borderBoxSize?.[0]?.inlineSize ?? node.offsetWidth;
+    });
+    observer.observe(node, { box: 'border-box' });
+    return () => observer.disconnect();
+  }
 
   let duplicateCounts = $derived.by(() => {
     const counts = new Map<string, number>();
@@ -378,13 +435,12 @@
     };
   });
 
-  function startColumnResize(column: string, event: MouseEvent) {
+  function startColumnResize(column: ColumnId, event: MouseEvent) {
+    const header = (event.currentTarget as HTMLElement).closest('th')!;
     resizingColumn = column;
     resizeStartX = event.clientX;
-    const currentWidth = columnWidths[column];
-    resizeStartWidth = currentWidth?.endsWith('ch')
-      ? Math.round(parseFloat(currentWidth) * 8)
-      : parseInt(currentWidth) || 96;
+    resizeStartWidth = header.offsetWidth;
+    resizeScale = header.getBoundingClientRect().width / resizeStartWidth || 1;
     document.addEventListener('mousemove', handleColumnResize);
     document.addEventListener('mouseup', stopColumnResize);
     event.preventDefault();
@@ -395,11 +451,11 @@
     if (!resizingColumn) {
       return;
     }
-    const deltaX = event.clientX - resizeStartX;
+    const deltaX = (event.clientX - resizeStartX) / resizeScale;
     const newWidth = resizingColumn === 'index'
       ? Math.max(MIN_INDEX_COLUMN_WIDTH, resizeStartWidth + deltaX)
       : Math.max(MIN_TABLE_COLUMN_WIDTH, resizeStartWidth + deltaX);
-    columnWidths[resizingColumn] = `${newWidth}px`;
+    columnWidths[resizingColumn] = Math.round(newWidth);
   }
 
   function stopColumnResize() {
@@ -407,6 +463,10 @@
     document.removeEventListener('mousemove', handleColumnResize);
     document.removeEventListener('mouseup', stopColumnResize);
   }
+
+  onDestroy(() => {
+    if (resizingColumn) stopColumnResize();
+  });
 
   async function runBusy(action: () => Promise<void>) {
     isBusy = true;
@@ -451,16 +511,7 @@
     expectationExpanded = false;
   }
 
-  function parseColumnWidthToPx(raw: string) {
-    if (!raw) return 0;
-    if (raw.endsWith('px')) return parseInt(raw, 10) || 0;
-    if (raw.endsWith('ch')) return (parseFloat(raw) || 0) * 8;
-    return parseInt(raw, 10) || 0;
-  }
-
-  let useCompactStatusTags = $derived.by(() => {
-    return parseColumnWidthToPx(columnWidths.status) < 120;
-  });
+  let useCompactStatusTags = $derived((columnWidths.status ?? Infinity) < 120);
 
   function getDisplayStatusTags(row: (typeof filteredRows)[number]): AttendanceTag[] {
     const tags = sortAttendanceTagsByPriority(deriveAttendanceTags(row, meetingMode, {
@@ -516,6 +567,8 @@
   }
 </script>
 
+<svelte:window onclickcapture={closeColumnPickerOnOutsideClick} onkeydowncapture={closeColumnPickerOnEscape} />
+
 {#if session}
   <section class="status-shell">
     {#if simultaneousDuplicates.length > 0}
@@ -526,8 +579,8 @@
       </div>
     {/if}
 
-    <div class="result-bar" aria-live="polite">
-      <span class="result-count">
+    <div class="result-bar">
+      <span class="result-count" aria-live="polite">
         {t('当前显示', 'Showing')} <strong>{filteredRows.length}</strong> / {matchedRows.length} {t('人', 'participants')}{unmatchedCount > 0 ? ` (${unmatchedCount} ${t('未匹配', 'unmatched')})` : ''}
       </span>
       <Tooltip content={t('刷新', 'Refresh')}>
@@ -541,6 +594,26 @@
           ↻
         </button>
       </Tooltip>
+      <div class="column-picker" bind:this={columnPicker}>
+        <button
+          type="button"
+          class="column-picker-btn"
+          bind:this={columnPickerButton}
+          aria-expanded={columnPickerOpen}
+          aria-controls={columnPickerOpen ? columnPickerId : undefined}
+          onclick={() => { columnPickerOpen = !columnPickerOpen; }}
+        >{t('列', 'Columns')}</button>
+        {#if columnPickerOpen}
+          <div class="column-options" id={columnPickerId} role="group" aria-label={t('显示列', 'Visible columns')}>
+            {#each availableColumns as { id, zh, en } (id)}
+              <label>
+                <input type="checkbox" checked={!hiddenColumns.includes(id)} onchange={(event) => setColumnVisible(id, event.currentTarget.checked)} />
+                {t(zh, en)}
+              </label>
+            {/each}
+          </div>
+        {/if}
+      </div>
     </div>
 
     <div class="filter-panel" class:expanded={showFilters}>
@@ -713,73 +786,86 @@
     </div>
 
     <div class="table-wrap">
-      <table bind:this={tableElement} class:flash={isFlashing}>
+      <table bind:this={tableElement} class:flash={isFlashing} style:--index-width={`${indexWidth}px`}>
         <thead>
           <tr>
-            <th scope="col" style="width: {columnWidths['index']}" class="th-resizable"><span>#</span><!-- svelte-ignore a11y_no_noninteractive_element_interactions --><div class="th-resize-handle" onmousedown={(event) => startColumnResize('index', event)} role="separator" aria-label={t('调整列宽', 'Resize column')}></div></th>
-            <th scope="col" style="width: {columnWidths['name']}" class="th-resizable"><span>{isRosterMode ? t('姓名', 'Name') : t('Zoom 名称', 'Zoom Name')}</span><!-- svelte-ignore a11y_no_noninteractive_element_interactions --><div class="th-resize-handle" onmousedown={(event) => startColumnResize('name', event)} role="separator" aria-label={t('调整列宽', 'Resize column')}></div></th>
-            <th scope="col" style="width: {columnWidths['status']}" class="th-resizable"><span>{t('状态', 'Status')}</span><!-- svelte-ignore a11y_no_noninteractive_element_interactions --><div class="th-resize-handle" onmousedown={(event) => startColumnResize('status', event)} role="separator" aria-label={t('调整列宽', 'Resize column')}></div></th>
-            <th scope="col" style="width: {columnWidths['location']}" class="th-resizable"><span>{t('位置', 'Location')}</span><!-- svelte-ignore a11y_no_noninteractive_element_interactions --><div class="th-resize-handle" onmousedown={(event) => startColumnResize('location', event)} role="separator" aria-label={t('调整列宽', 'Resize column')}></div></th>
-            {#if isRosterMode}
-              <th scope="col" style="width: {columnWidths['group']}" class="th-resizable"><span>{t('组别', 'Group')}</span><!-- svelte-ignore a11y_no_noninteractive_element_interactions --><div class="th-resize-handle" onmousedown={(event) => startColumnResize('group', event)} role="separator" aria-label={t('调整列宽', 'Resize column')}></div></th>
-            {/if}
-            <th scope="col" style="width: {columnWidths['firstJoin']}" class="th-resizable"><span>{t('首次进入', 'First Join')}</span><!-- svelte-ignore a11y_no_noninteractive_element_interactions --><div class="th-resize-handle" onmousedown={(event) => startColumnResize('firstJoin', event)} role="separator" aria-label={t('调整列宽', 'Resize column')}></div></th>
-            <th scope="col" style="width: {columnWidths['lastSeen']}" class="th-resizable"><span>{t('最后进入/退出', 'Last Entry/Exit')}</span><!-- svelte-ignore a11y_no_noninteractive_element_interactions --><div class="th-resize-handle" onmousedown={(event) => startColumnResize('lastSeen', event)} role="separator" aria-label={t('调整列宽', 'Resize column')}></div></th>
-            <th scope="col" style="width: {columnWidths['minutes']}" class="th-resizable"><span>{t('在线分钟', 'Minutes Present')}</span><!-- svelte-ignore a11y_no_noninteractive_element_interactions --><div class="th-resize-handle" onmousedown={(event) => startColumnResize('minutes', event)} role="separator" aria-label={t('调整列宽', 'Resize column')}></div></th>
+            {#each visibleColumns as { id, label } (id)}
+              <th
+                scope="col"
+                class="th-resizable"
+                class:sticky-index={id === 'index'}
+                class:sticky-name={id === 'name'}
+                style:--column-width={columnWidths[id] === undefined ? undefined : `${columnWidths[id]}px`}
+                {@attach id === 'index' ? trackIndexWidth : undefined}
+              >
+                <span class="cell-content" data-tooltip={label}>{label}</span>
+                <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+                <div class="th-resize-handle" onmousedown={(event) => startColumnResize(id, event)} role="separator" aria-label={t('调整列宽', 'Resize column')}></div>
+              </th>
+            {/each}
           </tr>
         </thead>
         <tbody>
           {#each filteredRows as row, index}
             <tr class={`status-${row.currentStatus}`}>
-              <td><span class="cell-content" data-tooltip={(index + 1).toString()}>{index + 1}</span></td>
-              <td>
-                {#if isRosterMode}
-                  {@const nameInfo = `${row.canonicalName ?? t('未匹配', 'Unmatched')}${row.canonicalName && row.canonicalName !== row.zoomName ? ` (${row.zoomName})` : ''}${row.sharedName ? ' · ' + t('疑似重名或共用账号名', 'Possible Duplicate or Shared Name') : ''}`}
-                  {@const tooltipContent = !row.isExpected ? `${nameInfo}\n${t('⚠️ 范围外参会者：此成员已匹配到花名册，但其分组不在当前考勤配置的包含范围内。', '⚠️ Unexpected participant: matched to the roster, but their group is outside the current attendance profile.')}` : nameInfo}
-                  <span class="cell-content name-cell-content" data-tooltip={tooltipContent}>
-                    {#if !row.isExpected}
-                      <span class="unexpected-indicator" role="img" aria-label={t('范围外参会者', 'Unexpected roster participant')}>⚠️</span>
+              {#each visibleColumns as { id } (id)}
+                <td
+                  class:sticky-index={id === 'index'}
+                  class:sticky-name={id === 'name'}
+                  style:--column-width={columnWidths[id] === undefined ? undefined : `${columnWidths[id]}px`}
+                >
+                  {#if id === 'index'}
+                    <span class="cell-content" data-tooltip={(index + 1).toString()}>{index + 1}</span>
+                  {:else if id === 'name'}
+                    {#if isRosterMode}
+                      {@const nameInfo = `${row.canonicalName ?? t('未匹配', 'Unmatched')}${row.canonicalName && row.canonicalName !== row.zoomName ? ` (${row.zoomName})` : ''}${row.sharedName ? ' · ' + t('疑似重名或共用账号名', 'Possible Duplicate or Shared Name') : ''}`}
+                      {@const tooltipContent = !row.isExpected ? `${nameInfo}\n${t('⚠️ 范围外参会者：此成员已匹配到花名册，但其分组不在当前考勤配置的包含范围内。', '⚠️ Unexpected participant: matched to the roster, but their group is outside the current attendance profile.')}` : nameInfo}
+                      <span class="cell-content" data-tooltip={tooltipContent}>
+                        {#if !row.isExpected}
+                          <span role="img" aria-label={t('范围外参会者', 'Unexpected roster participant')}>⚠️</span>
+                        {/if}
+                        <strong>{row.canonicalName ?? t('未匹配', 'Unmatched')}</strong>
+                        {#if row.canonicalName && row.canonicalName !== row.zoomName}
+                          ({row.zoomName})
+                        {/if}
+                        {#if row.sharedName}
+                          <span class="row-note">{t('疑似重名或共用账号名', 'Possible Duplicate or Shared Name')}</span>
+                        {/if}
+                      </span>
+                    {:else}
+                      {@const name = formatDuplicateAwareZoomName({ zoomName: row.zoomName, participantUUID: row.participantUUID, duplicateCount: duplicateCounts.get(row.zoomName) ?? 0, zoomNames: row.zoomNames })}
+                      <span class="cell-content" data-tooltip={name}><strong>{name}</strong></span>
                     {/if}
-                    <strong>{row.canonicalName ?? t('未匹配', 'Unmatched')}</strong>
-                    {#if row.canonicalName && row.canonicalName !== row.zoomName}
-                      ({row.zoomName})
-                    {/if}
-                    {#if row.sharedName}
-                      <div class="row-note">{t('疑似重名或共用账号名', 'Possible Duplicate or Shared Name')}</div>
-                    {/if}
-                  </span>
-                {:else}
-                  <span class="cell-content" data-tooltip={formatDuplicateAwareZoomName({ zoomName: row.zoomName, participantUUID: row.participantUUID, duplicateCount: duplicateCounts.get(row.zoomName) ?? 0, zoomNames: row.zoomNames })}>
-                    <strong>{formatDuplicateAwareZoomName({ zoomName: row.zoomName, participantUUID: row.participantUUID, duplicateCount: duplicateCounts.get(row.zoomName) ?? 0, zoomNames: row.zoomNames })}</strong>
-                  </span>
-                {/if}
-              </td>
-              <td>
-                <span class="cell-content status-chip-list" data-tooltip={getStatusTagTooltip(row)}>
-                  {#each getDisplayStatusTags(row) as tag}
-                    <span class="status-chip-tag" style={`color: var(${getStatusTagColor(tag)}); background: color-mix(in srgb, var(${getStatusTagColor(tag)}) 12%, white); border-color: color-mix(in srgb, var(${getStatusTagColor(tag)}) 22%, white);`}>
-                      {getStatusTagLabel(tag, useCompactStatusTags)}
+                  {:else if id === 'status'}
+                    <span class="cell-content status-chip-list" data-tooltip={getStatusTagTooltip(row)}>
+                      {#each getDisplayStatusTags(row) as tag}
+                        <span class="status-chip-tag" style={`color: var(${getStatusTagColor(tag)}); background: color-mix(in srgb, var(${getStatusTagColor(tag)}) 12%, var(--haven-bg)); border-color: color-mix(in srgb, var(${getStatusTagColor(tag)}) 22%, var(--haven-bg));`}>
+                          {getStatusTagLabel(tag, useCompactStatusTags)}
+                        </span>
+                      {/each}
+                      {#if getHiddenStatusTagCount(row) > 0}
+                        <span class="status-chip-overflow">+{getHiddenStatusTagCount(row)}</span>
+                      {/if}
                     </span>
-                  {/each}
-                  {#if getHiddenStatusTagCount(row) > 0}
-                    <span class="status-chip-overflow">+{getHiddenStatusTagCount(row)}</span>
+                  {:else if id === 'location'}
+                    {@const locationLabel = getParticipantLocationLabel(row.currentLocation, $uiLanguage)}
+                    <span class="cell-content" class:waiting-room-pill={row.currentLocation === 'waiting-room'} data-tooltip={locationLabel}>{locationLabel}</span>
+                  {:else if id === 'group'}
+                    {@const groupLabel = row.group && row.group !== GROUP_UNGROUPED ? row.group : t('未分组', 'Ungrouped')}
+                    <span class="cell-content" data-tooltip={groupLabel}>{groupLabel}</span>
+                  {:else if id === 'firstJoin' || id === 'lastSeen'}
+                    {@const timestamp = id === 'firstJoin' ? row.firstJoinAt : row.lastSeenAt}
+                    {@const time = timestamp ? DateTime.fromISO(timestamp).toFormat('HH:mm:ss') : ''}
+                    <span class="cell-content" data-tooltip={time}>{time}</span>
+                  {:else}
+                    <span class="cell-content" data-tooltip={row.totalPresenceMinutes.toString()}>{row.totalPresenceMinutes}</span>
                   {/if}
-                </span>
-              </td>
-              <td>
-                {#if row.currentLocation === 'waiting-room'}
-                  <span class="cell-content waiting-room-pill" data-tooltip={getParticipantLocationLabel(row.currentLocation, $uiLanguage)}>{getParticipantLocationLabel(row.currentLocation, $uiLanguage)}</span>
-                {:else}
-                  <span class="cell-content" data-tooltip={getParticipantLocationLabel(row.currentLocation, $uiLanguage)}>{getParticipantLocationLabel(row.currentLocation, $uiLanguage)}</span>
-                {/if}
-              </td>
-              {#if isRosterMode}
-                {@const groupLabel = row.group && row.group !== GROUP_UNGROUPED ? row.group : t('未分组', 'Ungrouped')}
-                <td><span class="cell-content" data-tooltip={groupLabel}>{groupLabel}</span></td>
-              {/if}
-              <td><span class="cell-content" data-tooltip={row.firstJoinAt ? DateTime.fromISO(row.firstJoinAt).toFormat('HH:mm:ss') : ''}>{row.firstJoinAt ? DateTime.fromISO(row.firstJoinAt).toFormat('HH:mm:ss') : ''}</span></td>
-              <td><span class="cell-content" data-tooltip={row.lastSeenAt ? DateTime.fromISO(row.lastSeenAt).toFormat('HH:mm:ss') : ''}>{row.lastSeenAt ? DateTime.fromISO(row.lastSeenAt).toFormat('HH:mm:ss') : ''}</span></td>
-              <td><span class="cell-content" data-tooltip={row.totalPresenceMinutes.toString()}>{row.totalPresenceMinutes}</span></td>
+                </td>
+              {/each}
+            </tr>
+          {:else}
+            <tr>
+              <td class="empty-row" colspan={visibleColumns.length}>{t('没有参与者可显示', 'No participants to display')}</td>
             </tr>
           {/each}
         </tbody>
@@ -817,6 +903,7 @@
 
   .result-bar {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: flex-start;
     gap: 8px;
@@ -836,7 +923,8 @@
     color: var(--haven-primary);
   }
 
-  .result-refresh-btn {
+  .result-refresh-btn,
+  .column-picker-btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -853,12 +941,60 @@
     transition: background var(--haven-transition), border-color var(--haven-transition), color var(--haven-transition);
   }
 
-  .result-refresh-btn:hover:not(:disabled) {
+  .column-picker {
+    position: relative;
+    margin-inline-start: auto;
+  }
+
+  .column-picker-btn {
+    width: auto;
+    padding-inline: 8px;
+    border-radius: var(--haven-radius-sm);
+    font-size: 12px;
+  }
+
+  .column-options {
+    position: absolute;
+    z-index: 4;
+    top: calc(100% + 4px);
+    right: 0;
+    min-width: max-content;
+    padding: 4px;
+    border: 1px solid var(--haven-border);
+    border-radius: var(--haven-radius);
+    background: var(--haven-bg);
+    box-shadow: var(--haven-shadow-md);
+    font-size: 13px;
+  }
+
+  .column-options label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 8px;
+    border-radius: var(--haven-radius-sm);
+    cursor: pointer;
+  }
+
+  .column-options label:hover,
+  .column-options label:focus-within {
+    background: var(--haven-primary-wash);
+  }
+
+  .column-options input {
+    margin: 0;
+    accent-color: var(--haven-primary);
+  }
+
+  .result-refresh-btn:hover:not(:disabled),
+  .column-picker-btn:hover,
+  .column-picker-btn[aria-expanded='true'] {
     border-color: var(--haven-primary);
     color: var(--haven-primary);
   }
 
   .result-refresh-btn:focus-visible,
+  .column-picker-btn:focus-visible,
   .filter-section-btn:focus-visible,
   .sort-dir-btn:focus-visible,
   .filter-name-clear:focus-visible {
@@ -1018,9 +1154,9 @@
   }
 
   table {
-    width: 100%;
-    border-collapse: collapse;
-    table-layout: fixed;
+    width: max-content;
+    min-width: 100%;
+    border-spacing: 0;
     background: var(--haven-bg);
     color: var(--haven-text);
     font-size: 14px;
@@ -1028,12 +1164,17 @@
 
   th,
   td {
-    padding: 6px;
-    border: 1px solid var(--haven-border);
+    --cell-padding: 6px;
+    width: var(--column-width, auto);
+    padding: 6px var(--cell-padding);
+    border-right: 1px solid var(--haven-border);
+    border-bottom: 1px solid var(--haven-border);
     vertical-align: top;
+    white-space: nowrap;
   }
 
   th {
+    position: relative;
     background: var(--haven-surface);
     font-size: 12px;
     font-weight: 600;
@@ -1042,32 +1183,43 @@
     color: var(--haven-text-secondary);
   }
 
-  td {
-    white-space: nowrap;
-    overflow: hidden;
-    max-width: 0;
+  .sticky-index,
+  .sticky-name {
+    position: sticky;
+    z-index: 1;
+  }
+
+  .sticky-index {
+    left: 0;
+  }
+
+  .sticky-name {
+    left: var(--index-width);
+    box-shadow: 2px 0 0 var(--haven-border);
+  }
+
+  th.sticky-index,
+  th.sticky-name {
+    z-index: 2;
+  }
+
+  .empty-row {
+    color: var(--haven-text-muted);
+    text-align: center;
   }
 
   .cell-content {
     display: inline-block;
-    max-width: 100%;
+    max-width: calc(var(--column-width) - 2 * var(--cell-padding) - 1px);
     overflow: hidden;
     text-overflow: ellipsis;
     vertical-align: top;
-  }
-
-  .name-cell-content {
-    display: inline-flex;
-    align-items: flex-start;
-    gap: 4px;
   }
 
   .status-chip-list {
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    max-width: 100%;
-    overflow: hidden;
   }
 
   .status-chip-tag {
@@ -1098,8 +1250,6 @@
   }
 
   .waiting-room-pill {
-    display: inline-flex;
-    align-items: center;
     padding: 2px 8px;
     border-radius: var(--haven-radius-pill);
     border: 1px solid var(--haven-warning-border);
@@ -1111,38 +1261,47 @@
   }
 
   .row-note {
-    margin-top: 2px;
+    margin-inline-start: 4px;
     color: var(--haven-warning);
     font-size: 12px;
   }
 
-  tr.status-missing {
-    opacity: 0.55;
+  tbody tr {
+    background-color: var(--row-bg, var(--haven-bg));
+  }
+
+  tbody tr:hover {
+    background-color: color-mix(in srgb, var(--row-bg, var(--haven-bg)) 70%, var(--haven-primary-tint));
+  }
+
+  td.sticky-index,
+  td.sticky-name {
+    background-color: inherit;
   }
 
   tr.status-missing td {
+    color: var(--haven-text-muted);
     font-style: italic;
   }
 
   tr.status-late {
-    background-color: color-mix(in srgb, var(--haven-warning-bg) 50%, white);
+    --row-bg: color-mix(in srgb, var(--haven-warning-bg) 50%, var(--haven-bg));
   }
 
   tr.status-leftEarly {
-    background-color: color-mix(in srgb, var(--haven-danger-bg) 50%, white);
+    --row-bg: color-mix(in srgb, var(--haven-danger-bg) 50%, var(--haven-bg));
   }
 
   tr.status-returnedAfterLongAbsence {
-    background-color: color-mix(in srgb, var(--haven-info-bg) 50%, white);
+    --row-bg: color-mix(in srgb, var(--haven-info-bg) 50%, var(--haven-bg));
   }
 
   tr.status-guest,
   tr.status-unmatched {
-    background-color: var(--haven-surface);
+    --row-bg: var(--haven-surface);
   }
 
   .th-resizable {
-    position: relative;
     user-select: none;
   }
 
@@ -1163,7 +1322,7 @@
 
   .th-resize-handle:hover,
   .th-resize-handle:active {
-    background: rgba(30, 58, 95, 0.15);
+    background: var(--haven-primary-tint);
     border-right-color: var(--haven-primary);
   }
 
@@ -1172,11 +1331,11 @@
       background-color: var(--haven-warning-bg);
     }
     100% {
-      background-color: var(--haven-bg);
+      background-color: var(--row-bg, var(--haven-bg));
     }
   }
 
-  table.flash {
+  table.flash tbody tr {
     animation: flash-highlight 1.2s ease-out;
   }
 
