@@ -1,0 +1,58 @@
+---
+import SiteLayout from '../layouts/SiteLayout.astro';
+import { desktopGuideUrl, desktopGuideUrlZh, desktopStoreUrl, desktopZipUrl } from '../lib/desktop';
+
+interface Props {
+  lang?: 'en' | 'zh-cn';
+}
+
+const { lang = 'en' } = Astro.props;
+const isZh = lang === 'zh-cn';
+const title = isZh ? '将出勤助手桌面版与 Zoom 连接' : 'Connect AttendFlow Desktop with Zoom';
+const description = isZh
+  ? '出勤助手桌面版无需 AttendFlow 账号。连接时，你会从桌面应用发起 Zoom 登录。'
+  : 'AttendFlow Desktop requires no AttendFlow account. Connecting starts Zoom sign-in from the desktop app.';
+const connectLabel = isZh ? '连接 Zoom' : 'Connect with Zoom';
+const localePrefix = isZh ? '/zh-cn' : '';
+---
+
+<SiteLayout {lang} {title} {description}>
+  <h1>{title}</h1>
+  <p class="lead">{description}</p>
+  <p>{isZh ? '如果你还没有登录 Zoom，Zoom 会先提示你登录。' : 'If you are signed out, Zoom will ask you to sign in first.'}</p>
+  <div class="button-row">
+    <a class="button primary" href="org.attendflow.desktop:/connect">{connectLabel}</a>
+  </div>
+
+  <section class="section">
+    <h2>{isZh ? '还没有出勤助手桌面版？' : "Don't have AttendFlow Desktop yet?"}</h2>
+    {(desktopStoreUrl || desktopZipUrl) && (
+      <div class="button-row">
+        {desktopStoreUrl && (
+          <a class="button secondary" href={desktopStoreUrl} target="_blank" rel="noopener noreferrer">{isZh ? '从 Microsoft Store 获取' : 'Get it from Microsoft Store'}</a>
+        )}
+        {desktopZipUrl && (
+          <a class="button secondary" href={desktopZipUrl}>{isZh ? '下载（zip）' : 'Download (zip)'}</a>
+        )}
+      </div>
+    )}
+    {!desktopStoreUrl && !desktopZipUrl && (
+      <p>
+        {isZh ? '桌面版正处于抢先体验阶段。如需试用，请发送邮件至' : 'AttendFlow Desktop is in early access. To try it, email '}
+        <a href="mailto:support@attendflow.org">support@attendflow.org</a>{isZh ? '。' : '.'}
+      </p>
+    )}
+    {desktopStoreUrl && <p>{isZh ? '如果使用 Microsoft Store，请安装并打开桌面版。' : 'If you use Microsoft Store, install and open AttendFlow Desktop.'}</p>}
+    <p>
+      {isZh ? '如果下载的是 ZIP 压缩包，请先解压并运行一次 ' : 'If you downloaded the ZIP, extract it and run '}
+      <code>AttendFlowDesktop.exe</code>{isZh ? '。' : ' once.'}
+    </p>
+    <p>{isZh ? '然后返回此页面，点击' : 'Then come back to this page and click'} <b>{connectLabel}</b>{isZh ? '。' : '.'}</p>
+  </section>
+
+  <p>
+    <a href={isZh ? desktopGuideUrlZh : desktopGuideUrl}>{isZh ? '安装、使用与卸载指南' : 'Install, use and remove guide'}</a>
+    · <a href={`${localePrefix}/privacy/`}>{isZh ? '隐私' : 'Privacy'}</a>
+    · <a href={`${localePrefix}/support/`}>{isZh ? '支持' : 'Support'}</a>
+  </p>
+</SiteLayout>

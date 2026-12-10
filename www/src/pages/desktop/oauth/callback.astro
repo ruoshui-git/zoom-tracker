@@ -1,0 +1,90 @@
+---
+import { createHash } from 'node:crypto';
+import linkBuilder from '../../../lib/desktop-callback-link.js?raw';
+import callbackPage from '../../../lib/desktop-callback-page.js?raw';
+
+const script = `(() => {\n${callbackPage}\n${linkBuilder}\n})();`.replace(/\r\n/g, '\n');
+const styles = `
+  body {
+    margin: 0;
+    background: #f4f8f6;
+    color: #152323;
+    font: 1rem/1.6 system-ui, sans-serif;
+  }
+  main {
+    max-width: 34rem;
+    margin: clamp(1rem, 8vw, 4rem) auto;
+    padding: clamp(1rem, 5vw, 2rem);
+    background: #fff;
+    border: 1px solid #d8e7e4;
+    border-radius: 1rem;
+  }
+  h1 { margin-top: 0; line-height: 1.25; }
+  a, button { color: #075d5c; }
+  .primary {
+    display: inline-block;
+    padding: 0.65rem 0.9rem;
+    border-radius: 0.6rem;
+    background: #075d5c;
+    color: #fff;
+    font-weight: 700;
+  }
+  button {
+    padding: 0.5rem 0;
+    border: 0;
+    background: transparent;
+    font: inherit;
+    text-decoration: underline;
+    cursor: pointer;
+  }
+`.replace(/\r\n/g, '\n');
+
+const hash = (contents: string) => `sha256-${createHash('sha256').update(contents).digest('base64')}` as const;
+Astro.csp?.insertScriptHash(hash(script));
+Astro.csp?.insertStyleHash(hash(styles));
+Astro.csp?.insertDirective("default-src 'none'");
+Astro.csp?.insertDirective('img-src data:');
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="data:," />
+    <title>AttendFlow Desktop · 出勤助手桌面版</title>
+    <style is:inline set:html={styles}></style>
+  </head>
+  <body>
+    <script is:inline set:html={script}></script>
+    <main>
+      <section lang="en" data-callback-language>
+        <h1>AttendFlow Desktop</h1>
+        <div data-valid hidden>
+          <p data-error hidden>Zoom sign-in was cancelled or failed. Open AttendFlow Desktop to finish this sign-in attempt.</p>
+          <a class="primary" data-open-app>Open AttendFlow Desktop</a>
+          <p>Allow your browser to open AttendFlow Desktop when prompted.</p>
+          <p>If nothing happens, make sure AttendFlow Desktop is running. If you downloaded the ZIP, start <code>AttendFlowDesktop.exe</code> once to register the link type. Then click <b>Sign in with Zoom</b> in the app again.</p>
+        </div>
+        <div data-invalid>
+          <p>This page is part of signing in to AttendFlow Desktop with Zoom.</p>
+          <a href="/desktop/connect/">Connect AttendFlow Desktop with Zoom</a>
+        </div>
+      </section>
+      <section lang="zh-CN" data-callback-language hidden>
+        <h1>出勤助手桌面版</h1>
+        <div data-valid hidden>
+          <p data-error hidden>你已取消 Zoom 登录，或登录失败。请打开出勤助手桌面版以结束本次登录尝试。</p>
+          <a class="primary" data-open-app>打开出勤助手桌面版</a>
+          <p>浏览器提示时，请允许它打开出勤助手桌面版。</p>
+          <p>如果没有反应，请确认出勤助手桌面版正在运行。如果下载的是 ZIP 压缩包，请先运行一次 <code>AttendFlowDesktop.exe</code> 以注册链接类型，然后在应用中再次点击<b>使用 Zoom 登录</b>。</p>
+        </div>
+        <div data-invalid>
+          <p>这是出勤助手桌面版使用 Zoom 登录流程中的页面。</p>
+          <a href="/desktop/connect/">将出勤助手桌面版与 Zoom 连接</a>
+        </div>
+      </section>
+      <button type="button" lang="zh-CN" data-language-switch hidden>简体中文</button>
+    </main>
+  </body>
+</html>
