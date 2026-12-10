@@ -21,7 +21,9 @@ with the Zoom App version.
 2. Open the Zoom app and sign in, if it is not already running.
 3. In AttendFlow Desktop, click **Sign in with Zoom**. Your browser opens Zoom's sign-in page.
 4. Sign in with the same Zoom account that is signed in to the Zoom app, review the permission, and click **Allow**.
-5. Return to AttendFlow Desktop. The status at the bottom left changes to **Connected to Zoom**.
+5. Zoom opens an attendflow.org page that hands the sign-in back to the app. When your browser asks
+   whether to open **AttendFlow Desktop**, allow it.
+6. Return to AttendFlow Desktop. The status at the bottom left changes to **Connected to Zoom**.
 
 AttendFlow Desktop requests one permission, `plugin_sdk:read:connection_meta`. It only lets the app
 connect to the Zoom app on your computer. It does not give access to your meetings, recordings,
@@ -45,10 +47,8 @@ open and signed in with the same account you used for AttendFlow Desktop.
 ### 1. Remove AttendFlow Desktop from your Zoom account
 
 In AttendFlow Desktop, open **Settings** and click **Sign out of Zoom**, then confirm.
-This revokes the app's access at Zoom (it disappears from your Zoom account's added apps) and deletes the
-sign-in tokens stored on your computer.
-
-You can also remove it from the Zoom website:
+This deletes the sign-in tokens stored on your computer. Zoom doesn't let desktop apps remove their own
+access, so to remove AttendFlow Desktop from your Zoom account, also do this on the Zoom website:
 
 1. Sign in to the [Zoom App Marketplace](https://marketplace.zoom.us/).
 2. Click **Manage** > **Added Apps**.
