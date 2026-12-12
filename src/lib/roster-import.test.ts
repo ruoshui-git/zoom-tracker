@@ -240,14 +240,30 @@ describe('previewRosterImport', () => {
 
   it('parses fullwidth headers and preserves literal quotes in unquoted cells', () => {
     const preview = previewRosterImport({
-      rawText: 'id，姓名，分组\r\n1，Li "Lili，A\r\n2，Ma "Mimi"，B',
+      rawText: '\r\nid，姓名，分组\r\n1，Li "Lili，A\r\n2，Ma "Mimi"，B',
       existingRoster: [],
       aliasMappings: [],
       nextRosterPersonId: 1,
     });
 
-    expect(preview.changes.map(({ after }) => [after?.canonicalName, after?.group]))
-      .toEqual([['Li "Lili', 'A'], ['Ma "Mimi"', 'B']]);
+    expect(preview.changes).toMatchObject([
+      { after: { canonicalName: 'Li "Lili', group: 'A' } },
+      { after: { canonicalName: 'Ma "Mimi"', group: 'B' } },
+    ]);
+  });
+
+  it('preserves unquoted fullwidth commas as cell content under a comma header', () => {
+    const preview = previewRosterImport({
+      rawText: 'id,canonicalName,group\n1,Last，First,a，b',
+      existingRoster: [],
+      existingGroups: [{ code: 'a，b', name: 'Legacy' }],
+      aliasMappings: [],
+      nextRosterPersonId: 1,
+    });
+
+    expect(preview.changes).toMatchObject([
+      { action: 'add', after: { canonicalName: 'Last，First', group: 'a，b' } },
+    ]);
   });
 
   it('normalizes a blank group to the empty string', () => {

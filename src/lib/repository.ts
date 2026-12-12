@@ -77,6 +77,7 @@ import {
 } from './models';
 import {
   buildPinyin,
+  GROUP_UNGROUPED,
   normalizeName,
 } from './name-utils';
 import { previewGroupImport } from './group-import';
@@ -658,6 +659,12 @@ async function assertReviewedConfigVersion(expectedVersion: number | undefined) 
   }
 }
 
+async function assertDraftConfigVersion(expectedVersion: number | undefined) {
+  if (expectedVersion !== undefined && expectedVersion !== await getConfigVersion()) {
+    throw new Error(translate('配置已更改，请重新打开编辑器后再试。', 'Configuration changed. Reopen the editor and try again.'));
+  }
+}
+
 export async function previewRosterGroupChange(from: string, to?: string) {
   return db.transaction('r', groupConfigTables(), async () => {
     const [groups, roster, profiles] = await groupConfigState();
@@ -703,7 +710,7 @@ export async function saveRosterGroup(args: {
 }) {
   const code = args.code.trim();
   const from = args.from === undefined ? undefined : groupIdentity(args.from);
-  await db.transaction('rw', groupConfigTables(), async () => {
+  return db.transaction('rw', groupConfigTables(), async () => {
     await assertReviewedConfigVersion(args.expectedVersion);
     const [groups, roster, profiles] = await groupConfigState();
     if (from !== undefined && !groups.some((group) => group.code === from)) {
@@ -715,7 +722,7 @@ export async function saveRosterGroup(args: {
       await cascadeRosterGroup(from, code, roster, profiles);
     }
     await db.rosterGroups.put({ code, name: args.name.trim() });
-    await bumpConfigVersion();
+    return bumpConfigVersion();
   });
 }
 
@@ -1224,10 +1231,9 @@ export async function importMeetingProfilesFile(file: File) {
 }
 
 export async function exportRosterCsv() {
-  const rosterPeople = await db.rosterPeople.orderBy('canonicalName').toArray();
   const lang = getExportLanguage();
   const filename = `roster-${lang === 'en' ? 'en' : 'zh'}-${DateTime.now().toFormat('yyyyLLdd-HHmmss')}.csv`;
-  await downloadTextFile(filename, serializeRosterCsv(rosterPeople, lang), 'text/csv;charset=utf-8');
+  await downloadTextFile(filename, await buildRosterCsv(lang), 'text/csv;charset=utf-8');
   await setDirtyState({ roster: false });
   return filename;
 }
@@ -1236,24 +1242,28 @@ export async function exportRosterCsv() {
  * Export selected roster people to CSV
  */
 export async function exportSelectedRosterCsv(selectedIds: number[]) {
-  const rosterPeople = await db.rosterPeople.orderBy('canonicalName').toArray();
-  const selectedRoster = rosterPeople.filter((p) =>
-    selectedIds.includes(p.personId)
-  );
-
   const lang = getExportLanguage();
   const filename = `roster-selected-${lang === 'en' ? 'en' : 'zh'}-${DateTime.now().toFormat('yyyyLLdd-HHmmss')}.csv`;
-  await downloadTextFile(filename, serializeRosterCsv(selectedRoster, lang), 'text/csv;charset=utf-8');
+  await downloadTextFile(filename, await buildRosterCsv(lang, new Set(selectedIds)), 'text/csv;charset=utf-8');
   return filename;
 }
 
-function serializeRosterCsv(roster: RosterPerson[], lang: ReturnType<typeof getExportLanguage>) {
-  const exportRows = roster.map((person) => ({
+async function buildRosterCsv(lang: ReturnType<typeof getExportLanguage>, selectedIds?: Set<number>) {
+  const localizedUngrouped = lang === 'en' ? 'Ungrouped' : '未分组';
+  const columns = getRosterExportColumns() as Array<{ key: keyof (RosterPerson & { delete: string }); label: string }>;
+  const [roster, legacyGroup] = await db.transaction('r', [db.rosterPeople, db.rosterGroups], () =>
+    Promise.all([
+      db.rosterPeople.orderBy('canonicalName').toArray(),
+      db.rosterGroups.get(localizedUngrouped),
+    ])
+  );
+  const ungrouped = legacyGroup ? GROUP_UNGROUPED : localizedUngrouped;
+  const selectedRoster = selectedIds ? roster.filter(({ personId }) => selectedIds.has(personId)) : roster;
+  const exportRows = selectedRoster.map((person) => ({
     ...person,
-    group: groupIdentity(person.group) || (lang === 'en' ? 'Ungrouped' : '未分组'),
+    group: groupIdentity(person.group) || ungrouped,
     delete: '',
   }));
-  const columns = getRosterExportColumns() as Array<{ key: keyof (typeof exportRows)[number]; label: string }>;
   return serializeCsv(exportRows, columns, { quoteFullwidthComma: true });
 }
 
@@ -1502,14 +1512,23 @@ async function validateZoomNameForAlias(args: {
   }
 }
 
+export async function readRosterDraft(personId?: number) {
+  return db.transaction('r', [db.rosterPeople, db.appMeta], async () => ({
+    person: personId === undefined ? undefined : await db.rosterPeople.get(personId),
+    version: await getConfigVersion(),
+  }));
+}
+
 export async function saveRosterPersonEntry(args: {
   personId?: number;
   canonicalName: string;
   pinyin?: string;
   group?: string;
   active: boolean;
+  expectedVersion?: number;
 }) {
   return db.transaction('rw', [...groupConfigTables(), db.aliasMappings], async () => {
+    await assertDraftConfigVersion(args.expectedVersion);
     await writeRosterPerson(args);
     await ensureRosterGroups(db);
     await setDirtyState({ roster: true });
@@ -1579,9 +1598,11 @@ export async function bulkEditRosterPeople(args: {
   personIds: number[];
   group: string | null;
   active: boolean | null;
+  expectedVersion?: number;
 }) {
   if (!args.personIds.length || (args.group === null && args.active === null)) return 0;
   return db.transaction('rw', groupConfigTables(), async () => {
+    await assertDraftConfigVersion(args.expectedVersion);
     if (args.group !== null) {
       const error = rosterGroupError(args.group, await db.rosterGroups.toArray());
       if (error) throw new Error(error);
@@ -1720,6 +1741,13 @@ function validateProfileGroups(
   }
 }
 
+export async function readMeetingProfileDraft(id?: string) {
+  return db.transaction('r', [db.meetingProfiles, db.appMeta], async () => ({
+    profile: id === undefined ? undefined : await db.meetingProfiles.get(id),
+    version: await getConfigVersion(),
+  }));
+}
+
 export async function saveMeetingProfileEntry(args: {
   id?: string;
   name: string;
@@ -1733,8 +1761,10 @@ export async function saveMeetingProfileEntry(args: {
   blacklist: string[];
   groupSortOrder?: string[];
   active: boolean;
+  expectedVersion?: number;
 }) {
   await db.transaction('rw', groupConfigTables(), async () => {
+    await assertDraftConfigVersion(args.expectedVersion);
     const existing = args.id ? await db.meetingProfiles.get(args.id) : undefined;
     validateProfileGroups(args, await db.rosterGroups.toArray(), existing);
     await db.meetingProfiles.put(sanitizeMeetingProfileForFeatureGate({
@@ -1755,6 +1785,22 @@ export async function saveMeetingProfileEntry(args: {
     await ensureRosterGroups(db);
     await setDirtyState({ profiles: true });
     await bumpConfigVersion();
+  });
+}
+
+export async function bulkEditMeetingProfiles(
+  ids: string[],
+  changes: Partial<Pick<MeetingProfile, 'active' | 'lateAfterMinutes' | 'returnWindowMinutes'>>
+) {
+  return db.transaction('rw', [db.meetingProfiles, db.appMeta], async () => {
+    const profiles = await db.meetingProfiles.bulkGet([...new Set(ids)]);
+    const updates = profiles.flatMap((profile) => profile ? [{ ...profile, ...changes }] : []);
+    if (updates.length) {
+      await db.meetingProfiles.bulkPut(updates);
+      await setDirtyState({ profiles: true });
+      await bumpConfigVersion();
+    }
+    return updates.length;
   });
 }
 

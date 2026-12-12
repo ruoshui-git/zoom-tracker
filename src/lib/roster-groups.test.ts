@@ -7,11 +7,11 @@ import { setExportLanguage, setUiLanguage } from './i18n-core';
 import { FACTORY_DEFAULT_PROFILE, type MeetingProfile, type RosterPerson } from './models';
 import { getGroupSortOrderIndex, matchesSimpleWildcardPattern, parseDelimitedEntries, profileIncludesGroup } from './profile-patterns';
 import {
-  applyConfigSnapshot, bulkEditRosterPeople, commitConfigImportText, commitRosterGroupsCsv,
+  applyConfigSnapshot, bulkEditMeetingProfiles, bulkEditRosterPeople, commitConfigImportText, commitRosterGroupsCsv,
   deleteRosterGroup, exportAllAppData, exportRosterCsv, exportSelectedRosterCsv,
   getConfigSnapshot, getConfigVersion, importAllAppData,
   populateExampleConfig, previewAppDataRestore, previewConfigImportText,
-  previewRosterGroupChange, previewRosterGroupsCsv, saveMeetingProfileEntry,
+  previewRosterGroupChange, previewRosterGroupsCsv, readMeetingProfileDraft, readRosterDraft, saveMeetingProfileEntry,
   saveRosterGroup, saveRosterPersonEntry,
 } from './repository';
 import {
@@ -92,6 +92,11 @@ describe('roster group rules', () => {
     expect(result.changes[0].notes[0]).toMatch(/multiple existing/);
     expect(result.changes[2].notes[0]).toMatch(/more than once/);
     expect(result.changes[4].notes[0]).toMatch(/delete flag/);
+  });
+
+  it('keeps the Groups CSV path comma-delimited even with a fullwidth header', () => {
+    const result = previewGroupImport('code，name\nA，North', [], [], []);
+    expect(result.changes).toMatchObject([{ action: 'reject', code: '' }]);
   });
 });
 
@@ -194,6 +199,52 @@ describe('Dexie roster groups', () => {
     });
   });
 
+  it.each(['rename', 'delete'])('keeps a group %s when older roster and profile drafts are saved', async (operation) => {
+    await savePerson('A');
+    await saveMeetingProfileEntry(profile(['A', 'Other'], ['A']));
+    const rosterDraft = await readRosterDraft(1);
+    const profileDraft = await readMeetingProfileDraft('test-profile');
+    const bulkDraftVersion = await getConfigVersion();
+    if (operation === 'rename') {
+      await saveRosterGroup({ from: 'A', code: 'New', name: '' });
+    } else {
+      await deleteRosterGroup('A');
+    }
+    const changedVersion = await getConfigVersion();
+
+    await expect(saveRosterPersonEntry({
+      ...rosterDraft.person!, active: false, expectedVersion: rosterDraft.version,
+    })).rejects.toThrow(/Configuration changed/);
+    await expect(bulkEditRosterPeople({
+      personIds: [1], group: 'A', active: false, expectedVersion: bulkDraftVersion,
+    })).rejects.toThrow(/Configuration changed/);
+    await expect(saveMeetingProfileEntry({
+      ...profileDraft.profile!, active: false, expectedVersion: profileDraft.version,
+    })).rejects.toThrow(/Configuration changed/);
+    expect(await getConfigVersion()).toBe(changedVersion);
+    expect(await db.rosterGroups.get('A')).toBeUndefined();
+    expect(await db.rosterPeople.get(1)).toMatchObject({ group: operation === 'rename' ? 'New' : '', active: true });
+
+    await expect(bulkEditMeetingProfiles(['test-profile'], { active: false })).resolves.toBe(1);
+    expect(await db.meetingProfiles.get('test-profile')).toMatchObject({
+      includedSubgroups: operation === 'rename' ? ['New', 'Other'] : ['Other'],
+      groupSortOrder: operation === 'rename' ? ['New'] : [],
+      active: false,
+    });
+  });
+
+  it('allows a current roster draft to create and select a group using its committed version', async () => {
+    await savePerson('A');
+    const draft = await readRosterDraft(1);
+    const version = await saveRosterGroup({ code: 'B', name: '', expectedVersion: draft.version });
+    await saveRosterPersonEntry({ ...draft.person!, group: 'B', expectedVersion: version });
+    expect(await db.rosterPeople.get(1)).toMatchObject({ group: 'B' });
+
+    await saveRosterGroup({ from: 'B', code: 'C', name: '' });
+    await expect(saveRosterGroup({ code: 'B', name: '', expectedVersion: version })).rejects.toThrow(/Configuration changed/);
+    expect(await db.rosterGroups.get('B')).toBeUndefined();
+  });
+
   it('previews cascading Groups CSV deletions in order and rejects stale commits', async () => {
     await db.rosterGroups.bulkAdd([{ code: 'A', name: '' }, { code: 'B', name: '' }]);
     await db.meetingProfiles.add(profile(['A', 'B'], ['A']));
@@ -240,16 +291,46 @@ describe('Dexie roster groups', () => {
     setExportLanguage(language);
     try {
       await db.rosterGroups.bulkAdd([{ code: 'A', name: '' }, { code: 'a，b', name: 'Legacy' }]);
-      await db.rosterPeople.bulkAdd([person(1, 'a，b'), person(2, '__UNGROUPED__')]);
+      await db.rosterPeople.bulkAdd([
+        { ...person(1, 'a，b'), canonicalName: 'Last，First', pinyin: 'word "quote",\nnext line' },
+        person(2, '__UNGROUPED__'),
+      ]);
       await runExport();
       const csv = download.mock.calls[0][1];
       expect(csv).toContain(',"a，b",');
       expect(csv).toContain(`,${token},`);
+      expect(csv).toContain(',"Last，First","word ""quote"",\nnext line",');
 
       await bulkEditRosterPeople({ personIds: [1, 2], group: 'A', active: null });
       const preview = await previewConfigImportText({ kind: 'roster', rawText: csv });
       await commitConfigImportText({ kind: 'roster', commitPlan: preview.commitPlan });
       expect((await db.rosterPeople.toArray()).map((row) => row.group)).toEqual(['a，b', '']);
+    } finally {
+      download.mockRestore();
+      setExportLanguage('zh-CN');
+    }
+  });
+
+  it.each([
+    { language: 'en', code: 'Ungrouped', runExport: exportRosterCsv },
+    { language: 'zh-CN', code: '未分组', runExport: () => exportSelectedRosterCsv([1, 2]) },
+  ] as const)('uses the sentinel when the $language roster export token is a legacy group', async ({ language, code, runExport }) => {
+    const download = vi.spyOn(fileTransfer, 'downloadTextFile').mockResolvedValue({
+      id: 'roster-csv', filename: 'roster.csv', downloadUrl: 'https://example.test/roster.csv',
+    });
+    setExportLanguage(language);
+    try {
+      await db.rosterGroups.add({ code, name: 'Legacy' });
+      await db.rosterPeople.bulkAdd([person(1, code), person(2, '')]);
+      await runExport();
+      const csv = download.mock.calls[0][1];
+      expect(csv).toContain(`,${code},`);
+      expect(csv).toContain(',__UNGROUPED__,');
+      await db.rosterPeople.update(1, { group: '' });
+      await db.rosterPeople.update(2, { group: code });
+      const preview = await previewConfigImportText({ kind: 'roster', rawText: csv });
+      await commitConfigImportText({ kind: 'roster', commitPlan: preview.commitPlan });
+      expect((await db.rosterPeople.toArray()).map((row) => row.group)).toEqual([code, '']);
     } finally {
       download.mockRestore();
       setExportLanguage('zh-CN');

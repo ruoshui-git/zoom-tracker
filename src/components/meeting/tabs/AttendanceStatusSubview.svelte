@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onDestroy } from 'svelte';
+  import { onDestroy, untrack } from 'svelte';
   import { DateTime } from 'luxon';
   import {
     activeSessionQuery,
@@ -262,25 +262,24 @@
     return Array.from(groups).sort(compareGroupCodes);
   });
 
+  let previousGroupCodes = new Set<string>();
+  let previousGroupsKey = '[]';
+  let previousSortRulesKey = '[]';
   $effect(() => {
-    groupChipOrder = currentProfile?.groupSortOrder?.length
-      ? sortGroupsByProfilePatterns(allGroups, currentProfile.groupSortOrder)
-      : [...allGroups];
-  });
-
-  let previousGroupsKey = '';
-  $effect(() => {
-    const currentKey = [...allGroups].sort().join('\x00');
-    if (currentKey === previousGroupsKey) {
-      return;
+    const currentGroupsKey = JSON.stringify([...allGroups].sort());
+    const sortRules = currentProfile?.groupSortOrder ?? [];
+    const sortRulesKey = JSON.stringify(sortRules);
+    if (currentGroupsKey !== previousGroupsKey || sortRulesKey !== previousSortRulesKey) {
+      groupChipOrder = sortRules.length ? sortGroupsByProfilePatterns(allGroups, sortRules) : [...allGroups];
+      previousSortRulesKey = sortRulesKey;
     }
-    const previousGroups = previousGroupsKey ? previousGroupsKey.split('\x00') : [];
-    const added = allGroups.filter((group) => !previousGroups.includes(group));
-    const removed = previousGroups.filter((group) => !allGroups.includes(group));
-    if (added.length > 0 || removed.length > 0) {
-      selectedGroups = [...selectedGroups.filter((group) => !removed.includes(group)), ...added];
+    if (currentGroupsKey !== previousGroupsKey) {
+      const currentGroupCodes = new Set(allGroups);
+      const added = allGroups.filter((group) => !previousGroupCodes.has(group));
+      selectedGroups = [...untrack(() => selectedGroups).filter((group) => currentGroupCodes.has(group)), ...added];
+      previousGroupCodes = currentGroupCodes;
+      previousGroupsKey = currentGroupsKey;
     }
-    previousGroupsKey = currentKey;
   });
 
   let sortedRows = $derived.by(() => {

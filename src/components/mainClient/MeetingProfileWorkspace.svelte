@@ -21,6 +21,8 @@
     meetingProfilesQuery,
     rosterGroupsQuery,
     configDirtyStateQuery,
+    bulkEditMeetingProfiles,
+    readMeetingProfileDraft,
     saveMeetingProfileEntry,
     deleteMeetingProfile,
     deleteMeetingProfiles,
@@ -47,6 +49,7 @@
   let activeFilter = $state('');
   let selectedProfileIds = $state<string[]>([]);
   let editingProfile = $state<MeetingProfile | null>(null);
+  let draftVersion = $state<number>();
   let isEditorOpen = $state(false);
   let pendingDeleteProfile = $state<MeetingProfile | null>(null);
   let isSingleDeleteDialogOpen = $state(false);
@@ -102,6 +105,7 @@
 
   function resetEditor() {
     editingProfile = null;
+    draftVersion = undefined;
     isEditorOpen = false;
     draftName = '';
     draftDescription = '';
@@ -117,38 +121,31 @@
     profileTriedToSave = false;
   }
 
-  function startEditing(profile: MeetingProfile) {
-    editingProfile = profile;
-    draftName = profile.name;
-    draftDescription = profile.description || '';
-    draftSubgroups = [...profile.includedSubgroups];
-    draftLateAfterMinutes = String(profile.lateAfterMinutes);
-    draftReturnWindowMinutes = String(profile.returnWindowMinutes);
-    draftMeetingIds = profile.meetingIds.join('\n');
-    draftTopicKeywords = profile.topicKeywords.join(', ');
-    draftGroupSortOrder = [...(profile.groupSortOrder ?? [])];
-    draftActive = profile.active;
-    profileFormError = '';
-    profileFieldErrors = {};
-    profileTriedToSave = false;
-    isEditorOpen = true;
-  }
-
-  function openNewProfileEditor() {
-    editingProfile = null;
-    draftName = '';
-    draftDescription = '';
-    draftSubgroups = [];
-    draftLateAfterMinutes = '10';
-    draftReturnWindowMinutes = '8';
-    draftMeetingIds = '';
-    draftTopicKeywords = '';
-    draftGroupSortOrder = [];
-    draftActive = true;
-    profileFormError = '';
-    profileFieldErrors = {};
-    profileTriedToSave = false;
-    isEditorOpen = true;
+  async function openProfileEditor(id?: string) {
+    try {
+      const { profile, version } = await readMeetingProfileDraft(id);
+      if (id !== undefined && !profile) {
+        toast.error(t('未找到考勤配置。', 'Attendance profile not found.'));
+        return;
+      }
+      resetEditor();
+      draftVersion = version;
+      if (profile) {
+        editingProfile = profile;
+        draftName = profile.name;
+        draftDescription = profile.description ?? '';
+        draftSubgroups = [...profile.includedSubgroups];
+        draftLateAfterMinutes = String(profile.lateAfterMinutes);
+        draftReturnWindowMinutes = String(profile.returnWindowMinutes);
+        draftMeetingIds = profile.meetingIds.join('\n');
+        draftTopicKeywords = profile.topicKeywords.join(', ');
+        draftGroupSortOrder = [...(profile.groupSortOrder ?? [])];
+        draftActive = profile.active;
+      }
+      isEditorOpen = true;
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : String(error));
+    }
   }
 
   const editorPlaceholders = $derived(
@@ -156,6 +153,7 @@
   );
 
   async function saveProfile() {
+    if (draftVersion === undefined) return;
     profileTriedToSave = true;
     profileFormError = '';
     profileFieldErrors = {};
@@ -200,6 +198,7 @@
         blacklist: [],
         groupSortOrder: $state.snapshot(draftGroupSortOrder),
         active: draftActive,
+        expectedVersion: draftVersion,
       });
 
       toast.success(editingProfile
@@ -227,7 +226,7 @@
       toast.success(t('默认配置已重置为出厂设置。', 'Default profile reset to factory defaults.'));
       // Refresh the editor with the reset values
       if (editingProfile?.id === 'default-all') {
-        startEditing(editingProfile);
+        await openProfileEditor(editingProfile.id);
       }
     } catch (error) {
       console.error(error);
@@ -523,28 +522,11 @@
     statusMessage = '';
 
     try {
-      let updatedCount = 0;
-      for (const profileId of selectedProfileIds) {
-        const profile = $meetingProfiles?.find((p) => p.id === profileId);
-        if (!profile) continue;
-
-        const updates: any = {
-          id: profile.id,
-          name: profile.name,
-          description: profile.description,
-          includedSubgroups: profile.includedSubgroups,
-          lateAfterMinutes: bulkEditLateAfterMinutes ? parseInt(bulkEditLateAfterMinutes, 10) : profile.lateAfterMinutes,
-          returnWindowMinutes: bulkEditReturnWindowMinutes ? parseInt(bulkEditReturnWindowMinutes, 10) : profile.returnWindowMinutes,
-          meetingIds: profile.meetingIds,
-          topicKeywords: profile.topicKeywords,
-          specialParticipants: [],
-          blacklist: [],
-          active: bulkEditActive !== null ? bulkEditActive : profile.active,
-        };
-
-        await saveMeetingProfileEntry(updates);
-        updatedCount++;
-      }
+      const updatedCount = await bulkEditMeetingProfiles(selectedProfileIds, {
+        ...(bulkEditActive === null ? {} : { active: bulkEditActive }),
+        ...(bulkEditLateAfterMinutes ? { lateAfterMinutes: parseInt(bulkEditLateAfterMinutes, 10) } : {}),
+        ...(bulkEditReturnWindowMinutes ? { returnWindowMinutes: parseInt(bulkEditReturnWindowMinutes, 10) } : {}),
+      });
 
       statusMessage = t(
         `已批量更新 ${updatedCount} 个考勤配置。`,
@@ -649,7 +631,7 @@
       exitBulkModeLabelEn: t('Exit Bulk Mode', 'Exit Bulk Mode'),
       countFormatter: (count) => `${count} ${t('项已选择', 'selected')}`
     } : undefined}
-    onRowClick={(profile) => startEditing(profile)}
+    onRowClick={(profile) => openProfileEditor(profile.id)}
     columns={[
       {
         key: 'name',
@@ -701,7 +683,7 @@
       'No attendance profiles found.'
     )}
     showAddButton={true}
-    onAdd={openNewProfileEditor}
+    onAdd={() => openProfileEditor()}
     addButtonText={t('添加配置', 'Add Profile')}
   >
   </DataTable>
@@ -1175,6 +1157,8 @@
 
   /* Editor Form Styles */
   .editor-form {
+    --group-picker-font-size: var(--haven-font-body-sm);
+    --group-picker-padding: 10px 14px;
     display: flex;
     flex-direction: column;
     gap: 1.5rem;

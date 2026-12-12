@@ -29,7 +29,7 @@
   let name = $state('');
   let error = $state('');
   let busy = $state(false);
-  let confirmation = $state<{ deleting: boolean; message: string; run: () => Promise<void> } | null>(null);
+  let confirmation = $state<{ deleting: boolean; message: string; run: () => Promise<unknown> } | null>(null);
   let importOpen = $state(false);
   let rawText = $state('');
   let filename = $state('');
@@ -59,7 +59,7 @@
     editorOpen = true;
   }
 
-  async function runSave(action: () => Promise<void>) {
+  async function runSave(action: () => Promise<unknown>) {
     busy = true;
     error = '';
     try {
@@ -208,27 +208,35 @@
 
 <DataTable items={rows} itemIdKey="code" showAddButton onAdd={() => openEditor()}
   addButtonText={t('添加分组', 'Add Group')} clickableRows onRowClick={openEditor}
+  stickyHeader showFilterRow onFilterChange={(_, value) => { search = value; }}
+  showCountBadge totalCount={$groups?.length ?? 0}
   importAction={{ label: '导入', labelEn: 'Import', onClick: () => { importOpen = true; } }}
-  exportAction={{ label: '导出 CSV', labelEn: 'Export CSV', onClick: exportCsv }}
+  exportAction={{ label: '导出', labelEn: 'Export', onClick: exportCsv }}
   columns={[
-    { key: 'code', title: t('分组代码', 'Group code'), cell: codeCell },
+    { key: 'code', title: t('分组代码', 'Group code'), cell: codeCell,
+      filterable: true, filterPlaceholder: t('搜索代码或名称', 'Search code or name') },
     { key: 'name', title: t('分组名称', 'Group name') },
     { key: 'memberCount', title: t('成员', 'Members'), render: (group) => group.inactive
       ? t(`${group.memberCount}（${group.inactive} 人停用）`, `${group.memberCount} (${group.inactive} inactive)`)
       : group.memberCount },
     { key: 'profileCount', title: t('考勤配置', 'Profiles') },
   ]}>
-  {#snippet filters()}
-    <input type="search" bind:value={search} aria-label={t('搜索分组', 'Search groups')}
-      placeholder={t('搜索代码或名称', 'Search code or name')} />
+  {#snippet header()}
+    <h2>{t('分组', 'Groups')}</h2>
   {/snippet}
 </DataTable>
 
 <SlideOverPanel isOpen={editorOpen} title={from ? t('编辑分组', 'Edit Group') : t('添加分组', 'Add Group')}
   onClose={() => { editorOpen = false; }}>
   <div class="group-form">
-    <label>{t('分组代码', 'Group code')}<input type="text" bind:value={code} disabled={busy} /></label>
-    <label>{t('分组名称', 'Group name')}<input type="text" bind:value={name} disabled={busy} /></label>
+    <label class="form-field">
+      <span class="field-label">{t('分组代码', 'Group code')}</span>
+      <input type="text" bind:value={code} disabled={busy} />
+    </label>
+    <label class="form-field">
+      <span class="field-label">{t('分组名称', 'Group name')}</span>
+      <input type="text" bind:value={name} disabled={busy} />
+    </label>
     {#if error}<p class="group-warning" role="alert">{error}</p>{/if}
     <FormActions isBusy={busy} showDelete={from !== undefined} onDelete={() => review(true)}
       onCancel={() => { editorOpen = false; }} onSave={() => review(false)} />
@@ -276,16 +284,32 @@
 {/snippet}
 
 <style>
-  .group-form, .group-form label { display: grid; gap: 0.5rem; }
-  .group-form { gap: 0.9rem; }
+  .group-form { display: grid; gap: 1.5rem; }
+  .form-field { display: grid; gap: 0.35rem; }
+  .field-label {
+    font-size: 0.9375rem;
+    font-weight: 600;
+    color: var(--haven-text-secondary);
+  }
+  .form-field input {
+    color: var(--haven-text);
+    background: var(--haven-bg);
+    border: 1.5px solid var(--haven-border);
+    border-radius: var(--haven-radius);
+    font-size: 1rem;
+    padding: 0.5rem 0.625rem;
+  }
+  .form-field input:focus {
+    outline: 2px solid var(--haven-primary);
+    outline-offset: -1px;
+  }
   .group-warning { display: block; color: var(--haven-danger); }
   .group-code {
     border: 0;
     background: transparent;
-    color: var(--haven-text);
+    color: inherit;
     padding: 0;
     font: inherit;
-    text-decoration: underline;
     cursor: pointer;
   }
 </style>

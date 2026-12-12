@@ -21,11 +21,20 @@ export function parseCsvToObjects<T extends Record<string, string>>(
 }
 
 function detectDelimiter(text: string): ',' | '，' {
-  const options = { preview: 1, skipEmptyLines: 'greedy' as const };
-  const comma = Papa.parse<string[]>(text, { ...options, delimiter: ',' });
-  if (!comma.errors.length && (comma.data[0]?.length ?? 0) > 1) return ',';
-  const fullwidth = Papa.parse<string[]>(text, { ...options, delimiter: '，' });
-  return !fullwidth.errors.length && (fullwidth.data[0]?.length ?? 0) > 1 ? '，' : ',';
+  function headerHasMultipleCells(delimiter: ',' | '，') {
+    let multiple = false;
+    Papa.parse<string[]>(text, {
+      delimiter,
+      skipEmptyLines: 'greedy',
+      step(header, parser) {
+        multiple = !header.errors.length && header.data.length > 1;
+        parser.abort();
+      },
+    });
+    return multiple;
+  }
+
+  return !headerHasMultipleCells(',') && headerHasMultipleCells('，') ? '，' : ',';
 }
 
 export function serializeCsv<T extends object>(

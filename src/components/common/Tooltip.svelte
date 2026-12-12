@@ -5,6 +5,7 @@
     content: string;
     delay?: number;
     position?: 'cursor' | 'bottom' | 'top';
+    descriptionId?: string;
     children: Snippet;
   }
 </script>
@@ -21,6 +22,7 @@
     content,
     delay = 500,
     position = 'cursor',
+    descriptionId,
     children,
   }: TooltipProps = $props();
 
@@ -158,8 +160,10 @@
     }
   }
 
-  function handleMouseLeave() {
-    hideTooltip();
+  function handleMouseLeave(event: MouseEvent) {
+    if (!descriptionId || !(event.currentTarget as HTMLElement).contains(document.activeElement)) {
+      hideTooltip();
+    }
   }
 
   function handleMouseMove(event: MouseEvent) {
@@ -200,6 +204,7 @@
     window.addEventListener('resize', handleWindowResize);
     return () => {
       window.removeEventListener('resize', handleWindowResize);
+      if (tooltipTimeoutId) clearTimeout(tooltipTimeoutId);
     };
   });
 </script>
@@ -214,12 +219,14 @@
   onfocusout={hideTooltip}
 >
   {@render children()}
-  {#if showTooltip}
+  {#if showTooltip || (descriptionId && content)}
     <div 
       bind:this={tooltipElement}
       use:portalToBody
       class="tooltip-content" 
       role="tooltip"
+      id={descriptionId}
+      hidden={!showTooltip}
       class:cursor={position === 'cursor'}
       style={`left: ${tooltipX}px; top: ${tooltipY}px; --ts: ${tooltipScale};`}
     >

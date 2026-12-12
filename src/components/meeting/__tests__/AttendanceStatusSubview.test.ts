@@ -230,6 +230,33 @@ describe('Live attendance table', () => {
     expect(rowNames()).toEqual(['Clara', 'Betty', 'Drew', 'Evan', 'Alice']);
   });
 
+  it('keeps a manual group order through attendance updates with the same groups', async () => {
+    await mountGroupedRows();
+    await openFilters();
+    const groupHeader = [...target.querySelectorAll('.chip-header')]
+      .find((header) => header.querySelector('.chip-title')?.textContent === 'Groups')!;
+    const reverse = [...groupHeader.querySelectorAll('button')]
+      .find((button) => button.textContent?.trim() === '⇄')!;
+    reverse.click();
+    await tick();
+    expect(rowNames()).toEqual(['Clara', 'Drew', 'Evan', 'Alice', 'Betty']);
+
+    const session = (await db.sessions.filter((row) => row.isActive).first())!;
+    await db.sessions.update(session.id!, {
+      derivedRows: session.derivedRows.map((row) =>
+        row.canonicalName === 'Alice' ? { ...row, canonicalName: 'Alicia' } : row
+      ),
+    });
+    await vi.waitFor(() => expect(rowNames()).toContain('Alicia'));
+    expect(rowNames()).toEqual(['Clara', 'Drew', 'Evan', 'Alicia', 'Betty']);
+
+    await db.rosterGroups.add({ code: 'C', name: '' });
+    await vi.waitFor(() => expect(rowNames()).toEqual(['Alicia', 'Betty', 'Clara', 'Drew', 'Evan']));
+
+    await db.meetingProfiles.update(session.selectedProfileId!, { groupSortOrder: ['B', 'A'] });
+    await vi.waitFor(() => expect(rowNames()).toEqual(['Clara', 'Drew', 'Evan', 'Alicia', 'Betty']));
+  });
+
   it('keeps rows with missing times last in both directions for First Join and Last Entry/Exit', async () => {
     const session = await startNewSession({});
     const times = [

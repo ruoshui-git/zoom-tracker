@@ -30,8 +30,10 @@
     deleteRosterPeopleByIds,
     exportRosterCsv,
     exportSelectedRosterCsv,
+    getConfigVersion,
     meetingProfilesQuery,
     previewConfigImportText,
+    readRosterDraft,
     rosterPeopleQuery,
     rosterGroupsQuery,
     saveRosterGroup,
@@ -39,6 +41,7 @@
   } from '../../lib/repository';
 
   type PreviewChange = RosterImportPreviewChange;
+  type DraftRevision = { version: number };
 
   const rosterPeople = rosterPeopleQuery;
   const rosterGroups = rosterGroupsQuery;
@@ -68,6 +71,7 @@
   let rosterActiveFilter = $state('');
   let selectedRosterIds = $state<number[]>([]);
   let editingRosterPerson = $state<RosterPerson | null>(null);
+  let rosterRevision = $state.raw<DraftRevision | null>(null);
   let isRosterEditorOpen = $state(false);
   let rosterDraftCanonicalName = $state('');
   let rosterDraftPinyin = $state('');
@@ -82,6 +86,7 @@
   // Bulk edit state
   let isBulkEditMode = $state(false);
   let isBulkEditOpen = $state(false);
+  let bulkRevision = $state.raw<DraftRevision | null>(null);
   let bulkEditGroup = $state<string | null>(null);
   let bulkEditActive = $state<boolean | null>(null);
 
@@ -95,8 +100,9 @@
     return pickText($uiLanguage, zh, en);
   }
 
-  async function createGroup(code: string) {
-    await saveRosterGroup({ code, name: '' });
+  async function createGroup(code: string, revision: DraftRevision | null) {
+    if (!revision) return;
+    revision.version = await saveRosterGroup({ code, name: '', expectedVersion: revision.version });
   }
 
   function invalidatePreview() {
@@ -285,6 +291,7 @@
 
   function resetRosterEditor() {
     editingRosterPerson = null;
+    rosterRevision = null;
     isRosterEditorOpen = false;
     rosterDraftCanonicalName = '';
     rosterDraftPinyin = '';
@@ -295,16 +302,28 @@
     rosterTriedToSave = false;
   }
 
-  function startEditingRoster(person: RosterPerson) {
-    editingRosterPerson = person;
-    rosterDraftCanonicalName = person.canonicalName;
-    rosterDraftPinyin = person.pinyin;
-    rosterDraftGroup = person.group;
-    rosterDraftActive = person.active;
-    isRosterEditorOpen = true;
+  async function openRosterEditor(personId?: number) {
+    try {
+      const { person, version } = await readRosterDraft(personId);
+      if (personId !== undefined && !person) {
+        toast.error(t('未找到花名册人员。', 'Roster person not found.'));
+        return;
+      }
+      resetRosterEditor();
+      rosterRevision = { version };
+      editingRosterPerson = person ?? null;
+      rosterDraftCanonicalName = person?.canonicalName ?? '';
+      rosterDraftPinyin = person?.pinyin ?? '';
+      rosterDraftGroup = person?.group ?? '';
+      rosterDraftActive = person?.active ?? true;
+      isRosterEditorOpen = true;
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : String(error));
+    }
   }
 
   async function saveRosterDraft() {
+    if (!rosterRevision) return;
     rosterTriedToSave = true;
     rosterFormError = '';
     rosterFieldErrors = {};
@@ -330,6 +349,7 @@
         pinyin: rosterDraftPinyin,
         group: rosterDraftGroup,
         active: rosterDraftActive,
+        expectedVersion: rosterRevision.version,
       });
       toast.success(editingRosterPerson
         ? t('花名册已更新。', 'Roster row updated.')
@@ -452,22 +472,29 @@
     }
   }
 
-  function openBulkEditPanel() {
+  async function openBulkEditPanel() {
     if (selectedRosterIds.length === 0) {
       return;
     }
-    bulkEditGroup = null;
-    bulkEditActive = null;
-    isBulkEditOpen = true;
+    try {
+      bulkRevision = { version: await getConfigVersion() };
+      bulkEditGroup = null;
+      bulkEditActive = null;
+      isBulkEditOpen = true;
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : String(error));
+    }
   }
 
   function closeBulkEditPanel() {
     isBulkEditOpen = false;
+    bulkRevision = null;
     bulkEditGroup = null;
     bulkEditActive = null;
   }
 
   async function confirmBulkEdit() {
+    if (!bulkRevision) return;
     isBusy = true;
     errorMessage = '';
     statusMessage = '';
@@ -477,6 +504,7 @@
         personIds: selectedRosterIds,
         group: bulkEditGroup,
         active: bulkEditActive,
+        expectedVersion: bulkRevision.version,
       });
 
       toast.success(t(
@@ -585,7 +613,7 @@
       exitBulkModeLabelEn: t('Exit Bulk Mode', 'Exit Bulk Mode'),
       countFormatter: (count) => `${count} ${t('项已选择', 'selected')}`
     } : undefined}
-    onRowClick={(person) => startEditingRoster(person)}
+    onRowClick={(person) => openRosterEditor(person.personId)}
     columns={[
       {
         key: 'personId',
@@ -643,17 +671,10 @@
       'No roster rows match the current filters. If the system is empty, export will still generate a CSV with headers only.'
     )}
     showAddButton={true}
-    onAdd={() => {
-      editingRosterPerson = null;
-      rosterDraftCanonicalName = '';
-      rosterDraftPinyin = '';
-      rosterDraftGroup = '';
-      rosterDraftActive = true;
-      isRosterEditorOpen = true;
-    }}
+    onAdd={() => openRosterEditor()}
     addButtonText={t('添加人员', 'Add Person')}
     actions={(person) => {
-      return `<button type="button" onclick={() => startEditingRoster(person)} disabled={isBusy}>${t('编辑', 'Edit')}</button><button type="button" class="danger-button" onclick={() => openSingleDeleteDialog(person)} disabled={isBusy}>${t('删除', 'Delete')}</button>`;
+      return `<button type="button" onclick={() => openRosterEditor(person.personId)} disabled={isBusy}>${t('编辑', 'Edit')}</button><button type="button" class="danger-button" onclick={() => openSingleDeleteDialog(person)} disabled={isBusy}>${t('删除', 'Delete')}</button>`;
     }}
   >
   </DataTable>
@@ -719,8 +740,8 @@
 
       <div class="form-field">
         <span class="field-label">{t('分组代码', 'Group code')}</span>
-        <GroupPicker groups={$rosterGroups ?? []} value={rosterDraftGroup} disabled={isBusy}
-          label={t('分组代码', 'Group code')} onCreate={createGroup}
+        <GroupPicker groups={$rosterGroups ?? []} value={rosterDraftGroup} disabled={isBusy || !isRosterEditorOpen}
+          label={t('分组代码', 'Group code')} onCreate={(code) => createGroup(code, rosterRevision)}
           onSelect={(code) => { rosterDraftGroup = code ?? ''; }} />
       </div>
 
@@ -771,8 +792,8 @@
     <div class="form-grid">
       <div class="form-field">
         <span class="field-label">{t('分组代码', 'Group code')}</span>
-        <GroupPicker groups={$rosterGroups ?? []} value={bulkEditGroup} disabled={isBusy} keepCurrent
-          label={t('分组代码', 'Group code')} onCreate={createGroup}
+        <GroupPicker groups={$rosterGroups ?? []} value={bulkEditGroup} disabled={isBusy || !isBulkEditOpen} keepCurrent
+          label={t('分组代码', 'Group code')} onCreate={(code) => createGroup(code, bulkRevision)}
           onSelect={(code) => { bulkEditGroup = code; }} />
       </div>
 
