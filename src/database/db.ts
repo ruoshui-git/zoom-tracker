@@ -6,11 +6,13 @@ import type {
   AliasMutationReviewItem,
   MeetingProfile,
   ProcessedAliasMutation,
+  RosterGroup,
   RosterPerson,
   SessionPolicy,
   SessionRecord,
   SessionSyncAck,
 } from '../lib/models';
+import { ensureRosterGroups } from '../lib/roster-groups';
 
 if (process.env.NODE_ENV !== 'production') {
   Dexie.debug = true;
@@ -19,6 +21,7 @@ if (process.env.NODE_ENV !== 'production') {
 export class MySubClassedDexie extends Dexie {
   sessions!: Table<SessionRecord>;
   rosterPeople!: Table<RosterPerson>;
+  rosterGroups!: Table<RosterGroup>;
   aliasMappings!: Table<AliasMapping>;
   meetingProfiles!: Table<MeetingProfile>;
   sessionPolicies!: Table<SessionPolicy>;
@@ -28,13 +31,13 @@ export class MySubClassedDexie extends Dexie {
   sessionSyncAcks!: Table<SessionSyncAck>;
   appMeta!: Table<{ key: string; value: unknown; updatedAt: string }>;
 
-  constructor() {
+  constructor(databaseName?: string) {
     // The session schema was reset for the session-participant rewrite, so a
     // fresh database name keeps old local archives from being misread.
     const isCompanionMeeting =
       import.meta.env.VITE_ZOOM_BACKEND === 'companion' &&
-      new URLSearchParams(location.search).get('surface') === 'meeting';
-    super(isCompanionMeeting ? 'trackerDatabaseV5-companion-meeting' : 'trackerDatabaseV5');
+      new URLSearchParams(globalThis.location?.search).get('surface') === 'meeting';
+    super(databaseName ?? (isCompanionMeeting ? 'trackerDatabaseV5-companion-meeting' : 'trackerDatabaseV5'));
     this.version(1).stores({
       sessions:
         '++id, originSessionKey, sessionId, sessionRevision, recordSource, isActive, needsExport, startedAt, endedAt, meetingUUID, meetingId, selectedProfileId',
@@ -52,6 +55,31 @@ export class MySubClassedDexie extends Dexie {
         '&originSessionKey, ackedRevision, cleanupEligibleRevision',
       appMeta: '&key',
     });
+    this.version(2).stores({ rosterGroups: '&code' }).upgrade((tx) =>
+      this.ensureGroupsOnOpen({
+        rosterGroups: tx.table('rosterGroups'),
+        rosterPeople: tx.table('rosterPeople'),
+        meetingProfiles: tx.table('meetingProfiles'),
+        appMeta: tx.table('appMeta'),
+      })
+    );
+    this.on('ready', () => this.transaction(
+      'rw', [this.rosterGroups, this.rosterPeople, this.meetingProfiles, this.appMeta],
+      () => this.ensureGroupsOnOpen(this)
+    ), true);
+  }
+
+  private async ensureGroupsOnOpen(
+    tables: Pick<MySubClassedDexie, 'rosterGroups' | 'rosterPeople' | 'meetingProfiles' | 'appMeta'>
+  ) {
+    if (await ensureRosterGroups(tables)) {
+      const previous = (await tables.appMeta.get('configVersion'))?.value;
+      await tables.appMeta.put({
+        key: 'configVersion',
+        value: (typeof previous === 'number' ? previous : 0) + 1,
+        updatedAt: new Date().toISOString(),
+      });
+    }
   }
 }
 

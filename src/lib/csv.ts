@@ -1,11 +1,17 @@
 import Papa, { type ParseError } from 'papaparse';
 
 export function parseCsvToObjects<T extends Record<string, string>>(
-  text: string
+  text: string,
+  delimiter?: ','
 ) {
-  const normalizedText = text.replace(/^\uFEFF/, '').replace(/，/g, ',');
+  const withoutBom = text.replace(/^\uFEFF/, '');
+  const normalizedText = delimiter ? withoutBom : withoutBom.replace(
+    /"(?:[^"]|"")*"|，/g,
+    (cell) => cell === '，' ? ',' : cell
+  );
 
   const result = Papa.parse<T>(normalizedText, {
+    delimiter,
     header: true,
     skipEmptyLines: 'greedy',
   });

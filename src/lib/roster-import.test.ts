@@ -3,7 +3,7 @@ import { serializeCsv } from './csv';
 import { setUiLanguage } from './i18n-core';
 import type { AliasMapping, MeetingProfile, RosterPerson } from './models';
 import { sanitizeMeetingProfilesForFeatureGate } from './meeting-profile-feature-gate';
-import { buildPinyin, GROUP_UNGROUPED } from './name-utils';
+import { buildPinyin } from './name-utils';
 import { previewRosterImport, ROSTER_EXPORT_COLUMNS } from './roster-import';
 
 function makePerson(overrides: Partial<RosterPerson> = {}): RosterPerson {
@@ -250,7 +250,7 @@ describe('previewRosterImport', () => {
     expect(preview.changes[0].after).toMatchObject({
       personId: 1,
       canonicalName: '李四',
-      group: GROUP_UNGROUPED,
+      group: '',
     });
   });
 

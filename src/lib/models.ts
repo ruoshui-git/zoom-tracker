@@ -234,6 +234,11 @@ export interface MeetingProfile {
   isDefault?: boolean;
 }
 
+export interface RosterGroup {
+  code: string;
+  name: string;
+}
+
 export interface RosterPerson {
   personId: number;
   canonicalName: string;
@@ -368,6 +373,7 @@ export interface ProcessedAliasMutation {
 export interface ConfigSnapshotMessage {
   configVersion: number;
   rosterPeople: RosterPerson[];
+  rosterGroups?: RosterGroup[];
   aliasMappings: AliasMapping[];
   meetingProfiles: MeetingProfile[];
   meetingScale: MeetingScale;

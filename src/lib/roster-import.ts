@@ -10,8 +10,9 @@ import {
   validateRosterNames,
 } from './config-name-rules';
 import { translate } from './i18n-core';
-import type { AliasMapping, RosterPerson } from './models';
-import { buildPinyin, GROUP_UNGROUPED, normalizeGroup } from './name-utils';
+import type { AliasMapping, RosterGroup, RosterPerson } from './models';
+import { buildPinyin } from './name-utils';
+import { groupIdentity, isGroupClearToken, missingRosterGroups, rosterGroupError } from './roster-groups';
 
 type RosterImportColumn =
   | 'id'
@@ -146,6 +147,7 @@ function createSummary(
 export function previewRosterImport(args: {
   rawText: string;
   existingRoster: RosterPerson[];
+  existingGroups?: RosterGroup[];
   aliasMappings: AliasMapping[];
   nextRosterPersonId: number;
 }): ConfigImportPreviewResult & {
@@ -161,6 +163,7 @@ export function previewRosterImport(args: {
   const existingById = new Map(
     args.existingRoster.map((person) => [person.personId, person])
   );
+  const knownGroups = [...(args.existingGroups ?? missingRosterGroups([], args.existingRoster, []))];
   const resultingRoster = new Map(
     args.existingRoster.map((person) => [person.personId, person])
   );
@@ -179,8 +182,9 @@ export function previewRosterImport(args: {
     const activeValue = parseOptionalBoolean(row.active);
     const canonicalName = String(row.canonicalName ?? '').trim();
     const pinyin = String(row.pinyin ?? '').trim();
-    const group =
-      row.group === undefined ? undefined : normalizeGroup(row.group);
+    const groupCell = row.group ?? '';
+    const group = groupCell.trim() === '' ? undefined :
+      isGroupClearToken(groupCell) ? '' : groupIdentity(groupCell);
 
     if (explicitId === null) {
       changes.push({
@@ -308,6 +312,14 @@ export function previewRosterImport(args: {
       continue;
     }
 
+    if (group) {
+      const error = rosterGroupError(groupCell, knownGroups);
+      if (error) {
+        changes.push({ rowIndex, action: 'reject', personId: explicitId, notes: [error] });
+        continue;
+      }
+    }
+
     if (existing) {
       const nextRecord: RosterPerson = {
         ...existing,
@@ -317,7 +329,7 @@ export function previewRosterImport(args: {
           (canonicalName && canonicalName !== existing.canonicalName
             ? buildPinyin(canonicalName)
             : existing.pinyin),
-        group: group !== undefined ? group : existing.group,
+        group: group ?? (groupIdentity(existing.group) ? existing.group : ''),
         active: activeValue ?? existing.active,
         updatedAt: now,
       };
@@ -398,6 +410,9 @@ export function previewRosterImport(args: {
         record: nextRecord,
       });
       resultingRoster.set(existing.personId, nextRecord);
+      if (group && !knownGroups.some((entry) => entry.code === group)) {
+        knownGroups.push({ code: group, name: '' });
+      }
       continue;
     }
 
@@ -432,7 +447,7 @@ export function previewRosterImport(args: {
       personId,
       canonicalName,
       pinyin: pinyin || buildPinyin(canonicalName),
-      group: group ?? GROUP_UNGROUPED,
+      group: group ?? '',
       active: activeValue ?? true,
       createdAt: now,
       updatedAt: now,
@@ -497,6 +512,9 @@ export function previewRosterImport(args: {
       record: nextRecord,
     });
     resultingRoster.set(personId, nextRecord);
+    if (group && !knownGroups.some((entry) => entry.code === group)) {
+      knownGroups.push({ code: group, name: '' });
+    }
   }
 
   const repeatedNames: string[] = [];

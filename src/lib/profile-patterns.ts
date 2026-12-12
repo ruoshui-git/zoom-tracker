@@ -46,6 +46,11 @@ export function matchesSimpleWildcardPattern(
       continue;
     }
 
+    if (index === segments.length - 1 && !endsWithWildcard) {
+      return trimmedValue.endsWith(segment) &&
+        trimmedValue.length - segment.length >= searchIndex;
+    }
+
     const matchIndex = trimmedValue.indexOf(segment, searchIndex);
     if (matchIndex < 0) {
       return false;
@@ -53,9 +58,6 @@ export function matchesSimpleWildcardPattern(
 
     searchIndex = matchIndex + segment.length;
 
-    if (index === segments.length - 1 && !endsWithWildcard) {
-      return searchIndex === trimmedValue.length;
-    }
   }
 
   return endsWithWildcard || searchIndex === trimmedValue.length;
