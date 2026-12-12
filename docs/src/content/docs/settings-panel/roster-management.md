@@ -15,6 +15,12 @@ _Roster Management page_
 - Bulk add, update, or delete roster entries via CSV import.
 - Export all roster entries or selected entries.
 
+## Assigning groups
+
+When adding, editing, or bulk editing people, use the **Group code** picker to search by code or name. Choose **Ungrouped** to clear the assignment, or **Keep current** in bulk edit to leave each person's group as it is. To create a group, type a new valid code and choose **Create group**. You can add its name later in [Groups](/settings-panel/groups/).
+
+The **Group** column shows the code. Hover over it to see the name when one is set.
+
 ## Validation rules
 
 - Canonical names must be unique after normalization.
@@ -38,7 +44,7 @@ You can, however, add a roster entry in the Roster Management page in the Settin
 
 ## Related Links
 
-- [Settings Panel Overview](/settings-panel/overview/) – Understand all five settings sections.
+- [Settings Panel Overview](/settings-panel/overview/) – Find the settings sections.
 - [Attendance Profiles](/settings-panel/meeting-profiles/) – Configure attendance rules for your roster.
 - [Name Matching](/settings-panel/name-matching/) – Map Zoom names to canonical roster names.
 - [First-Time Setup Workflow](/workflows/first-time-setup/) – Complete setup including roster import.

@@ -15,7 +15,7 @@ _Attendance Profile editor showing fields for attendance logic and profile match
 
 ### Fields for attendance logic:
 
-- **Included subgroups**: Specify which groups are included in this profile. Only attendees matching these groups will be expected for this profile. This allows you to have different profiles for different subsets of your roster.
+- **Included Subgroups**: Choose which roster groups are expected for this profile. Leave the list empty to include everyone in the roster.
 - **Late after minutes**: How many minutes after the meeting start time before an attendee is marked "Late" instead of "Full Present".
 - **Return window minutes**: How many minutes of absence before a re-joining attendee is marked "Returned" instead of "Full Present".
 
@@ -36,9 +36,9 @@ _Attendance Profile editor showing fields for attendance logic and profile match
 
 ### Groups
 
-Group matching rules ("Included subgroups" and "Group sorting order") can use wildcards. For example, if you have groups "Team A", "Team B", and "Managers", you could create a profile that includes "Team \*" to include both Team A and Team B but not Managers.
+**Included Subgroups** and **Group Sort Order** show each rule as a chip. Pick an existing group by searching for its code or name, or enter an exact code. Saving a new valid exact code adds it to [Groups](/settings-panel/groups/) with a blank name. When pasting several rules, separate them with a comma (`,`) or a line break.
 
-However, only the asterisk (\*) is supported, but it can be used anywhere in the group name (beginning, middle, end).
+Use `*` anywhere in a case-sensitive pattern to match multiple codes. For example, `STAFF-*` matches `STAFF-ADM` and `STAFF-TCH`. Hover over an exact chip to see the group name when one is set, or over a wildcard chip to see the codes it matches. To reorder sort-order chips, drag them or use their move-up and move-down buttons.
 
 ### Meeting IDs and Topic Keywords
 

@@ -10,10 +10,13 @@ description: 快速定义及深入页面的链接。
 - 考勤配置：迟到阈值、返回窗口、子组范围和配置匹配的规则。
 - 通用模式：不基于花名册的预期/缺席逻辑的追踪。
 - 花名册模式：带花名册 + 昵称匹配语义的追踪。
+- 分组代码：在表格、筛选器、导出文件和考勤配置标签中使用的花名册分组标识。
+- 分组名称：显示在分组选择器中的可选标签，也可将鼠标悬停在代码上查看。
 - 导出语言：CSV 表头使用的语言。
 
 ## 参见
 
 - [核心概念](/getting-started/key-concepts/)
 - [考勤配置](/settings-panel/meeting-profiles/)
+- [分组](/zh-cn/settings-panel/groups/)
 - [导入导出行为](/technical-reference/import-and-export-behavior/)

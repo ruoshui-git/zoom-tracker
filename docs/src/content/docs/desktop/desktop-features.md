@@ -3,9 +3,10 @@ title: Desktop-only features
 description: How to use the features that only AttendFlow Desktop has.
 ---
 
-These features are only in AttendFlow Desktop. Everything else (rosters, name matching,
-attendance profiles, records and exports) works like the Zoom App; see
-[Zoom App vs Desktop](../zoom-app-vs-desktop/).
+Both apps support rosters, groups, name matching, attendance profiles, records, and exports.
+See [Zoom App vs Desktop](../zoom-app-vs-desktop/) for an overview of the two apps.
+
+Manage [Groups](/settings-panel/groups/) under **Configuration** in Desktop. The roster group picker, profile chips, and group names on hover work in both apps. Desktop recalculates its own past records from current settings, so group code changes and deletions show there too.
 
 ## Regular participant
 
@@ -115,7 +116,7 @@ Zoom cannot be reached at that moment, remove the app from the Zoom App Marketpl
 
 - **Settings > Restore Full Backup:** replaces all Desktop data with an AttendFlow full
   backup, after a preview.
-- **Settings > Import Configuration Preset:** replaces the roster, name matching and
+- **Settings > Import Configuration Preset:** replaces the roster, groups, name matching and
   attendance profiles (and app settings, if the file includes them), after a preview.
   Records are kept.
 - **Records > Import:** adds attendance records exported from AttendFlow (JSON).
@@ -125,6 +126,6 @@ See [Move from the Zoom App to Desktop](../move-from-zoom-app/).
 ## Clear local data
 
 **Settings > Clear Local Data** deletes all records (with their screenshots and event logs),
-the roster, name matching and attendance profiles. App settings such as language and UI size
+the roster, groups, name matching and attendance profiles. App settings such as language and UI size
 are kept. It cannot be undone, so export a full backup first. To delete only some
 records, select them in **Records** and delete them.

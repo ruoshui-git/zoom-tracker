@@ -21,6 +21,7 @@ getting-started/global-settings:
 
 getting-started/key-concepts:
   - settings-panel/name-matching
+  - settings-panel/groups
   - settings-panel/meeting-profiles
   - workflows/generic-mode-workflow
   - workflows/roster-mode-workflow
@@ -66,16 +67,23 @@ meeting-panel/raise-hand:
 # Settings Panel
 settings-panel/overview:
   - settings-panel/roster-management
+  - settings-panel/groups
   - settings-panel/meeting-profiles
   - settings-panel/name-matching
   - settings-panel/global-settings
 
 settings-panel/roster-management:
+  - settings-panel/groups
   - settings-panel/name-matching
   - workflows/roster-mode-workflow
   - technical-reference/roster-import-fields
 
+settings-panel/groups:
+  - settings-panel/roster-management
+  - settings-panel/meeting-profiles
+
 settings-panel/meeting-profiles:
+  - settings-panel/groups
   - settings-panel/name-matching
   - workflows/first-time-setup
   - technical-reference/import-and-export-behavior
@@ -140,6 +148,7 @@ workflows/bulk-cleanup-workflow:
 # Reference
 reference/glossary:
   - getting-started/key-concepts
+  - settings-panel/groups
   - reference/faq
 
 reference/faq:
@@ -174,7 +183,12 @@ technical-reference/name-matching-import-fields:
   - workflows/name-matching-workflow
 
 technical-reference/import-and-export-behavior:
+  - settings-panel/groups
   - settings-panel/import-export-attendance-records
   - settings-panel/global-settings
   - technical-reference/roster-import-fields
   - technical-reference/name-matching-import-fields
+
+# AttendFlow Desktop
+desktop/desktop-features:
+  - settings-panel/groups

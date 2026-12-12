@@ -44,6 +44,10 @@ In Roster Mode, you have a predefined list of expected attendees (your roster). 
 
 See [Generic Mode Workflow](/workflows/generic-mode-workflow/) and [Roster Mode Workflow](/workflows/roster-mode-workflow/) for how to set up and use each.
 
+## Roster Groups
+
+Assign people to groups with the roster's **Group code** picker. Tables, exports, and attendance profile rules use the code. Hover over a code to see its group name when one is set. See [Groups](/settings-panel/groups/) to manage codes and names.
+
 ## Name Matching
 
 **Name Matching** is the process of mapping Zoom display names (what people actually typed in Zoom) to canonical roster names (your official roster records).
@@ -79,7 +83,7 @@ An **Attendance Profile** is a set of rules that define how attendance is calcul
 
 ### What a profile controls
 
-- **Included subgroups**: Which roster groups to expect (e.g., if your roster has "Team A", "Team B", and "Managers", a specific profile might only expect "Team A").
+- **Included subgroups**: Which roster groups to expect. Add chips for exact codes or wildcard patterns such as `STAFF-*`.
 - **Late threshold**: How many minutes after meeting start before someone is marked "Late" (e.g., 10 minutes).
 - **Return window**: How long someone can be away before re-joining is marked "Returned" vs. re-entry is ignored (e.g., 30 minutes).
 - **Meeting hints** (optional): Keywords to match Zoom Meeting Topics or IDs to auto-apply the profile.

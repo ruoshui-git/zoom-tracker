@@ -114,6 +114,11 @@ export default defineConfig({
               slug: 'settings-panel/roster-management',
             },
             {
+              label: 'Groups',
+              translations: { 'zh-CN': '分组' },
+              slug: 'settings-panel/groups',
+            },
+            {
               label: 'Attendance Profiles',
               translations: { 'zh-CN': '考勤配置' },
               slug: 'settings-panel/meeting-profiles',

@@ -29,6 +29,13 @@ _Example of roster CSV import preview showing planned changes before commit._
 
 If you prepare CSV files by hand or in a spreadsheet, AttendFlow still expects the required fields and valid values described in the field references. Header language can be Chinese or English regardless of the current UI language.
 
+In roster updates, a blank `group` cell keeps the current assignment. Use an Ungrouped token to clear it. Roster exports write the localized token for ungrouped people, with a fallback for legacy code collisions. See [Groups](/settings-panel/groups/) for the exact values and matching rules.
+
+### Groups CSV
+
+- Match rows by group code. Import can add groups, update names, or delete groups after a preview.
+- Export includes group codes and names. The group column in an attendance CSV contains the code only.
+
 ### Attendance Profile JSON
 
 - Supports bulk add, update, and delete operations.
@@ -87,6 +94,7 @@ Restoring a full backup replaces local data. Only use it when you are sure the c
 :::
 
 - Full backup is intended for device migration or disaster recovery.
+- Full backups include roster group codes and names. When restoring a backup without a groups list, the app recreates groups from the roster and exact profile entries with blank names.
 - Restore is blocked while a live attendance record is still active.
 - Keep a fresh backup before large cleanup imports or restore operations.
 
