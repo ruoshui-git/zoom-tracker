@@ -10,6 +10,7 @@
     filterPlaceholder?: string;
     filterPlaceholderEn?: string;
     render?: (item: T, index: number) => any;
+    cell?: Snippet<[T]>;
     cellClass?: string;
     headerClass?: string;
     bold?: boolean;
@@ -455,7 +456,9 @@
                     {/if}
                     {#each columns as column}
                       <td class={`${column.cellClass || ''} ${column.bold ? 'cell-emphasis' : ''}`.trim()}>
-                        {#if column.render}
+                        {#if column.cell}
+                          {@render column.cell(item)}
+                        {:else if column.render}
                           {@const rendered = renderColumn(column, item, index)}
                           {#if typeof rendered === 'boolean'}
                             <span class="boolean-dot" class:boolean-dot-true={rendered} class:boolean-dot-false={!rendered} aria-label={rendered ? 'true' : 'false'}></span>

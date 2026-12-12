@@ -490,17 +490,7 @@ async function getNextRosterPersonId(): Promise<number> {
     typeof stored?.value === 'number' && Number.isSafeInteger(stored.value)
       ? stored.value
       : 1;
-  const nextValue = Math.max(storedValue, (currentMaxPersonId ?? 0) + 1, 1);
-
-  if (nextValue !== storedValue) {
-    await db.appMeta.put({
-      key: META_NEXT_ROSTER_PERSON_ID_KEY,
-      value: nextValue,
-      updatedAt: new Date().toISOString(),
-    });
-  }
-
-  return nextValue;
+  return Math.max(storedValue, (currentMaxPersonId ?? 0) + 1, 1);
 }
 
 async function setNextRosterPersonId(value: number) {
@@ -1704,24 +1694,11 @@ export async function ensureDefaultProfile() {
  * Resets the default profile to factory defaults.
  */
 export async function resetDefaultProfile() {
-  const profile = FACTORY_DEFAULT_PROFILE;
-  await db.meetingProfiles.put({
-    id: profile.id,
-    name: profile.name,
-    description: profile.description,
-    includedSubgroups: profile.includedSubgroups,
-    lateAfterMinutes: profile.lateAfterMinutes,
-    returnWindowMinutes: profile.returnWindowMinutes,
-    meetingIds: profile.meetingIds,
-    topicKeywords: profile.topicKeywords,
-    specialParticipants: profile.specialParticipants,
-    blacklist: profile.blacklist,
-    groupSortOrder: profile.groupSortOrder,
-    active: profile.active,
-    isDefault: profile.isDefault,
+  await db.transaction('rw', db.meetingProfiles, db.appMeta, async () => {
+    await db.meetingProfiles.put(FACTORY_DEFAULT_PROFILE);
+    await setDirtyState({ profiles: true });
+    await bumpConfigVersion();
   });
-  await setDirtyState({ profiles: true });
-  await bumpConfigVersion();
 }
 
 /**
@@ -1843,9 +1820,7 @@ export async function deleteMeetingProfile(id: string) {
   if (id === 'default-all') {
     throw new Error('Cannot delete default profile');
   }
-  await db.meetingProfiles.delete(id);
-  await setDirtyState({ profiles: true });
-  await bumpConfigVersion();
+  await deleteMeetingProfiles([id]);
 }
 
 export async function deleteMeetingProfiles(ids: string[]) {
@@ -1854,10 +1829,11 @@ export async function deleteMeetingProfiles(ids: string[]) {
     return 0;
   }
 
-  await db.meetingProfiles.bulkDelete(uniqueIds);
-
-  await setDirtyState({ profiles: true });
-  await bumpConfigVersion();
+  await db.transaction('rw', db.meetingProfiles, db.appMeta, async () => {
+    await db.meetingProfiles.bulkDelete(uniqueIds);
+    await setDirtyState({ profiles: true });
+    await bumpConfigVersion();
+  });
   return uniqueIds.length;
 }
 
@@ -1873,7 +1849,7 @@ export async function deleteRosterPeopleByIds(personIds: number[]) {
   }
 
   let deletedAliasCount = 0;
-  await db.transaction('rw', db.rosterPeople, db.aliasMappings, async () => {
+  await db.transaction('rw', db.rosterPeople, db.aliasMappings, db.appMeta, async () => {
     for (const personId of uniquePersonIds) {
       await db.rosterPeople.delete(personId);
       const aliasesToDelete = await db.aliasMappings
@@ -1889,12 +1865,12 @@ export async function deleteRosterPeopleByIds(personIds: number[]) {
         );
       }
     }
+    await setDirtyState(
+      deletedAliasCount > 0 ? { roster: true, aliases: true } : { roster: true }
+    );
+    await bumpConfigVersion();
   });
 
-  await setDirtyState(
-    deletedAliasCount > 0 ? { roster: true, aliases: true } : { roster: true }
-  );
-  await bumpConfigVersion();
   return {
     deletedRosterCount: uniquePersonIds.length,
     deletedAliasCount,
@@ -1990,11 +1966,13 @@ export async function applyAliasBatchMutation(args: {
 async function buildDerivedRows(
   session: SessionRecord
 ): Promise<AttendanceRow[]> {
-  const [allRoster, aliasMappings, profiles] = await Promise.all([
-    db.rosterPeople.toArray(),
-    db.aliasMappings.toArray(),
-    db.meetingProfiles.toArray().then(sanitizeMeetingProfilesForFeatureGate),
-  ]);
+  const [allRoster, aliasMappings, profiles] = await db.transaction(
+    'r', [db.rosterPeople, db.aliasMappings, db.meetingProfiles], () => Promise.all([
+      db.rosterPeople.toArray(),
+      db.aliasMappings.toArray(),
+      db.meetingProfiles.toArray().then(sanitizeMeetingProfilesForFeatureGate),
+    ])
+  );
 
   return deriveAttendanceRows(
     session,

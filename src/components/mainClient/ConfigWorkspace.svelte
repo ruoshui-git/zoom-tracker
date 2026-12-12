@@ -6,8 +6,9 @@
   import SlideOverPanel from '../common/SlideOverPanel.svelte';
   import FormActions from '../common/FormActions.svelte';
   import DataTable from '../common/DataTable.svelte';
+  import GroupLabel from '../common/GroupLabel.svelte';
+  import GroupPicker from '../common/GroupPicker.svelte';
   import type {
-    AliasMappingPreviewRecord,
     ConfigImportPreviewResult,
     RosterImportCommitPlan,
     RosterImportPreviewChange,
@@ -17,11 +18,13 @@
     pickText,
     uiLanguage,
   } from '../../lib/i18n-core';
-  import { buildPinyin, GROUP_UNGROUPED } from '../../lib/name-utils';
+  import { buildPinyin } from '../../lib/name-utils';
+  import { groupMatchesSearch } from '../../lib/roster-groups';
   import { readTextFile } from '../../lib/file-transfer';
   import { toast } from '../../stores/toast';
   import {
     aliasMappingsQuery,
+    bulkEditRosterPeople,
     commitConfigImportText,
     configDirtyStateQuery,
     deleteRosterPeopleByIds,
@@ -30,12 +33,15 @@
     meetingProfilesQuery,
     previewConfigImportText,
     rosterPeopleQuery,
+    rosterGroupsQuery,
+    saveRosterGroup,
     saveRosterPersonEntry,
   } from '../../lib/repository';
 
   type PreviewChange = RosterImportPreviewChange;
 
   const rosterPeople = rosterPeopleQuery;
+  const rosterGroups = rosterGroupsQuery;
   const aliasMappings = aliasMappingsQuery;
   const meetingProfiles = meetingProfilesQuery;
   const dirtyState = configDirtyStateQuery;
@@ -76,7 +82,7 @@
   // Bulk edit state
   let isBulkEditMode = $state(false);
   let isBulkEditOpen = $state(false);
-  let bulkEditGroup = $state('');
+  let bulkEditGroup = $state<string | null>(null);
   let bulkEditActive = $state<boolean | null>(null);
 
   // Import panel state
@@ -89,11 +95,8 @@
     return pickText($uiLanguage, zh, en);
   }
 
-  function displayGroup(group: string | undefined): string {
-    if (!group || group === GROUP_UNGROUPED) {
-      return t('未分组', 'Ungrouped');
-    }
-    return group;
+  async function createGroup(code: string) {
+    await saveRosterGroup({ code, name: '' });
   }
 
   function invalidatePreview() {
@@ -141,9 +144,7 @@
             person.canonicalName.toLowerCase().includes(canonicalNameFilter)) &&
           (!pinyinFilter ||
             person.pinyin.toLowerCase().includes(pinyinFilter)) &&
-          (!groupFilter ||
-            person.group.toLowerCase().includes(groupFilter) ||
-            displayGroup(person.group).toLowerCase().includes(groupFilter)) &&
+          groupMatchesSearch(person.group, groupFilter, $rosterGroups ?? []) &&
           (!activeFilter || activeTokens.includes(activeFilter))
         );
       });
@@ -270,45 +271,6 @@
 
   function getActionClass(action: PreviewChange['action']) {
     return `action-${action}`;
-  }
-
-  function isAliasPreviewRecord(
-    record: RosterPerson | AliasMappingPreviewRecord | null | undefined
-  ): record is AliasMappingPreviewRecord {
-    return Boolean(record && 'zoomName' in record);
-  }
-
-  function formatRecord(
-    record: RosterPerson | AliasMappingPreviewRecord | null | undefined
-  ) {
-    if (!record) {
-      return t('无', 'None');
-    }
-
-    if (isAliasPreviewRecord(record)) {
-      return [
-        `${t('昵称', 'Nickname')}: ${record.zoomName}`,
-        `ID ${record.personId}`,
-        record.canonicalName
-          ? `${t('姓名', 'Canonical Name')}: ${record.canonicalName}`
-          : '',
-        record.notes ? `${t('备注', 'Notes')}: ${record.notes}` : '',
-      ]
-        .filter(Boolean)
-        .join('\n');
-    }
-
-    return [
-      `ID ${record.personId}`,
-      record.canonicalName,
-      record.pinyin ? `${t('拼音', 'Pinyin')}: ${record.pinyin}` : '',
-      record.group
-        ? `${t('分组', 'Group')}: ${record.group}`
-        : t('分组: 空', 'Group: blank'),
-      record.active ? t('启用', 'Active') : t('停用', 'Inactive'),
-    ]
-      .filter(Boolean)
-      .join('\n');
   }
 
   function formatNotes(change: PreviewChange) {
@@ -494,14 +456,14 @@
     if (selectedRosterIds.length === 0) {
       return;
     }
-    bulkEditGroup = '';
+    bulkEditGroup = null;
     bulkEditActive = null;
     isBulkEditOpen = true;
   }
 
   function closeBulkEditPanel() {
     isBulkEditOpen = false;
-    bulkEditGroup = '';
+    bulkEditGroup = null;
     bulkEditActive = null;
   }
 
@@ -511,22 +473,11 @@
     statusMessage = '';
 
     try {
-      let updatedCount = 0;
-      for (const personId of selectedRosterIds) {
-        const person = $rosterPeople?.find((p) => p.personId === personId);
-        if (!person) continue;
-
-        const updates: any = {
-          personId: person.personId,
-          canonicalName: person.canonicalName,
-          pinyin: person.pinyin,
-          group: bulkEditGroup || person.group,
-          active: bulkEditActive !== null ? bulkEditActive : person.active,
-        };
-
-        await saveRosterPersonEntry(updates);
-        updatedCount++;
-      }
+      const updatedCount = await bulkEditRosterPeople({
+        personIds: selectedRosterIds,
+        group: bulkEditGroup,
+        active: bulkEditActive,
+      });
 
       toast.success(t(
         `已批量更新 ${updatedCount} 位花名册人员。`,
@@ -544,6 +495,24 @@
     }
   }
 </script>
+
+{#snippet rosterGroupCell(person: RosterPerson)}
+  <GroupLabel code={person.group} groups={$rosterGroups ?? []} />
+{/snippet}
+
+{#snippet previewRosterRecord(person: RosterPerson | null | undefined)}
+  {#if person}
+    <div class="record-text data-record-text">
+      <div>ID {person.personId}</div>
+      <div>{person.canonicalName}</div>
+      {#if person.pinyin}<div>{t('拼音', 'Pinyin')} {person.pinyin}</div>{/if}
+      <div>{t('分组', 'Group')} {@render rosterGroupCell(person)}</div>
+      <div>{person.active ? t('启用', 'Active') : t('停用', 'Inactive')}</div>
+    </div>
+  {:else}
+    {t('无', 'None')}
+  {/if}
+{/snippet}
 
   {#snippet tableHeader()}
     <h2>{t('花名册', 'Roster')}</h2>
@@ -643,7 +612,7 @@
         title: t('分组', 'Group'),
         filterable: true,
         filterPlaceholder: t('筛选分组', 'Filter group'),
-        render: (person: RosterPerson) => displayGroup(person.group),
+        cell: rosterGroupCell,
       },
       {
         key: 'active',
@@ -749,15 +718,10 @@
       </div>
 
       <div class="form-field">
-        <label>
-          <span class="field-label">{t('分组', 'Group')}</span>
-          <input
-            bind:value={rosterDraftGroup}
-            type="text"
-            disabled={isBusy}
-            placeholder={t('分组', 'Group')}
-          />
-        </label>
+        <span class="field-label">{t('分组代码', 'Group code')}</span>
+        <GroupPicker groups={$rosterGroups ?? []} value={rosterDraftGroup} disabled={isBusy}
+          label={t('分组代码', 'Group code')} onCreate={createGroup}
+          onSelect={(code) => { rosterDraftGroup = code ?? ''; }} />
       </div>
 
       <div class="form-field full-width">
@@ -806,15 +770,10 @@
 
     <div class="form-grid">
       <div class="form-field">
-        <label>
-          <span class="field-label">{t('分组', 'Group')}</span>
-          <input
-            bind:value={bulkEditGroup}
-            type="text"
-            disabled={isBusy}
-            placeholder={t('留空保持原值', 'Leave blank to keep original')}
-          />
-        </label>
+        <span class="field-label">{t('分组代码', 'Group code')}</span>
+        <GroupPicker groups={$rosterGroups ?? []} value={bulkEditGroup} disabled={isBusy} keepCurrent
+          label={t('分组代码', 'Group code')} onCreate={createGroup}
+          onSelect={(code) => { bulkEditGroup = code; }} />
       </div>
 
       <div class="form-field full-width">
@@ -824,9 +783,9 @@
             bind:value={bulkEditActive}
             disabled={isBusy}
           >
-            <option value="">{t('留空保持原值', 'Leave blank to keep original')}</option>
-            <option value="true">{t('启用', 'Active')}</option>
-            <option value="false">{t('停用', 'Inactive')}</option>
+            <option value={null}>{t('保持当前值', 'Keep current')}</option>
+            <option value={true}>{t('启用', 'Active')}</option>
+            <option value={false}>{t('停用', 'Inactive')}</option>
           </select>
         </label>
       </div>
@@ -898,6 +857,10 @@
         {t('。', ' is required.')}
       </li>
       <li>
+        {t('要清除分组，请在分组列填入', 'To clear a group, enter')}
+        <DataTerm>__UNGROUPED__</DataTerm>, <DataTerm>未分组</DataTerm>, {t('或', 'or')} <DataTerm>Ungrouped</DataTerm>.
+      </li>
+      <li>
         <DataTerm>delete/删除</DataTerm>
         {t(' 为真时必须带 ', ' requires ')}
         <DataTerm>id</DataTerm>
@@ -933,8 +896,8 @@
                   <td>{change.rowIndex}</td>
                   <td><span class={`action-pill ${getActionClass(change.action)}`}>{getActionLabel(change.action)}</span></td>
                   <td>{change.personId ?? '—'}</td>
-                  <td><div class="record-text data-record-text">{formatRecord(change.before ?? null)}</div></td>
-                  <td><div class="record-text data-record-text">{formatRecord(change.after ?? null)}</div></td>
+                  <td>{@render previewRosterRecord(change.before)}</td>
+                  <td>{@render previewRosterRecord(change.after)}</td>
                   <td>
                     <div class="record-text">{formatNotes(change)}</div>
                     {#if 'aliasImpactCount' in change && change.aliasImpactCount}

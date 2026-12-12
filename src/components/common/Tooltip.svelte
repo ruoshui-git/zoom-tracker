@@ -125,6 +125,7 @@
   }
 
   function showTooltipDelayed(x: number, y: number) {
+    if (!content) return;
     if (tooltipTimeoutId) {
       clearTimeout(tooltipTimeoutId);
     }
@@ -167,6 +168,14 @@
     }
   }
 
+  function handleFocusIn(event: FocusEvent) {
+    const rect = (event.target as HTMLElement).getBoundingClientRect();
+    showTooltipDelayed(
+      rect.left + rect.width / 2,
+      position === 'top' ? rect.top - 8 : rect.bottom + 8
+    );
+  }
+
   function handleWindowResize() {
     if (!showTooltip) {
       return;
@@ -179,7 +188,10 @@
       return;
     }
 
-    content;
+    if (!content) {
+      hideTooltip();
+      return;
+    }
     position;
     void setTooltipPositionFromAnchor(anchorX, anchorY);
   });
@@ -198,6 +210,8 @@
   onmouseenter={handleMouseEnter}
   onmouseleave={handleMouseLeave}
   onmousemove={handleMouseMove}
+  onfocusin={handleFocusIn}
+  onfocusout={hideTooltip}
 >
   {@render children()}
   {#if showTooltip}
@@ -205,6 +219,7 @@
       bind:this={tooltipElement}
       use:portalToBody
       class="tooltip-content" 
+      role="tooltip"
       class:cursor={position === 'cursor'}
       style={`left: ${tooltipX}px; top: ${tooltipY}px; --ts: ${tooltipScale};`}
     >

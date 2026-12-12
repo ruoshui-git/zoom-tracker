@@ -1,3 +1,5 @@
+import { normalizeGroup } from './name-utils';
+
 export function parseDelimitedEntries(value: string): string[] {
   return value
     .split(/[\n,]+/)
@@ -69,7 +71,7 @@ export function profileIncludesGroup(
 ): boolean {
   return (
     patterns.length === 0 ||
-    patterns.some((pattern) => matchesSimpleWildcardPattern(pattern, group))
+    patterns.some((pattern) => matchesSimpleWildcardPattern(pattern, normalizeGroup(group)))
   );
 }
 
@@ -81,9 +83,8 @@ export function getGroupSortOrderIndex(
     return -1;
   }
 
-  return patterns.findIndex((pattern) =>
-    matchesSimpleWildcardPattern(pattern, group)
-  );
+  const identity = normalizeGroup(group);
+  return patterns.findIndex((pattern) => matchesSimpleWildcardPattern(pattern, identity));
 }
 
 export function sortGroupsByProfilePatterns(
@@ -103,6 +104,6 @@ export function sortGroupsByProfilePatterns(
     if (leftIndex < 0 && rightIndex >= 0) {
       return 1;
     }
-    return left.localeCompare(right, 'zh-CN');
+    return left.localeCompare(right, 'zh-CN', { numeric: true });
   });
 }

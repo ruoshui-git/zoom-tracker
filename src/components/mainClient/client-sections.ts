@@ -29,6 +29,11 @@ export const CONFIG_TABS: ClientSectionTab[] = [
     labelEn: 'Name Matching',
   },
   {
+    href: '/client/config/groups',
+    labelZh: '分组',
+    labelEn: 'Groups',
+  },
+  {
     href: '/client/config/sync-review',
     labelZh: '同步复核',
     labelEn: 'Sync Review',

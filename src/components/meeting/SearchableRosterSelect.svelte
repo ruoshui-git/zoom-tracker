@@ -2,6 +2,9 @@
   import { onMount, onDestroy } from 'svelte';
   import { pickText, uiLanguage } from '../../lib/i18n-core';
   import type { RosterPerson } from '../../lib/models';
+  import { rosterGroupsQuery } from '../../lib/repository';
+  import { groupMatchesSearch } from '../../lib/roster-groups';
+  import GroupLabel from '../common/GroupLabel.svelte';
 
   export let rosterPeople: RosterPerson[] = [];
   export let value: number | undefined;
@@ -13,6 +16,7 @@
   let open = false;
   let highlightedIndex = 0;
   let hostElement: HTMLElement | null = null;
+  const groups = rosterGroupsQuery;
 
   function t(zh: string, en: string) {
     return pickText($uiLanguage, zh, en);
@@ -24,7 +28,8 @@
     .filter((person) => person.active)
     .filter((person) => {
       const valueText = `${person.canonicalName} ${person.pinyin}`;
-      return normalized(valueText).includes(normalized(query));
+      return normalized(valueText).includes(normalized(query)) ||
+        groupMatchesSearch(person.group, query, $groups ?? []);
     })
     .slice(0, 6);
 
@@ -139,9 +144,7 @@
             }}
           >
             <strong>{person.canonicalName}</strong>
-            {#if person.group}
-              <span class="muted">· {person.group}</span>
-            {/if}
+            <span class="muted">· <GroupLabel code={person.group} groups={$groups ?? []} /></span>
           </li>
         {/each}
       {/if}

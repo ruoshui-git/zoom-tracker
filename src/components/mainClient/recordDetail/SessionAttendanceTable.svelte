@@ -1,5 +1,6 @@
 <script lang="ts">
   import { DateTime } from 'luxon';
+  import { untrack } from 'svelte';
   import type { SessionRecord, AttendanceRow } from '../../../lib/models';
   import {
     computeAttendanceScore,
@@ -14,6 +15,9 @@
   import StatusBadge from '../../common/StatusBadge.svelte';
   import Tooltip from '../../common/Tooltip.svelte';
   import ChipFilter from '../../common/ChipFilter.svelte';
+  import GroupLabel from '../../common/GroupLabel.svelte';
+  import { rosterGroupsQuery } from '../../../lib/repository';
+  import { compareGroupCodes, groupIdentity, groupMatchesSearch, groupName } from '../../../lib/roster-groups';
   import { pickText, uiLanguage } from '../../../lib/i18n-core';
   import { normalizeName } from '../../../lib/name-utils';
   import type { SummaryStatKey } from '../../../lib/status-summary-config';
@@ -45,6 +49,7 @@
   }
 
   let { session, filterPreset = null, mode: modeProp = undefined }: Props = $props();
+  const groups = rosterGroupsQuery;
 
   let mode = $state<'generic' | 'roster'>('generic');
   $effect(() => {
@@ -173,23 +178,25 @@
     }));
   });
 
+  const availableGroups = $derived(mode === 'roster' ? [...new Set([
+    ...($groups ?? []).map((group) => group.code),
+    ...allRows.map((row) => groupIdentity(row.group)),
+  ])].sort(compareGroupCodes) : []);
+  let previousGroups: string[] = [];
+  let previousSession: string | undefined;
   $effect(() => {
-    if (mode !== 'roster') {
-      selectedGroups = [];
-      return;
+    const currentSession = session.sessionId;
+    const available = availableGroups;
+    if (currentSession !== previousSession) {
+      selectedGroups = available;
+    } else {
+      selectedGroups = [
+        ...untrack(() => selectedGroups).filter((code) => available.includes(code)),
+        ...available.filter((code) => !previousGroups.includes(code)),
+      ];
     }
-
-    const groups = Array.from(
-      new Set(
-        allRows
-          .map((row) => row.group ?? '')
-          .filter((group) => group && group.trim().length > 0)
-      )
-    ).sort((left, right) => left.localeCompare(right, 'zh-CN'));
-
-    if (selectedGroups.length === 0 && groups.length > 0) {
-      selectedGroups = groups;
-    }
+    previousSession = currentSession;
+    previousGroups = available;
   });
 
   const filteredRows = $derived.by(() => {
@@ -206,17 +213,18 @@
           if (!hasTag) return false;
         }
 
-        if (mode === 'roster' && isGroupSectionActive && selectedGroups.length > 0) {
-          if (!selectedGroups.includes(row.group ?? '')) {
+        if (mode === 'roster' && isGroupSectionActive) {
+          if (!selectedGroups.includes(groupIdentity(row.group))) {
             return false;
           }
         }
 
-        if (q) {
+        if (searchTerm.trim()) {
           const candidates = [row.canonicalName, row.zoomName, row.pinyin, ...(row.zoomNames ?? [])]
             .filter((value): value is string => typeof value === 'string' && value.trim().length > 0)
             .map((value) => normalizeName(value));
-          if (!candidates.some((candidate) => candidate.includes(q))) {
+          const groupMatches = mode === 'roster' && groupMatchesSearch(row.group, searchTerm, $groups ?? []);
+          if (!(q && candidates.some((candidate) => candidate.includes(q))) && !groupMatches) {
             return false;
           }
         }
@@ -332,24 +340,13 @@
     return `background-color: var(${bgVar}); color: var(${score.colorVar});`;
   }
 
-  const groupChips = $derived.by(() => {
-    if (mode !== 'roster') {
-      return [];
-    }
-    const groups = Array.from(
-      new Set(
-        allRows
-          .map((row) => row.group ?? '')
-          .filter((group) => group && group.trim().length > 0)
-      )
-    ).sort((left, right) => left.localeCompare(right, 'zh-CN'));
-    return groups.map((group) => ({
+  const groupChips = $derived(availableGroups.map((group) => ({
       id: group,
-      label: group,
-      count: allRows.filter((row) => row.group === group).length,
+      label: group || t('未分组', 'Ungrouped'),
+      count: allRows.filter((row) => groupIdentity(row.group) === group).length,
+      tooltip: groupName(group, $groups ?? []),
       type: 'group' as const,
-    }));
-  });
+    })));
 
   const tagChips = $derived.by(() => {
     return POST_SESSION_TAGS.map((tag) => ({
@@ -402,7 +399,9 @@
             id="attendance-filter-name"
             type="text"
             class="filter-name-input"
-            placeholder={t('输入姓名、拼音或 Zoom 名称…', 'Name, pinyin, or Zoom name…')}
+            placeholder={mode === 'roster'
+              ? t('姓名、拼音、Zoom 名称或分组…', 'Name, pinyin, Zoom name, or group…')
+              : t('输入姓名、拼音或 Zoom 名称…', 'Name, pinyin, or Zoom name…')}
             value={searchTerm}
             oninput={(event: Event) => (searchTerm = (event.target as HTMLInputElement).value)}
           />
@@ -487,7 +486,7 @@
               </span>
             </th>
             <th>{t('标签', 'Tags')}</th>
-            <th>{t('组别', 'Group')}</th>
+            <th>{t('分组', 'Group')}</th>
             <th>{t('姓名匹配', 'Name Match')}</th>
           {:else}
             <th class="sortable" onclick={() => toggleSort('score')}>
@@ -545,7 +544,7 @@
                   {/each}
                 {/each}
               </td>
-              <td>{row.group ?? ''}</td>
+              <td><GroupLabel code={row.group} groups={$groups ?? []} /></td>
               <td>
                 <StatusBadge
                   label={getMatchStatusLabel(row.matchStatus, $uiLanguage)}

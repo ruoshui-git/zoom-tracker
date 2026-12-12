@@ -7,8 +7,8 @@
 <ClientSecondaryPage
   titleZh="考勤配置"
   titleEn="Attendance Configuration"
-  summaryZh="管理花名册、考勤配置和昵称匹配。"
-  summaryEn="Manage roster, attendance profiles, and name matching."
+  summaryZh="管理花名册、分组、考勤配置和昵称匹配。"
+  summaryEn="Manage the roster, groups, attendance profiles, and name matching."
   tabs={CONFIG_TABS}
 >
   <ConfigWorkspace />

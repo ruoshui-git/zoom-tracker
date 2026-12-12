@@ -94,6 +94,9 @@
   }
 
   .dialog-message {
+    white-space: pre-line;
+    max-height: 48vh;
+    overflow-y: auto;
     margin: 0 0 24px;
     font-size: 16px;
     color: var(--haven-text-secondary);

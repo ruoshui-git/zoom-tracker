@@ -2,17 +2,21 @@
   import { DateTime } from 'luxon';
   import { push } from 'svelte-spa-router';
   import DataTable from '../common/DataTable.svelte';
+  import GroupLabel from '../common/GroupLabel.svelte';
   import type { ArchiveAnalyticsResult } from '../../lib/repository';
+  import { groupIdentity, groupMatchesSearch } from '../../lib/roster-groups';
   import { pickText, uiLanguage } from '../../lib/i18n-core';
   import { normalizeName } from '../../lib/name-utils';
   import {
     computeArchiveAnalyticsSummary,
+    rosterGroupsQuery,
     sessionListQuery,
   } from '../../lib/repository';
   import { getLiveStatusLabel, getMatchStatusLabel } from '../../lib/session-labels';
   import { openMeetingRecordDetail } from '../../stores/client-navigation';
 
   const sessionRecords = sessionListQuery;
+  const groups = rosterGroupsQuery;
 
   let modeFilter = $state<'all' | 'generic' | 'roster'>('all');
   let startTimeFilter = $state('');
@@ -169,7 +173,8 @@
         summary.displayName.toLowerCase().includes(keyword) ||
         String(summary.personId ?? '').toLowerCase().includes(keyword) ||
         (summary.canonicalName ?? '').toLowerCase().includes(keyword) ||
-        (summary.group ?? '').toLowerCase().includes(keyword) ||
+        ((summary.personId !== undefined || groupIdentity(summary.group)) &&
+          groupMatchesSearch(summary.group, keyword, $groups ?? [])) ||
         summary.zoomNames.some((zoomName) => zoomName.toLowerCase().includes(keyword))
       );
     });
@@ -226,6 +231,14 @@
     )
   );
 </script>
+
+{#snippet analyticsGroupCell(summary: { group?: string; personId?: number })}
+  {#if summary.personId !== undefined || groupIdentity(summary.group)}
+    <GroupLabel code={summary.group} groups={$groups ?? []} />
+  {:else}
+    —
+  {/if}
+{/snippet}
 
   {#snippet tableHeader()}
     <h2>{t('考勤记录分析', 'Attendance Record Analysis')}</h2>
@@ -505,9 +518,10 @@
           },
           {
             key: 'group',
-            title: t('组别', 'Group'),
+            title: t('分组', 'Group'),
             filterable: true,
             filterPlaceholder: t('筛选组别', 'Filter group'),
+            cell: analyticsGroupCell,
           },
           {
             key: 'sessionCount',

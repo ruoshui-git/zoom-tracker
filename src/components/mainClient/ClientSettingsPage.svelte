@@ -45,6 +45,8 @@
         return t('归档策略', 'Archive Policy');
       case 'rosterPeople':
         return t('花名册', 'Roster');
+      case 'rosterGroups':
+        return t('分组', 'Groups');
       case 'aliasMappings':
         return t('名称匹配', 'Name Matching');
       case 'attendanceProfiles':
@@ -66,6 +68,8 @@
         return t('控制哪些考勤记录被接受、抑制或视为主档。', 'Rules that decide which attendance records are accepted, suppressed, or treated as the authoritative archive.');
       case 'rosterPeople':
         return t('花名册中的人员主数据。', 'The people list used by the roster.');
+      case 'rosterGroups':
+        return t('花名册分组的代码和名称。', 'Group codes and names for the roster.');
       case 'aliasMappings':
         return t('昵称与花名册实名之间的匹配关系。', 'The matching rules between nicknames and roster names.');
       case 'attendanceProfiles':
@@ -307,15 +311,10 @@
     isBusy = true;
 
     try {
-      const counts = (await commitAppDataRestore(restorePreview.commitPlan)) as {
-        sessions: number;
-        rosterPeople: number;
-        aliasMappings: number;
-        attendanceProfiles: number;
-      };
+      const counts = await commitAppDataRestore(restorePreview.commitPlan);
       toast.success(t(
-        `完整备份已恢复。考勤记录 ${counts.sessions} 条，花名册 ${counts.rosterPeople} 条，名称匹配 ${counts.aliasMappings} 条，考勤配置 ${counts.attendanceProfiles} 条。`,
-        `Backup restored. Records: ${counts.sessions}, roster: ${counts.rosterPeople}, matching: ${counts.aliasMappings}, profiles: ${counts.attendanceProfiles}.`
+        `完整备份已恢复。考勤记录 ${counts.sessions} 条，花名册 ${counts.rosterPeople} 条，分组 ${counts.rosterGroups} 个，名称匹配 ${counts.aliasMappings} 条，考勤配置 ${counts.attendanceProfiles} 条。`,
+        `Backup restored. Records: ${counts.sessions}, roster: ${counts.rosterPeople}, groups: ${counts.rosterGroups}, matching: ${counts.aliasMappings}, profiles: ${counts.attendanceProfiles}.`
       ));
       clearRestoreInput();
       isRestorePanelOpen = false;
@@ -337,8 +336,8 @@
       const counts = await populateExampleConfig(language);
       toast.success(
         t(
-          `示例数据已写入。花名册 ${counts.rosterPeople} 条，名称匹配 ${counts.aliasMappings} 条，考勤配置 ${counts.meetingProfiles} 条。`,
-          `Example data added. Roster: ${counts.rosterPeople}, matching: ${counts.aliasMappings}, profiles: ${counts.meetingProfiles}.`
+          `示例数据已写入。花名册 ${counts.rosterPeople} 条，分组 ${counts.rosterGroups} 个，名称匹配 ${counts.aliasMappings} 条，考勤配置 ${counts.meetingProfiles} 条。`,
+          `Example data added. Roster: ${counts.rosterPeople}, groups: ${counts.rosterGroups}, matching: ${counts.aliasMappings}, profiles: ${counts.meetingProfiles}.`
         )
       );
       isExampleSeedOpen = false;
@@ -361,8 +360,8 @@
       const counts = await resetAllLocalAppData();
       toast.success(
         t(
-          `本地数据已清空。考勤记录 ${counts.sessions} 条，花名册 ${counts.rosterPeople} 条，名称匹配 ${counts.aliasMappings} 条，考勤配置 ${counts.attendanceProfiles} 条已重置。`,
-          `Local data cleared. Reset ${counts.sessions} attendance records, ${counts.rosterPeople} roster entries, ${counts.aliasMappings} matching rows, and ${counts.attendanceProfiles} attendance profiles.`
+          `本地数据已清空。考勤记录 ${counts.sessions} 条，花名册 ${counts.rosterPeople} 条，分组 ${counts.rosterGroups} 个，名称匹配 ${counts.aliasMappings} 条，考勤配置 ${counts.attendanceProfiles} 条已重置。`,
+          `Local data cleared. Reset ${counts.sessions} attendance records, ${counts.rosterPeople} roster entries, ${counts.rosterGroups} groups, ${counts.aliasMappings} matching rows, and ${counts.attendanceProfiles} attendance profiles.`
         )
       );
       isResetConfirmOpen = false;

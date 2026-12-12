@@ -2,7 +2,8 @@
   import { DateTime } from 'luxon';
   import type { SessionRecord } from '../../../lib/models';
   import { pickText, uiLanguage } from '../../../lib/i18n-core';
-  import { deleteSessionById, rosterPeopleQuery, meetingProfilesQuery } from '../../../lib/repository';
+  import { deleteSessionById, rosterPeopleQuery, meetingProfilesQuery, rosterGroupsQuery } from '../../../lib/repository';
+  import GroupPatternList from '../../common/GroupPatternList.svelte';
   import SessionAttendanceTable from './SessionAttendanceTable.svelte';
   import SessionEventsTab from './SessionEventsTab.svelte';
   import SessionRaiseHandTab from './SessionRaiseHandTab.svelte';
@@ -42,6 +43,7 @@
 
   const rosterPeople = rosterPeopleQuery;
   const profiles = meetingProfilesQuery;
+  const groups = rosterGroupsQuery;
 
   $effect(() => {
     mode = session.mode ?? 'generic';
@@ -133,13 +135,6 @@
       return t('未知', 'Unknown');
     }
     return dt.toFormat('HH:mm:ss');
-  });
-
-  const includedSubgroupsText = $derived.by(() => {
-    if (session.selectedIncludedSubgroups?.length) {
-      return session.selectedIncludedSubgroups.join('，');
-    }
-    return t('全部', 'All');
   });
 
   const exportStatusText = $derived.by(() => {
@@ -466,8 +461,16 @@
 
                   <article class="info-card">
                     <p class="info-card-title">{t('适用范围', 'Included Subgroups')}</p>
-                    <p class="info-card-value">{includedSubgroupsText}</p>
+                    <p class="info-card-value">
+                      <GroupPatternList patterns={session.selectedIncludedSubgroups} groups={$groups ?? []} empty={t('全部', 'All')} />
+                    </p>
                   </article>
+                  {#if session.selectedGroupSortOrder?.length}
+                    <article class="info-card">
+                      <p class="info-card-title">{t('分组排序', 'Group Sort Order')}</p>
+                      <p class="info-card-value"><GroupPatternList patterns={session.selectedGroupSortOrder} groups={$groups ?? []} /></p>
+                    </article>
+                  {/if}
                 </div>
               </section>
             {:else if activeSubTab === 'nameChanges'}

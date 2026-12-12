@@ -6,6 +6,7 @@
     label: string;
     count?: number;
     color?: string; // For status chips
+    tooltip?: string;
     type: ChipType;
   }
 </script>
@@ -202,7 +203,7 @@
               },
               disabled: !isActive,
             })}
-            <Tooltip content={t('拖动排序', 'Drag to reorder')} position="cursor">
+            <Tooltip content={chip.type === 'group' ? chip.tooltip ?? '' : t('拖动排序', 'Drag to reorder')} position="cursor">
               <div
                 {@attach sortableItem.attach}
                 class="chip {isSelected(chip.id)
@@ -259,6 +260,7 @@
     {:else}
       <div class="chip-list" role="group" class:bypassed={!isActive}>
         {#each visibleChips as chip}
+          <Tooltip content={chip.tooltip ?? ''}>
           <div
             class="chip {isSelected(chip.id) ? 'selected' : ''} {!isActive ? 'disabled' : ''}"
             role="checkbox"
@@ -281,6 +283,7 @@
               <span class="chip-count">({chip.count})</span>
             {/if}
           </div>
+          </Tooltip>
         {/each}
       </div>
     {/if}

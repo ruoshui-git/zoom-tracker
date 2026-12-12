@@ -6,6 +6,8 @@
   import DataTable from '../common/DataTable.svelte';
   import ImportPreviewSummary from '../common/ImportPreviewSummary.svelte';
   import ImportWorkflowPanel from '../common/ImportWorkflowPanel.svelte';
+  import GroupPatternEditor from '../common/GroupPatternEditor.svelte';
+  import GroupPatternList from '../common/GroupPatternList.svelte';
   import type { MeetingProfile } from '../../lib/models';
   import {
     pickText,
@@ -17,6 +19,7 @@
   import { toast } from '../../stores/toast';
   import {
     meetingProfilesQuery,
+    rosterGroupsQuery,
     configDirtyStateQuery,
     saveMeetingProfileEntry,
     deleteMeetingProfile,
@@ -30,6 +33,7 @@
   } from '../../lib/repository';
 
   const meetingProfiles = meetingProfilesQuery;
+  const groups = rosterGroupsQuery;
   const dirtyState = configDirtyStateQuery;
 
   let rawText = $state('');
@@ -66,12 +70,12 @@
   // Editor draft state
   let draftName = $state('');
   let draftDescription = $state('');
-  let draftSubgroups = $state('');
+  let draftSubgroups = $state<string[]>([]);
   let draftLateAfterMinutes = $state('10');
   let draftReturnWindowMinutes = $state('8');
   let draftMeetingIds = $state('');
   let draftTopicKeywords = $state('');
-  let draftGroupSortOrder = $state('');
+  let draftGroupSortOrder = $state<string[]>([]);
   let draftActive = $state(true);
 
   function t(zh: string, en: string) {
@@ -101,12 +105,12 @@
     isEditorOpen = false;
     draftName = '';
     draftDescription = '';
-    draftSubgroups = '';
+    draftSubgroups = [];
     draftLateAfterMinutes = '10';
     draftReturnWindowMinutes = '8';
     draftMeetingIds = '';
     draftTopicKeywords = '';
-    draftGroupSortOrder = '';
+    draftGroupSortOrder = [];
     draftActive = true;
     profileFormError = '';
     profileFieldErrors = {};
@@ -117,12 +121,12 @@
     editingProfile = profile;
     draftName = profile.name;
     draftDescription = profile.description || '';
-    draftSubgroups = profile.includedSubgroups.join('\n');
+    draftSubgroups = [...profile.includedSubgroups];
     draftLateAfterMinutes = String(profile.lateAfterMinutes);
     draftReturnWindowMinutes = String(profile.returnWindowMinutes);
     draftMeetingIds = profile.meetingIds.join('\n');
     draftTopicKeywords = profile.topicKeywords.join(', ');
-    draftGroupSortOrder = (profile.groupSortOrder || []).join('\n');
+    draftGroupSortOrder = [...(profile.groupSortOrder ?? [])];
     draftActive = profile.active;
     profileFormError = '';
     profileFieldErrors = {};
@@ -134,12 +138,12 @@
     editingProfile = null;
     draftName = '';
     draftDescription = '';
-    draftSubgroups = '';
+    draftSubgroups = [];
     draftLateAfterMinutes = '10';
     draftReturnWindowMinutes = '8';
     draftMeetingIds = '';
     draftTopicKeywords = '';
-    draftGroupSortOrder = '';
+    draftGroupSortOrder = [];
     draftActive = true;
     profileFormError = '';
     profileFieldErrors = {};
@@ -187,14 +191,14 @@
         id: editingProfile?.id,
         name: draftName,
         description: draftDescription || undefined,
-        includedSubgroups: parseDelimitedEntries(draftSubgroups),
+        includedSubgroups: $state.snapshot(draftSubgroups),
         lateAfterMinutes: lateAfter,
         returnWindowMinutes: returnWindow,
         meetingIds: parseDelimitedEntries(draftMeetingIds),
         topicKeywords: parseDelimitedEntries(draftTopicKeywords),
         specialParticipants: [],
         blacklist: [],
-        groupSortOrder: parseDelimitedEntries(draftGroupSortOrder),
+        groupSortOrder: $state.snapshot(draftGroupSortOrder),
         active: draftActive,
       });
 
@@ -486,7 +490,6 @@
       `ID: ${profile.id}`,
       `${t('名称', 'Name')}: ${profile.name}`,
       profile.description ? `${t('描述', 'Description')}: ${profile.description}` : '',
-      `${t('包含分组', 'Subgroups')}: ${profile.includedSubgroups.join(', ') || '—'}`,
       `${t('迟到阈值', 'Late Threshold')}: ${profile.lateAfterMinutes}`,
       `${t('返回窗口', 'Return Window')}: ${profile.returnWindowMinutes}`,
       `${t('会议 ID', 'Meeting IDs')}: ${profile.meetingIds.join(', ') || '—'}`,
@@ -559,6 +562,22 @@
     }
   }
 </script>
+
+{#snippet subgroupCell(profile: MeetingProfile)}
+  <GroupPatternList patterns={profile.includedSubgroups} groups={$groups ?? []} />
+{/snippet}
+
+{#snippet sortOrderCell(profile: MeetingProfile)}
+  <GroupPatternList patterns={profile.groupSortOrder} groups={$groups ?? []} />
+{/snippet}
+
+{#snippet previewProfile(profile: MeetingProfile | null)}
+  <div class="record-text data-record-text">{formatProfileRecord(profile)}</div>
+  {#if profile}
+    <div>{t('包含分组', 'Included Groups')} {@render subgroupCell(profile)}</div>
+    <div>{t('分组排序', 'Group Sort Order')} {@render sortOrderCell(profile)}</div>
+  {/if}
+{/snippet}
 
   {#snippet tableHeader()}
     <h2>{t('考勤配置', 'Attendance Profiles')}</h2>
@@ -645,7 +664,12 @@
       {
         key: 'includedSubgroups',
         title: t('包含分组', 'Subgroups'),
-        render: (profile) => profile.includedSubgroups.join(', ') || '—',
+        cell: subgroupCell,
+      },
+      {
+        key: 'groupSortOrder',
+        title: t('分组排序', 'Group Sort Order'),
+        cell: sortOrderCell,
       },
       {
         key: 'lateAfterMinutes',
@@ -699,7 +723,7 @@
         <p class="glob-note">
           {t(
             '包含分组和分组排序支持简单通配符：`*` 可放在开头、中间或结尾，例如 `同工-*`、`分组-*-第二班`、`*`。',
-            'Included subgroups and group sort order support simple wildcards: `*` may appear at the start, middle, or end, for example `Staff-*`, `Group-*-Section2`, and `*`.'
+            'Included subgroups and group sort order support simple wildcards: `*` may appear at the start, middle, or end, for example `STAFF-*`, `Group-*-Section2`, and `*`.'
           )}
         </p>
         <button
@@ -743,18 +767,9 @@
       </div>
 
       <div class="form-field">
-        <label>
-          <span class="field-label">{t('包含分组', 'Included Subgroups')}</span>
-          <textarea
-            bind:value={draftSubgroups}
-            disabled={isBusy}
-            rows="4"
-            placeholder={editorPlaceholders.includedSubgroups}
-          ></textarea>
-          <span class="field-help-text">
-            {t('可用逗号或换行分隔。', 'Use commas or line breaks to separate entries.')}
-          </span>
-        </label>
+        <span class="field-label">{t('包含分组', 'Included Subgroups')}</span>
+        <GroupPatternEditor bind:value={draftSubgroups} groups={$groups ?? []} disabled={isBusy}
+          label={t('包含分组', 'Included Subgroups')} placeholder={editorPlaceholders.includedSubgroups} />
       </div>
 
       <div class="form-field">
@@ -811,18 +826,9 @@
       </div>
 
       <div class="form-field full-width">
-        <label>
-          <span class="field-label">{t('分组排序顺序', 'Group Sort Order')}</span>
-          <textarea
-            bind:value={draftGroupSortOrder}
-            rows="5"
-            disabled={isBusy}
-            placeholder={editorPlaceholders.groupSortOrder}
-          ></textarea>
-          <span class="field-help-text">
-            {t('支持精确分组名和简单通配符；可用逗号或换行分隔。', 'Supports exact group names and simple wildcards; use commas or line breaks to separate entries.')}
-          </span>
-        </label>
+        <span class="field-label">{t('分组排序顺序', 'Group Sort Order')}</span>
+        <GroupPatternEditor bind:value={draftGroupSortOrder} groups={$groups ?? []} disabled={isBusy} sortable
+          label={t('分组排序顺序', 'Group Sort Order')} placeholder={editorPlaceholders.groupSortOrder} />
       </div>
 
       <div class="form-field full-width">
@@ -1060,8 +1066,8 @@
                     </span>
                   </td>
                   <td>{'profileId' in change ? change.profileId ?? '—' : '—'}</td>
-                  <td><div class="record-text data-record-text">{formatProfileRecord('before' in change ? change.before as MeetingProfile | null : null)}</div></td>
-                  <td><div class="record-text data-record-text">{formatProfileRecord('after' in change ? change.after as MeetingProfile | null : null)}</div></td>
+                  <td>{@render previewProfile('before' in change ? change.before as MeetingProfile | null : null)}</td>
+                  <td>{@render previewProfile('after' in change ? change.after as MeetingProfile | null : null)}</td>
                   <td><div class="record-text">{change.notes.length > 0 ? change.notes.join('\n') : t('无', 'None')}</div></td>
                 </tr>
               {/each}

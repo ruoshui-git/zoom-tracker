@@ -1,6 +1,7 @@
 <script lang="ts">
   import { DateTime } from 'luxon';
-  import { activeSessionQuery, meetingProfilesQuery, rosterPeopleQuery, updateSessionSettings, recomputeActiveSessionDerivedRows, getDefaultProfile } from '../../../lib/repository';
+  import { activeSessionQuery, meetingProfilesQuery, rosterGroupsQuery, rosterPeopleQuery, updateSessionSettings, recomputeActiveSessionDerivedRows, getDefaultProfile } from '../../../lib/repository';
+  import GroupPatternList from '../../common/GroupPatternList.svelte';
   import { pickText, uiLanguage } from '../../../lib/i18n-core';
   import { toast } from '../../../stores/toast';
   import { getSessionModeLabel } from '../../../lib/session-labels';
@@ -9,6 +10,7 @@
   const activeSession = activeSessionQuery;
   const meetingProfiles = meetingProfilesQuery;
   const rosterPeople = rosterPeopleQuery;
+  const groups = rosterGroupsQuery;
 
   let isBusy = $state(false);
   
@@ -71,6 +73,8 @@
   let committedProfile = $derived.by(() => {
     return profiles.find((p) => p.id === committedSelectedProfileId);
   });
+  let includedGroups = $derived(committedProfile?.includedSubgroups ?? session?.selectedIncludedSubgroups);
+  let groupSortOrder = $derived(committedProfile?.groupSortOrder ?? session?.selectedGroupSortOrder);
   
   // Detect if committed profile was deleted (orphaned)
   let committedProfileOrphaned = $derived.by(() => {
@@ -202,8 +206,14 @@
       </div>
       <div class="info-block">
         <span class="info-label">{t('包含分组', 'Included Groups')}</span>
-        <strong>{session?.selectedIncludedSubgroups?.length ?? 0 > 0 ? session.selectedIncludedSubgroups.join(', ') : t('全部', 'All')}</strong>
+        <strong><GroupPatternList patterns={includedGroups} groups={$groups ?? []} empty={t('全部', 'All')} /></strong>
       </div>
+      {#if groupSortOrder?.length}
+        <div class="info-block">
+          <span class="info-label">{t('分组排序', 'Group Sort Order')}</span>
+          <GroupPatternList patterns={groupSortOrder} groups={$groups ?? []} />
+        </div>
+      {/if}
       <div class="info-block">
         <span class="info-label">{t('迟到判定', 'Late Threshold')}</span>
         <strong>{committedLateThresholdTime || '--:--'} ({committedLateThresholdMinutes} {t('分钟', 'min')})</strong>

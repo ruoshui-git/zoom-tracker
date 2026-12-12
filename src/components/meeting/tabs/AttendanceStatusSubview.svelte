@@ -5,6 +5,7 @@
     activeSessionQuery,
     meetingProfilesQuery,
     rosterPeopleQuery,
+    rosterGroupsQuery,
   } from '../../../lib/repository';
   import { createAppDebugLogger } from '../../../lib/debug-log';
   import { pickText, uiLanguage } from '../../../lib/i18n-core';
@@ -23,6 +24,8 @@
   } from '../../../lib/attendance-status';
   import { buildPinyin, GROUP_UNGROUPED, normalizeGroup } from '../../../lib/name-utils';
   import { sortGroupsByProfilePatterns } from '../../../lib/profile-patterns';
+  import { compareGroupCodes, groupMatchesSearch, groupName } from '../../../lib/roster-groups';
+  import GroupLabel from '../../common/GroupLabel.svelte';
   import type { SummaryStatKey } from '../../../lib/status-summary-config';
   import ChipFilter from '../../common/ChipFilter.svelte';
   import SortableFilterStack from './SortableFilterStack.svelte';
@@ -39,6 +42,7 @@
   const activeSession = activeSessionQuery;
   const meetingProfiles = meetingProfilesQuery;
   const rosterPeople = rosterPeopleQuery;
+  const rosterGroups = rosterGroupsQuery;
 
   const tagInfoById = new Map(ATTENDANCE_TAGS.map((tag) => [tag.id, tag]));
   const DEFAULT_STATUS_TAG_SELECTION: AttendanceTag[] = [
@@ -57,7 +61,7 @@
   const optionalColumns = [
     { id: 'status', zh: '状态', en: 'Status' },
     { id: 'location', zh: '位置', en: 'Location' },
-    { id: 'group', zh: '组别', en: 'Group' },
+    { id: 'group', zh: '分组', en: 'Group' },
     { id: 'firstJoin', zh: '首次进入', en: 'First Join' },
     { id: 'lastSeen', zh: '最后进入/退出', en: 'Last Entry/Exit' },
     { id: 'minutes', zh: '在线分钟', en: 'Minutes Present' },
@@ -250,11 +254,12 @@
   );
 
   let allGroups = $derived.by(() => {
-    const groups = new Set<string>();
+    const groups = new Set(($rosterGroups ?? []).map((group) => group.code));
     for (const person of $rosterPeople ?? []) {
       groups.add(normalizeGroup(person.group));
     }
-    return Array.from(groups).sort((a, b) => a.localeCompare(b, 'zh-CN'));
+    for (const row of matchedRows) groups.add(normalizeGroup(row.group));
+    return Array.from(groups).sort(compareGroupCodes);
   });
 
   $effect(() => {
@@ -301,8 +306,8 @@
         }
 
         if (sectionId === 'group' && isRosterMode && groupFilterActive) {
-          const leftGroup = left.group || GROUP_UNGROUPED;
-          const rightGroup = right.group || GROUP_UNGROUPED;
+          const leftGroup = normalizeGroup(left.group);
+          const rightGroup = normalizeGroup(right.group);
           const leftGroupIndex = groupChipOrder.indexOf(leftGroup);
           const rightGroupIndex = groupChipOrder.indexOf(rightGroup);
           const leftGroupSelected = selectedGroups.includes(leftGroup);
@@ -367,7 +372,7 @@
       }
 
       if (isRosterMode && groupFilterActive) {
-        const rowGroup = row.group || GROUP_UNGROUPED;
+        const rowGroup = normalizeGroup(row.group);
         if (selectedGroups.length === 0 || !selectedGroups.includes(rowGroup)) {
           return false;
         }
@@ -385,7 +390,8 @@
         zoomNameLower.includes(normalizedSearch) ||
         canonicalNameLower.includes(normalizedSearch) ||
         zoomPinyin.includes(normalizedSearch) ||
-        canonicalPinyin.includes(normalizedSearch)
+        canonicalPinyin.includes(normalizedSearch) ||
+        (isRosterMode && groupMatchesSearch(row.group, normalizedSearch, $rosterGroups ?? []))
       );
     });
   });
@@ -693,7 +699,7 @@
               <input
                 type="text"
                 class="filter-name-input"
-                placeholder={t('姓名/拼音…', 'Name / pinyin…')}
+                placeholder={isRosterMode ? t('姓名/拼音/分组…', 'Name / pinyin / group…') : t('姓名/拼音…', 'Name / pinyin…')}
                 bind:value={liveStatusSearch}
               />
               {#if liveStatusSearch}
@@ -792,14 +798,14 @@
                       label: id === GROUP_UNGROUPED
                         ? t('未分组', 'Ungrouped')
                         : id,
-                      count: matchedRows.filter((row) => (row.group || GROUP_UNGROUPED) === id).length,
+                      count: matchedRows.filter((row) => normalizeGroup(row.group) === id).length,
+                      tooltip: groupName(id, $rosterGroups ?? []),
                       type: 'group' as const,
                     }))}
                     selected={selectedGroups}
                     isExpanded={isSortingSections ? false : groupExpanded}
                     showReset={true}
                     isActive={groupFilterActive}
-                    hideEmptyChips={true}
                     onSelectedChange={(selected) => { selectedGroups = selected; }}
                     onReorder={(newOrder) => { groupChipOrder = newOrder; }}
                     onSelectAll={() => { selectedGroups = [...allGroups]; }}
@@ -896,8 +902,7 @@
                     {@const locationLabel = getParticipantLocationLabel(row.currentLocation, $uiLanguage)}
                     <span class="cell-content" class:waiting-room-pill={row.currentLocation === 'waiting-room'} data-tooltip={locationLabel}>{locationLabel}</span>
                   {:else if id === 'group'}
-                    {@const groupLabel = row.group && row.group !== GROUP_UNGROUPED ? row.group : t('未分组', 'Ungrouped')}
-                    <span class="cell-content" data-tooltip={groupLabel}>{groupLabel}</span>
+                    <span class="cell-content"><GroupLabel code={row.group} groups={$rosterGroups ?? []} /></span>
                   {:else if id === 'firstJoin' || id === 'lastSeen'}
                     {@const timestamp = id === 'firstJoin' ? row.firstJoinAt : row.lastSeenAt}
                     {@const time = timestamp ? DateTime.fromISO(timestamp).toFormat('HH:mm:ss') : ''}

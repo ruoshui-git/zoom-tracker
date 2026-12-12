@@ -103,6 +103,9 @@
     '/config/aliases': wrap({
       asyncComponent: () => import('./ConfigAliasesPage.svelte'),
     }),
+    '/config/groups': wrap({
+      asyncComponent: () => import('./ConfigGroupsPage.svelte'),
+    }),
     '/config/sync-review': wrap({
       asyncComponent: () => import('./ConfigSyncReviewPage.svelte'),
     }),

@@ -40,7 +40,7 @@ export const EXAMPLE_PROFILE_EDITOR_PLACEHOLDERS: Record<
     includedSubgroups: 'e.g., STAFF-* (wildcards supported)',
     meetingIds: 'e.g., 1234567890',
     topicKeywords: 'e.g., All Hands, Weekly',
-    groupSortOrder: 'STAFF-ADM\nSTAFF-TCH\nSTAFF-SUP',
+    groupSortOrder: 'e.g., STAFF-ADM',
   },
   'zh-CN': {
     name: '例：员工会议',
@@ -48,7 +48,7 @@ export const EXAMPLE_PROFILE_EDITOR_PLACEHOLDERS: Record<
     includedSubgroups: '例：员工-*（支持通配符 *）',
     meetingIds: '例：1234567890',
     topicKeywords: '例：全体会议, 周会',
-    groupSortOrder: '员工-行政\n员工-教师\n员工-后勤',
+    groupSortOrder: '例：员工-行政',
   },
 };
 
