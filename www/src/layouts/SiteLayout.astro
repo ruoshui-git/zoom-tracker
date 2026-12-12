@@ -24,6 +24,15 @@ const localPath = (path: string) => {
   }
   return `/zh-cn${clean}`;
 };
+
+// The language switch goes to the same page in the other language. Every page
+// exists in both; the 404 page is served at any path, so it goes home instead.
+const pathname = Astro.url.pathname;
+const englishPath = pathname.replace(/^\/zh-cn(?=\/|$)/, '') || '/';
+const isNotFound = /^\/404(?:\.html|\/)?$/.test(englishPath);
+const switchHref = isNotFound
+  ? isZh ? '/' : '/zh-cn/'
+  : isZh ? englishPath : englishPath === '/' ? '/zh-cn/' : `/zh-cn${englishPath}`;
 ---
 
 <!doctype html>
@@ -48,7 +57,7 @@ const localPath = (path: string) => {
           <a href={localPath('/support')}>{isZh ? '支持' : 'Support'}</a>
           <a href={isZh ? 'https://docs.attendflow.org/zh-cn/' : 'https://docs.attendflow.org'} target="_blank" rel="noopener noreferrer">{isZh ? '用户指南' : 'User Guide'}</a>
           <a href="https://app.attendflow.org" target="_blank" rel="noopener noreferrer">{isZh ? '安装应用' : 'Install App'}</a>
-          <a href={isZh ? '/' : '/zh-cn/'} data-language-switch={isZh ? 'en' : 'zh-cn'}>{isZh ? 'English' : '中文'}</a>
+          <a href={switchHref} data-language-switch={isZh ? 'en' : 'zh-cn'}>{isZh ? 'English' : '中文'}</a>
         </nav>
       </header>
       <main>
