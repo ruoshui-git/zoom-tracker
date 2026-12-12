@@ -52,7 +52,7 @@ You can change a profile during a live meeting from the Meeting Panel. This will
 
 When you directly change the return window or late threshold from the Meeting Panel, it will not change the profile's "included subgroups". Think of Profile as a template.
 
-All attendance records will be recalculated based on the new profile or thresholds.
+AttendFlow recalculates attendance for the current meeting using the new profile or thresholds.
 
 :::caution
 Changing profiles or thresholds for an ended attendance record is not currently supported.

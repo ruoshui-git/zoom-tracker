@@ -53,6 +53,23 @@ describe('previewAliasImport', () => {
     });
   });
 
+  it.each([
+    ['tab', '\t'],
+    ['semicolon', ';'],
+    ['fullwidth comma', '，'],
+  ])('imports %s-delimited name matching rows with quoted nicknames', (_label, delimiter) => {
+    const nickname = `First${delimiter}Last`;
+    const preview = previewAliasImport({
+      rawText: `personId${delimiter}nickname\n1${delimiter}"${nickname}"`,
+      existingAliases: [],
+      existingRoster: [makePerson()],
+    });
+
+    expect(preview.commitPlan?.operations).toMatchObject([
+      { action: 'put', record: { personId: 1, zoomName: nickname } },
+    ]);
+  });
+
   it('updates an existing row by nickname', () => {
     const preview = previewAliasImport({
       rawText: 'personId,nickname\n2,zs',

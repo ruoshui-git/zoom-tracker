@@ -263,22 +263,39 @@
   });
 
   let previousGroupCodes = new Set<string>();
-  let previousGroupsKey = '[]';
   let previousSortRulesKey = '[]';
+  let hasManualGroupOrder = false;
+
+  function setManualGroupOrder(order: string[]) {
+    groupChipOrder = order;
+    hasManualGroupOrder = true;
+  }
+
   $effect(() => {
-    const currentGroupsKey = JSON.stringify([...allGroups].sort());
+    const groupsChanged = allGroups.length !== previousGroupCodes.size ||
+      allGroups.some((group) => !previousGroupCodes.has(group));
     const sortRules = currentProfile?.groupSortOrder ?? [];
     const sortRulesKey = JSON.stringify(sortRules);
-    if (currentGroupsKey !== previousGroupsKey || sortRulesKey !== previousSortRulesKey) {
-      groupChipOrder = sortRules.length ? sortGroupsByProfilePatterns(allGroups, sortRules) : [...allGroups];
+    const sortRulesChanged = sortRulesKey !== previousSortRulesKey;
+    if (!groupsChanged && !sortRulesChanged) return;
+
+    if (sortRulesChanged) {
+      hasManualGroupOrder = false;
       previousSortRulesKey = sortRulesKey;
     }
-    if (currentGroupsKey !== previousGroupsKey) {
-      const currentGroupCodes = new Set(allGroups);
+    const currentGroupCodes = new Set(allGroups);
+    const profileOrder = sortRules.length ? sortGroupsByProfilePatterns(allGroups, sortRules) : [...allGroups];
+    groupChipOrder = hasManualGroupOrder
+      ? [
+          ...untrack(() => groupChipOrder.filter((group) => currentGroupCodes.has(group))),
+          ...profileOrder.filter((group) => !previousGroupCodes.has(group)),
+        ]
+      : profileOrder;
+
+    if (groupsChanged) {
       const added = allGroups.filter((group) => !previousGroupCodes.has(group));
       selectedGroups = [...untrack(() => selectedGroups).filter((group) => currentGroupCodes.has(group)), ...added];
       previousGroupCodes = currentGroupCodes;
-      previousGroupsKey = currentGroupsKey;
     }
   });
 
@@ -534,6 +551,7 @@
     groupExpanded = true;
     selectedGroups = [...allGroups];
     groupChipOrder = [...allGroups];
+    hasManualGroupOrder = false;
     expectationFilterActive = true;
     expectationExpanded = true;
     selectedExpectationScopes = [...DEFAULT_EXPECTATION_SELECTION];
@@ -806,9 +824,9 @@
                     showReset={true}
                     isActive={groupFilterActive}
                     onSelectedChange={(selected) => { selectedGroups = selected; }}
-                    onReorder={(newOrder) => { groupChipOrder = newOrder; }}
+                    onReorder={setManualGroupOrder}
                     onSelectAll={() => { selectedGroups = [...allGroups]; }}
-                    onInvertOrder={() => { groupChipOrder = [...groupChipOrder].reverse(); }}
+                    onInvertOrder={() => setManualGroupOrder([...groupChipOrder].reverse())}
                     onIsActiveChange={(active) => { groupFilterActive = active; }}
                     onToggleExpand={() => { groupExpanded = !groupExpanded; }}
                     onReset={() => {
@@ -816,6 +834,7 @@
                       groupExpanded = !$filterDefaults.allClosed;
                       selectedGroups = [...allGroups];
                       groupChipOrder = [...allGroups];
+                      hasManualGroupOrder = false;
                     }}
                   />
                 {/key}

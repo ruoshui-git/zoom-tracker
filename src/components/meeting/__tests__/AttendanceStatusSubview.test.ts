@@ -230,31 +230,47 @@ describe('Live attendance table', () => {
     expect(rowNames()).toEqual(['Clara', 'Betty', 'Drew', 'Evan', 'Alice']);
   });
 
-  it('keeps a manual group order through attendance updates with the same groups', async () => {
+  it('keeps a manual group order when attendance and available groups change', async () => {
     await mountGroupedRows();
     await openFilters();
-    const groupHeader = [...target.querySelectorAll('.chip-header')]
-      .find((header) => header.querySelector('.chip-title')?.textContent === 'Groups')!;
-    const reverse = [...groupHeader.querySelectorAll('button')]
+    const session = (await db.sessions.filter((row) => row.isActive).first())!;
+    const groupFilter = () => [...target.querySelectorAll('.chip-filter')]
+      .find((filter) => filter.querySelector('.chip-title')?.textContent === 'Groups')!;
+    const groupHeader = groupFilter().querySelector<HTMLElement>('.chip-header')!;
+    if (groupHeader.getAttribute('aria-expanded') === 'false') {
+      groupHeader.click();
+      await tick();
+    }
+    const groupChips = () => [...groupFilter().querySelectorAll('.chip-label')]
+      .map((chip) => chip.textContent);
+
+    await db.meetingProfiles.update(session.selectedProfileId!, { groupSortOrder: ['D*', 'C*', 'B', 'A'] });
+    await vi.waitFor(() => expect(groupChips()).toEqual(['B', 'A']));
+    const reverse = [...groupFilter().querySelectorAll<HTMLButtonElement>('.chip-header button')]
       .find((button) => button.textContent?.trim() === '⇄')!;
     reverse.click();
     await tick();
-    expect(rowNames()).toEqual(['Clara', 'Drew', 'Evan', 'Alice', 'Betty']);
+    expect(groupChips()).toEqual(['A', 'B']);
 
-    const session = (await db.sessions.filter((row) => row.isActive).first())!;
     await db.sessions.update(session.id!, {
       derivedRows: session.derivedRows.map((row) =>
         row.canonicalName === 'Alice' ? { ...row, canonicalName: 'Alicia' } : row
       ),
     });
     await vi.waitFor(() => expect(rowNames()).toContain('Alicia'));
+    expect(rowNames()).toEqual(['Alicia', 'Betty', 'Clara', 'Drew', 'Evan']);
+
+    await db.rosterGroups.bulkAdd([{ code: 'C', name: '' }, { code: 'D', name: '' }]);
+    await vi.waitFor(() => expect(groupChips()).toEqual(['A', 'B', 'D', 'C']));
+    expect(rowNames()).toEqual(['Alicia', 'Betty', 'Clara', 'Drew', 'Evan']);
+
+    await db.rosterGroups.delete('D');
+    await vi.waitFor(() => expect(groupChips()).toEqual(['A', 'B', 'C']));
+    expect(rowNames()).toEqual(['Alicia', 'Betty', 'Clara', 'Drew', 'Evan']);
+
+    await db.meetingProfiles.update(session.selectedProfileId!, { groupSortOrder: ['C*', 'B', 'A'] });
+    await vi.waitFor(() => expect(groupChips()).toEqual(['C', 'B', 'A']));
     expect(rowNames()).toEqual(['Clara', 'Drew', 'Evan', 'Alicia', 'Betty']);
-
-    await db.rosterGroups.add({ code: 'C', name: '' });
-    await vi.waitFor(() => expect(rowNames()).toEqual(['Alicia', 'Betty', 'Clara', 'Drew', 'Evan']));
-
-    await db.meetingProfiles.update(session.selectedProfileId!, { groupSortOrder: ['B', 'A'] });
-    await vi.waitFor(() => expect(rowNames()).toEqual(['Clara', 'Drew', 'Evan', 'Alicia', 'Betty']));
   });
 
   it('keeps rows with missing times last in both directions for First Join and Last Entry/Exit', async () => {

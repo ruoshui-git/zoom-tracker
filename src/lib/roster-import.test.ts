@@ -219,6 +219,35 @@ describe('previewRosterImport', () => {
     });
   });
 
+  it.each([
+    ['tab', '\t'],
+    ['semicolon', ';'],
+  ])('imports %s-delimited roster rows with quoted names', (_label, delimiter) => {
+    const preview = previewRosterImport({
+      rawText: `id${delimiter}canonicalName${delimiter}group\n7${delimiter}"Last, First"${delimiter}A`,
+      existingRoster: [],
+      aliasMappings: [],
+      nextRosterPersonId: 1,
+    });
+
+    expect(preview.changes).toMatchObject([
+      { action: 'add', after: { personId: 7, canonicalName: 'Last, First', group: 'A' } },
+    ]);
+  });
+
+  it('imports a roster with only the name column', () => {
+    const preview = previewRosterImport({
+      rawText: 'canonicalName\n"Last, First"',
+      existingRoster: [],
+      aliasMappings: [],
+      nextRosterPersonId: 1,
+    });
+
+    expect(preview.changes).toMatchObject([
+      { action: 'add', after: { canonicalName: 'Last, First' } },
+    ]);
+  });
+
   it('accepts slash-style bilingual headers used in import review hints', () => {
     const preview = previewRosterImport({
       rawText:

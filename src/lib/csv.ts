@@ -1,4 +1,4 @@
-import Papa, { type ParseError } from 'papaparse';
+import Papa from 'papaparse';
 
 export function parseCsvToObjects<T extends Record<string, string>>(
   text: string,
@@ -11,16 +11,16 @@ export function parseCsvToObjects<T extends Record<string, string>>(
     skipEmptyLines: 'greedy',
   });
 
-  if (result.errors.length > 0) {
-    throw new Error(
-      result.errors.map((error: ParseError) => error.message).join('; ')
-    );
+  // Papa still parses with its default comma when a single-column file has no delimiter.
+  const errors = result.errors.filter((error) => error.code !== 'UndetectableDelimiter');
+  if (errors.length > 0) {
+    throw new Error(errors.map((error) => error.message).join('; '));
   }
 
   return result.data;
 }
 
-function detectDelimiter(text: string): ',' | '，' {
+function detectDelimiter(text: string): ',' | '，' | undefined {
   function headerHasMultipleCells(delimiter: ',' | '，') {
     let multiple = false;
     Papa.parse<string[]>(text, {
@@ -34,7 +34,9 @@ function detectDelimiter(text: string): ',' | '，' {
     return multiple;
   }
 
-  return !headerHasMultipleCells(',') && headerHasMultipleCells('，') ? '，' : ',';
+  if (headerHasMultipleCells(',')) return ',';
+  if (headerHasMultipleCells('，')) return '，';
+  return undefined;
 }
 
 export function serializeCsv<T extends object>(
