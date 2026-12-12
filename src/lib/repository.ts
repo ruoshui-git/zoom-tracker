@@ -576,6 +576,7 @@ async function setConfigVersion(value: number): Promise<void> {
 }
 
 export async function bumpConfigVersion(): Promise<number> {
+  if (db.isCompanionMeeting) return getConfigVersion();
   return db.transaction('rw', db.appMeta, async () => {
     const nextVersion = (await getConfigVersion()) + 1;
     await setConfigVersion(nextVersion);
@@ -1226,21 +1227,7 @@ export async function exportRosterCsv() {
   const rosterPeople = await db.rosterPeople.orderBy('canonicalName').toArray();
   const lang = getExportLanguage();
   const filename = `roster-${lang === 'en' ? 'en' : 'zh'}-${DateTime.now().toFormat('yyyyLLdd-HHmmss')}.csv`;
-  const exportRows = rosterPeople.map((person) => ({
-    ...person,
-    group: groupIdentity(person.group),
-    delete: '',
-  }));
-  const columns = getRosterExportColumns();
-  const csv = serializeCsv(
-    exportRows,
-    columns as Array<{
-      key: keyof (RosterPerson & { delete: string });
-      label: string;
-    }>
-  );
-
-  await downloadTextFile(filename, csv, 'text/csv;charset=utf-8');
+  await downloadTextFile(filename, serializeRosterCsv(rosterPeople, lang), 'text/csv;charset=utf-8');
   await setDirtyState({ roster: false });
   return filename;
 }
@@ -1256,22 +1243,18 @@ export async function exportSelectedRosterCsv(selectedIds: number[]) {
 
   const lang = getExportLanguage();
   const filename = `roster-selected-${lang === 'en' ? 'en' : 'zh'}-${DateTime.now().toFormat('yyyyLLdd-HHmmss')}.csv`;
-  const exportRows = selectedRoster.map((person) => ({
+  await downloadTextFile(filename, serializeRosterCsv(selectedRoster, lang), 'text/csv;charset=utf-8');
+  return filename;
+}
+
+function serializeRosterCsv(roster: RosterPerson[], lang: ReturnType<typeof getExportLanguage>) {
+  const exportRows = roster.map((person) => ({
     ...person,
-    group: groupIdentity(person.group),
+    group: groupIdentity(person.group) || (lang === 'en' ? 'Ungrouped' : '未分组'),
     delete: '',
   }));
-  const columns = getRosterExportColumns();
-  const csv = serializeCsv(
-    exportRows,
-    columns as Array<{
-      key: keyof (RosterPerson & { delete: string });
-      label: string;
-    }>
-  );
-
-  await downloadTextFile(filename, csv, 'text/csv;charset=utf-8');
-  return filename;
+  const columns = getRosterExportColumns() as Array<{ key: keyof (typeof exportRows)[number]; label: string }>;
+  return serializeCsv(exportRows, columns, { quoteFullwidthComma: true });
 }
 
 export async function exportAliasCsv() {

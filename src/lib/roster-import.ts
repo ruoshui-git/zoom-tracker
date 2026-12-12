@@ -182,9 +182,10 @@ export function previewRosterImport(args: {
     const activeValue = parseOptionalBoolean(row.active);
     const canonicalName = String(row.canonicalName ?? '').trim();
     const pinyin = String(row.pinyin ?? '').trim();
-    const groupCell = row.group ?? '';
-    const group = groupCell.trim() === '' ? undefined :
-      isGroupClearToken(groupCell) ? '' : groupIdentity(groupCell);
+    const groupCell = (row.group ?? '').trim();
+    const exactGroup = knownGroups.find(({ code }) => code === groupCell);
+    const group = !groupCell ? undefined : exactGroup?.code ??
+      (isGroupClearToken(groupCell) ? '' : groupIdentity(groupCell));
 
     if (explicitId === null) {
       changes.push({

@@ -238,7 +238,19 @@ describe('previewRosterImport', () => {
     });
   });
 
-  it('normalizes blank group to ungrouped sentinel', () => {
+  it('parses fullwidth headers and preserves literal quotes in unquoted cells', () => {
+    const preview = previewRosterImport({
+      rawText: 'id，姓名，分组\r\n1，Li "Lili，A\r\n2，Ma "Mimi"，B',
+      existingRoster: [],
+      aliasMappings: [],
+      nextRosterPersonId: 1,
+    });
+
+    expect(preview.changes.map(({ after }) => [after?.canonicalName, after?.group]))
+      .toEqual([['Li "Lili', 'A'], ['Ma "Mimi"', 'B']]);
+  });
+
+  it('normalizes a blank group to the empty string', () => {
     const preview = previewRosterImport({
       rawText: 'canonicalName,group\n李四,\n',
       existingRoster: [],

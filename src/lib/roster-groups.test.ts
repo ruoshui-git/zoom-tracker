@@ -1,13 +1,15 @@
 import Dexie from 'dexie';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { db, MySubClassedDexie } from '../database/db';
+import * as fileTransfer from './file-transfer';
 import { previewGroupImport } from './group-import';
-import { setUiLanguage } from './i18n-core';
+import { setExportLanguage, setUiLanguage } from './i18n-core';
 import { FACTORY_DEFAULT_PROFILE, type MeetingProfile, type RosterPerson } from './models';
 import { getGroupSortOrderIndex, matchesSimpleWildcardPattern, parseDelimitedEntries, profileIncludesGroup } from './profile-patterns';
 import {
   applyConfigSnapshot, bulkEditRosterPeople, commitConfigImportText, commitRosterGroupsCsv,
-  deleteRosterGroup, exportAllAppData, getConfigSnapshot, getConfigVersion, importAllAppData,
+  deleteRosterGroup, exportAllAppData, exportRosterCsv, exportSelectedRosterCsv,
+  getConfigSnapshot, getConfigVersion, importAllAppData,
   populateExampleConfig, previewAppDataRestore, previewConfigImportText,
   previewRosterGroupChange, previewRosterGroupsCsv, saveMeetingProfileEntry,
   saveRosterGroup, saveRosterPersonEntry,
@@ -112,18 +114,25 @@ describe('Dexie roster groups', () => {
     await older.table('meetingProfiles').put(profile([' OnlyProfile ', 'pattern*'], ['OnlySort', '__UNGROUPED__']));
     await older.table('appMeta').put({ key: 'configVersion', value: 6, updatedAt: timestamp });
     older.close();
-    const upgraded = new MySubClassedDexie(name);
+    const isMeeting = surface === 'companion-meeting';
+    const upgraded = new MySubClassedDexie(name, isMeeting);
+    const upgradedVersion = isMeeting ? 6 : 7;
     try {
       await upgraded.open();
       const groups = await upgraded.rosterGroups.toArray();
       expect(groups.map((group) => group.code)).toEqual(['A', 'OnlyProfile', 'OnlySort', 'a', 'a,b', 'x*']);
       expect(await upgraded.rosterPeople.toArray()).toEqual(roster);
-      expect(await upgraded.appMeta.get('configVersion')).toMatchObject({ value: 7 });
+      expect(await upgraded.appMeta.get('configVersion')).toMatchObject({ value: upgradedVersion });
       for (const code of ['A', 'a', 'a,b', 'x*']) expect(groupCodeError(code, groups, code)).toBeDefined();
       await upgraded.rosterGroups.update('A', { name: 'Keep this' });
       expect(await upgraded.transaction('rw', [upgraded.rosterGroups, upgraded.rosterPeople, upgraded.meetingProfiles],
         () => ensureRosterGroups(upgraded))).toBe(0);
       expect(await upgraded.rosterGroups.get('A')).toEqual({ code: 'A', name: 'Keep this' });
+      await upgraded.rosterPeople.add(person(20, 'Derive-on-open'));
+      upgraded.close();
+      await upgraded.open();
+      expect(await upgraded.rosterGroups.get('Derive-on-open')).toEqual({ code: 'Derive-on-open', name: '' });
+      expect(await upgraded.appMeta.get('configVersion')).toMatchObject({ value: isMeeting ? 6 : 8 });
     } finally {
       await upgraded.delete();
     }
@@ -209,6 +218,42 @@ describe('Dexie roster groups', () => {
     await commitConfigImportText({ kind: 'roster', commitPlan: preview.commitPlan });
     expect((await db.rosterPeople.toArray()).map((row) => row.group)).toEqual(['A', '', '', '', 'a，b', 'A']);
     expect(await db.rosterPeople.get(1)).toMatchObject({ active: false });
+  });
+
+  it('prefers an exact legacy group code over a roster CSV clear token', async () => {
+    await db.rosterGroups.bulkAdd([{ code: 'A', name: '' }, { code: '__ungrouped__', name: 'Legacy' }]);
+    await db.rosterPeople.bulkAdd([person(1, 'A'), person(2, 'A')]);
+    const preview = await previewConfigImportText({
+      kind: 'roster', rawText: 'id,group\n1, __ungrouped__ \n2,__UNGROUPED__',
+    });
+    await commitConfigImportText({ kind: 'roster', commitPlan: preview.commitPlan });
+    expect((await db.rosterPeople.toArray()).map((row) => row.group)).toEqual(['__ungrouped__', '']);
+  });
+
+  it.each([
+    { language: 'en', token: 'Ungrouped', runExport: exportRosterCsv },
+    { language: 'zh-CN', token: '未分组', runExport: () => exportSelectedRosterCsv([1, 2]) },
+  ] as const)('round trips the $language roster export', async ({ language, token, runExport }) => {
+    const download = vi.spyOn(fileTransfer, 'downloadTextFile').mockResolvedValue({
+      id: 'roster-csv', filename: 'roster.csv', downloadUrl: 'https://example.test/roster.csv',
+    });
+    setExportLanguage(language);
+    try {
+      await db.rosterGroups.bulkAdd([{ code: 'A', name: '' }, { code: 'a，b', name: 'Legacy' }]);
+      await db.rosterPeople.bulkAdd([person(1, 'a，b'), person(2, '__UNGROUPED__')]);
+      await runExport();
+      const csv = download.mock.calls[0][1];
+      expect(csv).toContain(',"a，b",');
+      expect(csv).toContain(`,${token},`);
+
+      await bulkEditRosterPeople({ personIds: [1, 2], group: 'A', active: null });
+      const preview = await previewConfigImportText({ kind: 'roster', rawText: csv });
+      await commitConfigImportText({ kind: 'roster', commitPlan: preview.commitPlan });
+      expect((await db.rosterPeople.toArray()).map((row) => row.group)).toEqual(['a，b', '']);
+    } finally {
+      download.mockRestore();
+      setExportLanguage('zh-CN');
+    }
   });
 
   it('validates imported profile tokens, retaining an existing legacy token and ensuring new exact groups', async () => {

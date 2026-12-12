@@ -30,14 +30,16 @@ export class MySubClassedDexie extends Dexie {
   processedAliasMutations!: Table<ProcessedAliasMutation>;
   sessionSyncAcks!: Table<SessionSyncAck>;
   appMeta!: Table<{ key: string; value: unknown; updatedAt: string }>;
+  readonly isCompanionMeeting: boolean;
 
-  constructor(databaseName?: string) {
+  constructor(databaseName?: string, isCompanionMeeting =
+    import.meta.env.VITE_ZOOM_BACKEND === 'companion' &&
+    new URLSearchParams(globalThis.location?.search).get('surface') === 'meeting'
+  ) {
     // The session schema was reset for the session-participant rewrite, so a
     // fresh database name keeps old local archives from being misread.
-    const isCompanionMeeting =
-      import.meta.env.VITE_ZOOM_BACKEND === 'companion' &&
-      new URLSearchParams(globalThis.location?.search).get('surface') === 'meeting';
     super(databaseName ?? (isCompanionMeeting ? 'trackerDatabaseV5-companion-meeting' : 'trackerDatabaseV5'));
+    this.isCompanionMeeting = isCompanionMeeting;
     this.version(1).stores({
       sessions:
         '++id, originSessionKey, sessionId, sessionRevision, recordSource, isActive, needsExport, startedAt, endedAt, meetingUUID, meetingId, selectedProfileId',
@@ -72,7 +74,7 @@ export class MySubClassedDexie extends Dexie {
   private async ensureGroupsOnOpen(
     tables: Pick<MySubClassedDexie, 'rosterGroups' | 'rosterPeople' | 'meetingProfiles' | 'appMeta'>
   ) {
-    if (await ensureRosterGroups(tables)) {
+    if (await ensureRosterGroups(tables) && !this.isCompanionMeeting) {
       const previous = (await tables.appMeta.get('configVersion'))?.value;
       await tables.appMeta.put({
         key: 'configVersion',

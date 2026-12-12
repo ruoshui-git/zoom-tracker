@@ -5,13 +5,8 @@ export function parseCsvToObjects<T extends Record<string, string>>(
   delimiter?: ','
 ) {
   const withoutBom = text.replace(/^\uFEFF/, '');
-  const normalizedText = delimiter ? withoutBom : withoutBom.replace(
-    /"(?:[^"]|"")*"|，/g,
-    (cell) => cell === '，' ? ',' : cell
-  );
-
-  const result = Papa.parse<T>(normalizedText, {
-    delimiter,
+  const result = Papa.parse<T>(withoutBom, {
+    delimiter: delimiter ?? detectDelimiter(withoutBom),
     header: true,
     skipEmptyLines: 'greedy',
   });
@@ -25,9 +20,18 @@ export function parseCsvToObjects<T extends Record<string, string>>(
   return result.data;
 }
 
+function detectDelimiter(text: string): ',' | '，' {
+  const options = { preview: 1, skipEmptyLines: 'greedy' as const };
+  const comma = Papa.parse<string[]>(text, { ...options, delimiter: ',' });
+  if (!comma.errors.length && (comma.data[0]?.length ?? 0) > 1) return ',';
+  const fullwidth = Papa.parse<string[]>(text, { ...options, delimiter: '，' });
+  return !fullwidth.errors.length && (fullwidth.data[0]?.length ?? 0) > 1 ? '，' : ',';
+}
+
 export function serializeCsv<T extends object>(
   rows: T[],
-  columns: Array<{ key: keyof T; label: string }>
+  columns: Array<{ key: keyof T; label: string }>,
+  options?: { quoteFullwidthComma?: boolean }
 ) {
   if (rows.length === 0) {
     return `\uFEFF${Papa.unparse({
@@ -46,5 +50,7 @@ export function serializeCsv<T extends object>(
     return output;
   });
 
-  return `\uFEFF${Papa.unparse(normalizedRows)}`;
+  return `\uFEFF${Papa.unparse(normalizedRows, {
+    quotes: options?.quoteFullwidthComma ? (value: string) => value.includes('，') : false,
+  })}`;
 }
