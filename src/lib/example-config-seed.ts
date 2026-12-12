@@ -9,11 +9,13 @@ import {
   getExampleConfigBundle,
   type ExampleConfigLanguage,
 } from './example-config-data';
-import type { AliasMapping, MeetingProfile, RosterPerson } from './models';
+import { translate as t } from './i18n-core';
+import type { AliasMapping, MeetingProfile, RosterGroup, RosterPerson } from './models';
 import { buildPinyin } from './name-utils';
 
 export interface PreparedExampleConfigSeed {
   rosterPeople: RosterPerson[];
+  rosterGroups: RosterGroup[];
   aliasMappings: AliasMapping[];
   meetingProfiles: MeetingProfile[];
   nextRosterPersonId: number;
@@ -64,6 +66,7 @@ function assertExampleConfigBundleIsValid(
 export function prepareExampleConfigSeed(args: {
   language: ExampleConfigLanguage;
   existingRoster: RosterPerson[];
+  existingGroups?: RosterGroup[];
   existingAliases: AliasMapping[];
   existingProfiles: MeetingProfile[];
   nextRosterPersonId: number;
@@ -72,6 +75,17 @@ export function prepareExampleConfigSeed(args: {
   const bundle = getExampleConfigBundle(args.language);
   assertExampleConfigBundleIsValid(bundle);
 
+  for (const group of bundle.rosterGroups) {
+    const conflict = args.existingGroups?.find((existing) =>
+      existing.code !== group.code && existing.code.toLowerCase() === group.code.toLowerCase()
+    );
+    if (conflict) {
+      throw new Error(t(
+        `示例分组代码“${group.code}”与现有分组“${conflict.code}”冲突。`,
+        `Example group code “${group.code}” conflicts with existing group “${conflict.code}”.`
+      ));
+    }
+  }
   for (const person of bundle.rosterPeople) {
     const conflict = findCanonicalNameConflict({
       canonicalName: person.canonicalName,
@@ -165,6 +179,7 @@ export function prepareExampleConfigSeed(args: {
 
   return {
     rosterPeople,
+    rosterGroups: bundle.rosterGroups,
     aliasMappings,
     meetingProfiles: bundle.profiles,
     nextRosterPersonId,

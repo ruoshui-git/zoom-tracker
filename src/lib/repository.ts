@@ -62,6 +62,7 @@ import {
   type RaiseHandEntry,
   type ReconciliationDecision,
   type RosterPerson,
+  type RosterGroup,
   type SessionDisposition,
   type SessionEvent,
   type SessionExportBundle,
@@ -76,10 +77,23 @@ import {
 } from './models';
 import {
   buildPinyin,
-  GROUP_UNGROUPED,
   normalizeName,
-  normalizeGroup,
 } from './name-utils';
+import { previewGroupImport } from './group-import';
+import {
+  cascadeProfileGroup,
+  compareGroupCodes,
+  ensureRosterGroups,
+  groupChangeImpact,
+  groupCodeError,
+  groupIdentity,
+  groupNameError,
+  missingRosterGroups,
+  normalizeBackupGroups,
+  profileGroupPatternError,
+  rosterGroupError,
+  wouldWidenProfileMessage,
+} from './roster-groups';
 import { type ExampleConfigLanguage } from './example-config-data';
 import { prepareExampleConfigSeed } from './example-config-seed';
 import {
@@ -149,6 +163,7 @@ export interface AliasMappingPreviewRecord extends Pick<
 
 export interface RosterImportCommitPlan {
   kind: 'roster';
+  configVersion?: number;
   operations: Array<
     | {
         action: 'put';
@@ -186,6 +201,7 @@ export interface AliasImportCommitPlan {
 
 export interface ProfilesImportCommitPlan {
   kind: 'profiles';
+  configVersion?: number;
   profiles: MeetingProfile[];
   importedCount: number;
 }
@@ -294,6 +310,7 @@ export interface BackupRestorePreviewSection {
     | 'sessions'
     | 'sessionPolicies'
     | 'rosterPeople'
+    | 'rosterGroups'
     | 'aliasMappings'
     | 'attendanceProfiles'
     | 'aliasMutationReviewItems'
@@ -319,6 +336,7 @@ export interface BackupRestorePreviewResult {
     sessions: number;
     sessionPolicies: number;
     rosterPeople: number;
+    rosterGroups: number;
     aliasMappings: number;
     attendanceProfiles: number;
     aliasMutationReviewItems: number;
@@ -329,6 +347,7 @@ export interface BackupRestorePreviewResult {
     sessions: number;
     sessionPolicies: number;
     rosterPeople: number;
+    rosterGroups: number;
     aliasMappings: number;
     attendanceProfiles: number;
     aliasMutationReviewItems: number;
@@ -567,14 +586,11 @@ async function setConfigVersion(value: number): Promise<void> {
 }
 
 export async function bumpConfigVersion(): Promise<number> {
-  const nextVersion = (await getConfigVersion()) + 1;
-  log.debug(
-    '[repository] bumpConfigVersion: %d -> %d',
-    nextVersion - 1,
-    nextVersion
-  );
-  await setConfigVersion(nextVersion);
-  return nextVersion;
+  return db.transaction('rw', db.appMeta, async () => {
+    const nextVersion = (await getConfigVersion()) + 1;
+    await setConfigVersion(nextVersion);
+    return nextVersion;
+  });
 }
 
 function makeOriginSessionKey() {
@@ -634,6 +650,132 @@ async function markSessionAsMainAuthoritative(session: SessionRecord) {
 export const rosterPeopleQuery = liveQuery(async () => {
   return db.rosterPeople.orderBy('canonicalName').toArray();
 });
+
+export const rosterGroupsQuery = liveQuery(() => db.rosterGroups.toArray());
+
+function groupConfigTables() {
+  return [db.rosterGroups, db.rosterPeople, db.meetingProfiles, db.appMeta];
+}
+
+function groupConfigState() {
+  return Promise.all([db.rosterGroups.toArray(), db.rosterPeople.toArray(), db.meetingProfiles.toArray()]);
+}
+
+async function assertReviewedConfigVersion(expectedVersion: number | undefined) {
+  if (expectedVersion !== undefined && expectedVersion !== await getConfigVersion()) {
+    throw new Error(translate('配置已更改，请重新预览。', 'Configuration changed. Review the updated changes and try again.'));
+  }
+}
+
+export async function previewRosterGroupChange(from: string, to?: string) {
+  return db.transaction('r', groupConfigTables(), async () => {
+    const [groups, roster, profiles] = await groupConfigState();
+    const code = groupIdentity(from);
+    if (!groups.some((group) => group.code === code)) throw new Error(groupNotFoundMessage());
+    return {
+      ...groupChangeImpact(code, roster, profiles, to?.trim()),
+      configVersion: await getConfigVersion(),
+    };
+  });
+}
+
+function groupNotFoundMessage() {
+  return translate('未找到分组。', 'Group not found.');
+}
+
+async function cascadeRosterGroup(
+  code: string,
+  to: string | undefined,
+  roster: RosterPerson[],
+  profiles: MeetingProfile[]
+) {
+  const impact = groupChangeImpact(code, roster, profiles, to);
+  if (to === undefined && impact.blocked.length) {
+    throw new Error(wouldWidenProfileMessage(impact.blocked));
+  }
+  const updatedAt = new Date().toISOString();
+  await db.rosterPeople.bulkPut(impact.members.map((person) => ({ ...person, group: to ?? '', updatedAt })));
+  const affected = new Set([...impact.included, ...impact.sortOrder]);
+  await db.meetingProfiles.bulkPut([...affected].map((profile) => cascadeProfileGroup(profile, code, to)));
+  await db.rosterGroups.delete(code);
+  await setDirtyState({
+    ...(impact.members.length ? { roster: true } : {}),
+    ...(affected.size ? { profiles: true } : {}),
+  });
+}
+
+export async function saveRosterGroup(args: {
+  from?: string;
+  code: string;
+  name: string;
+  expectedVersion?: number;
+}) {
+  const code = args.code.trim();
+  const from = args.from === undefined ? undefined : groupIdentity(args.from);
+  await db.transaction('rw', groupConfigTables(), async () => {
+    await assertReviewedConfigVersion(args.expectedVersion);
+    const [groups, roster, profiles] = await groupConfigState();
+    if (from !== undefined && !groups.some((group) => group.code === from)) {
+      throw new Error(groupNotFoundMessage());
+    }
+    const error = groupNameError(args.name) || (code !== from ? groupCodeError(args.code, groups, from) : undefined);
+    if (error) throw new Error(error);
+    if (from !== undefined && from !== code) {
+      await cascadeRosterGroup(from, code, roster, profiles);
+    }
+    await db.rosterGroups.put({ code, name: args.name.trim() });
+    await bumpConfigVersion();
+  });
+}
+
+export async function deleteRosterGroup(value: string, expectedVersion?: number) {
+  const code = groupIdentity(value);
+  await db.transaction('rw', groupConfigTables(), async () => {
+    await assertReviewedConfigVersion(expectedVersion);
+    const [groups, roster, profiles] = await groupConfigState();
+    if (!groups.some((group) => group.code === code)) throw new Error(groupNotFoundMessage());
+    await cascadeRosterGroup(code, undefined, roster, profiles);
+    await bumpConfigVersion();
+  });
+}
+
+export async function previewRosterGroupsCsv(rawText: string) {
+  return db.transaction('r', groupConfigTables(), async () => {
+    const [groups, roster, profiles] = await groupConfigState();
+    return {
+      ...previewGroupImport(rawText, groups, roster, profiles),
+      configVersion: await getConfigVersion(),
+    };
+  });
+}
+
+export async function commitRosterGroupsCsv(rawText: string, expectedVersion: number) {
+  return db.transaction('rw', groupConfigTables(), async () => {
+    await assertReviewedConfigVersion(expectedVersion);
+    const [groups, roster, profiles] = await groupConfigState();
+    const { changes } = previewGroupImport(rawText, groups, roster, profiles);
+    const applicable = changes.filter((change) => change.action !== 'reject');
+    for (const change of applicable) {
+      if (change.action === 'delete') {
+        const [currentRoster, currentProfiles] = await Promise.all([db.rosterPeople.toArray(), db.meetingProfiles.toArray()]);
+        await cascadeRosterGroup(change.code, undefined, currentRoster, currentProfiles);
+      } else if (change.after) {
+        await db.rosterGroups.put(change.after);
+      }
+    }
+    if (applicable.length) await bumpConfigVersion();
+    return applicable.length;
+  });
+}
+
+export async function exportRosterGroupsCsv() {
+  const language = getExportLanguage();
+  const groups = (await db.rosterGroups.toArray()).sort((left, right) => compareGroupCodes(left.code, right.code));
+  await downloadTextFile('roster-groups.csv', serializeCsv(groups, [
+    { key: 'code', label: language === 'en' ? 'code' : '分组代码' },
+    { key: 'name', label: language === 'en' ? 'name' : '分组名称' },
+  ]), 'text/csv;charset=utf-8');
+}
 
 export const aliasMappingsQuery = liveQuery(async () => {
   return db.aliasMappings.toArray();
@@ -736,6 +878,7 @@ function buildSessionImportPreviewRecord(
 function parseMeetingProfilesImportText(args: {
   rawText: string;
   existingProfiles: MeetingProfile[];
+  existingGroups: RosterGroup[];
 }): ConfigImportPreviewResult {
   const warnings: string[] = [];
   let parsed: unknown;
@@ -765,6 +908,7 @@ function parseMeetingProfilesImportText(args: {
   const changes: ProfileImportPreviewChange[] = [];
   const validProfiles: MeetingProfile[] = [];
   const seenIds = new Set<string>();
+  const groups = [...args.existingGroups];
 
   parsed.forEach((entry, index) => {
     const rowIndex = index + 1;
@@ -817,15 +961,23 @@ function parseMeetingProfilesImportText(args: {
     }
 
     seenIds.add(profileId);
-    const sanitized = sanitizeMeetingProfileForFeatureGate({
+    const incoming = {
       ...FACTORY_DEFAULT_PROFILE,
       ...candidate,
       id: profileId,
       name: profileName,
-    });
-    validProfiles.push(sanitized);
-
+    };
     const before = existingById.get(profileId) ?? null;
+    try {
+      validateProfileGroups(incoming, groups, before ?? undefined);
+    } catch (error) {
+      changes.push({ rowIndex, action: 'reject', profileId, notes: [(error as Error).message] });
+      return;
+    }
+    const sanitized = sanitizeMeetingProfileForFeatureGate(incoming);
+    validProfiles.push(sanitized);
+    groups.push(...missingRosterGroups(groups, [], [sanitized]));
+
     const notes = before
       ? areMeetingProfilesEquivalent(before, sanitized)
         ? [
@@ -897,18 +1049,30 @@ export async function previewConfigImportText(args: {
   rawText: string;
 }): Promise<ConfigImportPreviewResult> {
   if (args.kind === 'profiles') {
-    return parseMeetingProfilesImportText({
-      rawText: args.rawText,
-      existingProfiles: await db.meetingProfiles.orderBy('name').toArray(),
+    return db.transaction('r', groupConfigTables(), async () => {
+      const preview = parseMeetingProfilesImportText({
+        rawText: args.rawText,
+        existingProfiles: await db.meetingProfiles.orderBy('name').toArray(),
+        existingGroups: await db.rosterGroups.toArray(),
+      });
+      if (preview.commitPlan?.kind === 'profiles') {
+        preview.commitPlan.configVersion = await getConfigVersion();
+      }
+      return preview;
     });
   }
 
   if (args.kind === 'roster') {
-    return previewRosterImport({
-      rawText: args.rawText,
-      existingRoster: await db.rosterPeople.orderBy('canonicalName').toArray(),
-      aliasMappings: await db.aliasMappings.toArray(),
-      nextRosterPersonId: await getNextRosterPersonId(),
+    return db.transaction('r', [...groupConfigTables(), db.aliasMappings], async () => {
+      const preview = previewRosterImport({
+        rawText: args.rawText,
+        existingRoster: await db.rosterPeople.orderBy('canonicalName').toArray(),
+        existingGroups: await db.rosterGroups.toArray(),
+        aliasMappings: await db.aliasMappings.toArray(),
+        nextRosterPersonId: await getNextRosterPersonId(),
+      });
+      if (preview.commitPlan) preview.commitPlan.configVersion = await getConfigVersion();
+      return preview;
     });
   }
 
@@ -932,10 +1096,10 @@ async function commitRosterImportPlan(
 
   await db.transaction(
     'rw',
-    db.rosterPeople,
-    db.aliasMappings,
-    db.appMeta,
+    [...groupConfigTables(), db.aliasMappings],
     async () => {
+      await assertReviewedConfigVersion(normalizedCommitPlan.configVersion);
+      const groups = await db.rosterGroups.toArray();
       for (const operation of normalizedCommitPlan.operations) {
         if (operation.action === 'delete') {
           await db.rosterPeople.delete(operation.personId);
@@ -953,15 +1117,22 @@ async function commitRosterImportPlan(
           continue;
         }
 
-        await db.rosterPeople.put({ ...operation.record });
+        const error = rosterGroupError(operation.record.group, groups);
+        if (error) throw new Error(error);
+        const code = groupIdentity(operation.record.group);
+        await db.rosterPeople.put({ ...operation.record, group: code ? operation.record.group : '' });
+        if (code && !groups.some((group) => group.code === code)) {
+          groups.push({ code, name: '' });
+        }
       }
 
       await setNextRosterPersonId(normalizedCommitPlan.nextRosterPersonId);
+      await ensureRosterGroups(db);
+      await setDirtyState({ roster: false });
+      await bumpConfigVersion();
     }
   );
 
-  await setDirtyState({ roster: false });
-  await bumpConfigVersion();
   return normalizedCommitPlan.importedCount;
 }
 
@@ -1005,14 +1176,19 @@ async function commitProfilesImportPlan(
 
   const normalizedCommitPlan = normalizeCloneable(commitPlan);
 
-  await db.transaction('rw', db.meetingProfiles, async () => {
-    if (normalizedCommitPlan.profiles.length > 0) {
-      await db.meetingProfiles.bulkPut(normalizedCommitPlan.profiles);
+  await db.transaction('rw', groupConfigTables(), async () => {
+    await assertReviewedConfigVersion(normalizedCommitPlan.configVersion);
+    const groups = await db.rosterGroups.toArray();
+    for (const profile of normalizedCommitPlan.profiles) {
+      validateProfileGroups(profile, groups, await db.meetingProfiles.get(profile.id));
+      groups.push(...missingRosterGroups(groups, [], [profile]));
     }
+    await db.meetingProfiles.bulkPut(normalizedCommitPlan.profiles);
+    await ensureRosterGroups(db);
+    await setDirtyState({ profiles: false });
+    await bumpConfigVersion();
   });
 
-  await setDirtyState({ profiles: false });
-  await bumpConfigVersion();
   return normalizedCommitPlan.importedCount;
 }
 
@@ -1062,7 +1238,7 @@ export async function exportRosterCsv() {
   const filename = `roster-${lang === 'en' ? 'en' : 'zh'}-${DateTime.now().toFormat('yyyyLLdd-HHmmss')}.csv`;
   const exportRows = rosterPeople.map((person) => ({
     ...person,
-    group: person.group === GROUP_UNGROUPED ? '' : person.group,
+    group: groupIdentity(person.group),
     delete: '',
   }));
   const columns = getRosterExportColumns();
@@ -1092,7 +1268,7 @@ export async function exportSelectedRosterCsv(selectedIds: number[]) {
   const filename = `roster-selected-${lang === 'en' ? 'en' : 'zh'}-${DateTime.now().toFormat('yyyyLLdd-HHmmss')}.csv`;
   const exportRows = selectedRoster.map((person) => ({
     ...person,
-    group: person.group === GROUP_UNGROUPED ? '' : person.group,
+    group: groupIdentity(person.group),
     delete: '',
   }));
   const columns = getRosterExportColumns();
@@ -1360,7 +1536,21 @@ export async function saveRosterPersonEntry(args: {
   group?: string;
   active: boolean;
 }) {
+  return db.transaction('rw', [...groupConfigTables(), db.aliasMappings], async () => {
+    await writeRosterPerson(args);
+    await ensureRosterGroups(db);
+    await setDirtyState({ roster: true });
+    await bumpConfigVersion();
+  });
+}
+
+async function writeRosterPerson(args: Parameters<typeof saveRosterPersonEntry>[0]) {
   const canonicalName = args.canonicalName.trim();
+  const group = groupIdentity(args.group);
+  if (args.group !== undefined) {
+    const error = rosterGroupError(args.group, await db.rosterGroups.toArray());
+    if (error) throw new Error(error);
+  }
 
   if (args.personId) {
     // Update existing
@@ -1384,7 +1574,7 @@ export async function saveRosterPersonEntry(args: {
         (canonicalName !== existing.canonicalName
           ? buildPinyin(canonicalName)
           : existing.pinyin),
-      group: normalizeGroup(args.group),
+      group,
       active: args.active,
       updatedAt: new Date().toISOString(),
     });
@@ -1400,7 +1590,7 @@ export async function saveRosterPersonEntry(args: {
       personId,
       canonicalName,
       pinyin: args.pinyin?.trim() || buildPinyin(canonicalName),
-      group: normalizeGroup(args.group),
+      group,
       active: args.active,
       createdAt: now,
       updatedAt: now,
@@ -1410,8 +1600,35 @@ export async function saveRosterPersonEntry(args: {
     await setNextRosterPersonId(personId + 1);
   }
 
-  await setDirtyState({ roster: true });
-  await bumpConfigVersion();
+}
+
+export async function bulkEditRosterPeople(args: {
+  personIds: number[];
+  group: string | null;
+  active: boolean | null;
+}) {
+  if (!args.personIds.length || (args.group === null && args.active === null)) return 0;
+  return db.transaction('rw', groupConfigTables(), async () => {
+    if (args.group !== null) {
+      const error = rosterGroupError(args.group, await db.rosterGroups.toArray());
+      if (error) throw new Error(error);
+    }
+    const roster = await db.rosterPeople.bulkGet([...new Set(args.personIds)]);
+    const updatedAt = new Date().toISOString();
+    const updates = roster.flatMap((person) => person ? [{
+      ...person,
+      group: args.group === null && groupIdentity(person.group) ? person.group : groupIdentity(args.group),
+      active: args.active ?? person.active,
+      updatedAt,
+    }] : []);
+    if (updates.length) {
+      await db.rosterPeople.bulkPut(updates);
+      await ensureRosterGroups(db);
+      await setDirtyState({ roster: true });
+      await bumpConfigVersion();
+    }
+    return updates.length;
+  });
 }
 
 export async function saveAliasMappingEntry(args: {
@@ -1521,6 +1738,28 @@ export async function getDefaultProfile(): Promise<MeetingProfile> {
   return defaultProfile;
 }
 
+function validateProfileGroups(
+  profile: Pick<MeetingProfile, 'includedSubgroups' | 'groupSortOrder'>,
+  groups: RosterGroup[],
+  existing?: MeetingProfile
+) {
+  const known = [...groups];
+  const previous = [...(existing?.includedSubgroups ?? []), ...(existing?.groupSortOrder ?? [])];
+  for (const entries of [profile.includedSubgroups, profile.groupSortOrder ?? []]) {
+    if (!Array.isArray(entries) || entries.some((pattern) => typeof pattern !== 'string')) {
+      throw new Error(translate('分组规则必须是字符串列表。', 'Group rules must be a list of strings.'));
+    }
+    for (const pattern of entries) {
+      const error = profileGroupPatternError(pattern, known, previous);
+      if (error) throw new Error(error);
+      const code = groupIdentity(pattern);
+      if (code && !pattern.includes('*') && !known.some((group) => group.code === code)) {
+        known.push({ code, name: '' });
+      }
+    }
+  }
+}
+
 export async function saveMeetingProfileEntry(args: {
   id?: string;
   name: string;
@@ -1535,19 +1774,12 @@ export async function saveMeetingProfileEntry(args: {
   groupSortOrder?: string[];
   active: boolean;
 }) {
-  // Prevent ID and name changes for default profile
-  if (args.id === 'default-all') {
-    const existing = await db.meetingProfiles.get('default-all');
-    if (existing) {
-      // Preserve name for default profile
-      args.name = existing.name;
-    }
-  }
-
-  await db.meetingProfiles.put(
-    sanitizeMeetingProfileForFeatureGate({
+  await db.transaction('rw', groupConfigTables(), async () => {
+    const existing = args.id ? await db.meetingProfiles.get(args.id) : undefined;
+    validateProfileGroups(args, await db.rosterGroups.toArray(), existing);
+    await db.meetingProfiles.put(sanitizeMeetingProfileForFeatureGate({
       id: args.id || `profile-${Date.now()}`,
-      name: args.name,
+      name: args.id === 'default-all' && existing ? existing.name : args.name,
       description: args.description,
       includedSubgroups: args.includedSubgroups,
       lateAfterMinutes: args.lateAfterMinutes,
@@ -1559,11 +1791,11 @@ export async function saveMeetingProfileEntry(args: {
       groupSortOrder: args.groupSortOrder,
       active: args.active,
       isDefault: args.id === 'default-all',
-    })
-  );
-
-  await setDirtyState({ profiles: true });
-  await bumpConfigVersion();
+    }));
+    await ensureRosterGroups(db);
+    await setDirtyState({ profiles: true });
+    await bumpConfigVersion();
+  });
 }
 
 /**
@@ -1572,47 +1804,39 @@ export async function saveMeetingProfileEntry(args: {
  * overwrites operator-managed config or introduces ambiguous names.
  */
 export async function populateExampleConfig(language: ExampleConfigLanguage) {
-  await ensureDefaultProfile();
-
-  const [existingRoster, existingAliases, existingProfiles] = await Promise.all(
-    [
-      db.rosterPeople.toArray(),
-      db.aliasMappings.toArray(),
-      db.meetingProfiles.toArray(),
-    ]
-  );
-  const seedPlan = prepareExampleConfigSeed({
-    language,
-    existingRoster,
-    existingAliases,
-    existingProfiles,
-    nextRosterPersonId: await getNextRosterPersonId(),
-    now: new Date().toISOString(),
-  });
-
-  await db.transaction(
+  return db.transaction(
     'rw',
-    db.rosterPeople,
-    db.aliasMappings,
-    db.meetingProfiles,
-    db.appMeta,
+    [...groupConfigTables(), db.aliasMappings],
     async () => {
+      const [existingGroups, existingRoster, existingProfiles] = await groupConfigState();
+      const seedPlan = prepareExampleConfigSeed({
+        language,
+        existingGroups,
+        existingRoster,
+        existingAliases: await db.aliasMappings.toArray(),
+        existingProfiles,
+        nextRosterPersonId: await getNextRosterPersonId(),
+        now: new Date().toISOString(),
+      });
+      await ensureDefaultProfile();
+      await db.rosterGroups.bulkPut(seedPlan.rosterGroups);
       await db.rosterPeople.bulkAdd(seedPlan.rosterPeople);
       await db.aliasMappings.bulkAdd(seedPlan.aliasMappings);
       await db.meetingProfiles.bulkAdd(
         sanitizeMeetingProfilesForFeatureGate(seedPlan.meetingProfiles)
       );
+      await ensureRosterGroups(db);
       await setNextRosterPersonId(seedPlan.nextRosterPersonId);
       await setDirtyState({ roster: true, aliases: true, profiles: true });
       await bumpConfigVersion();
+      return {
+        rosterPeople: seedPlan.rosterPeople.length,
+        rosterGroups: seedPlan.rosterGroups.length,
+        aliasMappings: seedPlan.aliasMappings.length,
+        meetingProfiles: seedPlan.meetingProfiles.length,
+      };
     }
   );
-
-  return {
-    rosterPeople: seedPlan.rosterPeople.length,
-    aliasMappings: seedPlan.aliasMappings.length,
-    meetingProfiles: seedPlan.meetingProfiles.length,
-  };
 }
 
 export async function deleteMeetingProfile(id: string) {
@@ -3763,6 +3987,7 @@ export interface AppDataBackup {
   sessions: SessionRecord[];
   sessionPolicies: SessionPolicy[];
   rosterPeople: RosterPerson[];
+  rosterGroups?: RosterGroup[];
   aliasMappings: AliasMapping[];
   attendanceProfiles: MeetingProfile[];
   aliasMutationReviewItems: AliasMutationReviewItem[];
@@ -3838,6 +4063,7 @@ function normalizeParsedBackup(rawBackup: unknown): AppDataBackup {
     sessions: backup.sessions,
     sessionPolicies: backup.sessionPolicies,
     rosterPeople: backup.rosterPeople,
+    rosterGroups: normalizeBackupGroups(backup.rosterGroups),
     aliasMappings: backup.aliasMappings,
     attendanceProfiles: backup.attendanceProfiles,
     aliasMutationReviewItems: Array.isArray(backup.aliasMutationReviewItems)
@@ -3862,21 +4088,23 @@ export async function exportAllAppData(): Promise<string> {
     sessions,
     sessionPolicies,
     rosterPeople,
+    rosterGroups,
     aliasMappings,
     meetingProfiles,
     aliasMutationReviewItems,
     processedAliasMutations,
     appMeta,
-  ] = await Promise.all([
+  ] = await db.transaction('r', db.tables, () => Promise.all([
     db.sessions.toArray(),
     db.sessionPolicies.toArray(),
     db.rosterPeople.toArray(),
+    db.rosterGroups.toArray(),
     db.aliasMappings.toArray(),
     db.meetingProfiles.toArray().then(sanitizeMeetingProfilesForFeatureGate),
     db.aliasMutationReviewItems.toArray(),
     db.processedAliasMutations.toArray(),
     db.appMeta.toArray(),
-  ]);
+  ]));
 
   const backup: AppDataBackup = {
     version: 3,
@@ -3884,6 +4112,7 @@ export async function exportAllAppData(): Promise<string> {
     sessions: JSON.parse(JSON.stringify(sessions)),
     sessionPolicies: JSON.parse(JSON.stringify(sessionPolicies)),
     rosterPeople: JSON.parse(JSON.stringify(rosterPeople)),
+    rosterGroups,
     aliasMappings: JSON.parse(JSON.stringify(aliasMappings)),
     attendanceProfiles: JSON.parse(JSON.stringify(meetingProfiles)),
     aliasMutationReviewItems: JSON.parse(
@@ -3932,6 +4161,7 @@ export async function previewAppDataRestore(args: {
     currentSessions,
     currentPolicies,
     currentRoster,
+    currentGroups,
     currentAliases,
     currentProfiles,
     currentReviews,
@@ -3941,6 +4171,7 @@ export async function previewAppDataRestore(args: {
     db.sessions.count(),
     db.sessionPolicies.count(),
     db.rosterPeople.count(),
+    db.rosterGroups.count(),
     db.aliasMappings.count(),
     db.meetingProfiles.count(),
     db.aliasMutationReviewItems.count(),
@@ -3952,6 +4183,7 @@ export async function previewAppDataRestore(args: {
     sessions: currentSessions,
     sessionPolicies: currentPolicies,
     rosterPeople: currentRoster,
+    rosterGroups: currentGroups,
     aliasMappings: currentAliases,
     attendanceProfiles: currentProfiles,
     aliasMutationReviewItems: currentReviews,
@@ -3963,6 +4195,8 @@ export async function previewAppDataRestore(args: {
     sessions: backup.sessions.length,
     sessionPolicies: backup.sessionPolicies.length,
     rosterPeople: backup.rosterPeople.length,
+    rosterGroups: (backup.rosterGroups?.length ?? 0) +
+      missingRosterGroups(backup.rosterGroups ?? [], backup.rosterPeople, backup.attendanceProfiles).length,
     aliasMappings: backup.aliasMappings.length,
     attendanceProfiles: backup.attendanceProfiles.length,
     aliasMutationReviewItems: backup.aliasMutationReviewItems.length,
@@ -4000,6 +4234,13 @@ export async function previewAppDataRestore(args: {
         '恢复备份中的花名册成员。 ',
         'Restore roster members from backup.'
       ),
+    },
+    {
+      key: 'rosterGroups',
+      label: '分组 / Groups',
+      currentCount: currentTotals.rosterGroups,
+      incomingCount: incomingTotals.rosterGroups,
+      changeHint: translate('恢复备份中的分组和分组名称。', 'Restores groups and group names from backup.'),
     },
     {
       key: 'aliasMappings',
@@ -4082,24 +4323,10 @@ export async function downloadAllAppDataBackup(): Promise<string> {
   return filename;
 }
 
-async function clearAllLocalAppDataTables() {
-  await Promise.all([
-    db.sessions.clear(),
-    db.sessionPolicies.clear(),
-    db.rosterPeople.clear(),
-    db.aliasMappings.clear(),
-    db.meetingProfiles.clear(),
-    db.aliasMutationOutbox.clear(),
-    db.aliasMutationReviewItems.clear(),
-    db.processedAliasMutations.clear(),
-    db.sessionSyncAcks.clear(),
-    db.appMeta.clear(),
-  ]);
-}
-
 export async function resetAllLocalAppData(): Promise<{
   sessions: number;
   rosterPeople: number;
+  rosterGroups: number;
   aliasMappings: number;
   attendanceProfiles: number;
 }> {
@@ -4107,29 +4334,28 @@ export async function resetAllLocalAppData(): Promise<{
     throw new Error('会议端仍有正在进行的会议，当前不能清空本地数据。');
   }
 
-  const [sessions, rosterPeople, aliasMappings, meetingProfiles] =
-    await Promise.all([
+  return db.transaction('rw', db.tables, async () => {
+    const [sessions, rosterPeople, rosterGroups, aliasMappings, meetingProfiles] = await Promise.all([
       db.sessions.count(),
       db.rosterPeople.count(),
+      db.rosterGroups.count(),
       db.aliasMappings.count(),
       db.meetingProfiles.count(),
     ]);
 
-  await clearAllLocalAppDataTables();
-  await ensureDefaultProfile();
-
-  return {
-    sessions,
-    rosterPeople,
-    aliasMappings,
-    attendanceProfiles: meetingProfiles,
-  };
+    const previousVersion = await getConfigVersion();
+    await Promise.all(db.tables.map((table) => table.clear()));
+    await ensureDefaultProfile();
+    await setConfigVersion(previousVersion + 1);
+    return { sessions, rosterPeople, rosterGroups, aliasMappings, attendanceProfiles: meetingProfiles };
+  });
 }
 
 async function restoreAppDataBackup(backup: AppDataBackup): Promise<{
   sessions: number;
   sessionPolicies: number;
   rosterPeople: number;
+  rosterGroups: number;
   aliasMappings: number;
   attendanceProfiles: number;
   aliasMutationReviewItems: number;
@@ -4141,6 +4367,7 @@ async function restoreAppDataBackup(backup: AppDataBackup): Promise<{
   }
 
   const normalizedBackup = normalizeCloneable(backup);
+  const rosterGroups = normalizeBackupGroups(normalizedBackup.rosterGroups);
   const restorableBackup: AppDataBackup = {
     ...normalizedBackup,
     sessions: normalizedBackup.sessions.map((session) => ({
@@ -4158,6 +4385,8 @@ async function restoreAppDataBackup(backup: AppDataBackup): Promise<{
     sessions: restorableBackup.sessions.length,
     sessionPolicies: restorableBackup.sessionPolicies.length,
     rosterPeople: restorableBackup.rosterPeople.length,
+    rosterGroups: rosterGroups.length +
+      missingRosterGroups(rosterGroups, restorableBackup.rosterPeople, restorableBackup.attendanceProfiles).length,
     aliasMappings: restorableBackup.aliasMappings.length,
     attendanceProfiles: restorableBackup.attendanceProfiles.length,
     aliasMutationReviewItems: restorableBackup.aliasMutationReviewItems.length,
@@ -4171,6 +4400,7 @@ async function restoreAppDataBackup(backup: AppDataBackup): Promise<{
       db.sessions,
       db.sessionPolicies,
       db.rosterPeople,
+      db.rosterGroups,
       db.aliasMappings,
       db.meetingProfiles,
       db.aliasMutationOutbox,
@@ -4180,9 +4410,11 @@ async function restoreAppDataBackup(backup: AppDataBackup): Promise<{
       db.appMeta,
     ],
     async () => {
+      const previousVersion = await getConfigVersion();
       await db.sessions.clear();
       await db.sessionPolicies.clear();
       await db.rosterPeople.clear();
+      await db.rosterGroups.clear();
       await db.aliasMappings.clear();
       await db.meetingProfiles.clear();
       await db.aliasMutationOutbox.clear();
@@ -4219,16 +4451,14 @@ async function restoreAppDataBackup(backup: AppDataBackup): Promise<{
       if (restorableBackup.appMeta.length > 0) {
         await db.appMeta.bulkAdd(restorableBackup.appMeta);
       }
+      await db.rosterGroups.bulkAdd(rosterGroups);
+      await ensureRosterGroups(db);
+      await setConfigVersion(Math.max(previousVersion, await getConfigVersion()) + 1);
+      if (counts.rosterPeople || counts.aliasMappings || counts.attendanceProfiles) {
+        await setDirtyState({ roster: true, aliases: true, profiles: true });
+      }
     }
   );
-
-  if (
-    counts.rosterPeople > 0 ||
-    counts.aliasMappings > 0 ||
-    counts.attendanceProfiles > 0
-  ) {
-    await setDirtyState({ roster: true, aliases: true, profiles: true });
-  }
 
   return counts;
 }
@@ -4237,6 +4467,7 @@ export async function importAllAppData(json: string): Promise<{
   sessions: number;
   sessionPolicies: number;
   rosterPeople: number;
+  rosterGroups: number;
   aliasMappings: number;
   attendanceProfiles: number;
   aliasMutationReviewItems: number;
@@ -4259,20 +4490,22 @@ export async function getConfigSnapshot() {
   const [
     configVersion,
     rosterPeople,
+    rosterGroups,
     aliasMappings,
     meetingProfiles,
     meetingScale,
     clientScale,
     filterDefaultsClosed,
-  ] = await Promise.all([
+  ] = await db.transaction('r', [...groupConfigTables(), db.aliasMappings], () => Promise.all([
     getConfigVersion(),
     db.rosterPeople.orderBy('canonicalName').toArray(),
+    db.rosterGroups.toArray(),
     db.aliasMappings.toArray(),
     db.meetingProfiles.toArray().then(sanitizeMeetingProfilesForFeatureGate),
     getMeetingScaleFromDexie(),
     getClientScaleFromDexie(),
     getFilterDefaultsFromDexie(),
-  ]);
+  ]));
 
   log.debug(
     '[getConfigSnapshot] Snapshot created: version=%d, roster=%d people, aliases=%d, profiles=%d, meetingScale=%s, clientScale=%s, filterDefaultsClosed=%s',
@@ -4288,6 +4521,7 @@ export async function getConfigSnapshot() {
   return {
     configVersion,
     rosterPeople: JSON.parse(JSON.stringify(rosterPeople)),
+    rosterGroups,
     aliasMappings: JSON.parse(JSON.stringify(aliasMappings)),
     meetingProfiles: JSON.parse(JSON.stringify(meetingProfiles)),
     meetingScale,
@@ -4299,12 +4533,14 @@ export async function getConfigSnapshot() {
 export async function applyConfigSnapshot(snapshot: {
   configVersion: number;
   rosterPeople: RosterPerson[];
+  rosterGroups?: RosterGroup[];
   aliasMappings: AliasMapping[];
   meetingProfiles: MeetingProfile[];
   meetingScale: MeetingScale;
   clientScale: ClientScale;
   filterDefaultsClosed: boolean;
 }) {
+  const rosterGroups = normalizeBackupGroups(snapshot.rosterGroups);
   const currentVersion = await getConfigVersion();
   log.debug(
     '[applyConfigSnapshot] Comparing versions: incoming=%d, current=%d',
@@ -4363,12 +4599,10 @@ export async function applyConfigSnapshot(snapshot: {
 
   await db.transaction(
     'rw',
-    db.rosterPeople,
-    db.aliasMappings,
-    db.meetingProfiles,
-    db.appMeta,
+    [...groupConfigTables(), db.aliasMappings],
     async () => {
       await db.rosterPeople.clear();
+      await db.rosterGroups.clear();
       await db.aliasMappings.clear();
       await db.meetingProfiles.clear();
       if (snapshot.rosterPeople.length > 0) {
@@ -4382,6 +4616,8 @@ export async function applyConfigSnapshot(snapshot: {
           sanitizeMeetingProfilesForFeatureGate(snapshot.meetingProfiles)
         );
       }
+      await db.rosterGroups.bulkAdd(rosterGroups);
+      await ensureRosterGroups(db);
       await db.appMeta.put({
         key: META_MEETING_SCALE_KEY,
         value: normalizeMeetingScale(
@@ -4740,6 +4976,7 @@ export async function commitAppDataRestore(
   sessions: number;
   sessionPolicies: number;
   rosterPeople: number;
+  rosterGroups: number;
   aliasMappings: number;
   attendanceProfiles: number;
   aliasMutationReviewItems: number;
