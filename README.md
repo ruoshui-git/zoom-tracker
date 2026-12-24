@@ -320,12 +320,10 @@ Recordings and fixtures live under test fixture folders in [src/lib/**tests**](s
 - Design demo route is optional and only available when `VITE_DISPLAY_DESIGN_DEMO=true`.
 - Router-level gating is implemented in [src/components/mainClient/MainClientRouter.svelte](src/components/mainClient/MainClientRouter.svelte).
 
-<!-- Donation links. Fill in the Ko-fi username, drop any page that is not live yet, then remove this comment wrapper.
 ## Support the Project
 
 AttendFlow is free, and so is every feature. If you find it useful, you can chip in toward the cost of developing it:
-[Ko-fi](https://ko-fi.com/KOFI_USERNAME) · [GitHub Sponsors](https://github.com/sponsors/ruoshui-git)
--->
+[ko-fi.com/attendflow](https://ko-fi.com/attendflow).
 
 ## Contribution Notes
 
