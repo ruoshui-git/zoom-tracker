@@ -1,0 +1,29 @@
+---
+import { githubSponsorsUrl, kofiUrl } from '../lib/sponsor';
+
+interface Props {
+  lang?: 'en' | 'zh-cn';
+}
+
+const { lang = 'en' } = Astro.props;
+const isZh = lang === 'zh-cn';
+---
+
+{(kofiUrl || githubSponsorsUrl) && (
+  <section class="section" id="sponsor">
+    <h2>{isZh ? '赞助 AttendFlow' : 'Support the project'}</h2>
+    <p>
+      {isZh
+        ? 'AttendFlow 免费提供，所有功能都不收费。如果它对您有帮助，欢迎自愿赞助，帮助分担开发成本。'
+        : 'AttendFlow is free, and so is every feature. If you find it useful, you can chip in toward the cost of developing it. This is entirely optional.'}
+    </p>
+    <div class="button-row">
+      {kofiUrl && (
+        <a class="button secondary" href={kofiUrl} target="_blank" rel="noopener noreferrer">{isZh ? '通过 Ko-fi 赞助' : 'Support on Ko-fi'}</a>
+      )}
+      {githubSponsorsUrl && (
+        <a class="button secondary" href={githubSponsorsUrl} target="_blank" rel="noopener noreferrer">{isZh ? '通过 GitHub Sponsors 赞助' : 'Sponsor on GitHub'}</a>
+      )}
+    </div>
+  </section>
+)}
