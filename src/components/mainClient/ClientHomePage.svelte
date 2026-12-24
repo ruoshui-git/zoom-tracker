@@ -4,6 +4,7 @@
   import { zoomSdkWrapper as zoomSdk } from '../../lib/zoom-sdk-wrapper';
   import { createAppDebugLogger } from '../../lib/debug-log';
   import { pickText, uiLanguage } from '../../lib/i18n-core';
+  import { SPONSOR_LINKS } from '../../config/sponsor-links';
   import {
     activeSessionQuery,
     aliasMutationReviewItemsQuery,
@@ -195,6 +196,24 @@
       >
         {t('打开用户指南', 'Open User Guide')}
       </button>
+      {#if SPONSOR_LINKS.kofi}
+        <button
+          type="button"
+          class="home-footer-link"
+          onclick={() => void openExternalUrl(SPONSOR_LINKS.kofi)}
+        >
+          {t('通过 Ko-fi 赞助', 'Support on Ko-fi')}
+        </button>
+      {/if}
+      {#if SPONSOR_LINKS.githubSponsors}
+        <button
+          type="button"
+          class="home-footer-link"
+          onclick={() => void openExternalUrl(SPONSOR_LINKS.githubSponsors)}
+        >
+          {t('通过 GitHub Sponsors 赞助', 'Sponsor on GitHub')}
+        </button>
+      {/if}
     </div>
   </footer>
 
