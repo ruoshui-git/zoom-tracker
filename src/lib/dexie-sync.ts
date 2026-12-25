@@ -40,37 +40,72 @@ export interface SyncStatus {
 }
 
 const CHUNK_TIMEOUT_MS = 10000;
-const MAX_MESSAGE_SIZE = 500 * 1024;
+const CHUNK_INTERVAL_MS = 100;
+// Zoom drops postMessage payloads of 512KB or more, and the SDK call then times
+// out after 10 seconds. The Windows client counts UTF-8 bytes after the SDK has
+// JSON-encoded the message again, so measure that and stay well below the limit.
+const MAX_ENCODED_BYTES = 400 * 1024;
+const textEncoder = new TextEncoder();
 const chunkBuffers = new Map<
   string,
   { chunks: string[]; received: boolean[]; timeoutId: number }
 >();
 
+function encodedBytes(message: string): number {
+  return textEncoder.encode(JSON.stringify({ message })).length;
+}
+
+function buildChunkMessage<T>(
+  envelope: SyncEnvelope<T>,
+  payload: string,
+  chunkIndex: number,
+  chunkCount: number
+): string {
+  return JSON.stringify({ ...envelope, chunkIndex, chunkCount, payload });
+}
+
+function splitPayload<T>(envelope: SyncEnvelope<T>): string[] {
+  const payload = JSON.stringify(envelope.payload);
+  const chunks: string[] = [];
+  let start = 0;
+  let size = MAX_ENCODED_BYTES;
+
+  while (start < payload.length) {
+    let chunk = payload.slice(start, start + size);
+    // The final count is unknown here; payload.length has at least as many digits.
+    let encoded = encodedBytes(
+      buildChunkMessage(envelope, chunk, chunks.length, payload.length)
+    );
+    while (encoded > MAX_ENCODED_BYTES) {
+      size = Math.floor(chunk.length * (MAX_ENCODED_BYTES / encoded) * 0.95);
+      chunk = payload.slice(start, start + size);
+      encoded = encodedBytes(
+        buildChunkMessage(envelope, chunk, chunks.length, payload.length)
+      );
+    }
+    chunks.push(chunk);
+    start += chunk.length;
+  }
+
+  return chunks;
+}
+
 async function sendEnvelope<T>(envelope: SyncEnvelope<T>): Promise<void> {
   const messageStr = JSON.stringify(envelope);
 
-  if (messageStr.length < MAX_MESSAGE_SIZE) {
+  if (encodedBytes(messageStr) <= MAX_ENCODED_BYTES) {
     await zoomSdk.postMessage({ message: messageStr });
     return;
   }
 
-  const payloadStr = JSON.stringify(envelope.payload);
-  const chunkCount = Math.ceil(payloadStr.length / MAX_MESSAGE_SIZE);
-
-  for (let index = 0; index < chunkCount; index += 1) {
-    const chunkPayload = payloadStr.slice(
-      index * MAX_MESSAGE_SIZE,
-      (index + 1) * MAX_MESSAGE_SIZE
-    );
+  const chunks = splitPayload(envelope);
+  for (const [index, chunk] of chunks.entries()) {
+    if (index > 0) {
+      await new Promise((resolve) => setTimeout(resolve, CHUNK_INTERVAL_MS));
+    }
     await zoomSdk.postMessage({
-      message: JSON.stringify({
-        ...envelope,
-        chunkIndex: index,
-        chunkCount,
-        payload: chunkPayload,
-      }),
+      message: buildChunkMessage(envelope, chunk, index, chunks.length),
     });
-    await new Promise((resolve) => setTimeout(resolve, 100));
   }
 }
 
@@ -127,13 +162,23 @@ export async function sendSessionUpserts(
   payload: SessionRecord[],
   source: 'meeting'
 ) {
-  await sendEnvelope({
-    type: 'SESSION_UPSERT',
-    version: 1,
-    source,
-    timestamp: new Date().toISOString(),
-    payload,
-  });
+  // One record per envelope, newest first, so Main can store and acknowledge
+  // each one even if Zoom closes the connection partway through. A live record
+  // goes last because Main reads its live status from the latest envelope.
+  const ordered = [...payload].sort(
+    (left, right) =>
+      Number(left.isActive) - Number(right.isActive) ||
+      right.startedAt.localeCompare(left.startedAt)
+  );
+  for (const session of ordered) {
+    await sendEnvelope({
+      type: 'SESSION_UPSERT',
+      version: 1,
+      source,
+      timestamp: new Date().toISOString(),
+      payload: [session],
+    });
+  }
 }
 
 export async function sendSessionAcks(
@@ -177,12 +222,16 @@ export function parseSyncMessage(message: string): SyncEnvelope | null {
         buffer = {
           chunks: new Array(parsed.chunkCount),
           received: new Array(parsed.chunkCount).fill(false),
-          timeoutId: window.setTimeout(() => {
-            chunkBuffers.delete(bufferKey);
-          }, CHUNK_TIMEOUT_MS) as number,
+          timeoutId: 0,
         };
         chunkBuffers.set(bufferKey, buffer);
       }
+
+      // Large records take many chunks, so give up only when they stop coming.
+      clearTimeout(buffer.timeoutId);
+      buffer.timeoutId = window.setTimeout(() => {
+        chunkBuffers.delete(bufferKey);
+      }, CHUNK_TIMEOUT_MS) as number;
 
       buffer.chunks[parsed.chunkIndex] = String(parsed.payload);
       buffer.received[parsed.chunkIndex] = true;
