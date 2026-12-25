@@ -323,7 +323,7 @@ Recordings and fixtures live under test fixture folders in [src/lib/**tests**](s
 ## Support the Project
 
 AttendFlow is free, and so is every feature. If you find it useful, you can chip in toward the cost of developing it:
-[ko-fi.com/attendflow](https://ko-fi.com/attendflow).
+[Ko-fi](https://ko-fi.com/attendflow) or [GitHub Sponsors](https://github.com/sponsors/ruoshui-git).
 
 ## Contribution Notes
 
