@@ -16,18 +16,19 @@ import {
   startNewSession,
 } from './repository';
 
-// Zoom documents postMessage as "Payload limit is <512KB".
+// Zoom documents postMessage as "Payload limit is <512KB". The Windows client
+// (7.2.5) counts UTF-8 bytes after the SDK has JSON-encoded the message.
 const ZOOM_LIMIT_BYTES = 512 * 1024;
 const bytes = (value: string) => new TextEncoder().encode(value).length;
 const postMessage = vi.mocked(zoomSdk.postMessage);
 
-/** Stands in for the Zoom client: refuses oversize messages, delivers the rest. */
+/** Stands in for the Zoom client: drops oversize messages, delivers the rest. */
 function connectPanels() {
   const delivered: string[] = [];
   postMessage.mockImplementation(async (options) => {
     const message = (options as { message: string }).message;
-    if (bytes(message) >= ZOOM_LIMIT_BYTES) {
-      throw new Error('Failed to post message to connected app');
+    if (bytes(JSON.stringify({ message })) >= ZOOM_LIMIT_BYTES) {
+      throw new Error('postMessage took longer than 10000ms to respond.');
     }
     delivered.push(message);
     return { message: 'Success' };
@@ -129,7 +130,6 @@ describe('sync transport between the Meeting and Main panels', () => {
 
     await sendSessionUpserts([recorded], 'meeting');
 
-    // The SDK embeds the message in its own JSON, which escapes it once more.
     for (const message of delivered) {
       expect(bytes(JSON.stringify({ message }))).toBeLessThan(ZOOM_LIMIT_BYTES);
     }

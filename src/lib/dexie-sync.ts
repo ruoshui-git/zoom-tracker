@@ -41,9 +41,9 @@ export interface SyncStatus {
 
 const CHUNK_TIMEOUT_MS = 10000;
 const CHUNK_INTERVAL_MS = 100;
-// Zoom rejects postMessage payloads of 512KB or more. That limit is in bytes,
-// and the SDK JSON-encodes the message again on its way to the client, so stay
-// well below it instead of counting characters up to the edge.
+// Zoom drops postMessage payloads of 512KB or more, and the SDK call then times
+// out after 10 seconds. The Windows client counts UTF-8 bytes after the SDK has
+// JSON-encoded the message again, so measure that and stay well below the limit.
 const MAX_ENCODED_BYTES = 400 * 1024;
 const textEncoder = new TextEncoder();
 const chunkBuffers = new Map<
