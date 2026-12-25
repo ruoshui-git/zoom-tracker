@@ -126,6 +126,9 @@
   let rosterPollIntervalId: ReturnType<typeof setInterval> | null = null;
   let raiseHandSequence = $state(0);
   let isFinalizingFromMeeting = $state(false);
+  // Zoom keeps this panel open for several seconds after a meeting ends. While
+  // set, closing the ended record must not automatically start another one.
+  let hasMeetingEnded = $state(false);
   let raiseHandEntriesCache = $state<RaiseHandEntry[]>([]);
   let raiseHandQueue = Promise.resolve();
 
@@ -684,6 +687,9 @@
         noteCompanionSequence(event);
 
         isFinalizingFromMeeting = true;
+        // The companion build reuses one panel across meetings, so there the
+        // automatic start has to stay armed for the next meeting.
+        hasMeetingEnded = !COMPANION_BACKEND;
         const endedAt =
           typeof event.timestamp === 'number'
             ? new Date(event.timestamp * 1000).toISOString()
@@ -1078,6 +1084,7 @@
     // For host/cohost: Start capturing meeting data
     if (
       canCapture &&
+      !hasMeetingEnded &&
       !hasStartedSession &&
       !currentSessionId &&
       !isStarting
@@ -1094,6 +1101,14 @@
         '[Meeting.svelte] Non-host user detected, enabling limited UI mode with sync available:'
       );
       initDone = true;
+    }
+  });
+
+  $effect(() => {
+    // A role that is lost and then given back means the user is in a live
+    // meeting again, so let the automatic start run when it returns.
+    if (!canCapture && hasMeetingEnded) {
+      hasMeetingEnded = false;
     }
   });
 
