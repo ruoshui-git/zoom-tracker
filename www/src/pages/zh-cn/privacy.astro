@@ -4,27 +4,28 @@ import SiteLayout from '../../layouts/SiteLayout.astro';
 
 <SiteLayout lang="zh-cn" title="AttendFlow 隐私政策" description="AttendFlow Zoom 应用隐私政策。">
   <h1>隐私政策</h1>
-  <p class="lead">生效日期：2026 年 11 月 28 日</p>
+  <p class="lead">更新日期：2026 年 12 月 27 日</p>
 
   <section class="section">
     <h2>我们是谁</h2>
     <p>
-      AttendFlow 是一款专注于会议考勤操作与记录导出的 Zoom 应用。AttendFlow Desktop 是配套的 Windows 应用，
-      见下方 <a href="#desktop">AttendFlow Desktop</a>。
+      Ruoshui Mao 在美国运营 AttendFlow，负责网站、安装服务和支持邮件中的个人数据处理。联系方式为 <a href="mailto:support@attendflow.org">support@attendflow.org</a>。本政策适用于 Zoom 应用、<a href="#desktop">AttendFlow Desktop</a> 和相关网站。
+      考勤目的、范围及保存期限通常由组织者决定。我们无法查询其本地文件，如需核对考勤，请联系组织者。
     </p>
+    <p>组织者请参阅<a href="#organizers">告知示例与检查清单</a>。Zoom 内应用下载文件时会将文件上传至临时下载服务，桌面版直接保存到本地。</p>
   </section>
 
   <section class="section" id="desktop">
     <h2>AttendFlow Desktop</h2>
     <p>
       AttendFlow Desktop 是一款独立的 Windows 应用，连接同一台电脑上的 Zoom 客户端（Zoom Workplace）。
-      本节说明它如何处理数据；与本政策其他部分不同之处，以本节为准。
+      进入分组讨论室时，应用可通过 Zoom 会议接口和窗口标题记录房间名称、可见人员和时间。导入的记录可能包含其他房间的观察结果。
     </p>
     <ul>
       <li><b>处理的数据：</b>会议号和主题；参会者的显示名称和 Zoom 用户 ID；主持人/联席主持人及等候室标记；举手；加入/离开时间；摄像头开关、麦克风静音/取消静音状态及音频类型；表情反应和非语言反馈；你捕获的截图证明（Zoom 会议窗口图像，可能显示参会者视频）及当时的参会者列表。还包括你创建的花名册、别名、配置、设置和诊断日志。</li>
       <li><b>Zoom 登录：</b>你通过 Zoom 登录（OAuth 2.0 + PKCE）。应用只申请一项权限 <code>plugin_sdk:read:connection_meta</code>，仅用于连接你电脑上的 Zoom 客户端。获得的令牌使用 Windows DPAPI 按你的 Windows 用户加密，只会发送到 Zoom 自己的 OAuth 接口。</li>
-      <li><b>数据存储位置：</b>仅在你的电脑上，位于你的 Windows 用户目录（<code>%LOCALAPPDATA%\AttendFlowDesktop</code>）。AttendFlow Desktop 没有服务器：不会向 AttendFlow 或任何第三方发送考勤数据、姓名、令牌或使用统计。</li>
-      <li><b>网络使用：</b>应用仅在登录和刷新令牌时访问 <code>zoom.us</code>（登录时浏览器还会打开 attendflow.org 上的一个静态页面，把结果交回应用；该页面不保存也不发送任何数据），并通过 Zoom 的本地接口与你电脑上的 Zoom 客户端通信。界面由本机提供，不从互联网加载任何内容。</li>
+      <li><b>数据存储位置：</b>仅在你的电脑上，位于你的 Windows 用户目录（<code>%LOCALAPPDATA%\AttendFlowDesktop</code>）。桌面版不会将本地考勤或截图上传至我们的服务器。</li>
+      <li><b>网络使用：</b>桌面版在本机与 Zoom 通信，并使用 Zoom 服务授权、刷新或撤销令牌。登录时浏览器会访问托管的回调页面，网址可能包含授权码和状态参数。页面将结果交回桌面版，托管平台可能记录请求元数据。</li>
       <li><b>保留与删除：</b>记录会一直保留，直到你删除。删除记录时，其截图和事件日志也会一并删除。<b>其他设置 &gt; 清空本地数据</b>会删除所有记录（包括其截图和事件日志）、花名册、别名和考勤配置；语言等应用设置会保留。<b>其他设置 &gt; 退出 Zoom 登录</b>会在 Zoom 撤销应用的访问权限并删除已保存的令牌。卸载应用并删除上述文件夹即可移除所有剩余数据。</li>
       <li><b>导出：</b>CSV/JSON 导出文件由你保存和控制。</li>
     </ul>
@@ -32,11 +33,11 @@ import SiteLayout from '../../layouts/SiteLayout.astro';
   </section>
 
   <section class="section">
-    <h2>我们处理的数据</h2>
+    <h2>Zoom 内应用使用的数据</h2>
     <ul>
-      <li>会议运行数据，包括参会者名称、参会者标识、状态变化、时间戳和会话标识。</li>
+      <li>会议运行数据，包括参会者名称、参会者标识、状态变化、时间戳和会话标识。分组考勤可能记录房间名称和标识、参会者标识、Zoom 报告的房间成员和观察时间。仅被分配到房间不能证明实际出席。</li>
       <li>操作员维护的配置数据，包括花名册姓名、别名和会议配置。</li>
-      <li>完成 Zoom OAuth 安装交接所需的短期技术数据。</li>
+      <li>Firebase 匿名账户标识、Zoom 授权码及令牌，以及适用时的安装状态和校验密钥。</li>
     </ul>
   </section>
 
@@ -56,8 +57,8 @@ import SiteLayout from '../../layouts/SiteLayout.astro';
       <li>主要运行数据存储在本地浏览器/客户端（IndexedDB / Dexie）。</li>
       <li>部分功能性字段可能使用 localStorage。</li>
       <li>AttendFlow 不会将考勤数据长期存储在在线账户数据库中。</li>
-      <li>导出下载可通过短期 Cloudflare Worker + Workers KV 链接完成。</li>
-      <li>安装流程的 OAuth 状态为短期记录，交接完成后清理。</li>
+      <li>Zoom 内应用下载文件时会通过 HTTPS 将文件名和内容（可能包括花名册、别名、会议记录和分组信息）上传到 Cloudflare Workers 和 KV。链接设计有效期为五分钟，期间任何获得链接的人都可下载。请勿分享链接。本地副本和浏览器历史可能保留更久。</li>
+      <li>使用状态校验的安装流程设有 15 分钟有效期，成功后删除 Firestore 记录。失败或中断的记录可能保留更久。Firebase 匿名账户可能一直保留至另行删除。移除 Zoom 应用不会删除导出文件。</li>
     </ul>
     <p>数据保留时长主要由操作员决定，除非您主动执行清理操作。</p>
   </section>
@@ -66,7 +67,7 @@ import SiteLayout from '../../layouts/SiteLayout.astro';
     <h2>第三方服务</h2>
     <ul>
       <li>Zoom 平台 API（OAuth 与 Zoom App API）。</li>
-      <li>Firebase 托管与服务端函数。</li>
+      <li>Google Firebase 托管、身份验证、美国的云函数及 Firestore（美国多区域）。</li>
       <li>Cloudflare Workers / Workers KV（临时文件下载）。</li>
     </ul>
   </section>
@@ -75,24 +76,35 @@ import SiteLayout from '../../layouts/SiteLayout.astro';
     <h2>安全措施</h2>
     <ul>
       <li>HTTPS/TLS 网络传输保护。</li>
-      <li>服务端 OAuth code 交换与 PKCE/state 校验。</li>
+      <li>服务端交换 OAuth 授权码。使用状态校验的流程还会验证 state 并使用 PKCE。</li>
       <li>基于环境变量管理密钥。</li>
       <li>代码仓库自动化安全检查，例如静态扫描与依赖审计。</li>
     </ul>
   </section>
 
   <section class="section">
+    <h2>在线服务与跨境处理</h2>
+    <p>为提供网站和下载服务、排查错误及防范滥用，我们处理 IP 地址、网址和时间等请求信息。Google <a href="https://firebase.google.com/support/privacy/">Firebase Hosting</a> 会保留 IP 数据数月。其他日志的保留期限取决于提供商及账户设置。安装服务运行在美国。Zoom 处理会议及授权数据。Cloudflare 可在全球处理下载文件。数据可能在欧洲经济区以外（包括美国）处理。可联系我们了解适用的跨境保障措施并索取副本。</p>
+    <p>我们使用你提供的邮箱及信息处理支持请求，按跟进和法律义务所需保留往来邮件。请勿发送参会者信息、凭据或下载链接。</p>
     <h2>数据共享</h2>
     <p>我们不会出售个人数据。数据仅用于实现应用功能与必要服务运行。</p>
   </section>
 
   <section class="section">
+    <h2>你的隐私权利</h2>
+    <p>在适用 GDPR 时，你可联系我们申请访问、更正、删除、限制处理或转移由我们负责的个人数据。你可反对基于合法利益的处理，撤回同意（不影响此前处理的合法性），也可向居住地或工作地等地的数据保护机构投诉。我们可能需要核实身份。涉及本地考勤时请先联系组织者。</p>
     <h2>你的选择</h2>
     <p>
       你可通过应用功能与本地存储清理来管理运行数据。导出的文件由操作员自行控制。
     </p>
   </section>
 
+  <section class="section">
+    <h2 id="organizers">考勤前的准备</h2>
+    <p>确定合法依据，尽量减少收集，提前提供完整的隐私告知，说明花名册来源、访问权限、跨境传输和相关权利。关闭不必要的截图和活动跟踪。在线导出前核实组织的数据处理协议及传输安排。为记录、截图、日志、下载和备份设定删除日期。作出决定前，请与当事人核实缺失记录和未匹配的姓名。</p>
+    <p>请根据实际情况修改以下简短示例并附上完整告知链接。</p>
+    <blockquote>[组织] 基于 [合法依据] 使用 AttendFlow 进行 [目的]。我们记录 [姓名、时间、分组出席情况、活动或截图等]。[接收方] 可访问记录至 [日期]。[如使用在线导出请说明。] 如需更正或咨询，请联系 [联系方式]。详情见 [链接]。</blockquote>
+  </section>
   <section class="section">
     <h2>联系方式</h2>
     <p>

@@ -40,7 +40,10 @@ type UploadRequest =
 
 type StoredPayload = {
 	files: FileItem[];
+	expiresAt?: number;
 };
+
+const ttlSeconds = 300;
 
 export default {
 	async fetch(request: Request, env: Env): Promise<Response> {
@@ -83,10 +86,10 @@ export default {
 					}
 
 					const id = crypto.randomUUID();
-					const payload: StoredPayload = { files };
+					const payload: StoredPayload = { files, expiresAt: Date.now() + ttlSeconds * 1000 };
 
 					await env.FILE_KV.put(id, JSON.stringify(payload), {
-						expirationTtl: 300,
+						expirationTtl: ttlSeconds,
 					});
 
 					return jsonResponse(
@@ -113,7 +116,7 @@ export default {
 
 				const data = (await env.FILE_KV.get(id, 'json')) as StoredPayload | null;
 
-				if (!data) {
+				if (!data || (data.expiresAt !== undefined && Date.now() >= data.expiresAt)) {
 					return errorResponse(request, 404, 'EXPIRED_OR_INVALID', 'This download link is expired or invalid.', corsHeaders);
 				}
 
@@ -274,6 +277,9 @@ function buildCorsHeaders(origin: string | null, allowedOriginsRaw?: string): Re
 	const allowOrigin = origin && allowedOrigins.includes(origin) ? origin : '';
 
 	const headers: Record<string, string> = {
+		'Cache-Control': 'private, no-store',
+		'Referrer-Policy': 'no-referrer',
+		'X-Content-Type-Options': 'nosniff',
 		'Access-Control-Allow-Methods': 'GET,POST,OPTIONS',
 		'Access-Control-Allow-Headers': 'Content-Type',
 		'Access-Control-Max-Age': '86400',

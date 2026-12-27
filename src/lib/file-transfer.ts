@@ -26,6 +26,8 @@ async function uploadTextContent(args: {
 }) {
   const response = await fetch(buildWorkerUrl('/upload'), {
     method: 'POST',
+    referrerPolicy: 'no-referrer',
+    cache: 'no-store',
     headers: {
       'Content-Type': 'application/json',
     },
@@ -52,11 +54,8 @@ export async function openDownloadUrl(url: string) {
   try {
     await zoomSdk.openUrl({ url });
     return;
-  } catch (error) {
-    log.debug(
-      'Unable to open export URL via Zoom SDK, falling back to browser open.',
-      error
-    );
+  } catch {
+    log.debug('Unable to open export URL via Zoom SDK, falling back to browser open.');
   }
 
   if (typeof window !== 'undefined' && typeof window.open === 'function') {
@@ -78,8 +77,8 @@ export async function readTextFile(file: File): Promise<string> {
   for (const encoding of encodings) {
     try {
       return new TextDecoder(encoding).decode(buffer);
-    } catch (error) {
-      log.debug(`Unable to decode ${file.name} using ${encoding}`, error);
+    } catch {
+      log.debug(`Unable to decode file using ${encoding}`);
     }
   }
 

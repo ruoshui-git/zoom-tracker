@@ -14,7 +14,8 @@
 		},
 	],
 	"observability": {
-		"enabled": true,
+		// Invocation logs can contain the bearer link in the request URL.
+		"enabled": false,
 	},
 	"compatibility_flags": ["nodejs_compat"],
 	"kv_namespaces": [

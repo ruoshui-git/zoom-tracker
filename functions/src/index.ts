@@ -1,7 +1,7 @@
 import * as functions from 'firebase-functions';
 import { initializeApp } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
-import axios, { type AxiosError } from 'axios';
+import axios from 'axios';
 import * as crypto from 'crypto';
 import { URL } from 'url';
 import {
@@ -412,23 +412,9 @@ const isBrowserResponse = (
   'redirectUrl' in value || 'statusCode' in value || 'html' in value;
 
 const serializeAxiosError = (error: unknown) => {
-  if (!axios.isAxiosError(error)) {
-    return {
-      message: error instanceof Error ? error.message : String(error),
-    };
-  }
-
-  const axiosError = error as AxiosError;
-  return {
-    message: axiosError.message,
-    code: axiosError.code,
-    status: axiosError.response?.status,
-    statusText: axiosError.response?.statusText,
-    data: axiosError.response?.data,
-    url: axiosError.config?.url,
-    method: axiosError.config?.method,
-    baseURL: axiosError.config?.baseURL,
-  };
+  // Upstream responses, URLs and exception messages may contain OAuth material.
+  const status = axios.isAxiosError(error) ? error.response?.status : undefined;
+  return typeof status === 'number' ? { status } : { status: 'unknown' };
 };
 
 export const buildInstallUrl = (args: {
@@ -587,12 +573,6 @@ export const install = onCall(async (req: CallableRequest) => {
   };
 
   await firestore.collection('users').doc(req.auth.uid).set(payload);
-
-  functions.logger.info('Generated Zoom install URL', {
-    uid: req.auth.uid,
-    redirectUrl,
-    oauthBaseUrl,
-  });
 
   return installRequest.url;
 });

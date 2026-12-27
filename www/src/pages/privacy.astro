@@ -4,14 +4,17 @@ import SiteLayout from '../layouts/SiteLayout.astro';
 
 <SiteLayout title="AttendFlow Privacy Policy" description="Privacy policy for AttendFlow Zoom application.">
   <h1>Privacy Policy</h1>
-  <p class="lead">Effective date: November 28, 2026</p>
+  <p class="lead">Updated December 27, 2026</p>
 
   <section class="section">
     <h2>Who we are</h2>
     <p>
-      AttendFlow is a Zoom App focused on attendance operations and exportable
-      meeting records. AttendFlow Desktop is a companion Windows application;
-      see <a href="#desktop">AttendFlow Desktop</a> below.
+      Ruoshui Mao operates AttendFlow in the United States and controls the website, installation services and support correspondence. Contact <a href="mailto:support@attendflow.org">support@attendflow.org</a>.
+      This notice covers the Zoom App, <a href="#desktop">AttendFlow Desktop</a> and our sites.
+      The organization or person taking attendance normally decides why to record it, what to collect and how long to keep it. Ask them about your meeting record. We cannot look up their local files.
+    </p>
+    <p>
+      For organizers, see the <a href="#organizers">notice and checklist</a>. In-Zoom file downloads send the file to a temporary delivery service. Desktop saves local exports directly.
     </p>
   </section>
 
@@ -19,14 +22,13 @@ import SiteLayout from '../layouts/SiteLayout.astro';
     <h2>AttendFlow Desktop</h2>
     <p>
       AttendFlow Desktop is a separate Windows application that connects to the Zoom app (Zoom Workplace)
-      on the same computer. This section describes how it handles data; where it differs, it takes precedence
-      over the rest of this policy for the desktop app.
+      on the same computer. During room visits, it can save observations from Zoom’s meeting interface and window title, including room names, people visible there and times. Imported records may include observations from other rooms.
     </p>
     <ul>
-      <li><b>Data it processes:</b> meeting number and topic; participants' display names and Zoom user IDs; host/co-host and waiting-room flags; raised hands; join/leave times; camera on/off and microphone mute/unmute state and audio type; emoji reactions and nonverbal feedback; proof screenshots you capture (images of the Zoom meeting window, which can show participants' video) with the participant list at that moment. It also stores rosters, aliases, profiles, settings and diagnostic logs you create.</li>
+      <li><b>Data it processes:</b> meeting number and topic; participants' display names and Zoom user IDs; host/co-host and waiting-room flags; raised hands; join/leave times; camera on/off and microphone mute/unmute state and audio type; emoji reactions and nonverbal feedback; optional proof screenshots (images of the Zoom meeting window, which can show participants' video) with the participant list at that moment. It also stores rosters, aliases, profiles, settings and diagnostic logs you create.</li>
       <li><b>Zoom sign-in:</b> you sign in with Zoom (OAuth 2.0 with PKCE). The app requests a single permission, <code>plugin_sdk:read:connection_meta</code>, which only lets it connect to the Zoom app on your computer. The resulting tokens are encrypted with Windows DPAPI for your Windows user account and are sent only to Zoom's own OAuth endpoints.</li>
-      <li><b>Where data is stored:</b> only on your computer, in your Windows user profile (<code>%LOCALAPPDATA%\AttendFlowDesktop</code>). AttendFlow Desktop has no server: no attendance data, names, tokens or usage analytics are sent to AttendFlow or any third party.</li>
-      <li><b>Network use:</b> the app contacts <code>zoom.us</code> only to sign in and refresh its token (during sign-in your browser also opens a static attendflow.org page that hands the result to the app; it stores and sends nothing), and talks to the Zoom app on your computer through Zoom's local interface. Its user interface is served locally and loads nothing from the internet.</li>
+      <li><b>Where data is stored:</b> only on your computer, in your Windows user profile (<code>%LOCALAPPDATA%\AttendFlowDesktop</code>). Desktop does not upload local attendance or screenshots to our servers.</li>
+      <li><b>Network use:</b> Desktop connects locally to Zoom and uses Zoom services for authorization, refresh and revocation. During sign-in your browser requests a hosted callback URL that can contain an authorization code and state. The page passes the result to Desktop. Hosting request metadata may be logged.</li>
       <li><b>Retention and deletion:</b> records are kept until you delete them. Deleting a record also deletes its screenshots and its event log. <b>Settings &gt; Clear Local Data</b> deletes all records (with their screenshots and event logs), rosters, aliases and profiles; app settings such as language are kept. <b>Settings &gt; Sign out of Zoom</b> revokes the app's access at Zoom and deletes the stored tokens. Uninstalling the app and deleting the folder above removes all remaining data.</li>
       <li><b>Exports:</b> CSV/JSON exports are files you save and control.</li>
     </ul>
@@ -37,11 +39,11 @@ import SiteLayout from '../layouts/SiteLayout.astro';
   </section>
 
   <section class="section">
-    <h2>Data we process</h2>
+    <h2>Data used in Zoom</h2>
     <ul>
-      <li>Meeting operational data such as participant display names, participant identifiers, state changes, timestamps, and session identifiers.</li>
+      <li>Meeting operational data such as participant display names, participant identifiers, state changes, timestamps, and session identifiers. Breakout tracking can include room names and identifiers, participant identifiers, reported membership and observation times. Assignment alone does not prove attendance.</li>
       <li>Operator-managed configuration such as roster names, aliases, and meeting profile settings.</li>
-      <li>Short-lived install-flow technical records required for Zoom OAuth handoff.</li>
+      <li>Firebase anonymous account ID, Zoom authorization code and tokens and, where used, installation state and verification secret.</li>
     </ul>
   </section>
 
@@ -61,8 +63,8 @@ import SiteLayout from '../layouts/SiteLayout.astro';
       <li>Primary operational storage is local browser/client storage (IndexedDB via Dexie).</li>
       <li>Some feature-specific values may be stored in localStorage.</li>
       <li>Attendance data is not stored as an online account database by AttendFlow.</li>
-      <li>Export delivery may use temporary Cloudflare Worker plus Workers KV links with short TTL.</li>
-      <li>OAuth install state is transient and removed after successful handoff.</li>
+      <li>In-Zoom downloads send the filename and contents (which may include rosters, aliases, meeting records and breakout details) over HTTPS to Cloudflare Workers and KV. Anyone with the link can download the file while it works. The intended lifetime is five minutes. Keep links private. Local copies and browser history can outlast the link.</li>
+      <li>For stateful installations the server checks a 15-minute validity window and deletes the Firestore entry on success. Abandoned or failed entries can persist beyond that window. Firebase anonymous accounts can remain until deleted separately. Removing the Zoom app does not erase saved exports.</li>
     </ul>
     <p>
       Retention is primarily workflow-driven by the operator unless explicitly
@@ -74,7 +76,7 @@ import SiteLayout from '../layouts/SiteLayout.astro';
     <h2>Third-party services</h2>
     <ul>
       <li>Zoom platform APIs (OAuth and Zoom App APIs).</li>
-      <li>Firebase hosting and serverless backend services.</li>
+      <li>Google Firebase Hosting, Authentication, US-based Cloud Functions and Firestore (US multi-region).</li>
       <li>Cloudflare Workers and Workers KV for temporary file delivery.</li>
     </ul>
   </section>
@@ -83,13 +85,16 @@ import SiteLayout from '../layouts/SiteLayout.astro';
     <h2>Security measures</h2>
     <ul>
       <li>HTTPS and TLS for network transport.</li>
-      <li>Server-side OAuth code exchange with PKCE and state validation.</li>
+      <li>Server-side OAuth code exchange. The stateful installation flow also checks state and uses PKCE.</li>
       <li>Environment-variable based secret handling.</li>
       <li>Automated repository checks such as static scanning and dependency audits.</li>
     </ul>
   </section>
 
   <section class="section">
+    <h2>Online services and international processing</h2>
+    <p>We use request details such as IP address, URL and time to deliver the site and downloads, troubleshoot errors and prevent abuse. Google <a href="https://firebase.google.com/support/privacy/">Firebase Hosting</a> retains IP data for a few months. Other service logs follow provider and account retention settings. Installation functions run in the United States. Zoom handles meeting and authorization data. Cloudflare can process downloads globally. Processing can take place outside the EEA, including in the US. Contact us for information about applicable transfer safeguards and copies.</p>
+    <p>We use your email address and information you choose to send to resolve support requests and retain correspondence as needed for follow-up and legal obligations. Please omit participant data, credentials and download links.</p>
     <h2>Data sharing</h2>
     <p>
       AttendFlow does not sell personal data. Data is processed only to provide
@@ -98,12 +103,21 @@ import SiteLayout from '../layouts/SiteLayout.astro';
   </section>
 
   <section class="section">
+    <h2>Your privacy rights</h2>
+    <p>Where the GDPR applies, contact us to request access, correction, deletion, restriction or portability of data we control. You may object to processing based on legitimate interests, withdraw consent where used without affecting earlier lawful processing, and complain to a data protection authority, including where you live or work. We may need to verify your identity. For local attendance, contact the organizer first.</p>
     <h2>Your choices</h2>
     <p>
       You can manage local operational data through app workflows and by
       clearing local storage on your device. Exported files are under operator
       control.
     </p>
+  </section>
+
+  <section class="section">
+    <h2 id="organizers">Before taking attendance</h2>
+    <p>Identify your lawful basis, limit collection and give participants your full notice in advance. Explain any roster source, access, transfers and rights. Disable unnecessary screenshots and activity tracking. Check your organization’s processor and transfer arrangements before using online exports. Set a deletion date for records, screenshots, logs, downloads and backups. Review gaps and unmatched names with people before making decisions.</p>
+    <p>Adapt this short announcement and link to your full notice.</p>
+    <blockquote>[Organization] uses AttendFlow for [purpose] under [lawful basis]. We record [names, times and any breakout presence, activity or screenshots]. [Recipients] can access the records until [date]. [Explain online exports if used.] For corrections or questions contact [contact]. Full details at [link].</blockquote>
   </section>
 
   <section class="section">
