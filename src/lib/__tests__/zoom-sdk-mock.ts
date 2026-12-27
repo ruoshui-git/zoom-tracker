@@ -95,7 +95,7 @@ export class ZoomSdkMock {
     );
 
     const buildTimelineAwareResponse = <
-      K extends 'getMeetingParticipants' | 'getWaitingRoomParticipants',
+      K extends 'getMeetingParticipants' | 'getWaitingRoomParticipants' | 'getMeetingUUID' | 'getBreakoutRoomList',
     >(
       calls: Array<{
         response: ZoomSdkMockResponses[K];
@@ -118,6 +118,11 @@ export class ZoomSdkMock {
             .reverse()
             .find((candidate) => candidate.sdkEventsSeen <= playedEvents) ??
           calls[0];
+        if (matching.response && 'error' in matching.response) {
+          throw Object.assign(new Error(String(matching.response.error)), {
+            code: 'code' in matching.response ? matching.response.code : undefined,
+          });
+        }
         return matching.response;
       };
     };
@@ -127,6 +132,12 @@ export class ZoomSdkMock {
       startedAt: this.recordedSession.startedAt,
       responses: {
         ...derivedResponses,
+        getMeetingUUID: buildTimelineAwareResponse<'getMeetingUUID'>(
+          getTimelineAwareSdkCallResponses(this.recordedSession, 'getMeetingUUID')
+        ) ?? derivedResponses.getMeetingUUID,
+        getBreakoutRoomList: buildTimelineAwareResponse<'getBreakoutRoomList'>(
+          getTimelineAwareSdkCallResponses(this.recordedSession, 'getBreakoutRoomList')
+        ),
         getMeetingParticipants:
           config.responses?.getMeetingParticipants ??
           buildTimelineAwareResponse<'getMeetingParticipants'>(

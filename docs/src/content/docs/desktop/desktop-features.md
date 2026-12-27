@@ -8,6 +8,16 @@ See [Zoom App vs Desktop](../zoom-app-vs-desktop/) for an overview of the two ap
 
 Manage [Groups](/settings-panel/groups/) under **Configuration** in Desktop. The roster group picker, profile chips, and group names on hover work in both apps. Desktop recalculates its own past records from current settings, so group code changes and deletions show there too.
 
+## Breakout room visits
+
+For meeting-wide attendance, stay in the main room. While you visit a breakout, Desktop can see only that room. It pauses attendance time for people it cannot observe. If someone leaves another room during your visit, Desktop may only confirm the departure when you return.
+
+Open **Breakout Rooms** in Live or Records to see timestamped check-ins. Desktop reads the room name from the Zoom window and saves changes to the visible roster. A round covers a continuous visit away from main. An observation gap means Desktop could not verify the room or its roster. A visit shows who was there at that moment. The JSON export includes these observations in `session.roomObservations`.
+
+Choose **Export rooms CSV** for a list of observations and gaps. Imported Zoom App sessions show confirmed joins. The original room assignments are preserved in JSON.
+
+In roster mode, look for **Unmatched** beside the Zoom name. You can search for the person, match them to the roster or mark them as a guest. Unmatched people and guests stay outside roster totals.
+
 ## Regular participant
 
 You do not need to be the host or co-host. Join the meeting in the Zoom app as usual while

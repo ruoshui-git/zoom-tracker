@@ -4,6 +4,7 @@
   import EntryExitLogTab from './tabs/EntryExitLogTab.svelte';
   import ManualAttendanceTab from './tabs/ManualAttendanceTab.svelte';
   import RaiseHandTab from './tabs/RaiseHandTab.svelte';
+  import BreakoutRoomsTab from './tabs/BreakoutRoomsTab.svelte';
 
   const routes = {
     '/status': AttendanceLiveTab,
@@ -11,6 +12,7 @@
     '/manual-attendance': ManualAttendanceTab,
     '/entry-exit-log': EntryExitLogTab,
     '/raise-hand': RaiseHandTab,
+    '/breakout-rooms': BreakoutRoomsTab,
   };
 </script>
 

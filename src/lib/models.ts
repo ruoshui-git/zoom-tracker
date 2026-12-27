@@ -9,7 +9,7 @@ export type MeetingScale =
 
 export type ClientScale = MeetingScale;
 
-export type ParticipantLocation = 'meeting' | 'waiting-room';
+export type ParticipantLocation = 'meeting' | 'waiting-room' | 'breakout-room' | 'unknown';
 
 export type MeetingEventType =
   | 'joinedBefore'
@@ -18,7 +18,9 @@ export type MeetingEventType =
   | 'waitingRoomJoinFromOutside'
   | 'waitingRoomJoinFromMeeting'
   | 'waitingRoomJoinedBefore'
-  | 'waitingRoomLeave';
+  | 'waitingRoomLeave'
+  | 'breakoutPresence'
+  | 'presenceUnknown';
 
 export type MatchStatus =
   | 'not-applicable'
@@ -96,6 +98,26 @@ export interface RosterObservation {
   id: string;
   timestamp: string;
   participants: ZoomParticipantRecord[];
+}
+
+export interface BreakoutMember {
+  participantUUID: string;
+  displayName: string;
+  status: 'assigned' | 'joined';
+}
+
+export interface BreakoutRoom {
+  id: string;
+  name: string;
+  members?: BreakoutMember[];
+}
+
+export interface BreakoutObservation {
+  timestamp: string;
+  state: 'open' | 'closed' | 'unavailable';
+  rooms: BreakoutRoom[];
+  meetingUUID?: string;
+  parentUUID?: string;
 }
 
 export interface NameChangeEvent {
@@ -302,6 +324,7 @@ export interface SessionRecord {
   movementEvents: MovementEvent[];
   sessionParticipants: SessionParticipant[];
   rosterObservations: RosterObservation[];
+  breakoutObservations?: BreakoutObservation[];
   nameChangeEvents: NameChangeEvent[];
   latestRoster: ZoomParticipantRecord[];
   manualSnapshots: ManualSnapshot[];

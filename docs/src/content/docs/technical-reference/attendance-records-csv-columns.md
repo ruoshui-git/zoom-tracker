@@ -40,6 +40,10 @@ From an Attendance Record, you can export two types of CSV files.
 | matchedCanonicalName       | Matched canonical roster name if available.                       |
 | matchStatus                | Match status at capture time.                                     |
 
+## Breakout room CSV
+
+The summary CSV export includes a separate breakout file when the record contains breakout rounds. Rows identify the round, room, participant UUID and Zoom display name where available, observation status, and start and end times. `joinedSeconds` is populated for confirmed joined intervals with an end time. Assigned and unknown intervals have a blank duration. The room ID comes from Zoom's room list.
+
 ## Export language behavior
 
 - CSV header labels and some data follow export language setting.

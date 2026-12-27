@@ -427,6 +427,9 @@
           'getWaitingRoomParticipants',
           'onWaitingRoomParticipantJoin',
           'onWaitingRoomParticipantLeave',
+          'getBreakoutRoomList',
+          'onBreakoutRoomChange',
+          'onMeetingConfigChanged',
 
           // Raise hand tracking
           'onFeedbackReaction',
@@ -494,7 +497,7 @@
 
         // Auto-start recording if enabled (must start right after SDK config)
         // If in Main Client, recording will be aborted immediately
-        if (APP_CONFIG.autoStartRecording && isZoom) {
+        if (APP_CONFIG.autoStartRecording && isZoom && !recordingZoomSdk.getIsRecording?.()) {
           const recordingSessionId = `recording-${Date.now()}`;
           
           // Capture config info in metadata (the config call itself can't be recorded

@@ -21,6 +21,8 @@ export const eventTypeLabels: Record<
     en: 'Already In Waiting Room At Startup',
   },
   waitingRoomLeave: { zh: '离开等候室', en: 'Left Waiting Room' },
+  breakoutPresence: { zh: '确认在会（分组讨论期间）', en: 'Presence Confirmed During Breakouts' },
+  presenceUnknown: { zh: '位置未知', en: 'Presence Unknown' },
 };
 
 /**
@@ -66,5 +68,13 @@ export const compactEventTypeDisplay: Record<
   waitingRoomLeave: {
     action: { zh: '离开', en: 'Left' },
     location: { zh: '等候室', en: 'Waiting Room' },
+  },
+  breakoutPresence: {
+    action: { zh: '确认在会', en: 'Presence Confirmed' },
+    location: null,
+  },
+  presenceUnknown: {
+    action: { zh: '位置未知', en: 'Presence Unknown' },
+    location: null,
   },
 };

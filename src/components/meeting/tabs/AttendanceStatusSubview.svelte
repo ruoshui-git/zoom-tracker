@@ -13,6 +13,8 @@
   import { appActions } from '../../../stores/app-state';
   import { filterDefaults } from '../../../lib/filter-defaults-store';
   import {
+    getMatchStatusLabel,
+    getMatchStatusVariant,
     getParticipantLocationLabel,
   } from '../../../lib/session-labels';
   import {
@@ -26,6 +28,7 @@
   import { sortGroupsByProfilePatterns } from '../../../lib/profile-patterns';
   import { compareGroupCodes, groupMatchesSearch, groupName } from '../../../lib/roster-groups';
   import GroupLabel from '../../common/GroupLabel.svelte';
+  import StatusBadge from '../../common/StatusBadge.svelte';
   import type { SummaryStatKey } from '../../../lib/status-summary-config';
   import ChipFilter from '../../common/ChipFilter.svelte';
   import SortableFilterStack from './SortableFilterStack.svelte';
@@ -122,9 +125,7 @@
   let currentProfile = $derived.by(() =>
     getCurrentProfileForSession(session, $meetingProfiles ?? [])
   );
-  let isRosterMode = $derived.by(
-    () => session?.mode === 'roster' && ($rosterPeople?.length ?? 0) > 0
-  );
+  let isRosterMode = $derived(session?.mode === 'roster');
   let meetingMode = $derived.by(() => (session?.mode ?? 'generic'));
   let availableColumns = $derived(optionalColumns.filter(({ id }) => id !== 'group' || isRosterMode));
   let visibleColumns = $derived([
@@ -222,13 +223,17 @@
     });
   });
 
+  function isIgnoredRow(row: { matchStatus: string }) {
+    return row.matchStatus === 'unmatched' || row.matchStatus === 'guest';
+  }
+
+  const ignoredRows = $derived(isRosterMode ? (session?.derivedRows ?? []).filter(isIgnoredRow) : []);
+
   let ignoredPresentCount = $derived.by(() => {
     return (session?.derivedRows ?? []).filter((row) => {
       return row.isCurrentlyPresent && ['unmatched', 'guest'].includes(row.matchStatus);
     }).length;
   });
-
-  let unmatchedCount = $derived(ignoredPresentCount);
 
   let hasUnexpectedRosterParticipants = $derived.by(() => {
     if (!isRosterMode) {
@@ -300,10 +305,12 @@
   });
 
   let sortedRows = $derived.by(() => {
-    const rows = [...matchedRows];
+    const rows = [...matchedRows, ...ignoredRows];
     const direction = sortAscending ? 1 : -1;
     const DEFAULT_STATUS_ORDER = ['present', 'late', 'returnedAfterLongAbsence', 'leftEarly', 'missing'];
     return rows.sort((left, right) => {
+      const ignoredOrder = Number(isIgnoredRow(left)) - Number(isIgnoredRow(right));
+      if (ignoredOrder) return ignoredOrder;
       for (const sectionId of filterSectionOrder) {
         if (sectionId === 'expectation' && isRosterMode && hasUnexpectedRosterParticipants && expectationFilterActive) {
           const leftExpectationId = getExpectationId(left);
@@ -371,7 +378,8 @@
   let filteredRows = $derived.by(() => {
     const normalizedSearch = liveStatusSearch.trim().toLowerCase();
     return sortedRows.filter((row) => {
-      if (isRosterMode && hasUnexpectedRosterParticipants && expectationFilterActive) {
+      const ignored = isIgnoredRow(row);
+      if (isRosterMode && !ignored && hasUnexpectedRosterParticipants && expectationFilterActive) {
         if (selectedExpectationScopes.length === 0 || !selectedExpectationScopes.includes(getExpectationId(row))) {
           return false;
         }
@@ -380,14 +388,14 @@
       if (statusFilterActive) {
         const rowTags = deriveAttendanceTags(row, meetingMode, {
           includeIdentityTags: false,
-          includeIgnoredAggregate: false,
+          includeIgnoredAggregate: true,
         });
         if (selectedStatusTags.length === 0 || !rowTags.some((tag) => selectedStatusTags.includes(tag))) {
           return false;
         }
       }
 
-      if (isRosterMode && groupFilterActive) {
+      if (isRosterMode && !ignored && groupFilterActive) {
         const rowGroup = normalizeGroup(row.group);
         if (selectedGroups.length === 0 || !selectedGroups.includes(rowGroup)) {
           return false;
@@ -641,7 +649,7 @@
 
     <div class="result-bar">
       <span class="result-count" aria-live="polite">
-        {t('当前显示', 'Showing')} <strong>{filteredRows.length}</strong> / {matchedRows.length} {t('人', 'participants')}{unmatchedCount > 0 ? ` (${unmatchedCount} ${t('未匹配', 'unmatched')})` : ''}
+        {t('当前显示', 'Showing')} <strong>{filteredRows.length}</strong> / {matchedRows.length + ignoredRows.length} {t('人', 'participants')}{ignoredPresentCount > 0 ? ` (${ignoredPresentCount} ${t('不计入', 'ignored')})` : ''}
       </span>
       <Tooltip content={t('刷新', 'Refresh')}>
         <button
@@ -887,13 +895,22 @@
                     <span class="cell-content" data-tooltip={(index + 1).toString()}>{index + 1}</span>
                   {:else if id === 'name'}
                     {#if isRosterMode}
-                      {@const nameInfo = `${row.canonicalName ?? t('未匹配', 'Unmatched')}${row.canonicalName && row.canonicalName !== row.zoomName ? ` (${row.zoomName})` : ''}${row.sharedName ? ' · ' + t('疑似重名或共用账号名', 'Possible Duplicate or Shared Name') : ''}`}
-                      {@const tooltipContent = !row.isExpected ? `${nameInfo}\n${t('⚠️ 范围外参会者：此成员已匹配到花名册，但其分组不在当前考勤配置的包含范围内。', '⚠️ Unexpected participant: matched to the roster, but their group is outside the current attendance profile.')}` : nameInfo}
+                      {@const ignored = isIgnoredRow(row)}
+                      {@const name = ignored ? row.zoomName : row.canonicalName ?? row.zoomName}
+                      {@const outsideProfile = !ignored && !row.isExpected}
+                      {@const nameInfo = `${name}${!ignored && row.canonicalName && row.canonicalName !== row.zoomName ? ` (${row.zoomName})` : ''}${row.sharedName ? ' · ' + t('疑似重名或共用账号名', 'Possible Duplicate or Shared Name') : ''}`}
+                      {@const tooltipContent = outsideProfile ? `${nameInfo}\n${t('⚠️ 范围外参会者：此成员已匹配到花名册，但其分组不在当前考勤配置的包含范围内。', '⚠️ Unexpected participant: matched to the roster, but their group is outside the current attendance profile.')}` : nameInfo}
+                      {#if ignored}
+                        <span class="cell-content name-with-match" data-tooltip={tooltipContent}>
+                          <strong>{name}</strong>
+                          <StatusBadge compact label={getMatchStatusLabel(row.matchStatus, $uiLanguage)} variant={getMatchStatusVariant(row.matchStatus)} />
+                        </span>
+                      {:else}
                       <span class="cell-content" data-tooltip={tooltipContent}>
-                        {#if !row.isExpected}
+                        {#if outsideProfile}
                           <span role="img" aria-label={t('范围外参会者', 'Unexpected roster participant')}>⚠️</span>
                         {/if}
-                        <strong>{row.canonicalName ?? t('未匹配', 'Unmatched')}</strong>
+                        <strong>{name}</strong>
                         {#if row.canonicalName && row.canonicalName !== row.zoomName}
                           ({row.zoomName})
                         {/if}
@@ -901,6 +918,7 @@
                           <span class="row-note">{t('疑似重名或共用账号名', 'Possible Duplicate or Shared Name')}</span>
                         {/if}
                       </span>
+                      {/if}
                     {:else}
                       {@const name = formatDuplicateAwareZoomName({ zoomName: row.zoomName, participantUUID: row.participantUUID, duplicateCount: duplicateCounts.get(row.zoomName) ?? 0, zoomNames: row.zoomNames })}
                       <span class="cell-content" data-tooltip={name}><strong>{name}</strong></span>
@@ -1300,6 +1318,19 @@
     align-items: center;
     gap: 5px;
     overflow: hidden;
+  }
+
+  .name-with-match {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+
+  .name-with-match strong {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .status-chip-tag {

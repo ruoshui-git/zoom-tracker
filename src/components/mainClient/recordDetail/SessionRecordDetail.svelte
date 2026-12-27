@@ -5,6 +5,7 @@
   import { deleteSessionById, rosterPeopleQuery, meetingProfilesQuery, rosterGroupsQuery } from '../../../lib/repository';
   import GroupPatternList from '../../common/GroupPatternList.svelte';
   import SessionAttendanceTable from './SessionAttendanceTable.svelte';
+  import BreakoutRoomHistory from '../../common/BreakoutRoomHistory.svelte';
   import SessionEventsTab from './SessionEventsTab.svelte';
   import SessionRaiseHandTab from './SessionRaiseHandTab.svelte';
   import SessionNameChangeTab from './SessionNameChangeTab.svelte';
@@ -17,7 +18,7 @@
   import Tooltip from '../../common/Tooltip.svelte';
   import { computeAttendanceSummary } from '../../../lib/attendance-status';
 
-  type SessionDetailTab = 'overview' | 'autoAttendance' | 'events' | 'raiseHand' | 'manualSnapshots';
+  type SessionDetailTab = 'overview' | 'autoAttendance' | 'events' | 'raiseHand' | 'manualSnapshots' | 'breakoutRooms';
   type AutoAttendanceSubTab = 'status' | 'matching' | 'settings' | 'nameChanges';
   type TabItem = {
     id: SessionDetailTab;
@@ -152,6 +153,9 @@
     return [
       { id: 'overview', zh: '概况', en: 'Overview', count: 0, show: true },
       { id: 'autoAttendance', zh: '自动考勤', en: 'Auto Attendance', count: summary.totalRows, show: true },
+      { id: 'breakoutRooms', zh: '分组讨论室', en: 'Breakout Rooms', count: 0,
+        show: Boolean(session.breakoutObservations?.some((item) =>
+          item.state === 'open' || (item.state === 'unavailable' && item.parentUUID))) },
       {
         id: 'events',
         zh: '进出记录',
@@ -479,6 +483,8 @@
               </section>
             {/if}
           </div>
+        {:else if activeTab === 'breakoutRooms'}
+          <BreakoutRoomHistory {session} />
         {:else if activeTab === 'events'}
           <div class="tab-panel">
             <SessionEventsTab {session} />

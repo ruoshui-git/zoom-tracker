@@ -46,6 +46,8 @@ Attendance Records JSON uses a bundle shape:
 | lateThresholdMinutes      | number   | Yes      | Active late threshold used in this record.       |
 | returnWindowMinutes       | number   | Yes      | Active return window used in this record.        |
 
+The optional `breakoutObservations` array records changes in room state, room membership and the app's meeting context. Room entries use the ID from the Zoom room list. `meetingUUID` identifies the app's active Zoom meeting context in each observation, and `parentUUID` identifies the main meeting when the app is inside a breakout. Older record exports can omit this field.
+
 ## Required import validations
 
 Import rejects payload when any required field fails:

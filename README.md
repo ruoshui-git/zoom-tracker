@@ -7,9 +7,11 @@ It is built for host/co-host workflows and supports both roster-based attendance
 ## What This App Does
 
 - Tracks meeting participants live inside Zoom.
+- Tracks breakout rounds in the Zoom Meeting panel, distinguishing room assignments from confirmed joins. Room history appears in Attendance Records and exports with the summary CSV and JSON. The app records unknown gaps when Zoom limits room visibility.
 - Supports two attendance modes:
   - Generic mode (no roster required)
   - Roster mode (expected/missing/unmatched/guest semantics)
+- Shows the Zoom display name and a localized Unmatched or Guest badge in roster attendance tables. Those rows are excluded from roster attendance totals.
 - Maintains operator-managed configuration (roster, aliases, meeting profiles).
 - Captures session history with reconciliation data for later review.
 - Exports and re-imports durable artifacts (JSON/CSV) for reconciliation and reporting.

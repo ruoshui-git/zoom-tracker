@@ -39,6 +39,7 @@ type MeetingRuntimeContext = {
   getActiveSession: () => SessionRecord | undefined;
   getMeetingProfiles: () => MeetingProfile[];
   getCurrentParticipants: () => Promise<ZoomParticipantRecord[]>;
+  refreshAttendanceRoster?: () => Promise<ZoomParticipantRecord[] | undefined>;
   getCurrentUserUUID: () => Promise<string | null>;
   hasRosterLoaded: () => boolean;
   flushPendingEvents: () => Promise<void>;
@@ -149,12 +150,15 @@ export function sortMeetingParticipants(
   return left.screenNamePinyin.localeCompare(right.screenNamePinyin, 'zh-CN');
 }
 
-export async function getCurrentMeetingParticipants(): Promise<
+export async function getCurrentMeetingParticipants(allowWaitingRoomFailure = false): Promise<
   ZoomParticipantRecord[]
 > {
   const [meetingParticipants, waitingRoomParticipants] = await Promise.all([
     zoomSdk.getMeetingParticipants(),
-    zoomSdk.getWaitingRoomParticipants(),
+    zoomSdk.getWaitingRoomParticipants().catch((error) => {
+      if (!allowWaitingRoomFailure) throw error;
+      return { participants: [] };
+    }),
   ]);
 
   return meetingParticipants.participants
@@ -184,9 +188,15 @@ export async function refreshLatestRosterAction() {
   zoomSdk.recordUserAction('refresh_latest_roster', {
     sessionId,
   });
-  await runtime.flushPendingEvents();
-  const participants = await runtime.getCurrentParticipants();
-  await replaceLatestRoster(sessionId, participants);
+  let participants: ZoomParticipantRecord[] | undefined;
+  if (runtime.refreshAttendanceRoster) {
+    participants = await runtime.refreshAttendanceRoster();
+    if (!participants) throw new Error(t('暂时无法刷新名单。', 'The roster could not be refreshed.'));
+  } else {
+    await runtime.flushPendingEvents();
+    participants = await runtime.getCurrentParticipants();
+    await replaceLatestRoster(sessionId, participants);
+  }
   await checkAndHandleBlacklistAction();
 
   toast.success(
@@ -631,13 +641,15 @@ export async function startSessionAction() {
     topic?: string;
   };
 
+  const parentUUID = meetingUuidResult.status === 'fulfilled'
+    ? meetingUuidResult.value.parentUUID : undefined;
   const meetingUUID =
     meetingUuidResult.status === 'fulfilled'
       ? String(meetingUuidResult.value?.meetingUUID ?? '')
       : '';
 
   const metadata = {
-    meetingUUID: meetingUUID || undefined,
+    meetingUUID: parentUUID || meetingUUID || undefined,
     meetingId:
       String(
         meetingContext.meetingID ??
@@ -661,7 +673,10 @@ export async function startSessionAction() {
   });
 
   // Get current participants
-  const participants = await runtime.getCurrentParticipants();
+  const participants = parentUUID
+    ? (await getCurrentMeetingParticipants(true)).map((person) =>
+        person.location === 'meeting' ? { ...person, location: 'breakout-room' as const } : person)
+    : await runtime.getCurrentParticipants();
 
   // Start new session
   const session = await startNewSession({
@@ -685,7 +700,7 @@ export async function startSessionAction() {
     id: `initial-${participant.participantUUID}-${timestamp}-${randomSuffix(6)}`,
     timestamp,
     type:
-      participant.location === 'meeting'
+      participant.location !== 'waiting-room'
         ? ('joinedBefore' as const)
         : ('waitingRoomJoinedBefore' as const),
     participant,

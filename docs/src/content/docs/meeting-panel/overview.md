@@ -5,9 +5,7 @@ description: Meeting Panel structure and daily operating flow.
 
 The **Meeting Panel** is where you actively monitor and manage attendance during a live Zoom meeting. It's designed for quick visual scanning and real-time decisions as the meeting happens.
 
-## The Four Operating Tabs
-
-AttendFlow provides four tabs for different aspects of attendance monitoring:
+## Meeting Panel Tabs
 
 ### 1. Auto Attendance (Default Tab)
 
@@ -44,7 +42,7 @@ _Manual Attendance tab showing capture button_
 **When to use**: During the meeting, at key moments:
 
 - Starting roll call: Take a manual record to mark official attendance time.
-- During breakouts: Capture who's in each breakout at a specific moment.
+- During breakouts: Capture the participants visible from your current Zoom room.
 - After questions: Take a manual record to capture participation after a key discussion point.
 - Before break: Lock in attendance before an extended break.
 
@@ -84,6 +82,14 @@ _Raise Hand tab showing raised hand events_
 - **After**: For analysis of participation patterns or engagement metrics.
 
 **Learn more**: [Raise Hand Tab](/meeting-panel/raise-hand/)
+
+### 5. Breakout Rooms
+
+Open **Breakout Rooms** to see the rooms Zoom reports and check who is assigned or has joined. The round selector keeps earlier rounds available after rooms close or reopen. Confirmed room time starts at the first observation of a join. It ends when Zoom reports a change, visibility is lost, or the record ends.
+
+Zoom may hide membership from co-hosts or limit what the app can see while the operator is inside a breakout room. The app retries temporary failures and labels gaps as unknown. Confirmed room moves stay within the same attendance record. Assignment alone does not count toward attendance.
+
+In Settings, open a completed record's **Breakout Rooms** tab to review the rounds. JSON export contains the observations. Exporting the summary CSV also produces a breakout CSV for records with rounds.
 
 ## Typical Meeting Operator Routine
 

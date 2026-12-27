@@ -48,9 +48,9 @@ In Roster Mode, you also have:
 
 - **Absent** (red): Expected participants who have not yet appeared.
 
-Guest and Unmatched participants are tracked separately in the summary bar but not listed in the main participant table since they are not part of the roster.
+The summary bar counts present guests and unmatched participants separately from roster attendance.
 
-To see who the unmatched/guest participants are, use the Name Matching subtab under Auto Attendance.
+Unmatched participants and guests appear by Zoom display name with an **Unmatched** or **Guest** badge. The badge stays visible when the Status column is hidden. Use **Name Matching** to resolve unmatched identities.
 
 ## Sub-tabs
 
@@ -137,12 +137,12 @@ Matching a participant to a roster entry will update their status from "Unmatche
 
 #### Status and persistence behavior of Name Matching actions:
 
-| Action               | Adds to participant Auto Attendance table? | Adds a Name Matching rule? |
-| -------------------- | ------------------------------------------ | -------------------------- |
-| Mark Guest           | No                                         | No                         |
-| Manual Match         | Yes                                        | Yes                        |
-| Confirm Name Change  | Yes (if previously or now unmatched)       | No                         |
-| Split Shared Account | No                                         | No                         |
+| Action               | Result in Auto Attendance       | Adds a Name Matching rule? |
+| -------------------- | -------------------------------- | -------------------------- |
+| Mark Guest           | Shows the Guest badge            | No                         |
+| Manual Match         | Shows the matched roster name    | Yes                        |
+| Confirm Name Change  | Updates the current Zoom name    | No                         |
+| Split Shared Account | Shows the chosen roster members  | No                         |
 
 ### Name Changes
 

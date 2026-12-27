@@ -9,6 +9,7 @@ description: 比较 AttendFlow 的两个版本。
 | 使用者 | 会议主持人或联席主持人 | 会议中的任何人，包括普通参会者 |
 | 电脑 | 支持 Zoom 应用的 Windows 或 macOS Zoom 桌面应用 | 64 位 Windows 10/11，以及 Zoom Workplace for Windows 7.0.2+ |
 | 记录方式 | 必须保持会议面板打开 | 桌面版运行时在后台记录 |
+| 分组讨论室 | Zoom 提供名单时，可跟踪各讨论室实际加入的人员 | 自动记录您所访问的讨论室名单。如需跟踪整场会议，请留在主会场。 |
 | 数据 | 保存在电脑的 Zoom 应用存储中 | 保存在电脑的 `%LOCALAPPDATA%\AttendFlowDesktop` |
 | 账户 | 无需 AttendFlow 账户 | 无需 AttendFlow 账户；需登录 Zoom 一次 |
 

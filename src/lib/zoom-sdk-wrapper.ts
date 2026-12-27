@@ -1,5 +1,6 @@
 import zoomSdk, {
   type AppPopoutOptions,
+  type BreakoutRoomsResponse,
   type ExpandAppOptions,
   type GenericEventHandler,
   type GetMeetingContextResponse,
@@ -81,6 +82,7 @@ type MockMethodName =
   | 'getMeetingUUID'
   | 'getUserContext'
   | 'getMeetingParticipants'
+  | 'getBreakoutRoomList'
   | 'getWaitingRoomParticipants';
 
 export interface ZoomSdkMockResponses {
@@ -98,6 +100,7 @@ export interface ZoomSdkMockResponses {
     participantUUID?: string;
   };
   getMeetingParticipants: GetMeetingParticipantsResponse;
+  getBreakoutRoomList: BreakoutRoomsResponse;
   getWaitingRoomParticipants: GetWaitingRoomParticipantsResponse;
 }
 
@@ -153,6 +156,7 @@ const DEFAULT_MOCK_RESPONSES: ZoomSdkMockResponses = {
   getWaitingRoomParticipants: {
     participants: [],
   },
+  getBreakoutRoomList: { state: 'closed', rooms: [] },
 };
 
 class ZoomSdkWrapper {
@@ -175,6 +179,7 @@ class ZoomSdkWrapper {
     getUserContext: 0,
     getMeetingParticipants: 0,
     getWaitingRoomParticipants: 0,
+    getBreakoutRoomList: 0,
   };
   private pendingTimelineEntries: PendingTimelineEntry[] = [];
   private recordingStartTimestamp = 0;
@@ -226,7 +231,7 @@ class ZoomSdkWrapper {
     return response;
   }
 
-  async getMeetingUUID() {
+  async getMeetingUUID(): Promise<ZoomSdkMockResponses['getMeetingUUID']> {
     if (this.mockMode) {
       const response = await this.resolveMockResponse('getMeetingUUID');
       this.recordSdkCall('getMeetingUUID', undefined, response);
@@ -349,6 +354,52 @@ class ZoomSdkWrapper {
         callback(event);
       });
     }
+  }
+
+  async getBreakoutRoomList(): Promise<BreakoutRoomsResponse> {
+    try {
+      const response = this.mockMode
+        ? await this.resolveMockResponse('getBreakoutRoomList')
+        : await zoomSdk.getBreakoutRoomList();
+      this.recordSdkCall('getBreakoutRoomList', undefined, response);
+      return response;
+    } catch (error) {
+      this.recordSdkCall('getBreakoutRoomList', undefined, {
+        error: String(error),
+        code: (error as { code?: unknown } | null)?.code,
+      });
+      throw error;
+    }
+  }
+
+  onBreakoutRoomUpdates(callback: (signal: { scopeChanged?: boolean; state?: 'open' | 'closed'; timestamp: number }) => void) {
+    const onRoomChange: Parameters<typeof zoomSdk.onBreakoutRoomChange>[0] = (event) => {
+      if (!this.mockMode) this.recordEvent('onBreakoutRoomChange', event);
+      callback({ scopeChanged: true, timestamp: event.timestamp });
+    };
+    const onConfigChange: Parameters<typeof zoomSdk.onMeetingConfigChanged>[0] = (event) => {
+      if (!this.mockMode) this.recordEvent('onMeetingConfigChanged', event);
+      if (!event.change.startsWith('breakoutRoom')) return;
+      callback({
+        timestamp: event.timestamp,
+        state: event.change === 'breakoutRoomClosed' ? 'closed'
+          : event.change === 'breakoutRoomOpened' ? 'open' : undefined,
+      });
+    };
+    this.addListener('onBreakoutRoomChange', onRoomChange);
+    this.addListener('onMeetingConfigChanged', onConfigChange);
+    if (!this.mockMode) {
+      zoomSdk.onBreakoutRoomChange?.(onRoomChange);
+      zoomSdk.onMeetingConfigChanged?.(onConfigChange);
+    }
+    return () => {
+      this.removeListener('onBreakoutRoomChange', onRoomChange);
+      this.removeListener('onMeetingConfigChanged', onConfigChange);
+      if (!this.mockMode) {
+        zoomSdk.off?.('onBreakoutRoomChange', onRoomChange);
+        zoomSdk.off?.('onMeetingConfigChanged', onConfigChange);
+      }
+    };
   }
 
   onParticipantChange(callback: GenericEventHandler<OnParticipantChangeEvent>) {
@@ -679,6 +730,11 @@ class ZoomSdkWrapper {
     this.eventListeners.get(eventType)!.push(callback);
   }
 
+  private removeListener(eventType: string, callback: Function) {
+    const listeners = this.eventListeners.get(eventType) ?? [];
+    this.eventListeners.set(eventType, listeners.filter((listener) => listener !== callback));
+  }
+
   private recordEvent(type: string, data: any) {
     const timestamp =
       typeof data?.timestamp === 'number' ? data.timestamp * 1000 : Date.now();
@@ -822,6 +878,7 @@ class ZoomSdkWrapper {
       getUserContext: 0,
       getMeetingParticipants: 0,
       getWaitingRoomParticipants: 0,
+      getBreakoutRoomList: 0,
     };
   }
 }

@@ -7,6 +7,14 @@ import { db } from '../database/db';
 // - Meeting owns live session capture and sessionRevision progression
 // - Sync payload transport is delegated to dexie-sync; acceptance policy is in sync-policy
 import { serializeCsv } from './csv';
+import {
+  breakoutDurationSeconds,
+  breakoutObservationChanged,
+  buildBreakoutRounds,
+  lastKnownBreakoutState,
+  reconcileBreakoutAttendance,
+} from './breakout-attendance';
+import type { BreakoutObservation } from './models';
 import { randomSuffix } from './random-id';
 import { createAppDebugLogger } from './debug-log';
 import {
@@ -2623,14 +2631,71 @@ export async function cleanupOrphanedActiveSessions(): Promise<number> {
   return orphaned.length;
 }
 
-export async function appendSessionEvents(args: {
+type AppendSessionEventsArgs = {
   sessionId: number;
   events: SessionEvent[];
   latestRoster?: ZoomParticipantRecord[];
-}) {
+  breakout?: BreakoutObservation;
+  breakoutBoundaries?: BreakoutObservation[];
+  scopeChanged?: boolean;
+};
+
+export async function appendSessionEvents(args: AppendSessionEventsArgs) {
+  return db.transaction(
+    'rw', [db.sessions, db.rosterPeople, db.aliasMappings, db.meetingProfiles],
+    () => appendSessionEventsInTransaction(args)
+  );
+}
+
+async function appendSessionEventsInTransaction(args: AppendSessionEventsArgs) {
   const session = await db.sessions.get(args.sessionId);
   if (!session) {
     throw new Error('Session not found.');
+  }
+
+  let breakoutObservations = session.breakoutObservations;
+  if (args.breakout) {
+    if (!session.isActive) return session;
+    const meetingUUID = args.breakout.parentUUID || args.breakout.meetingUUID;
+    if (meetingUUID && session.meetingUUID && meetingUUID !== session.meetingUUID) return session;
+    const previous = breakoutObservations?.at(-1);
+    const boundaries = args.breakoutBoundaries ?? [];
+    breakoutObservations = [...(breakoutObservations ?? [])];
+    for (const boundary of boundaries) {
+      if (lastKnownBreakoutState(breakoutObservations) !== boundary.state) {
+        breakoutObservations.push(boundary);
+      }
+    }
+    if (breakoutObservationChanged(breakoutObservations.at(-1), args.breakout)) {
+      breakoutObservations.push(args.breakout);
+    }
+    // Unknown participants are deliberately excluded from the observed roster.
+    // Recover their identities from the saved attendance rows across polls.
+    const unresolvedPresence = new Map<string, ZoomParticipantRecord>();
+    for (const row of session.derivedRows) {
+      if (row.currentLocation !== 'unknown' || !row.participantUUID) continue;
+      unresolvedPresence.set(row.participantUUID, {
+        participantUUID: row.participantUUID,
+        screenName: row.zoomName,
+        screenNamePinyin: buildPinyin(row.zoomName),
+        role: row.role ?? '',
+        location: 'unknown',
+      });
+    }
+    const { roster, events } = reconcileBreakoutAttendance({
+      observation: args.breakout,
+      previous,
+      previousRoster: session.latestRoster,
+      unresolvedPresence: [...unresolvedPresence.values()],
+      localRoster: args.latestRoster,
+      events: args.events,
+      scopeChanged: args.scopeChanged,
+      roomsMayBeOpen: lastKnownBreakoutState(session.breakoutObservations) === 'open' ||
+        boundaries.some((item) => item.state === 'open'),
+    });
+    if (!events.length && breakoutObservations.length === session.breakoutObservations?.length &&
+      JSON.stringify(roster) === JSON.stringify(session.latestRoster)) return session;
+    args = { ...args, events, latestRoster: roster };
   }
 
   const [rosterPeople, aliasMappings] = await Promise.all([
@@ -2643,7 +2708,7 @@ export async function appendSessionEvents(args: {
   let updatedObservations = session.rosterObservations;
   const updatedRoster = args.latestRoster ?? session.latestRoster;
   const observationTimestamp =
-    args.events[args.events.length - 1]?.timestamp ?? new Date().toISOString();
+    args.breakout?.timestamp ?? args.events[args.events.length - 1]?.timestamp ?? new Date().toISOString();
   const activeUUIDs = new Set(
     updatedRoster.map((participant) => participant.participantUUID)
   );
@@ -2734,6 +2799,7 @@ export async function appendSessionEvents(args: {
     movementEvents: updatedMovementEvents,
     sessionParticipants: updatedParticipants,
     rosterObservations: updatedObservations,
+    breakoutObservations,
     nameChangeEvents: updatedNameChangeEvents,
     latestRoster: updatedRoster,
     reconciliationDecisions: updatedDecisions,
@@ -2745,6 +2811,7 @@ export async function appendSessionEvents(args: {
     movementEvents: JSON.parse(JSON.stringify(updatedMovementEvents)),
     sessionParticipants: JSON.parse(JSON.stringify(updatedParticipants)),
     rosterObservations: JSON.parse(JSON.stringify(updatedObservations)),
+    breakoutObservations,
     nameChangeEvents: JSON.parse(JSON.stringify(updatedNameChangeEvents)),
     latestRoster: JSON.parse(JSON.stringify(updatedRoster)),
     reconciliationDecisions: JSON.parse(JSON.stringify(updatedDecisions)),
@@ -3554,6 +3621,42 @@ function buildSessionExportArtifacts(
     });
   }
 
+  const rounds = buildBreakoutRounds(
+    session.breakoutObservations ?? [],
+    session.endedAt
+  );
+  if (options.includeSummaryCsv && rounds.length > 0) {
+    const rows = rounds.flatMap((round) => (round.entries.length ? round.entries : [{
+      roomId: '', roomName: '', participantUUID: undefined, displayName: undefined,
+      status: undefined, startedAt: round.startedAt, endedAt: round.endedAt,
+    }]).map((entry) => ({
+      ...entry,
+      round: round.number,
+      roundStartedAt: round.startedAt,
+      roundEndedAt: round.endedAt,
+      joinedSeconds: entry.status === 'joined' && entry.endedAt
+        ? breakoutDurationSeconds(entry.startedAt, entry.endedAt)
+        : undefined,
+    })));
+    artifacts.push({
+      filename: `session-breakout-rooms-${timestamp}-${session.sessionId}.csv`,
+      content: serializeCsv(rows, [
+        { key: 'round', label: isEn ? 'round' : '轮次' },
+        { key: 'roundStartedAt', label: isEn ? 'roundStartedAt' : '轮次开始时间' },
+        { key: 'roundEndedAt', label: isEn ? 'roundEndedAt' : '轮次结束时间' },
+        { key: 'roomId', label: isEn ? 'roomId' : '讨论室标识' },
+        { key: 'roomName', label: isEn ? 'roomName' : '讨论室名称' },
+        { key: 'participantUUID', label: isEn ? 'participantUUID' : '参与者标识' },
+        { key: 'displayName', label: isEn ? 'zoomName' : 'Zoom名称' },
+        { key: 'status', label: isEn ? 'status' : '状态' },
+        { key: 'startedAt', label: isEn ? 'startedAt' : '开始时间' },
+        { key: 'endedAt', label: isEn ? 'endedAt' : '结束时间' },
+        { key: 'joinedSeconds', label: isEn ? 'joinedSeconds' : '确认加入秒数' },
+      ]),
+      mimeType: 'text/csv;charset=utf-8',
+    });
+  }
+
   return artifacts;
 }
 
@@ -3762,6 +3865,8 @@ function normalizeImportedSessionCandidate(
     movementEvents: session.movementEvents,
     sessionParticipants: session.sessionParticipants,
     rosterObservations: session.rosterObservations,
+    breakoutObservations: Array.isArray(session.breakoutObservations)
+      ? session.breakoutObservations : undefined,
     nameChangeEvents: session.nameChangeEvents,
     manualSnapshots: session.manualSnapshots,
     reconciliationDecisions: session.reconciliationDecisions,

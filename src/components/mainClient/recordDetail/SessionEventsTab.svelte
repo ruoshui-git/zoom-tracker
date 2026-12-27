@@ -42,6 +42,8 @@
       waitingRoomJoinFromMeeting: 'var(--haven-warning)',
       waitingRoomJoinedBefore: 'var(--haven-warning)',
       waitingRoomLeave: 'var(--haven-text-muted)',
+      breakoutPresence: 'var(--haven-success)',
+      presenceUnknown: 'var(--haven-text-muted)',
     };
 
     return eventTypeDotColors[eventType] ?? 'var(--haven-text-muted)';

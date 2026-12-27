@@ -52,6 +52,8 @@ const participantLocationLabels: Record<
 > = {
   meeting: { zh: '会议中', en: 'Meeting' },
   'waiting-room': { zh: '等候室', en: 'Waiting Room' },
+  'breakout-room': { zh: '分组讨论室', en: 'Breakout Room' },
+  unknown: { zh: '位置未知', en: 'Location Unknown' },
 };
 
 const sessionModeLabels: Record<SessionMode, { zh: string; en: string }> = {

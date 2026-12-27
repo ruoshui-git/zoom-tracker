@@ -3,6 +3,7 @@
   import { randomSuffix } from '../../lib/random-id';
   import { link, router } from 'svelte-spa-router';
   import type {
+    BreakoutObservation,
     RaiseHandEntry,
     SessionEvent,
     ZoomParticipantRecord,
@@ -22,6 +23,7 @@
     activeSessionQuery,
     ensureActiveSession,
     getActiveLiveSessionForMeeting,
+    getSessionById,
     appendRaiseHandEntry,
     appendSessionEvents,
     finalizeSession,
@@ -75,6 +77,7 @@
   } from './meeting-runtime';
   import { runMeetingStartupSingleFlight } from './meeting-startup';
   import { downloadRecordedSession } from '../../lib/recording-export';
+  import { isBreakoutListClosed, lastKnownBreakoutState, normalizeBreakoutRooms } from '../../lib/breakout-attendance';
 
   const log = createAppDebugLogger('meeting-view');
 
@@ -89,6 +92,7 @@
 
   const ROSTER_REFRESH_DEBOUNCE_MS = 1000;
   const ROSTER_POLL_INTERVAL_MS = 10000;
+  const BREAKOUT_POLL_INTERVAL_MS = 5000;
   const canCapture = $derived(canCaptureWithBackend($userRole, COMPANION_BACKEND));
   const meetingTabs = [
     {
@@ -111,6 +115,9 @@
       zh: '举手跟踪',
       en: 'Raise Hand',
     },
+    ...(!COMPANION_BACKEND ? [{
+      href: '/tracker/breakout-rooms', zh: '分组讨论室', en: 'Breakout Rooms',
+    }] : []),
   ];
 
   let initDone = $state(false);
@@ -131,6 +138,11 @@
   let hasMeetingEnded = $state(false);
   let raiseHandEntriesCache = $state<RaiseHandEntry[]>([]);
   let raiseHandQueue = Promise.resolve();
+  let breakoutRefresh: Promise<boolean | undefined> | undefined;
+  let breakoutRetry: ReturnType<typeof setTimeout> | undefined;
+  let breakoutFailures = 0;
+  let breakoutScopeChanged = false;
+  let breakoutBoundaries: BreakoutObservation[] = [];
 
   // Recording state is kept internal for dev-only console control.
   let isRecording = $state(false);
@@ -294,8 +306,11 @@
         ? String(meetingUuidResult.value.meetingUUID ?? '')
         : '';
 
+    const parentUUID = meetingUuidResult.status === 'fulfilled'
+      ? meetingUuidResult.value.parentUUID : undefined;
     return {
-      meetingUUID: meetingUUID || undefined,
+      parentUUID,
+      meetingUUID: parentUUID || meetingUUID || undefined,
       meetingId:
         String(
           meetingContext.meetingID ??
@@ -329,7 +344,7 @@
       id: makeEventId('initial', participant.participantUUID, timestamp),
       timestamp,
       type:
-        participant.location === 'meeting'
+        participant.location !== 'waiting-room'
           ? 'joinedBefore'
           : 'waitingRoomJoinedBefore',
       participant,
@@ -403,8 +418,14 @@
         }, user.waitingRoom ? 'waiting-room' : 'meeting'));
       }
     } else {
-      participants = await getCurrentMeetingParticipants();
-      session = await startNewSession({ ...metadata, startedAt: referenceTime });
+      participants = (await getCurrentMeetingParticipants(Boolean(metadata.parentUUID))).map((person) =>
+        metadata.parentUUID && person.location === 'meeting'
+          ? { ...person, location: 'breakout-room' as const } : person);
+      const existing = await getActiveLiveSessionForMeeting(metadata.meetingUUID);
+      const previous = existing?.breakoutObservations?.at(-1);
+      session = existing && (metadata.parentUUID || previous?.parentUUID || previous?.state === 'open')
+        ? existing
+        : await startNewSession({ ...metadata, startedAt: referenceTime });
     }
 
     log.debug('[Meeting.svelte] New session created:', {
@@ -419,7 +440,7 @@
     }
 
     // Auto-select roster mode if roster is loaded
-    if (hasRosterLoaded()) {
+    if (hasRosterLoaded() && session.mode !== 'roster' && !session.breakoutObservations?.length) {
       await setSessionMode(Number(session.id), 'roster');
     }
 
@@ -436,7 +457,7 @@
         events: initialEvents,
         latestRoster: participants,
       });
-    } else {
+    } else if (COMPANION_BACKEND) {
       await replaceLatestRoster(Number(session.id), participants);
     }
     if (COMPANION_BACKEND && replaySeedSequence > 0) zoomSdk.acknowledgeCompanionSequence(replaySeedSequence);
@@ -468,7 +489,13 @@
       return;
     }
 
-    if (!canCapture) {
+    if (!COMPANION_BACKEND && !options?.skipRosterRefresh) {
+      await refreshBreakoutAttendance();
+      return;
+    }
+    if (options?.skipRosterRefresh) await breakoutRefresh;
+
+    if (!canCapture && !options?.skipRosterRefresh) {
       return;
     }
 
@@ -477,7 +504,8 @@
       rosterRefreshTimeoutId = null;
     }
 
-    if (pendingEvents.length === 0) {
+    const finalBoundaries = options?.skipRosterRefresh ? breakoutBoundaries : [];
+    if (pendingEvents.length === 0 && finalBoundaries.length === 0) {
       return;
     }
 
@@ -498,11 +526,32 @@
     }
 
     try {
+      const last = options?.skipRosterRefresh
+        ? (await getSessionById(currentSessionId)) : undefined;
+      const latestBreakout = last?.breakoutObservations?.at(-1);
+      const closingBoundary = finalBoundaries.at(-1);
+      const duringBreakout = closingBoundary || latestBreakout?.parentUUID ||
+        lastKnownBreakoutState(last?.breakoutObservations) === 'open';
+      const breakout = closingBoundary ?? latestBreakout;
+      if (last && duringBreakout) {
+        const leaving = new Set(eventsToSave.filter((event) => event.type === 'leave')
+          .map((event) => event.participant.participantUUID));
+        latestRoster = last.latestRoster.filter((person) => !leaving.has(person.participantUUID));
+      }
       await appendSessionEvents({
         sessionId: currentSessionId,
         events: eventsToSave,
         latestRoster,
+        breakout: duringBreakout && breakout ? {
+          ...breakout,
+          timestamp: eventsToSave.at(-1)?.timestamp ?? breakout.timestamp,
+          meetingUUID: latestBreakout?.meetingUUID,
+          parentUUID: latestBreakout?.parentUUID,
+        } : undefined,
+        breakoutBoundaries: finalBoundaries,
+        scopeChanged: Boolean(duringBreakout),
       });
+      breakoutBoundaries = breakoutBoundaries.slice(finalBoundaries.length);
       if (COMPANION_BACKEND && companionSequenceToSave > 0) {
         zoomSdk.acknowledgeCompanionSequence(companionSequenceToSave);
         pendingCompanionSequence = Math.max(0, pendingCompanionSequence > companionSequenceToSave ? pendingCompanionSequence : 0);
@@ -526,6 +575,98 @@
 
       throw error;
     }
+  }
+
+  function refreshBreakoutAttendance() {
+    if (breakoutRefresh) return breakoutRefresh;
+    const sessionId = currentSessionId;
+    if (!sessionId || !canCapture || isFinalizingFromMeeting) return;
+    const events = [...pendingEvents];
+    const boundaries = [...breakoutBoundaries];
+    const scopeChanged = breakoutScopeChanged;
+    breakoutScopeChanged = false;
+    const task = (async (): Promise<boolean | undefined> => {
+      const contextRequest = zoomSdk.getMeetingUUID();
+      const [context, roomList, roster] = await Promise.allSettled([
+        contextRequest,
+        zoomSdk.getBreakoutRoomList(),
+        contextRequest.then(
+          (location) => getCurrentMeetingParticipants(Boolean(location.parentUUID)),
+          () => getCurrentMeetingParticipants()
+        ),
+      ]);
+      if (sessionId !== currentSessionId) return;
+      if (breakoutScopeChanged || breakoutBoundaries.length > boundaries.length) {
+        // A change during the read makes its roster and room list incomparable.
+        breakoutScopeChanged ||= scopeChanged;
+        schedulePendingFlush();
+        return;
+      }
+      const previous = $activeSession?.breakoutObservations?.at(-1);
+      const location = context.status === 'fulfilled' ? context.value : undefined;
+      const parentMeeting = location?.parentUUID || location?.meetingUUID;
+      if (parentMeeting && $activeSession?.meetingUUID && parentMeeting !== $activeSession.meetingUUID) return;
+      const parentUUID = location ? location.parentUUID : previous?.parentUUID;
+      const listClosed = roomList.status === 'rejected' && isBreakoutListClosed(roomList.reason);
+      const boundaryState = boundaries.at(-1)?.state;
+      const listState = roomList.status === 'fulfilled' ? roomList.value.state : listClosed ? 'closed' : 'unavailable';
+      const state = boundaryState ?? (listState === 'closed' && parentUUID ? 'unavailable' : listState);
+      const replayTime = getReplayReferenceTime();
+      const observation: BreakoutObservation = {
+        timestamp: replayTime ? (
+          [events.at(-1)?.timestamp, boundaries.at(-1)?.timestamp].filter(Boolean).sort().at(-1) ??
+          previous?.timestamp ?? replayTime
+        ) : new Date().toISOString(),
+        state,
+        rooms: state === 'open' && roomList.status === 'fulfilled' && roomList.value.state === 'open'
+          ? normalizeBreakoutRooms(roomList.value) : [],
+        meetingUUID: location?.meetingUUID ?? previous?.meetingUUID,
+        parentUUID,
+      };
+      const mayBeInBreakouts = scopeChanged || observation.parentUUID ||
+        observation.state === 'open' || boundaries.some((item) => item.state === 'open') ||
+        lastKnownBreakoutState($activeSession?.breakoutObservations) === 'open';
+      const rosterIsUsable = roster.status === 'fulfilled' && (location || !mayBeInBreakouts);
+      if (!rosterIsUsable && !mayBeInBreakouts) return;
+
+      await appendSessionEvents({
+        sessionId,
+        events,
+        latestRoster: rosterIsUsable ? roster.value : undefined,
+        breakout: observation,
+        breakoutBoundaries: boundaries,
+        scopeChanged: scopeChanged && !location,
+      });
+      const consumed = new Set(events.map((event) => event.id));
+      pendingEvents = pendingEvents.filter((event) => !consumed.has(event.id));
+      breakoutBoundaries = breakoutBoundaries.slice(boundaries.length);
+      const retry = observation.state === 'unavailable' || !rosterIsUsable ||
+        (state === 'open' && !(roomList.status === 'fulfilled' && roomList.value.state === 'open'));
+      breakoutFailures = retry ? Math.min(3, breakoutFailures + 1) : 0;
+      clearTimeout(breakoutRetry);
+      if (retry && (mayBeInBreakouts || breakoutFailures === 1)) {
+        breakoutRetry = setTimeout(() => void refreshBreakoutAttendance(), Math.min(4000, 1000 * 2 ** breakoutFailures));
+      }
+      return Boolean(rosterIsUsable);
+    })().catch((error) => {
+      log.debug('Breakout attendance refresh failed', error);
+      return undefined;
+    }).finally(() => {
+      breakoutRefresh = undefined;
+      const attempted = new Set(events.map((event) => event.id));
+      if (currentSessionId === sessionId && pendingEvents.some((event) => !attempted.has(event.id))) {
+        schedulePendingFlush();
+      }
+    });
+    breakoutRefresh = task;
+    return task;
+  }
+
+  async function refreshAttendanceRoster() {
+    const id = currentSessionId;
+    if (!id) return;
+    if (!await refreshBreakoutAttendance()) return;
+    return (await getSessionById(id))?.latestRoster;
   }
 
   // Recording functions
@@ -610,6 +751,11 @@
     }
 
     if (!canCapture) {
+      return;
+    }
+
+    if (!COMPANION_BACKEND) {
+      await refreshBreakoutAttendance();
       return;
     }
 
@@ -739,7 +885,9 @@
             return;
           }
           const timestamp = new Date(event.timestamp * 1000).toISOString();
-          const events: SessionEvent[] = event.participants.map(
+          const events: SessionEvent[] = event.participants.filter(
+            (participant) => participant.status === 'join' || participant.status === 'leave'
+          ).map(
             (participant) => {
               const mapped = mapMeetingParticipant(participant, 'meeting');
               return {
@@ -998,6 +1146,9 @@
     });
     currentSessionId = null;
     hasStartedSession = false;
+    breakoutBoundaries = [];
+    breakoutScopeChanged = false;
+    breakoutFailures = 0;
   }
 
   $effect(() => {
@@ -1011,14 +1162,32 @@
 
     // Rename-only changes are not always surfaced as dedicated SDK events, so
     // keep a low-frequency roster poll running during an active session.
+    const unsubscribe = COMPANION_BACKEND ? undefined : zoomSdk.onBreakoutRoomUpdates((signal) => {
+      breakoutScopeChanged ||= Boolean(signal.scopeChanged);
+      if (signal.state) {
+        breakoutBoundaries.push({
+          timestamp: Number.isFinite(signal.timestamp)
+            ? new Date(signal.timestamp * 1000).toISOString() : new Date().toISOString(),
+          state: signal.state,
+          rooms: [],
+        });
+      }
+      schedulePendingFlush();
+    });
     rosterPollIntervalId = setInterval(() => {
       void refreshLatestRosterSnapshot();
-    }, ROSTER_POLL_INTERVAL_MS);
+    }, COMPANION_BACKEND ? ROSTER_POLL_INTERVAL_MS : BREAKOUT_POLL_INTERVAL_MS);
 
     return () => {
+      unsubscribe?.();
+      clearTimeout(breakoutRetry);
       if (rosterPollIntervalId) {
         clearInterval(rosterPollIntervalId);
         rosterPollIntervalId = null;
+      }
+      if (rosterRefreshTimeoutId) {
+        clearTimeout(rosterRefreshTimeoutId);
+        rosterRefreshTimeoutId = null;
       }
     };
   });
@@ -1040,6 +1209,7 @@
       getActiveSession: () => $activeSession,
       getMeetingProfiles: () => $meetingProfiles ?? [],
       getCurrentParticipants: getCurrentMeetingParticipants,
+      refreshAttendanceRoster: COMPANION_BACKEND ? undefined : refreshAttendanceRoster,
       getCurrentUserUUID: getCurrentMeetingUserUUID,
       hasRosterLoaded,
       flushPendingEvents: flushPendingParticipantEvents,
@@ -1204,18 +1374,10 @@
         getActiveSession: () => $activeSession,
         getMeetingProfiles: () => $meetingProfiles ?? [],
         getCurrentParticipants: getCurrentMeetingParticipants,
+        refreshAttendanceRoster: COMPANION_BACKEND ? undefined : refreshAttendanceRoster,
         getCurrentUserUUID: getCurrentMeetingUserUUID,
         hasRosterLoaded,
-        flushPendingEvents: async () => {
-          if (pendingEvents.length > 0) {
-            await appendSessionEvents({
-              sessionId: currentSessionId!,
-              events: pendingEvents,
-              latestRoster: $activeSession?.latestRoster ?? [],
-            });
-            pendingEvents = [];
-          }
-        },
+        flushPendingEvents: flushPendingParticipantEvents,
         onSessionEnded: () => {
           /* handled in onMeeting(ended) */
         },

@@ -46,6 +46,8 @@ description: 考勤记录 JSON 导出和导入的字段级参考。
 | lateThresholdMinutes      | number   | 是   | 此记录使用的活跃迟到阈值。                  |
 | returnWindowMinutes       | number   | 是   | 此记录使用的活跃返回窗口。                  |
 
+可选数组 `breakoutObservations` 记录讨论室状态、成员和应用所在会议的变化。讨论室条目使用 Zoom 讨论室列表提供的标识。`meetingUUID` 是观察时应用所在会议的标识，`parentUUID` 是应用在讨论室中时对应的主会议标识。旧版导出可以省略此字段。
+
 ## 必需的导入校验
 
 当任何必需字段校验失败时，导入拒绝载荷：

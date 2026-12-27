@@ -64,7 +64,9 @@ const MOVEMENT_EVENT_PRIORITY: Record<MovementEvent['type'], number> = {
   waitingRoomLeave: 20,
   join: 30,
   leave: 40,
+  presenceUnknown: 45,
   waitingRoomJoinFromMeeting: 50,
+  breakoutPresence: 60,
 };
 
 function compareMovementEvents(left: MovementEvent, right: MovementEvent) {
@@ -926,9 +928,10 @@ function applyLeaveLikeEvent(
         DateTime.fromISO(state.currentPresenceStartedAt).toMillis()
     );
     state.totalPresenceMs += presenceMs;
-    if (countAsAbsence) {
-      state.absenceCount += 1;
-    }
+  }
+  if (countAsAbsence && ((state.isPresent && state.currentPresenceStartedAt) ||
+    state.currentLocation === 'unknown')) {
+    state.absenceCount += 1;
   }
 
   state.isPresent = false;
@@ -999,7 +1002,13 @@ function buildAttendanceStates(session: SessionRecord, referenceTime: string) {
       case 'waitingRoomJoinFromOutside':
       case 'waitingRoomJoinFromMeeting':
       case 'waitingRoomJoinedBefore':
+      case 'breakoutPresence':
         applyJoinLikeEvent(state, event, session.returnWindowMinutes);
+        break;
+      case 'presenceUnknown':
+        applyLeaveLikeEvent(state, event, { countAsAbsence: false });
+        state.lastLeaveAt = undefined;
+        state.currentLocation = 'unknown';
         break;
       case 'leave':
         applyLeaveLikeEvent(state, event);
@@ -1186,7 +1195,8 @@ function buildRowsForParticipant(args: {
     args.state.firstJoinAt || args.participant.lastSeenAt
   );
 
-  const baseStatus: LiveStatus = args.state.isPresent
+  const hasUnknownPresence = args.state.currentLocation === 'unknown';
+  const baseStatus: LiveStatus = args.state.isPresent || hasUnknownPresence
     ? args.state.returnedAfterLongAbsence
       ? 'returnedAfterLongAbsence'
       : 'present'
@@ -1228,7 +1238,7 @@ function buildRowsForParticipant(args: {
           baseStatus,
           isExpected,
           wasLate,
-          args.state.isPresent,
+          args.state.isPresent || hasUnknownPresence,
           hasBeenSeen
         ),
         wasLate,
@@ -1255,7 +1265,7 @@ function buildRowsForParticipant(args: {
           baseStatus,
           isExpected,
           wasLate,
-          args.state.isPresent,
+          args.state.isPresent || hasUnknownPresence,
           hasBeenSeen
         ),
         wasLate,

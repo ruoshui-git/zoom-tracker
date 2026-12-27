@@ -1,13 +1,20 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mount, unmount } from 'svelte';
 import Meeting from '../Meeting.svelte';
+import AttendanceStatusSubview from '../tabs/AttendanceStatusSubview.svelte';
+import SessionAttendanceTable from '../../mainClient/recordDetail/SessionAttendanceTable.svelte';
 import { db } from '../../../database/db';
 import { userRole } from '../../../stores/zoom';
 import { uiLanguage } from '../../../lib/i18n-core';
-import { ensureDefaultProfile, setSessionMode } from '../../../lib/repository';
+import {
+  appendSessionEvents, ensureDefaultProfile, finalizeSession, markSessionParticipantAsGuest,
+  setSessionMode, startNewSession,
+} from '../../../lib/repository';
+import { computeAttendanceSummary } from '../../../lib/attendance-status';
 import { ZoomSdkMock } from '../../../lib/__tests__/zoom-sdk-mock';
 import { createInlineRecording } from '../../../lib/__tests__/recording-fixture';
 import type { RecordedSession } from '../../../lib/zoom-sdk-wrapper';
+import { zoomSdkWrapper } from '../../../lib/zoom-sdk-wrapper';
 import { takeManualSnapshotAction } from '../meeting-runtime';
 
 const ALL_TABLES = [
@@ -534,6 +541,107 @@ describe('Meeting replay integration', () => {
       expect(session).toBeDefined();
       expect(session?.isActive).toBe(false);
       expect(session?.endedAt).toBeDefined();
+    });
+  });
+
+  it('refreshes breakout membership after a change and retries a failed read within the parent session', async () => {
+    mock.loadInlineRecording(createInlineRecording({ sessionId: 'breakout-test', events: [] }));
+    const participant = {
+      participantUUID: 'stable-uuid',
+      participantId: '1',
+      screenName: 'Breakout Participant',
+      role: 'attendee' as const,
+    };
+    await mock.setupMock({
+      responses: {
+        getMeetingUUID: { meetingUUID: 'parent' },
+        getMeetingParticipants: { participants: [participant] },
+      },
+    });
+    const { app, target } = await mountMeeting();
+    mounted = app;
+    await waitForMeetingReady(target);
+    zoomSdkWrapper.startRecording('breakout-test');
+    mock.setMockResponses({
+      getMeetingUUID: { meetingUUID: 'active-room-uuid', parentUUID: 'parent' },
+      getMeetingParticipants: { participants: [{ ...participant, participantId: '42' }] },
+      getBreakoutRoomList: ({ callCount }) => {
+        if (callCount === 0) throw new Error('Temporary read failure');
+        return { state: 'open', rooms: [{
+          breakoutRoomId: 'configured-room-id',
+          name: 'Room One',
+          participants: [{ participantId: 42, participantUUID: 'stable-uuid', displayName: participant.screenName, participantStatus: 'joined' }],
+        }] };
+      },
+    });
+    const timestamp = Date.now();
+    await mock.fireSpecificEvent({
+      type: 'onBreakoutRoomChange', timestamp,
+      data: { timestamp: timestamp / 1000, action: 'join', breakoutRoomUUID: 'active-room-uuid' },
+    });
+    await mock.fireSpecificEvent({
+      type: 'onParticipantChange', timestamp,
+      data: { timestamp: timestamp / 1000, participants: [{ ...participant, status: 'leave' }] },
+    });
+    await waitForCondition(async () => {
+      const session = await db.sessions.toCollection().first();
+      expect(session?.breakoutObservations?.at(-1)?.state).toBe('unavailable');
+    });
+    await waitForCondition(async () => {
+      const sessions = await db.sessions.toArray();
+      expect(sessions).toHaveLength(1);
+      expect(sessions[0].meetingUUID).toBe('parent');
+      expect(sessions[0].breakoutObservations?.at(-1)?.rooms[0]?.id).toBe('configured-room-id');
+      expect(sessions[0].derivedRows).toMatchObject([{
+        zoomName: participant.screenName, currentLocation: 'breakout-room',
+        isCurrentlyPresent: true, absenceCount: 0,
+      }]);
+    });
+    const recording = zoomSdkWrapper.stopRecording();
+    expect(recording?.timeline).toEqual(expect.arrayContaining([
+      expect.objectContaining({ type: 'onBreakoutRoomChange', category: 'sdk_event' }),
+      expect.objectContaining({ type: 'getBreakoutRoomList', category: 'sdk_call' }),
+    ]));
+  }, 10000);
+
+  it('keeps unmatched Zoom names and distinct guest badges in live and history roster rows', async () => {
+    await seedRosterForRosterMode();
+    localStorage.setItem('attendflow.liveColumns.v1', JSON.stringify(['status']));
+    const { id, startedAt } = await startNewSession({});
+    const participants = ['Unmatched attendee', 'Named visitor'].map((screenName, index) => ({
+      participantUUID: `uuid-${index}`, screenName, screenNamePinyin: screenName,
+      role: 'attendee', location: 'meeting' as const,
+    }));
+    const session = await appendSessionEvents({
+      sessionId: id!,
+      latestRoster: participants,
+      events: participants.map((participant) => ({
+        type: 'join', participant, timestamp: startedAt, id: participant.participantUUID,
+      })),
+    });
+    const guest = session!.derivedRows.find((row) => row.zoomName === 'Named visitor')!;
+    const roster = await markSessionParticipantAsGuest({ sessionId: id!, sessionParticipantId: guest.sessionParticipantId! });
+    expect(computeAttendanceSummary(roster.derivedRows, 'roster')).toMatchObject({ total: 1, ignored: 2 });
+
+    const target = document.createElement('div');
+    document.body.append(target);
+    mounted = mount(AttendanceStatusSubview, { target });
+    await waitForCondition(() => {
+      expect(target.querySelector('.status-chip-list')).toBeNull();
+      expect(target.querySelector('td.sticky-name [aria-label="未匹配"]')?.parentElement?.textContent)
+        .toContain('Unmatched attendee');
+      expect(target.querySelector('td.sticky-name [aria-label="来宾"]')?.parentElement?.textContent)
+        .toContain('Named visitor');
+    });
+    await unmount(mounted);
+    const ended = await finalizeSession(id!);
+    uiLanguage.set('en');
+    mounted = mount(SessionAttendanceTable, { target, props: { session: ended, mode: 'roster' } });
+    await waitForCondition(() => {
+      expect(target.querySelector('.name-cell-primary [aria-label="Unmatched"]')?.parentElement?.textContent)
+        .toContain('Unmatched attendee');
+      expect(target.querySelector('.name-cell-primary [aria-label="Guest"]')?.parentElement?.textContent)
+        .toContain('Named visitor');
     });
   });
 

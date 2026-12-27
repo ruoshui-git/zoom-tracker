@@ -275,7 +275,7 @@
       const g = row as GenericAttendanceRow;
       return g.zoomNames.length > 0 ? g.zoomNames[g.zoomNames.length - 1] : g.zoomName;
     }
-    // Roster mode: canonical name is primary
+    if (row.matchStatus === 'unmatched' || row.matchStatus === 'guest') return row.zoomName;
     return row.canonicalName || row.zoomName || '';
   }
 
@@ -285,6 +285,7 @@
       return '';
     }
     const r = row as AttendanceRow;
+    if (r.matchStatus === 'unmatched' || r.matchStatus === 'guest') return '';
     const zoomName = r.zoomName || '';
     const canonical = r.canonicalName || '';
     if (!zoomName || normalizeName(zoomName) === normalizeName(canonical)) {
@@ -518,7 +519,12 @@
           <tr class={(row.currentStatus === 'missing' ? 'missing-row' : '') + (row.matchStatus === 'guest' || row.matchStatus === 'unmatched' ? ' italic-row' : '')}>
             <td>{index + 1}</td>
             <td>
-              <div class="name-cell-primary">{getDisplayName(row)}</div>
+              <div class="name-cell-primary">
+                {getDisplayName(row)}
+                {#if row.matchStatus === 'unmatched' || row.matchStatus === 'guest'}
+                  <StatusBadge compact label={getMatchStatusLabel(row.matchStatus, $uiLanguage)} variant={getMatchStatusVariant(row.matchStatus)} />
+                {/if}
+              </div>
               {#if getZoomBadge(row)}
                 <span class="zoom-name-badge">{getZoomBadge(row)}</span>
               {/if}
@@ -870,6 +876,9 @@
   }
 
   .name-cell-primary {
+    display: flex;
+    align-items: center;
+    gap: 4px;
     font-weight: 500;
     color: var(--haven-text);
   }
